@@ -8,6 +8,10 @@ Check latest updates at [Changelog](./CHANGELOG.md).
 
 Check the [Roadmap](./ROADMAP.md) for planned features, known issues, and developer notes.
 
+## AI documentation
+
+Use [llms.txt](https://beareditor.com/llms.txt) as context for an AI assistant to help create levels and assets in Bear Editor.
+
 ## Developers
 
 If you want to run the project yourself:

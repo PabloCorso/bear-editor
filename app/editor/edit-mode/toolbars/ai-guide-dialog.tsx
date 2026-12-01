@@ -31,7 +31,7 @@ import {
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import { isAiGuideShortcut, AI_GUIDE_SHORTCUT } from "./keyboard-shortcuts";
 
-const AI_DOCUMENTATION_URL = "https://beareditor.com/llms-full.txt";
+const AI_DOCUMENTATION_URL = "https://beareditor.com/llms.txt";
 const UNIVERSAL_AI_PROMPT = `Context: ${AI_DOCUMENTATION_URL}`;
 const COPY_FEEDBACK_DURATION = 2000;
 
