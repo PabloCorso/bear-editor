@@ -29,10 +29,7 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { isUserTyping } from "~/editor/helpers/event-handler";
-import {
-  isAiGuideShortcut,
-  OPEN_AI_GUIDE_SHORTCUT,
-} from "./keyboard-shortcuts";
+import { isAiGuideShortcut, AI_GUIDE_SHORTCUT } from "./keyboard-shortcuts";
 
 const AI_DOCUMENTATION_URL = "https://beareditor.com/llms-full.txt";
 const UNIVERSAL_AI_PROMPT = `Context: ${AI_DOCUMENTATION_URL}`;
@@ -71,7 +68,7 @@ export function AiGuideControl() {
     <>
       <ToolButton
         name="Create with AI"
-        shortcut={OPEN_AI_GUIDE_SHORTCUT}
+        shortcut={AI_GUIDE_SHORTCUT}
         tooltipSide="right"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"

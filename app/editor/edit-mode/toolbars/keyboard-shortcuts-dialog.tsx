@@ -37,7 +37,7 @@ import {
   formatShortcutCode,
   FIT_TO_VIEW_SHORTCUT,
   GO_TO_PLAY_START_SHORTCUT,
-  OPEN_AI_GUIDE_SHORTCUT,
+  AI_GUIDE_SHORTCUT,
   OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
 } from "./keyboard-shortcuts";
 
@@ -680,7 +680,7 @@ function getShortcutGroups(
           label: "Settings",
         },
         {
-          shortcut: OPEN_AI_GUIDE_SHORTCUT,
+          shortcut: AI_GUIDE_SHORTCUT,
           label: "Create with AI",
         },
         {
