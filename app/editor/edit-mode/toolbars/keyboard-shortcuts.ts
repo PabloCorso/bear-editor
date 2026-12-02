@@ -1,9 +1,9 @@
 export const GO_TO_PLAY_START_SHORTCUT = "Shift + Enter";
 export const FIT_TO_VIEW_SHORTCUT = "Z";
-export const OPEN_AI_PROMPT_LIBRARY_SHORTCUT = "Shift + A";
+export const AI_GUIDE_SHORTCUT = "Shift + A";
 export const OPEN_KEYBOARD_SHORTCUTS_SHORTCUT = "?";
 
-export function isAiPromptLibraryShortcut(event: KeyboardEvent) {
+export function isAiGuideShortcut(event: KeyboardEvent) {
   return (
     event.key.toLowerCase() === "a" &&
     event.shiftKey &&

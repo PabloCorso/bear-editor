@@ -1,0 +1,102 @@
+# Bear Editor
+
+> Bear Editor is a browser-based level editor for Elasto Mania. This document describes the JSON format an AI assistant can generate for direct pasting into the Bear Editor canvas.
+
+## Using this documentation
+
+Use the user's request together with the rules below to create or modify Bear Editor content. Preserve the user's intended silhouettes, proportions, placement, and level structure.
+
+Do not invent unsupported properties or operations. Include only the collections and properties the request needs.
+
+## Output
+
+When the user asks you to create or modify Bear Editor content, return only valid JSON, with no Markdown fences or explanation. The result must be ready to copy and paste directly into Bear Editor using Ctrl+V or Cmd+V.
+
+For questions about Bear Editor, answer normally using this documentation.
+
+Use this Bear Editor selection structure:
+
+```json
+{
+  "polygons": [
+    {
+      "vertices": [
+        [0, 0],
+        [8, 0],
+        [4, 6]
+      ]
+    },
+    {
+      "vertices": [
+        [0, 8],
+        [4, 7],
+        [8, 8]
+      ],
+      "grass": true
+    }
+  ],
+  "apples": [
+    {
+      "position": [3, 1],
+      "animation": 3,
+      "gravity": 1
+    }
+  ],
+  "killers": [[6, 0]],
+  "flowers": [[7, 1]],
+  "pictures": [
+    {
+      "name": "barrel",
+      "position": [2, 1]
+    },
+    {
+      "texture": "brick",
+      "mask": "maskbig",
+      "position": [5, 2],
+      "distance": 500,
+      "clip": 1
+    }
+  ]
+}
+```
+
+Replace the example content with the requested content. Use finite numbers for all coordinates and ensure every polygon is valid.
+
+### Collections
+
+- `polygons`: Ground/sky boundaries. Each polygon has at least three ordered `[x, y]` vertices. Set `grass` to `true` only when needed; otherwise omit it.
+- `apples`: Each apple has a `position`. Optional `animation` is an integer from 1 to 9. Optional `gravity` is an integer from 0 to 4.
+- `killers`: `[x, y]` positions for killer objects.
+- `flowers`: `[x, y]` positions for flower objects.
+- `pictures`: Each picture has a `position`. It may use `name`, or `texture` and `mask`. Optional `distance` is an integer and optional `clip` is an integer from 0 to 2.
+
+### Constraints
+
+- Maximum 1,200 polygons.
+- Maximum 20,000 total polygon vertices.
+- Maximum 1,000 vertices per polygon.
+- Maximum 252 apples, killers, and flowers combined.
+- Maximum 5,000 pictures and masked textures combined.
+- Avoid self-intersections, degenerate polygons, and unnecessary overlaps.
+
+## Geometry
+
+- Coordinates are world-space `[x, y]` tuples.
+- Positive X points right.
+- Positive Y points down.
+- Polygons define ground/sky boundaries, not individually colored shapes. Use nested contours to create holes and cutouts.
+- Use narrow filled polygons for strokes and fine details when appropriate.
+
+## Converting images to polygons
+
+When the user asks to convert an attached image, reconstruct it as faithfully as possible using Elasto Mania's two-color ground/sky geometry, similar to vectorizing an image into SVG paths.
+
+Prioritize visual fidelity, not playability. Preserve silhouettes, proportions, curves, holes, negative spaces, and recognizable details. Use as many polygons and vertices as the image reasonably requires. Simplify unnecessary geometry without sacrificing meaningful detail.
+
+Preserve the image's aspect ratio and center the artwork around `(0, 0)`. Scale the longest dimension to approximately 20 world units unless the user requests another size.
+
+Bear Editor uses the same coordinate orientation as image pixels: Y increases downward. The top of a centered image must use negative Y coordinates, and the bottom must use positive Y coordinates. Convert image pixels using:
+
+`worldY = (pixelY - imageHeight / 2) * scale`
+
+Do not negate Y. The artwork's orientation must match the original image exactly.
