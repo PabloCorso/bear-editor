@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr";
 import {
   Dialog,
   DialogBody,
@@ -103,7 +104,8 @@ export function DesktopDownloadDialog(props: DialogProps) {
               </Button>
               {primary.name === "macOS" && (
                 <p className="mt-2 text-xs text-secondary">
-                  First time: Control-click the app and choose Open.
+                  If macOS blocks the first launch, click Done, then choose Open
+                  Anyway in System Settings → Privacy &amp; Security.
                 </p>
               )}
             </div>
@@ -127,9 +129,13 @@ export function DesktopDownloadDialog(props: DialogProps) {
             href={RELEASES_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm underline underline-offset-4"
+            className="inline-flex w-fit items-center gap-1 text-sm"
           >
-            GitHub Releases
+            <span className="underline underline-offset-4">
+              Github releases
+            </span>
+            <ArrowUpRightIcon aria-hidden className="size-3" />
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </DialogBody>
       </DialogContent>

@@ -40,9 +40,11 @@ the version bump, creates the matching tag, and publishes the installers and
 Windows and Linux update files to GitHub Releases. Choose **build-only** for
 test builds. Pushing a version tag also starts a release.
 
-macOS builds use an ad-hoc signature and are not notarized, so on the first
-launch Control-click **Bear Editor** and choose **Open**. Without a paid Apple
-Developer certificate, macOS updates are manual downloads from GitHub Releases.
+macOS builds use an ad-hoc signature and ship without Apple notarization. Open
+**Bear Editor** from Applications. If macOS says it can’t verify the app, click
+**Done**, then go to **System Settings → Privacy & Security** and choose
+**Open Anyway** under **Security**. Follow the confirmation prompt.
+Download macOS updates manually from GitHub Releases.
 Packaged Windows and Linux builds check for updates at startup and every six
 hours. Once downloaded, **Restart to update** closes the editor through its
 unsaved-changes prompt before installing.
