@@ -20,11 +20,19 @@ A level is **finishable** if the rider can collect every apple and then touch a 
 
 ## Output
 
-Label the pasteable result **Copy into Bear Editor**. Put the polygons, apples, killers, flowers, and pictures in one compact `json` code block. A collapsed or alternative view is fine if Copy gives the complete JSON object as plain text. Keep explanations outside the copyable area.
+When creating or editing content, reply in this order:
 
-Tell the designer to paste into the canvas. Bear Editor centers content pasted from chat at the pointer. For a new level, give the start separately by describing where to move it relative to the pasted ground.
+1. Briefly describe what you made. Tell the designer to paste into the canvas. For a new level, describe where to move the start relative to the pasted ground. Bear Editor centers the pasted content at the pointer.
+2. For a new or edited level, request a preview as described below. Use Editor view by default. If you can show the returned PNG, include it here. If you lack the tools to request or show it, or the request fails, say so briefly and continue.
+3. Write **Copy into Bear Editor** above one fenced `json` code block containing the complete selection as valid JSON. Use a collapsed block only if it has a visible Copy control that copies the complete JSON as plain text.
 
-Example selection. Use the documented fields and omit any the request doesn't need.
+Example level reply when a preview is unavailable. Use only the JSON fields the request needs.
+
+Paste into the canvas, then move the start about one unit right and half a unit above the left end of the floor. Ride right to collect the apple and reach the flower.
+
+This chat can’t display the editor preview.
+
+**Copy into Bear Editor**
 
 ```json
 {
@@ -67,7 +75,7 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 - For an Elma Online level URL (`elma.online/levels/<id>`) or a Bear Editor level URL (`beareditor.com/level/<id>`), fetch `GET /api/levels/elma-online/<id>`.
 - For an internal level, fetch `GET /api/levels/internal/<reference>`. Use its number, code, or URL-encoded title. `1`, `int%201`, `QWQUU001`, and `Warm%20Up` all identify Warm Up. `GET /api/levels/internal` lists all 54 internals.
 - Each reference returns `selection`, `start`, and `previewUrl`. The `selection` is the pasteable JSON object. The `start` is a separate `[x, y]` pair.
-- To preview a draft, send `POST /api/levels/preview` with `Content-Type: application/json`. Put the pasteable JSON under `selection` and an optional `[x, y]` pair under `start`. If your chat supports image results, show the returned PNG alongside the pasteable selection.
+- To preview a draft, send `POST /api/levels/preview` with `Content-Type: application/json`. Put the pasteable JSON under `selection` and the proposed `[x, y]` under `start` if the draft has a start. The response is the PNG itself.
 - PNGs use Bear Editor's WebGL renderer and default graphics pack. The default `appearance` is `editor`. Send `"appearance": "game"` in the draft body, or add `?appearance=game` to a reference preview URL for the textured game view.
 
 ## Geometry
