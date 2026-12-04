@@ -1,7 +1,12 @@
 import * as elmajs from "elmajs";
 
-export const ElmaLevel = elmajs.Level;
-export const ElmaLGR = elmajs.LGR;
+// Node exposes this CommonJS package's exports through the default binding.
+const elmaExports = elmajs.Level
+  ? elmajs
+  : (elmajs as typeof elmajs & { default: typeof elmajs }).default;
+
+export const ElmaLevel = elmaExports.Level;
+export const ElmaLGR = elmaExports.LGR;
 
 export type ElmaLevel = InstanceType<typeof elmajs.Level>;
 export type ElmaLGR = InstanceType<typeof elmajs.LGR>;

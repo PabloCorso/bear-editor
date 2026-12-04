@@ -5,6 +5,11 @@ publish = "build/client"
 [dev]
 command = "react-router dev"
 
+[functions."react-router-server"]
+node_bundler = "esbuild"
+external_node_modules = ["@sparticuz/chromium"]
+included_files = ["node_modules/@sparticuz/chromium/bin/**"]
+
 # Public Umami configuration, included only in production builds.
 [context.production.environment]
 VITE_UMAMI_WEBSITE_ID = "282c028b-3c2c-4e3f-a0a5-e3192e644dba"

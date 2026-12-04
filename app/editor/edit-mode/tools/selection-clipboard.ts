@@ -264,7 +264,11 @@ export function canAccessSystemClipboard(): boolean {
 }
 
 export function serializeClipboard(clipboard: SelectionClipboard): string {
-  return JSON.stringify({
+  return JSON.stringify(clipboardToJson(clipboard));
+}
+
+export function clipboardToJson(clipboard: SelectionClipboard) {
+  return {
     ...(clipboard.polygons.length
       ? {
           polygons: clipboard.polygons.map((polygon) => ({
@@ -302,12 +306,20 @@ export function serializeClipboard(clipboard: SelectionClipboard): string {
           })),
         }
       : {}),
-  });
+  };
 }
 
 export function deserializeClipboard(text: string): SelectionClipboard | null {
   try {
-    const root = parseRecord(JSON.parse(text), [
+    return parseClipboard(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+export function parseClipboard(value: unknown): SelectionClipboard | null {
+  try {
+    const root = parseRecord(value, [
       "polygons",
       "apples",
       "killers",
@@ -391,7 +403,7 @@ function parseArray<T>(
   return value.map(parseItem);
 }
 
-function parsePosition(value: unknown): Position {
+export function parsePosition(value: unknown): Position {
   if (
     !Array.isArray(value) ||
     value.length !== 2 ||

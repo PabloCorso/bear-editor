@@ -40,6 +40,7 @@ import {
   useDefaultLevelPreset,
 } from "~/editor/edit-mode/default-level-preset";
 import { TextTool } from "~/editor/edit-mode/tools/text-tool.js";
+import { getElmaOnlineLevelDownloadUrl } from "~/levels/elma-online-levels";
 
 type EditorViewProps = React.ComponentPropsWithRef<"canvas"> & {};
 
@@ -247,7 +248,7 @@ export function useInitialLevel(source?: InitialLevelSource): InitialDocument {
 
           if (sourceKind === "elma-online" && sourceId !== undefined) {
             const response = await fetch(
-              `https://api.elma.online/dl/level/${sourceId}`,
+              getElmaOnlineLevelDownloadUrl(sourceId),
             );
             if (!response.ok)
               throw new Error("Unable to load Elma Online level.");

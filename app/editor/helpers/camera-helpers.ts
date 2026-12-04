@@ -105,7 +105,7 @@ export function fitToView({
   apples: Apple[];
   killers: Position[];
   flowers: Position[];
-  start: Position;
+  start?: Position;
   minZoom: number;
   maxZoom: number;
   setCamera: (x: number, y: number) => void;

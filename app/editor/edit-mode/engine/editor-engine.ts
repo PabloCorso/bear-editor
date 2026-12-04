@@ -1374,8 +1374,9 @@ export class EditorEngine {
     this.requestRender();
   }
 
-  public createImageExport(): ImageExport {
+  public createImageExport({ includeStart = true } = {}): ImageExport {
     const state = this.store.getState();
+    const start = includeStart ? state.start : undefined;
     const scenes = new Map<string, ReturnType<typeof this.buildScene>>();
     for (const area of ["view", "level"] as const) {
       let cameraState = state;
@@ -1404,7 +1405,7 @@ export class EditorEngine {
           apples: state.apples,
           killers: [...state.killers, ...pictureBounds],
           flowers: state.flowers,
-          start: state.start,
+          start,
           minZoom: this.minZoom,
           maxZoom: this.maxZoom,
           setCamera: (x, y) => {
@@ -1419,7 +1420,7 @@ export class EditorEngine {
           apples: state.apples,
           killers: [...state.killers, ...pictureBounds],
           flowers: state.flowers,
-          start: state.start,
+          start,
         });
         // Frame the level itself instead of retaining the editor window's aspect ratio.
         const padding = 2;
@@ -1461,10 +1462,13 @@ export class EditorEngine {
               },
             }
           : cameraState;
-        scenes.set(
-          `${area}-${appearance}`,
-          this.buildScene(exportState, !game, viewportSize),
-        );
+        const scene = this.buildScene(exportState, !game, viewportSize);
+        if (!includeStart) {
+          scene.drawItems = scene.drawItems.filter(
+            (item) => item.type !== "start",
+          );
+        }
+        scenes.set(`${area}-${appearance}`, scene);
       }
     }
     return new ImageExport(

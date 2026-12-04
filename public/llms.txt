@@ -1,102 +1,93 @@
 # Bear Editor
 
-> Bear Editor is a browser-based level editor for Elasto Mania. This document describes the JSON format an AI assistant can generate for direct pasting into the Bear Editor canvas.
+> Bear Editor is a browser-based level editor for Elasto Mania (Elma). Use this guide to answer editor questions, help design levels, and create content that can be pasted into the editor.
 
 ## Using this documentation
 
-Use the user's request together with the rules below to create or modify Bear Editor content. Preserve the user's intended silhouettes, proportions, placement, and level structure.
+Follow the designer's brief for style, difficulty, and what to include or leave out. For an open brief, make choices that suit the request. When editing existing content, keep its shapes, proportions, and placement unless the designer asks to change them.
 
-Do not invent unsupported properties or operations. Include only the collections and properties the request needs.
+## Level objects
+
+- A level has one **start**, which marks the initial center of the left wheel. Keep both wheel centers in sky and the rider's head clear of ground edges.
+- **Apples** are optional, and every apple placed is required to finish. Plan how the rider reaches each apple and continues the ride.
+- Gravity starts downward. A **gravity apple** sets the direction of gravity until another gravity apple changes it or the ride ends. Check the route after pickup using the rider's speed and rotation at contact.
+- A **killer** ends the ride on contact. Decide which path it makes dangerous and where the rider can pass safely. A killer whose center is inside ground can still hit the rider if its collision circle extends into sky.
+- A **flower** finishes the ride on contact once every apple has been collected. Place it where the rider can reach it after the last apple.
+
+Apples, killers, and flowers have a collision radius of 0.4 units around their placed centers. Contact occurs at center distances below 0.8 units for a wheel and 0.638 units for the head. The wheels ride on ground edges. If the head hits one, the ride ends.
+
+A level is **finishable** if the rider can collect every apple and then touch a flower in one ride without dying. Bear Editor's **Topology check** flags issues such as intersecting ground edges, head contact at the start, and apples or flowers fully inside ground. A completed ride in Play mode verifies finishability. Say which climbs, jumps, or pickups still need a test ride.
 
 ## Output
 
-When the user asks you to create or modify Bear Editor content, return only valid JSON, with no Markdown fences or explanation. The result must be ready to copy and paste directly into Bear Editor using Ctrl+V or Cmd+V.
+Label the pasteable result **Copy into Bear Editor**. Put the polygons, apples, killers, flowers, and pictures in one compact `json` code block. A collapsed or alternative view is fine if Copy gives the complete JSON object as plain text. Keep explanations outside the copyable area.
 
-For questions about Bear Editor, answer normally using this documentation.
+Tell the designer to paste into the canvas. Bear Editor centers content pasted from chat at the pointer. For a new level, give the start separately by describing where to move it relative to the pasted ground.
 
-Use this Bear Editor selection structure:
+Example selection. Use the documented fields and omit any the request doesn't need.
 
 ```json
 {
   "polygons": [
-    {
-      "vertices": [
-        [0, 0],
-        [8, 0],
-        [4, 6]
-      ]
-    },
-    {
-      "vertices": [
-        [0, 8],
-        [4, 7],
-        [8, 8]
-      ],
-      "grass": true
-    }
+    {"vertices": [[0, 0], [8, 0], [8, 4], [0, 4]]},
+    {"vertices": [[0.2, 4.3], [4, 4.32], [7.8, 4.3]], "grass": true}
   ],
-  "apples": [
-    {
-      "position": [3, 1],
-      "animation": 3,
-      "gravity": 1
-    }
-  ],
-  "killers": [[6, 0]],
-  "flowers": [[7, 1]],
+  "apples": [{"position": [3, 3.3]}],
+  "killers": [[6, 0.8]],
+  "flowers": [[7, 3.4]],
   "pictures": [
-    {
-      "name": "barrel",
-      "position": [2, 1]
-    },
-    {
-      "texture": "brick",
-      "mask": "maskbig",
-      "position": [5, 2],
-      "distance": 500,
-      "clip": 1
-    }
+    {"name": "barrel", "position": [2, 1]},
+    {"texture": "brick", "mask": "maskbig", "position": [5, 2], "distance": 500, "clip": 1}
   ]
 }
 ```
 
-Replace the example content with the requested content. Use finite numbers for all coordinates and ensure every polygon is valid.
+### JSON fields
 
-### Collections
-
-- `polygons`: Ground/sky boundaries. Each polygon has at least three ordered `[x, y]` vertices. Set `grass` to `true` only when needed; otherwise omit it.
-- `apples`: Each apple has a `position`. Optional `animation` is an integer from 1 to 9. Optional `gravity` is an integer from 0 to 4.
-- `killers`: `[x, y]` positions for killer objects.
-- `flowers`: `[x, y]` positions for flower objects.
-- `pictures`: Each picture has a `position`. It may use `name`, or `texture` and `mask`. Optional `distance` is an integer and optional `clip` is an integer from 0 to 2.
+- `polygons` contain at least three ordered `[x, y]` pairs in `vertices`. Add `"grass": true` for grass polygons.
+- `apples` use `position` for the center.
+  - `animation` selects the appearance. Bear Editor accepts integers 1–9. Elma historically supported 1 and 2. Omit the field for the default (`1`), and use `2` sparingly or when requested.
+  - `gravity` sets the direction on collection (`0` unchanged by default, `1` up, `2` down, `3` left, `4` right).
+- `killers` and `flowers` list `[x, y]` centers.
+- `pictures` use `position` for the top-left corner. Use `name` for a picture or `texture` and `mask` for a repeating texture. The mask defines the shape where the texture shows.
+  - `clip` controls where it appears (`0` anywhere, `1` ground only, `2` sky only). The default is `2`.
+  - `distance` is an integer for draw order. Lower values draw in front of higher ones. The default is `999`.
 
 ### Constraints
 
-- Maximum 1,200 polygons.
-- Maximum 20,000 total polygon vertices.
-- Maximum 1,000 vertices per polygon.
-- Maximum 252 apples, killers, and flowers combined.
-- Maximum 5,000 pictures and masked textures combined.
-- Avoid self-intersections, degenerate polygons, and unnecessary overlaps.
+- Up to 1,200 polygons, 20,000 vertices total, and 1,000 vertices per polygon.
+- Up to 252 level objects combined, including the start, apples, killers, and flowers.
+- Up to 5,000 pictures and masked textures combined.
+- For Elma Online, ground and grass together may span up to 188 world units on each axis. Object centers may extend up to 1 unit beyond those bounds.
+
+## Level references and previews
+
+Use `https://beareditor.com` as the API base. Read the reference to identify the requested traits, then design an original layout.
+
+- For an Elma Online level URL (`elma.online/levels/<id>`) or a Bear Editor level URL (`beareditor.com/level/<id>`), fetch `GET /api/levels/elma-online/<id>`.
+- For an internal level, fetch `GET /api/levels/internal/<reference>`. Use its number, code, or URL-encoded title. `1`, `int%201`, `QWQUU001`, and `Warm%20Up` all identify Warm Up. `GET /api/levels/internal` lists all 54 internals.
+- Each reference returns `selection`, `start`, and `previewUrl`. The `selection` is the pasteable JSON object. The `start` is a separate `[x, y]` pair.
+- To preview a draft, send `POST /api/levels/preview` with `Content-Type: application/json`. Put the pasteable JSON under `selection` and an optional `[x, y]` pair under `start`. If your chat supports image results, show the returned PNG alongside the pasteable selection.
+- PNGs use Bear Editor's WebGL renderer and default graphics pack. The default `appearance` is `editor`. Send `"appearance": "game"` in the draft body, or add `?appearance=game` to a reference preview URL for the textured game view.
 
 ## Geometry
 
-- Coordinates are world-space `[x, y]` tuples.
-- Positive X points right.
-- Positive Y points down.
-- Polygons define ground/sky boundaries, not individually colored shapes. Use nested contours to create holes and cutouts.
-- Use narrow filled polygons for strokes and fine details when appropriate.
+- Coordinates are finite `[x, y]` pairs in world units. X increases rightward and Y downward.
+- Relative to the start, the right wheel center is at `[1.7, 0]` and the head center is at `[0.76, -1.67]`. The wheels have radius 0.4 and the head has radius 0.238. The starting pose is about 2.5 units wide and 2.3 units tall.
+- Check that the wheels can reach each landing and the rider's head clears ground edges over bumps, through turns, and on landing.
+- Measure a hill by its rise and horizontal run. A rise of 1 over 4 is about 14°, and a rise of 1 over 1 is 45°. Check the run-up and the space to land or brake after the crest or drop.
+- Ground is terrain. Sky is open space, including inside tunnels. A floor edge has sky above and ground below.
+- Outside all ground polygons is ground. An outermost ground polygon encloses sky. A ground polygon inside it encloses ground. Each additional layer alternates between sky and ground.
+- Bear Editor closes each polygon from the last vertex back to the first. Use distinct vertices, enclose an area, and keep ground edges from crossing or overlapping.
+
+### Grass
+
+Grass polygons are decorative and have no collision. Add grass along chosen floor edges. Keep the ground polygon and output grass separately with `"grass": true`.
+
+For a straight floor edge, move both ends a little inward along the edge, then shift the shortened edge about a third of a unit into ground, perpendicular to the edge. List one end, a midpoint slightly deeper in ground, and the other end. Make the closing edge from last vertex to first both the longest edge and the one with the largest difference in X. Grass follows the other two edges.
 
 ## Converting images to polygons
 
-When the user asks to convert an attached image, reconstruct it as faithfully as possible using Elasto Mania's two-color ground/sky geometry, similar to vectorizing an image into SVG paths.
+Trace the image using ground polygons to separate ground from sky. Preserve its aspect ratio, orientation, outlines, curves, holes, gaps between shapes, and recognizable details. Use narrow shapes for strokes and simplify incidental detail.
 
-Prioritize visual fidelity, not playability. Preserve silhouettes, proportions, curves, holes, negative spaces, and recognizable details. Use as many polygons and vertices as the image reasonably requires. Simplify unnecessary geometry without sacrificing meaningful detail.
-
-Preserve the image's aspect ratio and center the artwork around `(0, 0)`. Scale the longest dimension to approximately 20 world units unless the user requests another size.
-
-Bear Editor uses the same coordinate orientation as image pixels: Y increases downward. The top of a centered image must use negative Y coordinates, and the bottom must use positive Y coordinates. Convert image pixels using:
-
-`worldY = (pixelY - imageHeight / 2) * scale`
-
-Do not negate Y. The artwork's orientation must match the original image exactly.
+Center the artwork at `(0, 0)` and scale its longest dimension to about 20 world units unless the designer specifies another size. Image and editor coordinates both increase downward: `worldY = (pixelY - imageHeight / 2) * scale`.

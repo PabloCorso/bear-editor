@@ -15,4 +15,10 @@ export default (desktop
       route("internal", "routes/internal-index.ts"),
       route("internal/:number", "routes/internal-level.tsx"),
       route("int/:number?", "routes/internal-alias.ts"),
+      route("_level-render", "routes/level-render.tsx"),
+      route("api/levels/preview", "routes/level-preview.ts"),
+      route(
+        "api/levels/:source/:reference?/:output?",
+        "routes/level-reference.ts",
+      ),
     ]) satisfies RouteConfig;
