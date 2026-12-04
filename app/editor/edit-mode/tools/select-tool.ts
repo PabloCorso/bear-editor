@@ -2193,6 +2193,7 @@ export class SelectTool extends Tool<SelectToolState> {
   ): boolean {
     const { state, setToolState } = this.getState();
     this.edit(kind, () => {
+      if (pasted.pasteStart) state.actions.setStart(pasted.pasteStart);
       if (pasted.polygons.length > 0) {
         state.actions.setPolygons([...state.polygons, ...pasted.polygons]);
       }

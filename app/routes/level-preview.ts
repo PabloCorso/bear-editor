@@ -88,5 +88,9 @@ export async function action({ request }: Route.ActionArgs) {
     );
   const { levelPreviewResponse } =
     await import("~/levels/level-preview.server");
-  return levelPreviewResponse(request.url, { selection, start, appearance });
+  return levelPreviewResponse(request.url, {
+    selection,
+    start: selection.pasteStart ?? start,
+    appearance,
+  });
 }

@@ -18,6 +18,7 @@ export type SelectionClipboard = {
   killers: Position[];
   flowers: Position[];
   pictures: Picture[];
+  pasteStart?: Position;
 };
 
 export type PastedSelection = SelectionClipboard & {
@@ -167,6 +168,13 @@ export function translateClipboard(
   clipboard: SelectionClipboard,
   offset: Position,
 ): PastedSelection | null {
+  const pasteStart =
+    clipboard.pasteStart && translate(clipboard.pasteStart, offset);
+  if (
+    pasteStart &&
+    (!Number.isFinite(pasteStart.x) || !Number.isFinite(pasteStart.y))
+  )
+    return null;
   const polygons = clipboard.polygons.map((polygon) => ({
     ...polygon,
     vertices: polygon.vertices.map((vertex) => translate(vertex, offset)),
@@ -187,7 +195,8 @@ export function translateClipboard(
     !apples.length &&
     !killers.length &&
     !flowers.length &&
-    !pictures.length
+    !pictures.length &&
+    !pasteStart
   ) {
     return null;
   }
@@ -198,6 +207,7 @@ export function translateClipboard(
     killers,
     flowers,
     pictures,
+    ...(pasteStart ? { pasteStart } : {}),
     selectedVertices: polygons.flatMap((polygon) =>
       polygon.vertices.map((vertex) => ({ polygon, vertex })),
     ),
@@ -205,6 +215,7 @@ export function translateClipboard(
       ...apples.map((apple) => apple.position),
       ...killers,
       ...flowers,
+      ...(pasteStart ? [pasteStart] : []),
     ],
     selectedPictures: pictures.map((picture) => picture.position),
   };
@@ -214,7 +225,7 @@ export function placeClipboardAtAnchor(
   clipboard: SelectionClipboard,
   anchor: Position,
 ): PastedSelection | null {
-  const center = getClipboardCenter(clipboard);
+  const center = getClipboardCenter(clipboard) ?? clipboard.pasteStart;
   return center
     ? translateClipboard(clipboard, {
         x: anchor.x - center.x,
@@ -269,6 +280,9 @@ export function serializeClipboard(clipboard: SelectionClipboard): string {
 
 export function clipboardToJson(clipboard: SelectionClipboard) {
   return {
+    ...(clipboard.pasteStart
+      ? { pasteStart: [clipboard.pasteStart.x, clipboard.pasteStart.y] }
+      : {}),
     ...(clipboard.polygons.length
       ? {
           polygons: clipboard.polygons.map((polygon) => ({
@@ -320,13 +334,18 @@ export function deserializeClipboard(text: string): SelectionClipboard | null {
 export function parseClipboard(value: unknown): SelectionClipboard | null {
   try {
     const root = parseRecord(value, [
+      "pasteStart",
       "polygons",
       "apples",
       "killers",
       "flowers",
       "pictures",
     ]);
-    const clipboard: SelectionClipboard = {
+    const pasteStart =
+      root.pasteStart === undefined
+        ? undefined
+        : parsePosition(root.pasteStart);
+    const content = {
       polygons: parseArray(root.polygons, (value) => {
         const polygon = parseRecord(value, ["vertices", "grass"]);
         if (polygon.grass !== undefined && typeof polygon.grass !== "boolean")
@@ -369,7 +388,9 @@ export function parseClipboard(value: unknown): SelectionClipboard | null {
         };
       }),
     };
-    if (!Object.values(clipboard).some((items) => items.length)) return null;
+    if (!pasteStart && !Object.values(content).some((items) => items.length))
+      return null;
+    const clipboard = pasteStart ? { ...content, pasteStart } : content;
     if (!isWithinLevelLimits(clipboard)) return null;
     return clipboard;
   } catch {
@@ -450,7 +471,8 @@ function isWithinLevelLimits(clipboard: SelectionClipboard): boolean {
   const objects =
     clipboard.apples.length +
     clipboard.killers.length +
-    clipboard.flowers.length;
+    clipboard.flowers.length +
+    (clipboard.pasteStart ? 1 : 0);
   return (
     clipboard.polygons.length <= EOL_LEVEL_LIMITS.polygons &&
     vertices <= EOL_LEVEL_LIMITS.vertices &&

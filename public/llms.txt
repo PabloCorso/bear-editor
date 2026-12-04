@@ -4,7 +4,11 @@
 
 ## Using this documentation
 
-Follow the designer's brief for style, difficulty, and what to include or leave out. For an open brief, make choices that suit the request. When editing existing content, keep its shapes, proportions, and placement unless the designer asks to change them.
+Follow the designer's brief for style, difficulty, and what to include or leave out. When editing existing content, keep its shapes, proportions, and placement unless the designer asks to change them.
+
+Design the terrain and objects together. An apple can set up a climb, a detour, or a turnaround. A killer can block a path or make a maneuver more demanding.
+
+For reference, the 54 internals have a median of three apples. About 28% have zero or one apple, 69% have zero killers, and 6% use gravity apples.
 
 ## Level objects
 
@@ -22,13 +26,13 @@ A level is **finishable** if the rider can collect every apple and then touch a 
 
 When creating or editing content, reply in this order:
 
-1. Briefly describe what you made. Tell the designer to paste into the canvas. For a new level, describe where to move the start relative to the pasted ground. Bear Editor centers the pasted content at the pointer.
-2. For a new or edited level, request a preview as described below. Use Editor view by default. If you can show the returned PNG, include it here. If you lack the tools to request or show it, or the request fails, say so briefly and continue.
+1. Briefly describe what you made. Tell the designer to paste into the canvas at the pointer. Include `pasteStart` when creating a level or moving its start. Omit it for image tracing and edits that keep the existing start.
+2. For a new or edited level, use only the PNG returned by Bear Editor as the preview. If the chat can't request or display it, or the request fails, say so briefly and continue.
 3. Write **Copy into Bear Editor** above one fenced `json` code block containing the complete selection as valid JSON. Use a collapsed block only if it has a visible Copy control that copies the complete JSON as plain text.
 
 Example level reply when a preview is unavailable. Use only the JSON fields the request needs.
 
-Paste into the canvas, then move the start about one unit right and half a unit above the left end of the floor. Ride right to collect the apple and reach the flower.
+Paste into the canvas. From the start, ride right to collect the apple and reach the flower.
 
 This chat can’t display the editor preview.
 
@@ -36,6 +40,7 @@ This chat can’t display the editor preview.
 
 ```json
 {
+  "pasteStart": [1, 3.5],
   "polygons": [
     {"vertices": [[0, 0], [8, 0], [8, 4], [0, 4]]},
     {"vertices": [[0.2, 4.3], [4, 4.32], [7.8, 4.3]], "grass": true}
@@ -52,6 +57,7 @@ This chat can’t display the editor preview.
 
 ### JSON fields
 
+- `pasteStart` is an optional `[x, y]` pair that moves the existing start on paste. It moves by the same offset as the pasted content. By itself it moves the start to the pointer.
 - `polygons` contain at least three ordered `[x, y]` pairs in `vertices`. Add `"grass": true` for grass polygons.
 - `apples` use `position` for the center.
   - `animation` selects the appearance. Bear Editor accepts integers 1–9. Elma historically supported 1 and 2. Omit the field for the default (`1`), and use `2` sparingly or when requested.
@@ -75,7 +81,7 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 - For an Elma Online level URL (`elma.online/levels/<id>`) or a Bear Editor level URL (`beareditor.com/level/<id>`), fetch `GET /api/levels/elma-online/<id>`.
 - For an internal level, fetch `GET /api/levels/internal/<reference>`. Use its number, code, or URL-encoded title. `1`, `int%201`, `QWQUU001`, and `Warm%20Up` all identify Warm Up. `GET /api/levels/internal` lists all 54 internals.
 - Each reference returns `selection`, `start`, and `previewUrl`. The `selection` is the pasteable JSON object. The `start` is a separate `[x, y]` pair.
-- To preview a draft, send `POST /api/levels/preview` with `Content-Type: application/json`. Put the pasteable JSON under `selection` and the proposed `[x, y]` under `start` if the draft has a start. The response is the PNG itself.
+- Create the draft JSON before rendering a preview. Send `POST /api/levels/preview` with `Content-Type: application/json`. Use the exact JSON from the copy block as `selection`. The preview uses `selection.pasteStart` when present. To show an existing start separately, send its `[x, y]` as `start` alongside `selection`. The response is the PNG itself.
 - PNGs use Bear Editor's WebGL renderer and default graphics pack. The default `appearance` is `editor`. Send `"appearance": "game"` in the draft body, or add `?appearance=game` to a reference preview URL for the textured game view.
 
 ## Geometry
@@ -84,6 +90,7 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 - Relative to the start, the right wheel center is at `[1.7, 0]` and the head center is at `[0.76, -1.67]`. The wheels have radius 0.4 and the head has radius 0.238. The starting pose is about 2.5 units wide and 2.3 units tall.
 - Check that the wheels can reach each landing and the rider's head clears ground edges over bumps, through turns, and on landing.
 - Measure a hill by its rise and horizontal run. A rise of 1 over 4 is about 14°, and a rise of 1 over 1 is 45°. Check the run-up and the space to land or brake after the crest or drop.
+- For scale, the median floor edge across the internals is about 2.5 units long. Uphill Battle has a climb that rises about 10 units over a horizontal run of 13.
 - Ground is terrain. Sky is open space, including inside tunnels. A floor edge has sky above and ground below.
 - Outside all ground polygons is ground. An outermost ground polygon encloses sky. A ground polygon inside it encloses ground. Each additional layer alternates between sky and ground.
 - Bear Editor closes each polygon from the last vertex back to the first. Use distinct vertices, enclose an area, and keep ground edges from crossing or overlapping.
