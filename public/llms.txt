@@ -10,6 +10,16 @@ Design the terrain and objects together. An apple can set up a climb, a detour, 
 
 For reference, the 54 internals have a median of three apples. About 28% have zero or one apple, 69% have zero killers, and 6% use gravity apples.
 
+## Level design guidelines
+
+- Prefer a small, intentional layout over unnecessary complexity. Build around a recognizable gameplay idea rather than a random collection of hills, platforms, and objects.
+- Do not add apples by default unless they serve a clear gameplay purpose, such as enforcing a route or requiring a maneuver. Honor requested object counts. Use killers, gravity apples, and decorative objects only when they contribute to the brief or design.
+- When using reference levels, inspect their actual geometry, scale, object placement, and route structure. Identify the traits that make them interesting and reuse comparable spatial relationships or gameplay patterns in an original layout.
+- Prefer proven geometry from playable reference levels over invented assumptions about what the motorcycle can do. Elma maneuvers depend on physics, speed, rotation, and rider technique; do not assume a jump or climb is possible merely because it looks plausible.
+- Before returning a level, trace the intended route from the start through every required apple to the flower. Check each object's placement against nearby terrain, and consider approaches, takeoffs, landings, clearances, and how the rider continues after each maneuver.
+- Avoid isolated or seemingly unreachable required objects, arbitrary hazards, and jumps without a plausible approach or landing. When uncertain, simplify the geometry or use a comparable arrangement from a playable reference.
+- Do not claim a level is playable or finishable without a successful test ride. Distinguish a proposed route from verified gameplay.
+
 ## Level objects
 
 - A level has one **start**, which marks the initial center of the left wheel. Keep both wheel centers in sky and the rider's head clear of ground edges.
