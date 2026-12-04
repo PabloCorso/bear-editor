@@ -30,9 +30,11 @@ import {
 } from "~/components/ui/tooltip";
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import { isAiGuideShortcut, AI_GUIDE_SHORTCUT } from "./keyboard-shortcuts";
+import aiGuide from "/llms.txt?raw";
 
 const AI_DOCUMENTATION_URL = "https://beareditor.com/llms.txt";
-const UNIVERSAL_AI_PROMPT = `Context: ${AI_DOCUMENTATION_URL}`;
+const COPIED_AI_CONTEXT = `Use this Bear Editor guide as context.\n\n${aiGuide.trimEnd()}`;
+const LINKED_AI_CONTEXT = `Read the Bear Editor guide at ${AI_DOCUMENTATION_URL}. If you can’t open the link, ask me to paste the guide.`;
 const COPY_FEEDBACK_DURATION = 2000;
 
 const EXAMPLE_REQUESTS = [
@@ -88,7 +90,7 @@ function AiGuideDialog(props: DialogProps) {
           <div>
             <DialogTitle>Create with AI</DialogTitle>
             <DialogDescription className="mt-0.5 text-secondary">
-              Copy this context and ask AI what to create:
+              Copy a prompt with the full guide and paste it into your AI chat.
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -105,19 +107,18 @@ function UniversalPrompt() {
   return (
     <section className="relative rounded-md bg-primary/30 py-2 pr-20 pl-3">
       <p className="text-sm leading-6 select-text">
-        Context:{" "}
         <a
           href={AI_DOCUMENTATION_URL}
           target="_blank"
           rel="noreferrer"
           className="underline underline-offset-4"
         >
-          {AI_DOCUMENTATION_URL}
+          Bear Editor AI guide
         </a>
       </p>
       <div className="absolute top-1 right-1 flex gap-1">
-        <CopyPromptButton text={UNIVERSAL_AI_PROMPT} />
-        <OpenInAiMenu text={UNIVERSAL_AI_PROMPT} />
+        <CopyPromptButton text={withRequest(COPIED_AI_CONTEXT)} />
+        <OpenInAiMenu text={withRequest(LINKED_AI_CONTEXT)} />
       </div>
     </section>
   );
@@ -135,8 +136,10 @@ function ExampleRequests() {
           >
             <span className="leading-6 italic select-text">{request}</span>
             <div className="absolute top-1 right-1 flex gap-1">
-              <CopyPromptButton text={withContext(request)} />
-              <OpenInAiMenu text={withContext(request)} />
+              <CopyPromptButton
+                text={withRequest(COPIED_AI_CONTEXT, request)}
+              />
+              <OpenInAiMenu text={withRequest(LINKED_AI_CONTEXT, request)} />
             </div>
           </li>
         ))}
@@ -145,8 +148,8 @@ function ExampleRequests() {
   );
 }
 
-function withContext(request: string) {
-  return `${UNIVERSAL_AI_PROMPT}\n\n${request}`;
+function withRequest(context: string, request = "") {
+  return `${context}\n\nRequest: ${request}`;
 }
 
 function CopyPromptButton({ text }: { text: string }) {

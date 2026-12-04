@@ -24,7 +24,7 @@ A level is **finishable** if the rider can collect every apple and then touch a 
 
 ## Output
 
-When creating or editing content, reply in this order:
+Finish the pasteable JSON before requesting its Editor preview. If you share a work-in-progress drawing, label it **Draft sketch**. Present the finished reply in this order:
 
 1. Briefly describe what you made. Tell the designer to paste into the canvas at the pointer. Include `pasteStart` when creating a level or moving its start. Omit it for image tracing and edits that keep the existing start.
 2. For a new or edited level, use only the PNG returned by Bear Editor as the preview. If the chat can't request or display it, or the request fails, say so briefly and continue.
@@ -81,7 +81,7 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 - For an Elma Online level URL (`elma.online/levels/<id>`) or a Bear Editor level URL (`beareditor.com/level/<id>`), fetch `GET /api/levels/elma-online/<id>`.
 - For an internal level, fetch `GET /api/levels/internal/<reference>`. Use its number, code, or URL-encoded title. `1`, `int%201`, `QWQUU001`, and `Warm%20Up` all identify Warm Up. `GET /api/levels/internal` lists all 54 internals.
 - Each reference returns `selection`, `start`, and `previewUrl`. The `selection` is the pasteable JSON object. The `start` is a separate `[x, y]` pair.
-- Create the draft JSON before rendering a preview. Send `POST /api/levels/preview` with `Content-Type: application/json`. Use the exact JSON from the copy block as `selection`. The preview uses `selection.pasteStart` when present. To show an existing start separately, send its `[x, y]` as `start` alongside `selection`. The response is the PNG itself.
+- To render a draft, send `POST /api/levels/preview` with `Content-Type: application/json`. Use the exact JSON from the copy block as `selection`. The preview uses `selection.pasteStart` when present. To show an existing start separately, send its `[x, y]` as `start` alongside `selection`. The response is the PNG itself.
 - PNGs use Bear Editor's WebGL renderer and default graphics pack. The default `appearance` is `editor`. Send `"appearance": "game"` in the draft body, or add `?appearance=game` to a reference preview URL for the textured game view.
 
 ## Geometry
@@ -99,7 +99,9 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 
 Grass polygons are decorative and have no collision. Add grass along chosen floor edges. Keep the ground polygon and output grass separately with `"grass": true`.
 
-For a straight floor edge, move both ends a little inward along the edge, then shift the shortened edge about a third of a unit into ground, perpendicular to the edge. List one end, a midpoint slightly deeper in ground, and the other end. Make the closing edge from last vertex to first both the longest edge and the one with the largest difference in X. Grass follows the other two edges.
+Use one grass polygon per continuous stretch of floor. Skip edges steeper than about 61° in the default graphics pack. Offset each edge about a third of a unit into ground, perpendicular to the edge. Join adjacent offset lines where they meet. Inset only the two ends of the stretch and list the joined points in order.
+
+Grass follows the listed points. Make the closing edge from last vertex to first the longest and the one with the largest difference in X. If needed, split at a shared point without insetting that join. For a straight stretch, place a midpoint slightly deeper in ground to form a thin triangle.
 
 ## Converting images to polygons
 
