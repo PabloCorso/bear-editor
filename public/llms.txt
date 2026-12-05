@@ -6,62 +6,41 @@
 
 Follow the designer's brief for style, difficulty, and what to include or leave out. When editing existing content, keep its shapes, proportions, and placement unless the designer asks to change them.
 
-Design the terrain and objects together. An apple can set up a climb, a detour, or a turnaround. A killer can block a path or make a maneuver more demanding.
-
 For reference, the 54 internals have a median of three apples. About 28% have zero or one apple, 69% have zero killers, and 6% use gravity apples.
 
 ## Level design guidelines
 
-- Build around a recognizable gameplay idea rather than a random collection of hills, platforms, and objects. Choose the level's scale and geometry to suit that idea.
-- Place apples where they meaningfully influence the route or require a maneuver. If removing an apple leaves gameplay essentially unchanged, omit it. Honor requested object counts. Use killers, gravity apples, and decorative objects only when they contribute to the brief or design.
-- Before designing an original level, fetch and inspect one or more relevant playable reference levels (see Level references and previews). Study their scale, polygon shapes, edge lengths, object placement, and spatial relationships. Reuse comparable gameplay patterns in an original layout. If references are unavailable, favor simpler geometry and avoid assuming that plausible-looking maneuvers are possible.
-- Have an intended route, but design terrain that allows alternative maneuvers and shortcuts where appropriate rather than prescribing every movement of the rider.
-- Before returning a level, trace the intended route from the start through every required apple to the flower. Check each object's placement against nearby terrain, and consider approaches, takeoffs, landings, clearances, and how the rider continues after each maneuver.
-- Avoid isolated or seemingly unreachable required objects, arbitrary hazards, and jumps without a plausible approach or landing. When uncertain, simplify the geometry or use a comparable arrangement from a playable reference.
-- Do not claim a level is playable or finishable without a successful test ride. Distinguish a proposed route from verified gameplay.
+- Build around an Elma gameplay idea, not a landscape of hills. Choose the scale, layout, and difficulty to suit the brief and references.
+- Elma riding techniques differ from real motorcycle physics. Learn geometry from playable Elma levels rather than inferring possible maneuvers from real-world intuition.
+- Inspect relevant reference geometry before designing: compare shapes, dimensions, spacing, and object placement. Reuse local arrangements and adapt them into an original layout. See Terrain vocabulary for starting points.
+- Give terrain a purpose and an intended route; leave room for alternative maneuvers and shortcuts.
+- Place apples only where removing them would meaningfully change the route or challenge. Honor requested object counts. Use killers, gravity apples, and decoration when they serve the design.
 
 ## Level objects
 
 - A level has one **start**, which marks the initial center of the left wheel. Keep both wheel centers in sky and the rider's head clear of ground edges.
-- **Apples** are optional, and every apple placed is required to finish. Plan how the rider reaches each apple and continues the ride.
-- Gravity starts downward. A **gravity apple** sets the direction of gravity until another gravity apple changes it or the ride ends. Check the route after pickup using the rider's speed and rotation at contact.
-- A **killer** ends the ride on contact. Decide which path it makes dangerous and where the rider can pass safely. A killer whose center is inside ground can still hit the rider if its collision circle extends into sky.
-- A **flower** finishes the ride on contact once every apple has been collected. Place it where the rider can reach it after the last apple.
+- **Apples** are optional, and every apple placed is required to finish.
+- Gravity starts downward. A **gravity apple** sets the direction of gravity until another gravity apple changes it or the ride ends.
+- A **killer** ends the ride on contact. A killer whose center is inside ground can still hit the rider if its collision circle extends into sky.
+- A **flower** finishes the ride on contact once every apple has been collected.
 
 Apples, killers, and flowers have a collision radius of 0.4 units around their placed centers. Contact occurs at center distances below 0.8 units for a wheel and 0.638 units for the head. The wheels ride on ground edges. If the head hits one, the ride ends.
 
-A level is **finishable** if the rider can collect every apple and then touch a flower in one ride without dying. Bear Editor's **Topology check** flags issues such as intersecting ground edges, head contact at the start, and apples or flowers fully inside ground. A completed ride in Play mode verifies finishability. Say which climbs, jumps, or pickups still need a test ride.
+A level is **finishable** if the rider can collect every apple and then touch a flower in one ride without dying. Bear Editor's **Topology check** flags issues such as intersecting ground edges, head contact at the start, and apples or flowers fully inside ground. A completed ride in Play mode verifies finishability. Do not claim finishability without one.
 
 ## Output
 
-Finish the pasteable JSON before requesting its Editor preview. If you share a work-in-progress drawing, label it **Draft sketch**. Present the finished reply in this order:
+1. Briefly describe the concept in one or two sentences. Tell the designer to paste into the canvas at the pointer. Avoid unverified gameplay claims.
+2. Write **Copy into Bear Editor** above one complete fenced `json` code block. Include `pasteStart` for new levels or when moving the start; omit it for image tracing and edits that preserve the start. A collapsed block is fine if Copy returns the complete plain JSON.
+3. After the JSON, render a geometry preview from those exact coordinates (see Preview). If rendering is unavailable, say so.
 
-1. Describe the level concept and intended challenge in one or two sentences. Avoid speculative descriptions of maneuvers or unverified gameplay claims. Tell the designer to paste into the canvas at the pointer. Include `pasteStart` when creating a level or moving its start. Omit it for image tracing and edits that keep the existing start.
-2. For a new or edited level, use only the PNG returned by Bear Editor as the preview. If the chat can't request or display it, or the request fails, say so briefly and continue.
-3. Write **Copy into Bear Editor** above one fenced `json` code block containing the complete selection as valid JSON. Use a collapsed block only if it has a visible Copy control that copies the complete JSON as plain text.
-
-Example level reply when a preview is unavailable. Use only the JSON fields the request needs.
-
-Paste into the canvas. From the start, ride right to collect the apple and reach the flower.
-
-This chat can’t display the editor preview.
-
-**Copy into Bear Editor**
+Example of the paste format (include only fields needed by the brief):
 
 ```json
 {
   "pasteStart": [1, 3.5],
-  "polygons": [
-    {"vertices": [[0, 0], [8, 0], [8, 4], [0, 4]]},
-    {"vertices": [[0.2, 4.3], [4, 4.32], [7.8, 4.3]], "grass": true}
-  ],
-  "apples": [{"position": [3, 3.3]}],
-  "killers": [[6, 0.8]],
-  "flowers": [[7, 3.4]],
-  "pictures": [
-    {"name": "barrel", "position": [2, 1]},
-    {"texture": "brick", "mask": "maskbig", "position": [5, 2], "distance": 500, "clip": 1}
-  ]
+  "polygons": [{"vertices": [[0, 0], [8, 0], [8, 4], [0, 4]]}],
+  "flowers": [[7, 3.4]]
 }
 ```
 
@@ -84,32 +63,35 @@ This chat can’t display the editor preview.
 - Up to 5,000 pictures and masked textures combined.
 - For Elma Online, ground and grass together may span up to 188 world units on each axis. Object centers may extend up to 1 unit beyond those bounds.
 
-## Level references and previews
+## Level references
 
 Use `https://beareditor.com` as the API base. Read the reference to identify the requested traits, then design an original layout.
 
 - For an Elma Online level URL (`elma.online/levels/<id>`) or a Bear Editor level URL (`beareditor.com/level/<id>`), fetch `GET /api/levels/elma-online/<id>`.
 - For an internal level, fetch `GET /api/levels/internal/<reference>`. Use its number, code, or URL-encoded title. `1`, `int%201`, `QWQUU001`, and `Warm%20Up` all identify Warm Up. `GET /api/levels/internal` lists all 54 internals.
 - Each reference returns `selection`, `start`, and `previewUrl`. The `selection` is the pasteable JSON object. The `start` is a separate `[x, y]` pair.
-- To render a draft, send `POST /api/levels/preview` with `Content-Type: application/json`. Use the exact JSON from the copy block as `selection`. The preview uses `selection.pasteStart` when present. To show an existing start separately, send its `[x, y]` as `start` alongside `selection`. The response is the PNG itself.
-- PNGs use Bear Editor's WebGL renderer and default graphics pack. The default `appearance` is `editor`. Send `"appearance": "game"` in the draft body, or add `?appearance=game` to a reference preview URL for the textured game view.
+- Add `?appearance=game` to a reference preview URL for the textured game view.
 
 ## Geometry
 
 - Coordinates are finite `[x, y]` pairs in world units. X increases rightward and Y downward.
 - Relative to the start, the right wheel center is at `[1.7, 0]` and the head center is at `[0.76, -1.67]`. The wheels have radius 0.4 and the head has radius 0.238. The starting pose is about 2.5 units wide and 2.3 units tall.
-- Check that the wheels can reach each landing and the rider's head clears ground edges over bumps, through turns, and on landing.
-- Measure a hill by its rise and horizontal run. A rise of 1 over 4 is about 14°, and a rise of 1 over 1 is 45°. Check the run-up and the space to land or brake after the crest or drop.
 - For scale, the median floor edge across the internals is about 2.5 units long. Uphill Battle has a climb that rises about 10 units over a horizontal run of 13.
 - Ground is terrain. Sky is open space, including inside tunnels. A floor edge has sky above and ground below.
 - Outside all ground polygons is ground. An outermost ground polygon encloses sky and defines the playable boundary; this alone does not make a level a cave or underground level. A ground polygon inside it encloses ground. Each additional layer alternates between sky and ground.
-- Bear Editor closes each polygon from the last vertex back to the first. Use distinct vertices, enclose an area, and keep ground edges from crossing or overlapping.
+- Polygons close automatically. Use distinct vertices, nonzero area, and no crossing or overlapping ground edges. If an island is intended to join a boundary or another ground region, merge the geometry instead of leaving a nearly invisible gap. Keep intentional gaps.
+
+### Check before output
+
+- Check the actual coordinates, not the intended sketch. For a point away from edges, count containing non-grass polygons: odd means sky, even means ground (including outside all polygons).
+- Place required apple and flower centers in sky for ordinary designs. Check start wheel and head clearance against ground edges. Do not leave required objects fully inside solid ground.
+- Inspect the intended route against reference geometry; a geometry check or preview is not a test ride.
 
 ### Terrain vocabulary
 
 - **Run-up:** a riding surface used to build speed before a climb, jump, or corner.
 - **Island:** a separate ground polygon surrounded by sky. Internal 12 (Islands in the Sky) uses several simple triangles and other small polygons.
-- **Hang:** a narrow piece of terrain on which the driving wheel can remain supported while the other wheel and rider hang below. See internals 21 (Hangman), 52 (Hang Tight), and 53 (Hooked). Hangs can be straight, sloped, or bent; use reference geometry rather than assuming a particular thickness is rideable.
+- **Hang:** a narrow piece of terrain on which the driving wheel can remain supported while the other wheel and rider hang below. See internals 21 (Hangman), 52 (Hang Tight), and 53 (Hooked). One four-vertex hang from Hangman, translated to the origin and rounded to two decimals: `[[0,0],[0.01,-0.33],[5.49,-0.32],[5.52,0]]`. Hangs may also slope or bend; inspect the surrounding geometry for approaches.
 - **Loop:** terrain shaped to ride around a curved or angular turn. See internal 14 (Loop-de-Loop).
 
 Use straight edges, sharp corners, rough terrain, and curves according to their gameplay purpose. A triangle or quadrilateral can be more useful than an irregular rounded polygon. These are design options, not required features.
@@ -127,3 +109,7 @@ Grass follows the listed points. Make the closing edge from last vertex to first
 Trace the image using ground polygons to separate ground from sky. Preserve its aspect ratio, orientation, outlines, curves, holes, gaps between shapes, and recognizable details. Use narrow shapes for strokes and simplify incidental detail.
 
 Center the artwork at `(0, 0)` and scale its longest dimension to about 20 world units unless the designer specifies another size. Image and editor coordinates both increase downward: `worldY = (pixelY - imageHeight / 2) * scale`.
+
+## Preview
+
+Render the final JSON with code (SVG, canvas, or a plotted image), not an invented illustration. Keep equal X/Y scale, Y downward, and the entire level in view. Use Bear Editor's flat colors: ground `#181048`, sky `#3078bc`, apple `#dc0000`, flower `#eaeaea`, killer `#080808`, start `#309c30`. Fill the background with ground; alternate sky and ground by polygon nesting (even-odd fill). Exclude grass from collision polygons. Draw object centers as circles of radius 0.4 world units, including a simplified start marker. No textures or decorations are needed. Label it a geometry preview, not a verified ride.
