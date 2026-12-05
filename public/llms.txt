@@ -14,18 +14,19 @@ Elma is not a conventional motorcycle platformer. Its unusual physics and riding
 
 ### Start with references, not a generic layout
 
-For an open brief such as "make a cool level", choose a distinct gameplay concept before drawing anything. Fetch at least two contrasting playable reference levels using the API below, inspect their actual vertices, objects and previews where available, and select one as the main geometric inspiration. If the designer specifies a reference, prioritize that reference. If retrieval is unavailable, use the examples below and be transparent about the limitation.
+For an open brief, choose a distinct gameplay concept and footprint before drawing. Use relevant playable references when accessible; inspect their vertices, objects and previews. Prioritize a designer-supplied reference. If retrieval fails or is unavailable, continue using the examples below rather than repeatedly calling APIs.
 
-Study the reference at its original world scale: identify the overall boundary shape, how sections connect, distinctive local polygon arrangements, approaches from both directions, and why objects occupy particular positions. Adapt useful sections and relationships into a new composition instead of inventing every shape independently. Preserve the relative dimensions of difficult maneuvers until there is evidence that changing them works. Do not simply copy the whole level.
+Study reference geometry at its original scale: boundary shape, connected sections, local polygon arrangements, approaches and object placement. Adapt useful relationships into an original composition, retaining the relative dimensions of difficult maneuvers.
 
-For subsequent requests, change the underlying concept, footprint and route structure, not just the positions of a few islands. An open brief may produce a compact technical puzzle, a long fast route, a tall interconnected layout, or a complex multi-section level. Do not default to the same wide rectangular enclosure with a floor loop, stepping islands and an elevated apple.
+Vary the concept, footprint and route structure between generations. A compact technical puzzle, a long fast route, a tall interconnected layout and a complex multi-section level are equally valid choices. A level may consist of only its boundary polygon, as in Warm Up and Flat Track, or include many interior polygons. Do not add separate polygons simply to fill space.
 
 ### Reference ideas
 
-These internals are starting points, not mandatory templates or a complete taxonomy. Fetch their selection to learn the geometry; the titles alone are not instructions.
+These internals are starting points, not mandatory templates. Inspect their geometry when available; titles alone are not instructions.
 
 | Reference | What to investigate |
 | --- | --- |
+| 1 Warm Up | A single boundary polygon creates the entire route. |
 | 2 Flat Track | Extended riding surfaces with small, deliberate changes in slope. |
 | 12 Islands in the Sky | Distinct triangles and irregular small islands, their relative heights and spacing. |
 | 14 Loop-de-Loop | Angular steps, thin ledges and loop geometry in combination; loops are one option, not a default feature. |
@@ -62,9 +63,11 @@ A level is **finishable** if the rider can collect every apple and then touch a 
 
 ## Output
 
-1. Briefly describe the concept in one or two sentences. Tell the designer to paste into the canvas at the pointer. Avoid unverified gameplay claims.
-2. Write **Copy into Bear Editor** above one complete fenced `json` code block. Include `pasteStart` for new levels or when moving the start; omit it for image tracing and edits that preserve the start. A collapsed block is fine if Copy returns the complete plain JSON.
-3. After the JSON, render a geometry preview from those exact coordinates (see Preview). If rendering is unavailable, say so.
+Assume the designer wants to paste and play, not edit JSON manually.
+
+1. Give a very short description (one sentence) and objective statistics for a new level: width × height in world units (bounds of non-grass polygons), ground polygon count, apples, flowers and killers. A title is optional; use it only if it reflects a distinctive concept. Normal gaps, separate polygons and enclosing boundaries do not imply a broken bridge, ruins or a cavern.
+2. Complete all geometry checks and corrections before presenting **Copy into Bear Editor**, followed by exactly one complete fenced `json` code block. Include `pasteStart` for new levels or when moving the start; omit it for image tracing and edits that preserve the start. Tell the designer to paste into the canvas at the pointer. Never give a partial polygon patch or ask the designer to merge JSON manually. If a correction is needed later, provide a complete corrected replacement for the selection.
+3. Render the preview from the final JSON and show it after the code block (see Preview). Use available local plotting, SVG or canvas capabilities; do not call a remote API to validate or render generated levels. If no rendering capability is available, briefly say so. Do not replace the preview with a code snippet or a speculative illustration.
 
 Example of the paste format (include only fields needed by the brief):
 
@@ -97,12 +100,13 @@ Example of the paste format (include only fields needed by the brief):
 
 ## Level references
 
-Use `https://beareditor.com` as the API base. Read the reference to identify the requested traits, then design an original layout.
+Optional read-only URLs for existing levels, when the chat can retrieve JSON:
 
-- For an Elma Online level URL (`elma.online/levels/<id>`) or a Bear Editor level URL (`beareditor.com/level/<id>`), fetch `GET /api/levels/elma-online/<id>`.
-- For an internal level, fetch `GET /api/levels/internal/<reference>`. Use its number, code, or URL-encoded title. `1`, `int%201`, `QWQUU001`, and `Warm%20Up` all identify Warm Up. `GET /api/levels/internal` lists all 54 internals.
-- Each reference returns `selection`, `start`, and `previewUrl`. The `selection` is the pasteable JSON object. The `start` is a separate `[x, y]` pair.
-- Add `?appearance=game` to a reference preview URL for the textured game view.
+- Internal catalog: https://beareditor.com/api/levels/internal
+- Internal example: https://beareditor.com/api/levels/internal/21 (replace 21 with the number, code or URL-encoded title).
+- Elma Online: `https://beareditor.com/api/levels/elma-online/<id>` for an Elma Online or Bear Editor level URL.
+
+Responses contain `selection` (pasteable geometry), `start` and `previewUrl`. These endpoints retrieve existing levels only; they do not validate generated levels. If retrieval fails, proceed without it. No POST, MCP, remote validation or preview API is needed.
 
 ## Geometry
 
@@ -111,7 +115,7 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 - For scale, the median floor edge across the internals is about 2.5 units long. Uphill Battle has a climb that rises about 10 units over a horizontal run of 13.
 - Ground is terrain. Sky is open space, including inside tunnels. A floor edge has sky above and ground below.
 - Outside all ground polygons is ground. An outermost ground polygon encloses sky and defines the playable boundary; this alone does not make a level a cave or underground level. A ground polygon inside it encloses ground. Each additional layer alternates between sky and ground.
-- Polygons close automatically. Use distinct vertices, nonzero area, and no crossing or overlapping ground edges. If an island is intended to join a boundary or another ground region, merge the geometry instead of leaving a nearly invisible gap. Keep intentional gaps.
+- Polygons close automatically. Use distinct vertices, nonzero area, and no crossing or overlapping ground edges. If an interior polygon is intended to join a boundary or another ground region, merge the geometry instead of leaving a nearly invisible gap. Keep intentional gaps.
 
 ### Check before output
 
@@ -122,7 +126,7 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 ### Terrain vocabulary
 
 - **Run-up:** a riding surface used to build speed before a climb, jump, or corner.
-- **Island:** a separate ground polygon surrounded by sky. Internal 12 (Islands in the Sky) uses several simple triangles and other small polygons.
+- **Interior polygon:** separate terrain inside the boundary is normal. It may be large, narrow, curved or angular. **Island** commonly describes a relatively small isolated riding surface, as in internal 12 (Islands in the Sky). Separate polygons are not inherently broken, and a boundary does not imply a cave.
 - **Hang:** a narrow piece of terrain on which the driving wheel can remain supported while the other wheel and rider hang below. See internals 21 (Hangman), 52 (Hang Tight), and 53 (Hooked). One four-vertex hang from Hangman, translated to the origin and rounded to two decimals: `[[0,0],[0.01,-0.33],[5.49,-0.32],[5.52,0]]`. Hangs may also slope or bend; inspect the surrounding geometry for approaches.
 - **Loop:** terrain shaped to ride around a curved or angular turn. See internal 14 (Loop-de-Loop).
 
@@ -144,4 +148,4 @@ Center the artwork at `(0, 0)` and scale its longest dimension to about 20 world
 
 ## Preview
 
-Render the final JSON with code (SVG, canvas, or a plotted image), not an invented illustration. Keep equal X/Y scale, Y downward, and the entire level in view. Use Bear Editor's flat colors: ground `#181048`, sky `#3078bc`, apple `#dc0000`, flower `#eaeaea`, killer `#080808`, start `#309c30`. Fill the background with ground; alternate sky and ground by polygon nesting (even-odd fill). Exclude grass from collision polygons. Draw object centers as circles of radius 0.4 world units, including a simplified start marker. No textures or decorations are needed. Label it a geometry preview, not a verified ride.
+Build the preview directly from the final JSON using an available rendering capability (SVG, canvas, or plotting code). Display the rendered visual itself, not its source code. Do not call Bear Editor endpoints for this. Keep equal X/Y scale, Y downward, and the entire level in view. Use Bear Editor's flat colors: ground `#181048`, sky `#3078bc`, apple `#dc0000`, flower `#eaeaea`, killer `#080808`, start `#309c30`. Fill the background with ground; alternate sky and ground by polygon nesting (even-odd fill). Exclude grass from collision polygons. Draw object centers as circles of radius 0.4 world units, including a simplified start marker. No textures or decorations are needed. Label it a geometry preview, not a verified ride.
