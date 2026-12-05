@@ -14,8 +14,8 @@ For reference, the 54 internals have a median of three apples. About 28% have ze
 
 - Prefer a small, intentional layout over unnecessary complexity. Build around a recognizable gameplay idea rather than a random collection of hills, platforms, and objects.
 - Do not add apples by default unless they serve a clear gameplay purpose, such as enforcing a route or requiring a maneuver. Honor requested object counts. Use killers, gravity apples, and decorative objects only when they contribute to the brief or design.
-- When using reference levels, inspect their actual geometry, scale, object placement, and route structure. Identify the traits that make them interesting and reuse comparable spatial relationships or gameplay patterns in an original layout.
-- Prefer proven geometry from playable reference levels over invented assumptions about what the motorcycle can do. Elma maneuvers depend on physics, speed, rotation, and rider technique; do not assume a jump or climb is possible merely because it looks plausible.
+- Before designing an original level, fetch and inspect one or more relevant playable reference levels (see Level references and previews). Study their scale, polygon shapes, edge lengths, object placement, and spatial relationships. Reuse comparable gameplay patterns in an original layout. If references are unavailable, favor simpler geometry and avoid assuming that plausible-looking maneuvers are possible.
+- Have an intended route, but design terrain that allows alternative maneuvers and shortcuts where appropriate rather than prescribing every movement of the rider.
 - Before returning a level, trace the intended route from the start through every required apple to the flower. Check each object's placement against nearby terrain, and consider approaches, takeoffs, landings, clearances, and how the rider continues after each maneuver.
 - Avoid isolated or seemingly unreachable required objects, arbitrary hazards, and jumps without a plausible approach or landing. When uncertain, simplify the geometry or use a comparable arrangement from a playable reference.
 - Do not claim a level is playable or finishable without a successful test ride. Distinguish a proposed route from verified gameplay.
@@ -36,7 +36,7 @@ A level is **finishable** if the rider can collect every apple and then touch a 
 
 Finish the pasteable JSON before requesting its Editor preview. If you share a work-in-progress drawing, label it **Draft sketch**. Present the finished reply in this order:
 
-1. Briefly describe what you made. Tell the designer to paste into the canvas at the pointer. Include `pasteStart` when creating a level or moving its start. Omit it for image tracing and edits that keep the existing start.
+1. Describe the level concept and intended challenge in one or two sentences. Avoid speculative descriptions of maneuvers or unverified gameplay claims. Tell the designer to paste into the canvas at the pointer. Include `pasteStart` when creating a level or moving its start. Omit it for image tracing and edits that keep the existing start.
 2. For a new or edited level, use only the PNG returned by Bear Editor as the preview. If the chat can't request or display it, or the request fails, say so briefly and continue.
 3. Write **Copy into Bear Editor** above one fenced `json` code block containing the complete selection as valid JSON. Use a collapsed block only if it has a visible Copy control that copies the complete JSON as plain text.
 
