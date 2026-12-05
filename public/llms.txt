@@ -12,8 +12,8 @@ For reference, the 54 internals have a median of three apples. About 28% have ze
 
 ## Level design guidelines
 
-- Prefer a small, intentional layout over unnecessary complexity. Build around a recognizable gameplay idea rather than a random collection of hills, platforms, and objects.
-- Do not add apples by default unless they serve a clear gameplay purpose, such as enforcing a route or requiring a maneuver. Honor requested object counts. Use killers, gravity apples, and decorative objects only when they contribute to the brief or design.
+- Build around a recognizable gameplay idea rather than a random collection of hills, platforms, and objects. Choose the level's scale and geometry to suit that idea.
+- Place apples where they meaningfully influence the route or require a maneuver. If removing an apple leaves gameplay essentially unchanged, omit it. Honor requested object counts. Use killers, gravity apples, and decorative objects only when they contribute to the brief or design.
 - Before designing an original level, fetch and inspect one or more relevant playable reference levels (see Level references and previews). Study their scale, polygon shapes, edge lengths, object placement, and spatial relationships. Reuse comparable gameplay patterns in an original layout. If references are unavailable, favor simpler geometry and avoid assuming that plausible-looking maneuvers are possible.
 - Have an intended route, but design terrain that allows alternative maneuvers and shortcuts where appropriate rather than prescribing every movement of the rider.
 - Before returning a level, trace the intended route from the start through every required apple to the flower. Check each object's placement against nearby terrain, and consider approaches, takeoffs, landings, clearances, and how the rider continues after each maneuver.
@@ -102,8 +102,17 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 - Measure a hill by its rise and horizontal run. A rise of 1 over 4 is about 14°, and a rise of 1 over 1 is 45°. Check the run-up and the space to land or brake after the crest or drop.
 - For scale, the median floor edge across the internals is about 2.5 units long. Uphill Battle has a climb that rises about 10 units over a horizontal run of 13.
 - Ground is terrain. Sky is open space, including inside tunnels. A floor edge has sky above and ground below.
-- Outside all ground polygons is ground. An outermost ground polygon encloses sky. A ground polygon inside it encloses ground. Each additional layer alternates between sky and ground.
+- Outside all ground polygons is ground. An outermost ground polygon encloses sky and defines the playable boundary; this alone does not make a level a cave or underground level. A ground polygon inside it encloses ground. Each additional layer alternates between sky and ground.
 - Bear Editor closes each polygon from the last vertex back to the first. Use distinct vertices, enclose an area, and keep ground edges from crossing or overlapping.
+
+### Terrain vocabulary
+
+- **Run-up:** a riding surface used to build speed before a climb, jump, or corner.
+- **Island:** a separate ground polygon surrounded by sky. Internal 12 (Islands in the Sky) uses several simple triangles and other small polygons.
+- **Hang:** a narrow piece of terrain on which the driving wheel can remain supported while the other wheel and rider hang below. See internals 21 (Hangman), 52 (Hang Tight), and 53 (Hooked). Hangs can be straight, sloped, or bent; use reference geometry rather than assuming a particular thickness is rideable.
+- **Loop:** terrain shaped to ride around a curved or angular turn. See internal 14 (Loop-de-Loop).
+
+Use straight edges, sharp corners, rough terrain, and curves according to their gameplay purpose. A triangle or quadrilateral can be more useful than an irregular rounded polygon. These are design options, not required features.
 
 ### Grass
 
