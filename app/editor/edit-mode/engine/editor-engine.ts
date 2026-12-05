@@ -1,4 +1,3 @@
-import { colors } from "~/editor/constants";
 import {
   nextPictureClip,
   normalizeDistance,
@@ -37,6 +36,7 @@ import {
 } from "~/editor/helpers/camera-helpers";
 import {
   OBJECT_DIAMETER,
+  colors,
   uiColors,
   uiSelectionHandle,
   uiStrokeWidths,

@@ -1,5 +1,5 @@
 // Generate static AI references from bundled levels using the existing parser,
-// clipboard serializer and browser image exporter. Run before the web build.
+// clipboard serializer and browser image exporter. Run manually only when reference assets change.
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -9,6 +9,7 @@ const output = resolve("public/ai/internals");
 const origin = "https://beareditor.com";
 const server = await createServer({
   server: { host: "127.0.0.1", port: 0, hmr: false },
+  optimizeDeps: { noDiscovery: true, include: [] },
 });
 let browser;
 try {
@@ -21,11 +22,12 @@ try {
   const { launchRenderer } = await server.ssrLoadModule("/app/levels/level-preview.server.ts");
   assert.equal(internalLevels.length, 54);
   await mkdir(output, { recursive: true });
-  browser = await launchRenderer();
+  browser = await launchRenderer({ timeout: 60_000, protocolTimeout: 120_000 });
   const page = await browser.newPage();
+  page.on("pageerror", (error) => console.error("Preview page:", error));
   const response = await page.goto("http://127.0.0.1:" + address.port + "/_level-render", { timeout: 30000 });
   assert(response?.ok(), "Preview page did not load");
-  await page.waitForFunction(() => typeof window.renderBearLevelPreview === "function", { timeout: 30000 });
+  await page.waitForFunction(() => typeof window.renderBearLevelPreview === "function", { timeout: 60000, polling: 250 });
   const links = [];
   for (const { number, title, assetName } of internalLevels) {
     const bytes = await readFile(resolve("app/assets/lev", assetName + ".lev"));

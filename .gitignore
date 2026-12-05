@@ -17,6 +17,3 @@ storybook-static
 desktop/build/
 desktop/dist/
 desktop/node_modules/
-
-# Generated static AI reference assets
-/public/ai/internals/

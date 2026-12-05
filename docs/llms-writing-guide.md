@@ -25,8 +25,8 @@ example synchronized with Internal 1 (Warm Up); the reference generator checks i
 against the bundled level. Use the catalogue instead of embedding more levels.
 
 Run `npm run generate:ai-references` to create the 54 JSON/PNG pairs locally;
-the web build runs it automatically. Generated files are ignored by Git and
-copied to the static deployment by Vite. The generator uses the existing parser,
+commit the generated files under public/ai/internals/ after reviewing them.
+Normal builds and deployments do not run the generator. Vite copies the checked-in assets. The generator uses the existing parser,
 clipboard serializer and image exporter, and validates the catalogue, clipboard
 format and PNG signatures. It requires Chromium (bundled by default, or set
 BEAR_PREVIEW_CHROME_PATH). Existing read-only reference routes remain available.
