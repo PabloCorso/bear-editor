@@ -16,3 +16,17 @@ questions, help design Elma levels, and produce content ready to paste.
   code block under **Copy into Bear Editor**. A collapsed view works if Copy
   returns the complete JSON as plain text. Keep explanations and previews
   outside the copyable content.
+
+## Public AI documentation
+
+Keep one official entry point at public/llms.txt. Put task-specific details in
+public/ai/ and link them using absolute production URLs. Keep the sole embedded
+example synchronized with Internal 1 (Warm Up); the reference generator checks it
+against the bundled level. Use the catalogue instead of embedding more levels.
+
+Run `npm run generate:ai-references` to create the 54 JSON/PNG pairs locally;
+the web build runs it automatically. Generated files are ignored by Git and
+copied to the static deployment by Vite. The generator uses the existing parser,
+clipboard serializer and image exporter, and validates the catalogue, clipboard
+format and PNG signatures. It requires Chromium (bundled by default, or set
+BEAR_PREVIEW_CHROME_PATH). Existing read-only reference routes remain available.

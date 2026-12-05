@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "react-router build",
+    "build": "npm run generate:ai-references && react-router build",
+    "generate:ai-references": "node scripts/generate-ai-references.mjs",
     "dev": "react-router dev --host",
     "start": "npm run dev",
     "storybook": "storybook dev -p 6006",

@@ -18,6 +18,7 @@ export async function renderBearLevelPreview(input: LevelRenderInput) {
       initialDocument: {
         level: {
           ...input.selection,
+          ...(input.flat ? { polygons: input.selection.polygons.filter((polygon) => !polygon.grass), pictures: [] } : {}),
           levelName: "",
           lgr: "default",
           ground: input.ground || Texture.Ground,
@@ -27,7 +28,7 @@ export async function renderBearLevelPreview(input: LevelRenderInput) {
         origin: { kind: "default", label: "", canOverwrite: false },
       },
     });
-    const snapshot = engine.createImageExport({ includeStart: !!input.start });
+    const snapshot = engine.createImageExport({ includeStart: !!input.start, flat: input.flat });
     const options: ImageExportOptions = {
       appearance: input.appearance === "game" ? "game" : "shown",
       area: "level",

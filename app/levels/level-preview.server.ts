@@ -19,7 +19,7 @@ function getRendererUrl(requestUrl: string) {
   );
 }
 
-async function launchRenderer() {
+export async function launchRenderer() {
   const localPath =
     process.env.BEAR_PREVIEW_CHROME_PATH ||
     (process.platform === "darwin" ? chromeOnMac : undefined);

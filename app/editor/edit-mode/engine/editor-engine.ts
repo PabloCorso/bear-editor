@@ -1,3 +1,4 @@
+import { colors } from "~/editor/constants";
 import {
   nextPictureClip,
   normalizeDistance,
@@ -1374,7 +1375,7 @@ export class EditorEngine {
     this.requestRender();
   }
 
-  public createImageExport({ includeStart = true } = {}): ImageExport {
+  public createImageExport({ includeStart = true, flat = false } = {}): ImageExport {
     const state = this.store.getState();
     const start = includeStart ? state.start : undefined;
     const scenes = new Map<string, ReturnType<typeof this.buildScene>>();
@@ -1463,6 +1464,32 @@ export class EditorEngine {
             }
           : cameraState;
         const scene = this.buildScene(exportState, !game, viewportSize);
+        if (flat) {
+          scene.ground = "ground";
+          scene.sky = "sky";
+          scene.polygons = scene.polygons.filter((polygon) => !polygon.isGrass);
+          scene.visibility = {
+            ...scene.visibility,
+            useGroundSkyTextures: false,
+            useGrassTextures: false,
+            showGroundBounds: false,
+            showGrassBounds: false,
+            showPolygons: true,
+          };
+          scene.drawItems = [];
+          scene.backgroundOverlays = [];
+          scene.referenceImages = [];
+          scene.overlays = [
+            ...state.apples.map(({ position }) => ({ center: position, fillColor: colors.apple })),
+            ...state.flowers.map((center) => ({ center, fillColor: colors.flower })),
+            ...state.killers.map((center) => ({ center, fillColor: colors.killer })),
+            ...(start ? [{ center: start, fillColor: colors.start }] : []),
+          ].map((marker) => ({
+            type: "circle" as const,
+            radius: 0.4,
+            ...marker,
+          }));
+        }
         if (!includeStart) {
           scene.drawItems = scene.drawItems.filter(
             (item) => item.type !== "start",

@@ -1,5 +1,5 @@
 [build]
-command = "react-router build"
+command = "npm run build"
 publish = "build/client"
 
 [dev]
@@ -43,3 +43,21 @@ for = "/assets/*.png"
 for = "/assets/*.lgr"
   [headers.values]
   Cache-Control = "public, max-age=31536000, immutable"
+
+# Stable public reference URLs, served as static assets.
+[[headers]]
+for = "/ai/internals/*.json"
+  [headers.values]
+  Content-Type = "application/json; charset=utf-8"
+  Cache-Control = "public, max-age=3600"
+
+[[headers]]
+for = "/ai/internals/*.png"
+  [headers.values]
+  Content-Type = "image/png"
+  Cache-Control = "public, max-age=3600"
+
+[[headers]]
+for = "/ai/*.md"
+  [headers.values]
+  Content-Type = "text/plain; charset=utf-8"
