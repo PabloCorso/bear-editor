@@ -8,13 +8,45 @@ Follow the designer's brief for style, difficulty, and what to include or leave 
 
 For reference, the 54 internals have a median of three apples. About 28% have zero or one apple, 69% have zero killers, and 6% use gravity apples.
 
-## Level design guidelines
+## Designing original levels
 
-- Build around an Elma gameplay idea, not a landscape of hills. Choose the scale, layout, and difficulty to suit the brief and references.
-- Elma riding techniques differ from real motorcycle physics. Learn geometry from playable Elma levels rather than inferring possible maneuvers from real-world intuition.
-- Inspect relevant reference geometry before designing: compare shapes, dimensions, spacing, and object placement. Reuse local arrangements and adapt them into an original layout. See Terrain vocabulary for starting points.
-- Give terrain a purpose and an intended route; leave room for alternative maneuvers and shortcuts.
-- Place apples only where removing them would meaningfully change the route or challenge. Honor requested object counts. Use killers, gravity apples, and decoration when they serve the design.
+Elma is not a conventional motorcycle platformer. Its unusual physics and riding techniques make real-world motorcycle intuition unreliable. Design from actual Elma geometry, not imagined motorcycle capabilities.
+
+### Start with references, not a generic layout
+
+For an open brief such as "make a cool level", choose a distinct gameplay concept before drawing anything. Fetch at least two contrasting playable reference levels using the API below, inspect their actual vertices, objects and previews where available, and select one as the main geometric inspiration. If the designer specifies a reference, prioritize that reference. If retrieval is unavailable, use the examples below and be transparent about the limitation.
+
+Study the reference at its original world scale: identify the overall boundary shape, how sections connect, distinctive local polygon arrangements, approaches from both directions, and why objects occupy particular positions. Adapt useful sections and relationships into a new composition instead of inventing every shape independently. Preserve the relative dimensions of difficult maneuvers until there is evidence that changing them works. Do not simply copy the whole level.
+
+For subsequent requests, change the underlying concept, footprint and route structure, not just the positions of a few islands. An open brief may produce a compact technical puzzle, a long fast route, a tall interconnected layout, or a complex multi-section level. Do not default to the same wide rectangular enclosure with a floor loop, stepping islands and an elevated apple.
+
+### Reference ideas
+
+These internals are starting points, not mandatory templates or a complete taxonomy. Fetch their selection to learn the geometry; the titles alone are not instructions.
+
+| Reference | What to investigate |
+| --- | --- |
+| 2 Flat Track | Extended riding surfaces with small, deliberate changes in slope. |
+| 12 Islands in the Sky | Distinct triangles and irregular small islands, their relative heights and spacing. |
+| 14 Loop-de-Loop | Angular steps, thin ledges and loop geometry in combination; loops are one option, not a default feature. |
+| 19 Turnaround | A large, vertically developed layout; inspect its connected passages and route changes. |
+| 21 Hangman | Straight and sloped narrow quadrilaterals and their approaches. |
+| 30 Pipe | Pipe-style terrain; inspect the actual passage geometry and clearances. |
+| 32 Steep Corner | Contrasting rough edges, angular features and thin curved terrain. |
+| 52 Hang Tight | Long narrow terrain with deliberately changing slopes. |
+| 53 Hooked | Bent, sloped and hooked thin polygons. |
+
+For scale, actual non-grass geometry spans roughly 31 × 16 units in Warm Up, 68 × 23 in Islands in the Sky, 88 × 81 in Turnaround, and 139 × 51 in Hang Tight. These are examples of variety, not dimensions to choose from mechanically.
+
+### Compose terrain and route together
+
+- The boundary is terrain too. Shape its floor, walls and ceiling into connected gameplay sections when appropriate; do not treat it as a rectangular container for unrelated platforms.
+- Design useful local relationships: a run-up followed by a steep angular corner, an approach from the opposite direction, a turnaround that reuses the same terrain, a narrow hang with an entry and exit, or a passage between complementary shapes. Derive their dimensions from references, not intuition.
+- Use a mix of long straight edges, short deliberate edges, sharp corners, thin or bent shapes, and curves where the concept calls for them. Complexity can come from the boundary, the relationships between polygons, or a single distinctive shape. Do not round every polygon or add arbitrary vertices for visual detail.
+- Avoid repeating one feature throughout unrelated designs. A floor loop, a high island or a difficult climb is appropriate only when it contributes to the chosen concept.
+- Have an intended route, but allow alternative maneuvers and shortcuts. A return trip can reuse terrain in a different direction rather than requiring a new obstacle for every section.
+- Place apples to enforce meaningful choices, detours or maneuvers. Do not put an apple high above the main route just to create difficulty; use a reference-supported approach and continuation. If removing an apple leaves gameplay essentially unchanged, omit it. Honor requested counts and use killers, gravity apples and decoration only when they contribute.
+- For an unspecified difficulty, favor an approachable intended route with room for skilled shortcuts; do not make a precision maneuver mandatory merely to reach the next apple. If uncertain, retain a proven local arrangement rather than inventing a harder one.
 
 ## Level objects
 
@@ -85,7 +117,7 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 
 - Check the actual coordinates, not the intended sketch. For a point away from edges, count containing non-grass polygons: odd means sky, even means ground (including outside all polygons).
 - Place required apple and flower centers in sky for ordinary designs. Check start wheel and head clearance against ground edges. Do not leave required objects fully inside solid ground.
-- Inspect the intended route against reference geometry; a geometry check or preview is not a test ride.
+- Inspect the intended route against reference geometry, especially approaches to mandatory apples and transitions between sections. A geometry check or preview is not a test ride.
 
 ### Terrain vocabulary
 
@@ -94,7 +126,7 @@ Use `https://beareditor.com` as the API base. Read the reference to identify the
 - **Hang:** a narrow piece of terrain on which the driving wheel can remain supported while the other wheel and rider hang below. See internals 21 (Hangman), 52 (Hang Tight), and 53 (Hooked). One four-vertex hang from Hangman, translated to the origin and rounded to two decimals: `[[0,0],[0.01,-0.33],[5.49,-0.32],[5.52,0]]`. Hangs may also slope or bend; inspect the surrounding geometry for approaches.
 - **Loop:** terrain shaped to ride around a curved or angular turn. See internal 14 (Loop-de-Loop).
 
-Use straight edges, sharp corners, rough terrain, and curves according to their gameplay purpose. A triangle or quadrilateral can be more useful than an irregular rounded polygon. These are design options, not required features.
+These are design options, not required features.
 
 ### Grass
 
