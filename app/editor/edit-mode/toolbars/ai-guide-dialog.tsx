@@ -32,7 +32,7 @@ import { isUserTyping } from "~/editor/helpers/event-handler";
 import { isAiGuideShortcut, AI_GUIDE_SHORTCUT } from "./keyboard-shortcuts";
 
 const AI_DOCUMENTATION_URL = "https://beareditor.com/llms.txt";
-const LINKED_AI_CONTEXT = `Read the Bear Editor guide at ${AI_DOCUMENTATION_URL}. If you can’t open the link, ask me to paste the guide.`;
+const LINKED_AI_CONTEXT = `Context: ${AI_DOCUMENTATION_URL}`;
 const COPY_FEEDBACK_DURATION = 2000;
 
 const EXAMPLE_REQUESTS = [
@@ -105,13 +105,14 @@ function UniversalPrompt() {
   return (
     <section className="relative rounded-md bg-primary/30 py-2 pr-20 pl-3">
       <p className="text-sm leading-6 select-text">
+        Context:{" "}
         <a
           href={AI_DOCUMENTATION_URL}
           target="_blank"
           rel="noreferrer"
           className="underline underline-offset-4"
         >
-          Bear Editor AI guide
+          {AI_DOCUMENTATION_URL}
         </a>
       </p>
       <div className="absolute top-1 right-1 flex gap-1">
@@ -145,7 +146,7 @@ function ExampleRequests() {
 }
 
 function withRequest(context: string, request = "") {
-  return `${context}\n\nRequest: ${request}`;
+  return request ? `${context}\n\n${request}` : context;
 }
 
 function CopyPromptButton({ request }: { request: string }) {
