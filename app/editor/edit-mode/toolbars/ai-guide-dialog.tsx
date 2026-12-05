@@ -30,7 +30,6 @@ import {
 } from "~/components/ui/tooltip";
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import { isAiGuideShortcut, AI_GUIDE_SHORTCUT } from "./keyboard-shortcuts";
-import { buildAiPrompt } from "./ai-prompt";
 
 const AI_DOCUMENTATION_URL = "https://beareditor.com/llms.txt";
 const LINKED_AI_CONTEXT = `Read the Bear Editor guide at ${AI_DOCUMENTATION_URL}. If you can’t open the link, ask me to paste the guide.`;
@@ -89,7 +88,7 @@ function AiGuideDialog(props: DialogProps) {
           <div>
             <DialogTitle>Create with AI</DialogTitle>
             <DialogDescription className="mt-0.5 text-secondary">
-              Copy a prompt with the full guide and paste it into your AI chat.
+              Copy a prompt or open it directly in your AI chat.
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -135,9 +134,7 @@ function ExampleRequests() {
           >
             <span className="leading-6 italic select-text">{request}</span>
             <div className="absolute top-1 right-1 flex gap-1">
-              <CopyPromptButton
-                request={request}
-              />
+              <CopyPromptButton request={request} />
               <OpenInAiMenu text={withRequest(LINKED_AI_CONTEXT, request)} />
             </div>
           </li>
@@ -172,7 +169,7 @@ function CopyPromptButton({ request }: { request: string }) {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(buildAiPrompt(request));
+      await navigator.clipboard.writeText(withRequest(LINKED_AI_CONTEXT, request));
       showFeedback("copied");
     } catch {
       showFeedback("error");
