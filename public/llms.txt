@@ -10,52 +10,21 @@ For reference, the 54 internals have a median of three apples. About 28% have ze
 
 ## Designing original levels
 
-Elma is not a conventional motorcycle platformer. Its unusual physics and riding techniques make real-world motorcycle intuition unreliable. Design from actual Elma geometry, not imagined motorcycle capabilities.
+Elma has unusual riding physics. Do not design from real-world motorcycle intuition. Learn the geometry and object relationships of actual Elma levels.
 
-### Start with references, not a generic layout
+### Use examples as geometric building blocks
 
-For an open brief, choose a distinct gameplay concept and footprint before drawing. Use relevant playable references when accessible; inspect their vertices, objects and previews. Prioritize a designer-supplied reference. If retrieval fails or is unavailable, continue using the examples below rather than repeatedly calling APIs.
+For an open brief, choose a distinct composition and use the embedded internal examples below. Work with actual coordinates rather than inventing a generic landscape. Select an example whose structure interests you, or combine compatible local arrangements from different examples. Use a supplied reference first. External retrieval is optional and unnecessary for an open brief.
 
-Study reference geometry at its original scale: boundary shape, connected sections, local polygon arrangements, approaches and object placement. Adapt useful relationships into an original composition, retaining the relative dimensions of difficult maneuvers.
-
-For an unspecified brief, choose freely among fundamentally different compositions: a single detailed boundary with no interior polygons; a compact technical layout; a long fast route; a tall or folded route; a network of passages; or a complex arrangement of complementary interior shapes. Choose one as the basis, not a combination of every example. On repeated requests, change the composition itself, not just the coordinates. A large level can have tightly spaced local geometry; a small level can have long edges. Do not add polygons simply to fill space.
-
-### Reference ideas
-
-These internals are starting points, not mandatory templates. Inspect their geometry when available; titles alone are not instructions.
-
-| Reference | What to investigate |
-| --- | --- |
-| 1 Warm Up | A single boundary polygon creates the entire route. |
-| 2 Flat Track | Extended riding surfaces with small, deliberate changes in slope. |
-| 12 Islands in the Sky | Distinct triangles and irregular small islands, their relative heights and spacing. |
-| 14 Loop-de-Loop | Angular steps, thin ledges and loop geometry in combination; loops are one option, not a default feature. |
-| 19 Turnaround | A large, vertically developed layout; inspect its connected passages and route changes. |
-| 21 Hangman | Straight and sloped narrow quadrilaterals and their approaches. |
-| 30 Pipe | Pipe-style terrain; inspect the actual passage geometry and clearances. |
-| 32 Steep Corner | Contrasting rough edges, angular features and thin curved terrain. |
-| 52 Hang Tight | Long narrow terrain with deliberately changing slopes. |
-| 53 Hooked | Bent, sloped and hooked thin polygons. |
-
-For scale, actual non-grass geometry spans roughly 31 × 16 units in Warm Up, 68 × 23 in Islands in the Sky, 88 × 81 in Turnaround, and 139 × 51 in Hang Tight. These are examples of variety, not dimensions to choose from mechanically.
-
-### Compose terrain and route together
-
-- The boundary is terrain too. Shape its floor, walls and ceiling into connected gameplay sections when appropriate; do not treat it as a rectangular container for unrelated platforms.
-- Design useful local relationships: a run-up followed by a steep angular corner, an approach from the opposite direction, a turnaround that reuses the same terrain, a narrow hang with an entry and exit, or a passage between complementary shapes. Derive their dimensions from references, not intuition.
-- Design local features at the scale of the rider, not the overall map. Build the boundary and interior polygons from deliberately different edge lengths and directions: short transitions, angular lips, narrow projections, bends, long run-ups, and other reference-derived features. Avoid uniformly spaced vertices, broad rounded platforms and repeated silhouettes. A large footprint should come from composing more terrain sections or extending purposeful riding surfaces, not enlarging all the local features.
-- Avoid repeating one feature throughout unrelated designs. A floor loop, a high island or a difficult climb is appropriate only when it contributes to the chosen concept.
-- Have an intended route, but allow alternative maneuvers and shortcuts. A return trip can reuse terrain in a different direction rather than requiring a new obstacle for every section.
-- Place apples to enforce meaningful choices, detours or maneuvers. Do not put an apple high above the main route just to create difficulty; use a reference-supported approach and continuation. If removing an apple leaves gameplay essentially unchanged, omit it. Honor requested counts and use killers, gravity apples and decoration only when they contribute.
-- For an unspecified difficulty, favor an approachable intended route with room for skilled shortcuts; do not make a precision maneuver mandatory merely to reach the next apple. If uncertain, retain a proven local arrangement rather than inventing a harder one.
+- Develop an original layout by adapting coherent sections of reference geometry: adjacent edges, complementary polygons, approaches and object positions together. Translate sections freely; preserve local scale and relative spacing unless there is a reason to change them. Do not copy a complete reference unchanged.
+- Vary the topology, dimensions, terrain detail, and overall route. One intricate boundary, a long track, closely spaced interior shapes, a narrow passage network, or a compact puzzle are all possible. Not every level needs separate polygons, hills, loops, jumps, or apples.
+- Shape the boundary as actual terrain. Use angular lips, uneven edges, thin projections, straight stretches and complementary surfaces where appropriate. Avoid uniform vertex spacing and repeating broad rounded silhouettes. Do not make a small number of oversized shapes merely to fill an enclosure.
+- Build a larger level by adding distinct connected sections, not by uniformly enlarging obstacles and gaps. Retain long run-ups where needed. A mandatory elevated pickup must have a reference-supported approach, takeoff and continuation; an isolated platform near an apple is not enough. Keep optional shortcuts separate from the required route.
+- Place apples only if they change the route or challenge. Do not add an arbitrary high pickup for difficulty. Honor the requested objects and layout.
 
 ### Local geometry scale
 
-Measurements of 1,026 non-grass polygon edges in internals 1, 2, 5, 12, 14, 19, 21, 30, 32, 33, 52 and 53 (including boundaries): median length 2.51 units, lower quartile 1.18, upper quartile 4.55; 40% are shorter than 2 units, 71% shorter than 4, and 18% longer than 6. Individual levels differ greatly: median lengths are about 1.89 in Hooked, 2.09 in Steep Corner, 2.95 in Islands in the Sky, 4.38 in Zig-Zag and 10.98 in Uphill Battle.
-
-For an open brief without a long-edge concept, use local edge lengths around this observed scale as a starting point: many edges below 2 units, a mixture of 2–4 unit edges and longer straight riding surfaces where useful. Inspect the edge lengths in your draft, especially around features the rider interacts with. If almost all edges are long or similarly sized, redesign the shapes with meaningful local features. Do not merely subdivide straight edges, add random noise, or enforce a numerical quota. Long edges and coarse shapes are valid when they fit the concept.
-
-Do not use edge lengths as jump-distance limits. For gaps and nearby obstacles, study complete local arrangements in references, including relative heights, approaches and clearances. Avoid enlarging their separations just to fill the level. Preserve necessary riding space; tighter is not always better.
+A sample of 1,026 non-grass edges in internals 1, 2, 5, 12, 14, 19, 21, 30, 32, 33, 52 and 53 has median length 2.51 units; 40% are shorter than 2, 71% shorter than 4, and 18% longer than 6. These are descriptive statistics, not quotas or jump limits. Use short features and long purposeful edges together; do not subdivide straight edges or add random noise. Reference footprints range from 31 × 16 (Warm Up) to 139 × 51 (Hang Tight); local geometry need not grow with the footprint.
 
 ## Level objects
 
@@ -71,17 +40,19 @@ A level is **finishable** if the rider can collect every apple and then touch a 
 
 ## Output
 
-For a new level, present the following in order. Assume the designer knows the editor and Elma.
+For a new level, return only these elements, in order:
 
-1. A short level title and a one-sentence description. Normal gaps, separate polygons and enclosing boundaries are not themes by themselves.
-2. A compact statistics list with actual values, including zero counts:
+1. A short creative title and one short, objective sentence describing the actual geometry or layout. Do not narrate hypothetical riding maneuvers or claim a particular flow or difficulty.
+2. A compact list of these measured statistics only, including zeros:
    - Size: width × height world units (non-grass polygon bounds)
    - Polygons: number of non-grass polygons
    - Apples: count
    - Flowers: count
    - Killers: count
-3. **Copy into Bear Editor**, immediately followed by one complete fenced `json` code block. No additional copy/paste instructions. Complete geometry checks and corrections before output. Include `pasteStart` for new levels or when moving the start; omit it for image tracing and edits preserving the start. Never give partial polygon patches; if a correction is needed later, return the complete corrected selection.
-4. The rendered level image alone, after the JSON (see Preview). No legend, dimensions, labels, statistics, caption, or other information around or inside the preview. If rendering is unavailable, say so briefly.
+3. **Copy into Bear Editor**, immediately followed by one complete fenced `json` code block. Include `pasteStart` for new levels or moves of the start; omit it for image tracing and edits preserving the start. Finish all checks before output. For corrections, return the complete replacement, never a partial polygon patch.
+4. The rendered level image alone (see Preview). No legend, title, caption, labels, axes, dimensions or other text inside or around it. End the response there. If rendering is unavailable, say so briefly instead.
+
+Do not add a difficulty estimate, reference-retrieval report, validation summary, gameplay predictions, finishability disclaimer, copy/paste explanation or closing remarks. Do not claim a successful ride unless actually tested. Answer additional questions only when the designer asks.
 
 Example of the paste format (include only fields needed by the brief):
 
@@ -120,13 +91,13 @@ Optional read-only URLs for existing levels, when the chat can retrieve JSON:
 - Internal example: https://beareditor.com/api/levels/internal/21 (replace 21 with the number, code or URL-encoded title).
 - Elma Online: `https://beareditor.com/api/levels/elma-online/<id>` for an Elma Online or Bear Editor level URL.
 
-Responses contain `selection` (pasteable geometry), `start` and `previewUrl`. These endpoints retrieve existing levels only; they do not validate generated levels. If retrieval fails, proceed without it. No POST, MCP, remote validation or preview API is needed.
+Responses contain `selection` (pasteable geometry), `start` and `previewUrl`. These endpoints retrieve existing levels only; they do not validate generated levels. For an open brief use the embedded examples instead of making requests. Retrieve a specific external reference when requested and available; if it fails, do not repeatedly retry. No POST, MCP, remote validation or preview API is needed.
 
 ## Geometry
 
 - Coordinates are finite `[x, y]` pairs in world units. X increases rightward and Y downward.
 - Relative to the start, the right wheel center is at `[1.7, 0]` and the head center is at `[0.76, -1.67]`. The wheels have radius 0.4 and the head has radius 0.238. The starting pose is about 2.5 units wide and 2.3 units tall.
-- See Local geometry scale for measured reference edge lengths. Uphill Battle has a climb that rises about 10 units over a horizontal run of 13.
+- See Local geometry scale and the embedded reference layouts for actual terrain dimensions.
 - Ground is terrain. Sky is open space, including inside tunnels. A floor edge has sky above and ground below.
 - Outside all ground polygons is ground. An outermost ground polygon encloses sky and defines the playable boundary; this alone does not make a level a cave or underground level. A ground polygon inside it encloses ground. Each additional layer alternates between sky and ground.
 - Polygons close automatically. Use distinct vertices, nonzero area, and no crossing or overlapping ground edges. If an interior polygon is intended to join a boundary or another ground region, merge the geometry instead of leaving a nearly invisible gap. Keep intentional gaps.
@@ -141,7 +112,7 @@ Responses contain `selection` (pasteable geometry), `start` and `previewUrl`. Th
 
 - **Run-up:** a riding surface used to build speed before a climb, jump, or corner.
 - **Interior polygon:** separate terrain inside the boundary is normal. It may be large, narrow, curved or angular. **Island** commonly describes a relatively small isolated riding surface, as in internal 12 (Islands in the Sky). Separate polygons are not inherently broken, and a boundary does not imply a cave.
-- **Hang:** a narrow piece of terrain on which the driving wheel can remain supported while the other wheel and rider hang below. See internals 21 (Hangman), 52 (Hang Tight), and 53 (Hooked). One four-vertex hang from Hangman, translated to the origin and rounded to two decimals: `[[0,0],[0.01,-0.33],[5.49,-0.32],[5.52,0]]`. Hangs may also slope or bend; inspect the surrounding geometry for approaches.
+- **Hang:** a narrow piece of terrain on which the driving wheel can remain supported while the other wheel and rider hang below. See internals 21 (Hangman), 52 (Hang Tight), and 53 (Hooked). Hangs may also slope or bend. See the complete embedded Hangman layout for thin quadrilaterals and surrounding approaches.
 - **Loop:** terrain shaped to ride around a curved or angular turn. See internal 14 (Loop-de-Loop).
 
 These are design options, not required features.
@@ -163,3 +134,89 @@ Center the artwork at `(0, 0)` and scale its longest dimension to about 20 world
 ## Preview
 
 Build the preview directly from the final JSON using an available rendering capability (SVG, canvas, or plotting code). Display the rendered visual itself, not its source code. Do not call Bear Editor endpoints for this. Keep equal X/Y scale, Y downward, and the entire level in view. Use Bear Editor's flat colors: ground `#181048`, sky `#3078bc`, apple `#dc0000`, flower `#eaeaea`, killer `#080808`, start `#309c30`. Fill the background with ground; alternate sky and ground by polygon nesting (even-odd fill). Exclude grass from collision polygons. Draw object centers as circles of radius 0.4 world units, including a simplified start marker. Show only the level, with no legend, axes, dimensions, labels, captions, annotations, textures or decorations. It is a geometry rendering, not a verified ride.
+
+## Embedded internal reference layouts
+
+The following are actual non-grass polygons and object positions extracted from the bundled internal `.lev` files, translated to a common origin per level and rounded to two decimals. Coordinates are in editor orientation (Y downward). Grass and pictures are omitted. These are reference layouts, not outputs to reproduce unchanged. Study their local geometry and relationships; adapt sections to the designer's brief. No network access is required.
+
+### Internal 2 — Flat Track
+
+Single boundary with a long sequence of small, angular terrain changes; no apples.
+
+```json
+{
+  "pasteStart": [62.11,18.33],
+  "polygons": [
+    {"vertices":[[65.96,0],[65.94,18.55],[61.05,18.64],[57.56,17.45],[56.6,18.43],[54.65,18.49],[54.04,18.01],[53.79,18.38],[49.68,18.41],[49.17,17.81],[46.75,17.53],[45.01,18.75],[42.2,18.62],[39.09,16.91],[37.99,17.89],[31.47,16.62],[31.26,17.91],[26.38,17.08],[24.17,17.22],[22.73,18.22],[19.87,16.37],[17.35,16.33],[12.75,15.21],[10.77,15.68],[5.98,14.82],[5.78,16.58],[0,16.7],[0,0.18]]}
+  ],
+  "apples": [],
+  "flowers": [[2.12,13.05]],
+  "killers": []
+}
+```
+
+### Internal 12 — Islands in the Sky
+
+Twelve ground polygons, including triangles and asymmetric small riding surfaces. Study their spacing and the start, apple and flower together.
+
+```json
+{
+  "pasteStart": [38.44,12.28],
+  "polygons": [
+    {"vertices":[[0,0],[67.52,0],[66,9.11],[63.85,22.24],[1.25,22.62],[0.22,4.82]]},
+    {"vertices":[[28.42,13.93],[26.05,12.75],[28.49,14.79],[35.71,13.85],[31.8,12.58]]},
+    {"vertices":[[21.59,11.96],[21.62,12.4],[22.25,12.42],[22.53,12.81],[23.14,12.82],[23.46,12.5],[24.83,12.54]]},
+    {"vertices":[[20.91,13.41],[18.2,13.49],[16.71,12.76],[17.81,13.95],[18.89,13.95]]},
+    {"vertices":[[9.79,16.84],[14.99,15.07],[9.85,15.04],[7.6,13.16]]},
+    {"vertices":[[15.81,18.87],[20.51,20.02],[22.79,18.11],[20.06,18.81],[17.13,18.3],[14.88,16.11]]},
+    {"vertices":[[25.46,19.99],[28.41,19.99],[29.45,18.81],[27.93,19.18],[24.64,18.78]]},
+    {"vertices":[[40.6,12.58],[38.04,12.62],[39.4,13.46]]},
+    {"vertices":[[34.71,17.91],[30.86,18.36],[36.09,19.68],[39.87,18.72],[39.89,18.53],[36.31,18.87]]},
+    {"vertices":[[44.45,18.98],[45.45,17.47],[41.33,18.94]]},
+    {"vertices":[[50.51,18.82],[51.83,16.87],[47.08,18.7]]},
+    {"vertices":[[55.24,18.35],[56.49,16.47],[52.98,18.24]]}
+  ],
+  "apples": [{"position":[8.12,12.78]}],
+  "flowers": [[59.32,16.5]],
+  "killers": []
+}
+```
+
+### Internal 21 — Hangman
+
+Thin straight, sloping and thicker polygons within a shaped boundary. Observe the entire arrangement, not only the thin edges.
+
+```json
+{
+  "pasteStart": [25.1,15.4],
+  "polygons": [
+    {"vertices":[[9.06,14.43],[8.76,14.66],[10.42,16.12],[20.13,17.33],[29.44,17.19],[29.38,14.14],[28.83,14.16],[28.81,15.66],[22.36,15.72],[20.06,14.43],[19.49,15.79],[11.24,15.87]]},
+    {"vertices":[[34.6,26.37],[34.61,26.7],[40.1,26.69],[40.12,26.37]]},
+    {"vertices":[[28.25,25.66],[28.34,25.82],[32.61,23.91],[32.52,23.7]]},
+    {"vertices":[[16.59,24.11],[17.57,24.39],[25.12,25.34],[25.13,24.14]]},
+    {"vertices":[[49.8,0.05],[49.82,14.11],[49.83,27.41],[47.33,27.35],[44.94,28.91],[44.94,30.78],[33.33,30.87],[27.43,28.92],[16.18,26.74],[15.57,26.49],[14.09,24.78],[13.77,23.37],[13.86,22.08],[15.03,20.67],[16.33,20.3],[18.11,20.33],[18.05,19.98],[14.92,19.9],[11.45,18.76],[7.76,19.96],[7.76,21.62],[0.31,21.68],[0.31,17.91],[4.96,15.71],[0.06,11.8],[0,0]]}
+  ],
+  "apples": [{"position":[26,25.2]},{"position":[31.03,26.06]},{"position":[37.17,27.59]}],
+  "flowers": [[49.41,26.84]],
+  "killers": []
+}
+```
+
+### Internal 33 — Zig-Zag
+
+Four detailed polygons with complementary angular edges, a folded arrangement and six apple positions. A contrasting example of a more complex composition.
+
+```json
+{
+  "pasteStart": [2.53,20.69],
+  "polygons": [
+    {"vertices":[[72.34,0],[72.17,15.48],[71.05,20.73],[67.38,30.52],[64.37,30.47],[60.43,35.74],[55.8,40.64],[51.7,42.49],[46.27,43.28],[43.76,42.62],[39.66,42.76],[37.58,40.5],[36.75,41.39],[35.68,42.11],[33.24,42.82],[28.65,43.12],[5.81,43.24],[0.28,39.31],[5.09,34.55],[0.69,31.52],[5.81,27.53],[1.76,24.44],[5.51,22.18],[1.82,20.75],[0,1.61]]},
+    {"vertices":[[41.8,37.8],[41.56,39.78],[55.16,35.13],[65.18,18.07],[62.97,17.94],[54.67,33.16],[51.81,35.5],[48.58,36.85],[44.99,37.18],[42.96,36.16]]},
+    {"vertices":[[8.25,37.72],[11.95,32.26],[8.21,31.03],[12.08,26.53],[8.6,24.44],[10.81,22.95],[11.22,16.58],[10.21,16.34],[9.91,22.47],[6.94,24.56],[11.16,27.05],[6.28,31.4],[11.18,32.94],[5.93,38.63],[9.03,40.44],[10.66,38.64],[12.18,40.44],[14.48,37.79]]},
+    {"vertices":[[38.09,35.8],[25.87,35.47],[21.2,32.84],[18.67,27.64],[17.06,24.12],[14.59,24.55],[17.1,25.21],[13.77,29.33],[16.92,30.01],[19.72,34.36],[14.94,34.66],[14.97,35.2],[21.96,34.84],[22.08,36.52],[17.56,36.8],[17.99,40.31],[20.62,38.18],[23.64,40.44],[26.99,38.36],[31.05,39.98],[36.57,37.94]]}
+  ],
+  "apples": [{"position":[8.73,27.73]},{"position":[2.68,32.14]},{"position":[68.74,19.7]},{"position":[15.17,26.14]},{"position":[10.4,37.02]},{"position":[16.53,39.63]}],
+  "flowers": [[20.7,35.93]],
+  "killers": []
+}
+```
