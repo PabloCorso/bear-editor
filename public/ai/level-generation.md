@@ -10,7 +10,7 @@ For an open brief, explore distinct ideas; select one with an interesting spatia
 
 ## 1. Study real geometry before drawing
 
-Open https://beareditor.com/ai/references.md, or retrieve https://beareditor.com/ai/reference-samples.txt for nine actual geometry examples in one text response. Inspect a few contrasting previews rather than always using the same internal levels. Retrieve JSON for the arrangements that actually inspire the new design. The PNG shows composition; the JSON gives exact distances, angles, contours and object positions.
+Open https://beareditor.com/ai/references.md, or retrieve https://beareditor.com/ai/reference-samples.txt for nine actual geometry examples in one text response. If retrieval fails, try https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/references.md or https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/reference-samples.txt. Individual files are mirrored at https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/12.json (replace 12 with the desired internal number and .json with .png for the preview). If raw retrieval fails, try the corresponding GitHub file page, for example https://github.com/PabloCorso/bear-editor/blob/main/public/ai/internals/12.json. Inspect a few contrasting previews rather than always using the same internal levels. Retrieve JSON for the arrangements that actually inspire the new design. The PNG shows composition; the JSON gives exact distances, angles, contours and object positions.
 
 Look at a local relationship: an approach and its destination, two complementary edges, a pocket and its entrance, a turn and the surrounding clearance, or an object and the terrain used to reach it. Study these together. A fragment is a temporary design aid, not necessarily a standalone playable level. Extract local vertices and nearby objects as needed from the full reference; there is no separate fragment catalogue.
 
@@ -38,7 +38,7 @@ Execute multiple real edit/inspect cycles for a nontrivial new level; do not gen
 
 An apple is a reason to ride somewhere, turn around or choose a route, not decoration. Add it alongside the local arrangement that gives it a purpose, or omit it if the design does not benefit from it. Avoid sprinkling apples at equal intervals or adding a killer simply to increase difficulty. Respect explicitly requested objects and counts.
 
-Consider how required destinations relate to approaches, departures and return routes, including the flower. Reuse an existing section when it improves the level when appropriate, without imposing a bias toward small levels. Refine the starting area and finish together with their surrounding terrain.
+Consider how required destinations relate to approaches, departures and return routes, including the flower. Reuse an existing section when it improves the level, without imposing a bias toward small levels. Refine the starting area and finish together with their surrounding terrain.
 
 The outer sky boundary should follow the developing composition, with intentional room around riding surfaces. Modify it as needed or close it at the end. Avoid an arbitrary oversized frame, redundant vertices, and unintended pockets. Remember outside all polygons is ground and nesting alternates sky and ground; do not accidentally turn a riding area into solid ground.
 

@@ -12,11 +12,24 @@
 
 For an open request such as "make a cool level", start from actual Elma geometry, not a generic motorcycle platformer or a blank rectangular arena. Reference material is starting material, not just background reading.
 
-1. Retrieve actual internal geometry before drawing. Direct links: https://beareditor.com/ai/internals/7.json, https://beareditor.com/ai/internals/12.json, https://beareditor.com/ai/internals/24.json, https://beareditor.com/ai/internals/38.json, https://beareditor.com/ai/internals/53.json. Choose different sources for different briefs. Full catalogue: https://beareditor.com/ai/references.md. Matching PNGs replace .json with .png. If individual references fail, try https://beareditor.com/ai/reference-samples.txt (nine real geometry examples in plain text). If those fail too, use the embedded example; never pretend a source was retrieved.
+1. Retrieve actual internal geometry before drawing. Direct links: https://beareditor.com/ai/internals/7.json, https://beareditor.com/ai/internals/12.json, https://beareditor.com/ai/internals/24.json, https://beareditor.com/ai/internals/38.json, https://beareditor.com/ai/internals/53.json. Choose different sources for different briefs. Full catalogue: https://beareditor.com/ai/references.md. Matching PNGs replace .json with .png. If individual references fail, try the public GitHub mirrors below, then the nine-level reference collection on either host. Only if both hosts fail, use the embedded example; never pretend a source was retrieved.
 2. Start a mutable draft from an interesting actual contour, group of polygons, or complete reference level. Preserve the scale and local geometry of useful arrangements. Reshape, remove, relocate and extend terrain one local edit at a time. Reuse source coordinates in the draft rather than inventing all vertices from scratch.
 3. With code/drawing tools, render and inspect the draft before and after multiple real edits. Change the composition in response to what is visible. Do not generate the final JSON first and simulate an editing process afterward. When tools are unavailable, revise actual intermediate coordinate drafts.
 4. Develop an original composition with intentional silhouettes, complementary contours and meaningful object placement. Vary scale, aspect ratio and topology. Preserve coherent approaches and destinations, not just a sequence of isolated ramps. Modify the enclosing sky polygon along with the other geometry.
 5. Finalize the same draft, render it and calculate statistics from the final JSON. Detailed method: https://beareditor.com/ai/level-generation.md.
+
+### Public GitHub mirrors
+
+If a Bear Editor URL cannot be retrieved, try the same file through the public repository. Use web retrieval when available; local code execution may not have network access. Raw GitHub returns file contents; the GitHub file page is another alternative.
+
+- Generation guide: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/level-generation.md
+- Reference catalogue: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/references.md
+- Nine complete reference geometries: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/reference-samples.txt
+- Individual JSON examples: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/7.json, https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/12.json, https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/24.json, https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/38.json, https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/53.json
+- GitHub file page example: https://github.com/PabloCorso/bear-editor/blob/main/public/ai/internals/12.json
+- All reference files: https://github.com/PabloCorso/bear-editor/tree/main/public/ai/internals
+
+For any other internal number, substitute that number in the same URL; replace .json with .png for the matching preview. The GitHub files and Bear Editor static files have identical source content. If a linked document fails, try its mirror before falling back to the embedded example. Do not confuse a successful fetch of a catalogue or file listing with retrieval of actual geometry.
 
 ### Real Elma scale and variety
 
@@ -89,5 +102,5 @@ Actual bundled geometry and level objects, including grass; decorative pictures 
 ## Further documentation
 
 - Level design and reference-based generation: https://beareditor.com/ai/level-generation.md
-- Image tracing and conversion: https://beareditor.com/ai/image-to-polygons.md
+- Image tracing and conversion: https://beareditor.com/ai/image-to-polygons.md (mirror: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/image-to-polygons.md)
 - All 54 internal levels, with JSON geometry and PNG previews: https://beareditor.com/ai/references.md
