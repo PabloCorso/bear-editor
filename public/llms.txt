@@ -39,7 +39,11 @@ Return complete pasteable JSON in a fenced json code block, under **Copy into Be
 
 ## Creating and editing levels
 
-Honor the designer's brief. Use intentional contours, meaningful object placement and appropriate scale. Separate polygons, islands, gaps, overhangs and nested polygons are normal Elma terrain. Do not add apples or killers unless they serve the design. Include a start and a flower for a complete new level. Level generation is experimental; do not claim a level is playable or tested based only on geometry.
+Honor the designer's brief. Use intentional contours, meaningful object placement and appropriate scale. Separate closed polygons, islands, gaps, overhangs, narrow shapes and multiple nested polygons are normal intentional Elma terrain. They are not broken, shattered, fractured, ruined or damaged simply because they are separate. Do not interpret the space between polygons as a defect or merge intentional islands. A level can have one polygon or many. An enclosing polygon does not imply that the level is a cave or cavern.
+
+Name the level after its distinctive shape, visual idea, route or character, not the fact that polygons are separated or enclosed. Avoid default names and descriptions about broken, cracked, fractured or shattered terrain, caves or caverns unless the designer explicitly requests that theme.
+
+Do not add apples or killers unless they serve the design. Include a start and a flower for a complete new level. Level generation is experimental; do not claim a level is playable or tested based only on geometry.
 
 ## Output for new levels
 
