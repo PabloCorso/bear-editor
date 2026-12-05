@@ -18,7 +18,7 @@ For an open brief, choose a distinct gameplay concept and footprint before drawi
 
 Study reference geometry at its original scale: boundary shape, connected sections, local polygon arrangements, approaches and object placement. Adapt useful relationships into an original composition, retaining the relative dimensions of difficult maneuvers.
 
-Vary the concept, footprint and route structure between generations. A compact technical puzzle, a long fast route, a tall interconnected layout and a complex multi-section level are equally valid choices. A level may consist of only its boundary polygon, as in Warm Up and Flat Track, or include many interior polygons. Do not add separate polygons simply to fill space.
+For an unspecified brief, choose freely among fundamentally different compositions: a single detailed boundary with no interior polygons; a compact technical layout; a long fast route; a tall or folded route; a network of passages; or a complex arrangement of complementary interior shapes. Choose one as the basis, not a combination of every example. On repeated requests, change the composition itself, not just the coordinates. A large level can have tightly spaced local geometry; a small level can have long edges. Do not add polygons simply to fill space.
 
 ### Reference ideas
 
@@ -43,11 +43,19 @@ For scale, actual non-grass geometry spans roughly 31 × 16 units in Warm Up, 68
 
 - The boundary is terrain too. Shape its floor, walls and ceiling into connected gameplay sections when appropriate; do not treat it as a rectangular container for unrelated platforms.
 - Design useful local relationships: a run-up followed by a steep angular corner, an approach from the opposite direction, a turnaround that reuses the same terrain, a narrow hang with an entry and exit, or a passage between complementary shapes. Derive their dimensions from references, not intuition.
-- Use a mix of long straight edges, short deliberate edges, sharp corners, thin or bent shapes, and curves where the concept calls for them. Complexity can come from the boundary, the relationships between polygons, or a single distinctive shape. Do not round every polygon or add arbitrary vertices for visual detail.
+- Design local features at the scale of the rider, not the overall map. Build the boundary and interior polygons from deliberately different edge lengths and directions: short transitions, angular lips, narrow projections, bends, long run-ups, and other reference-derived features. Avoid uniformly spaced vertices, broad rounded platforms and repeated silhouettes. A large footprint should come from composing more terrain sections or extending purposeful riding surfaces, not enlarging all the local features.
 - Avoid repeating one feature throughout unrelated designs. A floor loop, a high island or a difficult climb is appropriate only when it contributes to the chosen concept.
 - Have an intended route, but allow alternative maneuvers and shortcuts. A return trip can reuse terrain in a different direction rather than requiring a new obstacle for every section.
 - Place apples to enforce meaningful choices, detours or maneuvers. Do not put an apple high above the main route just to create difficulty; use a reference-supported approach and continuation. If removing an apple leaves gameplay essentially unchanged, omit it. Honor requested counts and use killers, gravity apples and decoration only when they contribute.
 - For an unspecified difficulty, favor an approachable intended route with room for skilled shortcuts; do not make a precision maneuver mandatory merely to reach the next apple. If uncertain, retain a proven local arrangement rather than inventing a harder one.
+
+### Local geometry scale
+
+Measurements of 1,026 non-grass polygon edges in internals 1, 2, 5, 12, 14, 19, 21, 30, 32, 33, 52 and 53 (including boundaries): median length 2.51 units, lower quartile 1.18, upper quartile 4.55; 40% are shorter than 2 units, 71% shorter than 4, and 18% longer than 6. Individual levels differ greatly: median lengths are about 1.89 in Hooked, 2.09 in Steep Corner, 2.95 in Islands in the Sky, 4.38 in Zig-Zag and 10.98 in Uphill Battle.
+
+For an open brief without a long-edge concept, use local edge lengths around this observed scale as a starting point: many edges below 2 units, a mixture of 2–4 unit edges and longer straight riding surfaces where useful. Inspect the edge lengths in your draft, especially around features the rider interacts with. If almost all edges are long or similarly sized, redesign the shapes with meaningful local features. Do not merely subdivide straight edges, add random noise, or enforce a numerical quota. Long edges and coarse shapes are valid when they fit the concept.
+
+Do not use edge lengths as jump-distance limits. For gaps and nearby obstacles, study complete local arrangements in references, including relative heights, approaches and clearances. Avoid enlarging their separations just to fill the level. Preserve necessary riding space; tighter is not always better.
 
 ## Level objects
 
@@ -63,11 +71,17 @@ A level is **finishable** if the rider can collect every apple and then touch a 
 
 ## Output
 
-Assume the designer wants to paste and play, not edit JSON manually.
+For a new level, present the following in order. Assume the designer knows the editor and Elma.
 
-1. Give a very short description (one sentence) and objective statistics for a new level: width × height in world units (bounds of non-grass polygons), ground polygon count, apples, flowers and killers. A title is optional; use it only if it reflects a distinctive concept. Normal gaps, separate polygons and enclosing boundaries do not imply a broken bridge, ruins or a cavern.
-2. Complete all geometry checks and corrections before presenting **Copy into Bear Editor**, followed by exactly one complete fenced `json` code block. Include `pasteStart` for new levels or when moving the start; omit it for image tracing and edits that preserve the start. Tell the designer to paste into the canvas at the pointer. Never give a partial polygon patch or ask the designer to merge JSON manually. If a correction is needed later, provide a complete corrected replacement for the selection.
-3. Render the preview from the final JSON and show it after the code block (see Preview). Use available local plotting, SVG or canvas capabilities; do not call a remote API to validate or render generated levels. If no rendering capability is available, briefly say so. Do not replace the preview with a code snippet or a speculative illustration.
+1. A short level title and a one-sentence description. Normal gaps, separate polygons and enclosing boundaries are not themes by themselves.
+2. A compact statistics list with actual values, including zero counts:
+   - Size: width × height world units (non-grass polygon bounds)
+   - Polygons: number of non-grass polygons
+   - Apples: count
+   - Flowers: count
+   - Killers: count
+3. **Copy into Bear Editor**, immediately followed by one complete fenced `json` code block. No additional copy/paste instructions. Complete geometry checks and corrections before output. Include `pasteStart` for new levels or when moving the start; omit it for image tracing and edits preserving the start. Never give partial polygon patches; if a correction is needed later, return the complete corrected selection.
+4. The rendered level image alone, after the JSON (see Preview). No legend, dimensions, labels, statistics, caption, or other information around or inside the preview. If rendering is unavailable, say so briefly.
 
 Example of the paste format (include only fields needed by the brief):
 
@@ -112,7 +126,7 @@ Responses contain `selection` (pasteable geometry), `start` and `previewUrl`. Th
 
 - Coordinates are finite `[x, y]` pairs in world units. X increases rightward and Y downward.
 - Relative to the start, the right wheel center is at `[1.7, 0]` and the head center is at `[0.76, -1.67]`. The wheels have radius 0.4 and the head has radius 0.238. The starting pose is about 2.5 units wide and 2.3 units tall.
-- For scale, the median floor edge across the internals is about 2.5 units long. Uphill Battle has a climb that rises about 10 units over a horizontal run of 13.
+- See Local geometry scale for measured reference edge lengths. Uphill Battle has a climb that rises about 10 units over a horizontal run of 13.
 - Ground is terrain. Sky is open space, including inside tunnels. A floor edge has sky above and ground below.
 - Outside all ground polygons is ground. An outermost ground polygon encloses sky and defines the playable boundary; this alone does not make a level a cave or underground level. A ground polygon inside it encloses ground. Each additional layer alternates between sky and ground.
 - Polygons close automatically. Use distinct vertices, nonzero area, and no crossing or overlapping ground edges. If an interior polygon is intended to join a boundary or another ground region, merge the geometry instead of leaving a nearly invisible gap. Keep intentional gaps.
@@ -148,4 +162,4 @@ Center the artwork at `(0, 0)` and scale its longest dimension to about 20 world
 
 ## Preview
 
-Build the preview directly from the final JSON using an available rendering capability (SVG, canvas, or plotting code). Display the rendered visual itself, not its source code. Do not call Bear Editor endpoints for this. Keep equal X/Y scale, Y downward, and the entire level in view. Use Bear Editor's flat colors: ground `#181048`, sky `#3078bc`, apple `#dc0000`, flower `#eaeaea`, killer `#080808`, start `#309c30`. Fill the background with ground; alternate sky and ground by polygon nesting (even-odd fill). Exclude grass from collision polygons. Draw object centers as circles of radius 0.4 world units, including a simplified start marker. No textures or decorations are needed. Label it a geometry preview, not a verified ride.
+Build the preview directly from the final JSON using an available rendering capability (SVG, canvas, or plotting code). Display the rendered visual itself, not its source code. Do not call Bear Editor endpoints for this. Keep equal X/Y scale, Y downward, and the entire level in view. Use Bear Editor's flat colors: ground `#181048`, sky `#3078bc`, apple `#dc0000`, flower `#eaeaea`, killer `#080808`, start `#309c30`. Fill the background with ground; alternate sky and ground by polygon nesting (even-odd fill). Exclude grass from collision polygons. Draw object centers as circles of radius 0.4 world units, including a simplified start marker. Show only the level, with no legend, axes, dimensions, labels, captions, annotations, textures or decorations. It is a geometry rendering, not a verified ride.
