@@ -1,20 +1,26 @@
 // Generate static AI references from bundled levels using the existing parser,
 // clipboard serializer and browser image exporter. Run manually only when reference assets change.
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { createServer } from "vite";
+import { build, createServer, preview } from "vite";
+import tsconfigPaths from "vite-tsconfig-paths";
 
 const output = resolve("public/ai/internals");
 const origin = "https://beareditor.com";
-const server = await createServer({
-  server: { host: "127.0.0.1", port: 0, hmr: false },
-  optimizeDeps: { include: ["elmajs", "clsx", "fast-deep-equal", "polygon-clipping", "opentype.js"] },
-});
+const temp = await mkdtemp(resolve("node_modules/.ai-reference-"));
+const entry = resolve(temp, "index.html");
+const bundle = resolve(temp, "dist");
+// Bundle the existing renderer directly: no React Router route or hydration.
+const config = { configFile: false, root: process.cwd(), plugins: [tsconfigPaths()] };
+const server = await createServer({ ...config, server: { middlewareMode: true }, appType: "custom" });
 let browser;
+let staticServer;
 try {
-  await server.listen();
-  const address = server.httpServer.address();
+  await writeFile(entry, '<html><body><script type="module" src="/scripts/ai-reference-renderer.ts"></script></body></html>');
+  await build({ ...config, publicDir: false, build: { outDir: bundle, emptyOutDir: true, rollupOptions: { input: entry } } });
+  staticServer = await preview({ configFile: false, publicDir: false, build: { outDir: bundle }, preview: { host: "127.0.0.1", port: 0 } });
+  const address = staticServer.httpServer.address();
   assert(address && typeof address !== "string");
   const { internalLevels } = await server.ssrLoadModule("/app/levels/internal-levels.ts");
   const { editorLevelFromBuffer } = await server.ssrLoadModule("/app/editor/helpers/level-parser.ts");
@@ -25,9 +31,9 @@ try {
   browser = await launchRenderer({ timeout: 60_000, protocolTimeout: 120_000 });
   const page = await browser.newPage();
   page.on("pageerror", (error) => console.error("Preview page:", error));
-  const response = await page.goto("http://127.0.0.1:" + address.port + "/_level-render", { timeout: 30000 });
+  const response = await page.goto("http://127.0.0.1:" + address.port + "/" + entry.slice(process.cwd().length + 1), { timeout: 30000 });
   assert(response?.ok(), "Preview page did not load");
-  await page.waitForFunction(() => typeof window.renderBearLevelPreview === "function", { timeout: 60000, polling: 250 });
+  await page.waitForFunction(() => typeof window.renderBearLevelPreview === "function", { timeout: 15000, polling: 250 });
   const links = [];
   for (const { number, title, assetName } of internalLevels) {
     const bytes = await readFile(resolve("app/assets/lev", assetName + ".lev"));
@@ -68,6 +74,11 @@ try {
   try {
     await browser?.close();
   } finally {
-    await server.close();
+    try {
+      await staticServer?.close();
+      await server.close();
+    } finally {
+      await rm(temp, { recursive: true, force: true });
+    }
   }
 }
