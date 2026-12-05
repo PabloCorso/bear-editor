@@ -1,6 +1,8 @@
 // Generate static AI references from bundled levels using the existing parser,
 // clipboard serializer and browser image exporter. Run manually only when reference assets change.
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import process from "node:process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build, createServer, preview } from "vite";
