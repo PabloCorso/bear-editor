@@ -42,15 +42,15 @@ A level is **finishable** if the rider can collect every apple and then touch a 
 
 For a new level, return only these elements, in order:
 
-1. A short creative title and one short, objective sentence describing the actual geometry or layout. Do not narrate hypothetical riding maneuvers or claim a particular flow or difficulty.
-2. A compact list of these measured statistics only, including zeros:
+1. The rendered level image alone (see Preview). No legend, title, caption, labels, axes, dimensions or other text inside or around it. If rendering is unavailable, say so briefly instead.
+2. A short creative title and one short, objective sentence describing the actual geometry or layout. Do not narrate hypothetical riding maneuvers or claim a particular flow or difficulty.
+3. A compact list of these measured statistics only, including zeros:
    - Size: width × height world units (non-grass polygon bounds)
    - Polygons: number of non-grass polygons
    - Apples: count
    - Flowers: count
    - Killers: count
-3. **Copy into Bear Editor**, immediately followed by one complete fenced `json` code block. Include `pasteStart` for new levels or moves of the start; omit it for image tracing and edits preserving the start. Finish all checks before output. For corrections, return the complete replacement, never a partial polygon patch.
-4. The rendered level image alone (see Preview). No legend, title, caption, labels, axes, dimensions or other text inside or around it. End the response there. If rendering is unavailable, say so briefly instead.
+4. **Copy into Bear Editor**, immediately followed by one complete fenced `json` code block. Include `pasteStart` for new levels or moves of the start; omit it for image tracing and edits preserving the start. Finish all checks before output. End the response after the code block. For corrections, return the complete replacement, never a partial polygon patch.
 
 Do not add a difficulty estimate, reference-retrieval report, validation summary, gameplay predictions, finishability disclaimer, copy/paste explanation or closing remarks. Do not claim a successful ride unless actually tested. Answer additional questions only when the designer asks.
 
@@ -91,7 +91,66 @@ Optional read-only URLs for existing levels, when the chat can retrieve JSON:
 - Internal example: https://beareditor.com/api/levels/internal/21 (replace 21 with the number, code or URL-encoded title).
 - Elma Online: `https://beareditor.com/api/levels/elma-online/<id>` for an Elma Online or Bear Editor level URL.
 
-Responses contain `selection` (pasteable geometry), `start` and `previewUrl`. These endpoints retrieve existing levels only; they do not validate generated levels. For an open brief use the embedded examples instead of making requests. Retrieve a specific external reference when requested and available; if it fails, do not repeatedly retry. No POST, MCP, remote validation or preview API is needed.
+Responses contain `selection` (pasteable geometry), `start` and `previewUrl`. These endpoints retrieve existing levels only; they do not validate generated levels. For an open brief, use the embedded examples and optionally inspect the visual references below. Retrieve a specific external reference when requested and available; if it fails, do not repeatedly retry. No POST, MCP, remote validation or preview API is needed.
+
+### Visual internal references
+
+When image retrieval is available, inspect rendered previews of a few relevant or contrasting internal levels before composing a new layout. Use the images to study overall silhouettes, proportions, complementary terrain and object placement. Pair selected images with their actual JSON geometry when available; do not estimate exact coordinates or infer rideability from an image alone. If images cannot be retrieved or viewed, use the embedded geometry examples without retrying. These are existing level previews, not a generated-level preview service.
+
+- 1. Warm Up: [PNG preview](https://beareditor.com/api/levels/internal/1/preview.png) · [JSON](https://beareditor.com/api/levels/internal/1)
+- 2. Flat Track: [PNG preview](https://beareditor.com/api/levels/internal/2/preview.png) · [JSON](https://beareditor.com/api/levels/internal/2)
+- 3. Twin Peaks: [PNG preview](https://beareditor.com/api/levels/internal/3/preview.png) · [JSON](https://beareditor.com/api/levels/internal/3)
+- 4. Over and Under: [PNG preview](https://beareditor.com/api/levels/internal/4/preview.png) · [JSON](https://beareditor.com/api/levels/internal/4)
+- 5. Uphill Battle: [PNG preview](https://beareditor.com/api/levels/internal/5/preview.png) · [JSON](https://beareditor.com/api/levels/internal/5)
+- 6. Long Haul: [PNG preview](https://beareditor.com/api/levels/internal/6/preview.png) · [JSON](https://beareditor.com/api/levels/internal/6)
+- 7. Hi-Flyer: [PNG preview](https://beareditor.com/api/levels/internal/7/preview.png) · [JSON](https://beareditor.com/api/levels/internal/7)
+- 8. Tag: [PNG preview](https://beareditor.com/api/levels/internal/8/preview.png) · [JSON](https://beareditor.com/api/levels/internal/8)
+- 9. Tunnel Terror: [PNG preview](https://beareditor.com/api/levels/internal/9/preview.png) · [JSON](https://beareditor.com/api/levels/internal/9)
+- 10. Steppes: [PNG preview](https://beareditor.com/api/levels/internal/10/preview.png) · [JSON](https://beareditor.com/api/levels/internal/10)
+- 11. Gravity Ride: [PNG preview](https://beareditor.com/api/levels/internal/11/preview.png) · [JSON](https://beareditor.com/api/levels/internal/11)
+- 12. Islands in the Sky: [PNG preview](https://beareditor.com/api/levels/internal/12/preview.png) · [JSON](https://beareditor.com/api/levels/internal/12)
+- 13. Hill Legend: [PNG preview](https://beareditor.com/api/levels/internal/13/preview.png) · [JSON](https://beareditor.com/api/levels/internal/13)
+- 14. Loop-de-Loop: [PNG preview](https://beareditor.com/api/levels/internal/14/preview.png) · [JSON](https://beareditor.com/api/levels/internal/14)
+- 15. Serpents Tale: [PNG preview](https://beareditor.com/api/levels/internal/15/preview.png) · [JSON](https://beareditor.com/api/levels/internal/15)
+- 16. New Wave: [PNG preview](https://beareditor.com/api/levels/internal/16/preview.png) · [JSON](https://beareditor.com/api/levels/internal/16)
+- 17. Labyrinth: [PNG preview](https://beareditor.com/api/levels/internal/17/preview.png) · [JSON](https://beareditor.com/api/levels/internal/17)
+- 18. Spiral: [PNG preview](https://beareditor.com/api/levels/internal/18/preview.png) · [JSON](https://beareditor.com/api/levels/internal/18)
+- 19. Turnaround: [PNG preview](https://beareditor.com/api/levels/internal/19/preview.png) · [JSON](https://beareditor.com/api/levels/internal/19)
+- 20. Upside Down: [PNG preview](https://beareditor.com/api/levels/internal/20/preview.png) · [JSON](https://beareditor.com/api/levels/internal/20)
+- 21. Hangman: [PNG preview](https://beareditor.com/api/levels/internal/21/preview.png) · [JSON](https://beareditor.com/api/levels/internal/21)
+- 22. Slalom: [PNG preview](https://beareditor.com/api/levels/internal/22/preview.png) · [JSON](https://beareditor.com/api/levels/internal/22)
+- 23. Quick Round: [PNG preview](https://beareditor.com/api/levels/internal/23/preview.png) · [JSON](https://beareditor.com/api/levels/internal/23)
+- 24. Ramp Frenzy: [PNG preview](https://beareditor.com/api/levels/internal/24/preview.png) · [JSON](https://beareditor.com/api/levels/internal/24)
+- 25. Precarious: [PNG preview](https://beareditor.com/api/levels/internal/25/preview.png) · [JSON](https://beareditor.com/api/levels/internal/25)
+- 26. Circuitous: [PNG preview](https://beareditor.com/api/levels/internal/26/preview.png) · [JSON](https://beareditor.com/api/levels/internal/26)
+- 27. Shelf Life: [PNG preview](https://beareditor.com/api/levels/internal/27/preview.png) · [JSON](https://beareditor.com/api/levels/internal/27)
+- 28. Bounce Back: [PNG preview](https://beareditor.com/api/levels/internal/28/preview.png) · [JSON](https://beareditor.com/api/levels/internal/28)
+- 29. Headbanger: [PNG preview](https://beareditor.com/api/levels/internal/29/preview.png) · [JSON](https://beareditor.com/api/levels/internal/29)
+- 30. Pipe: [PNG preview](https://beareditor.com/api/levels/internal/30/preview.png) · [JSON](https://beareditor.com/api/levels/internal/30)
+- 31. Animal Farm: [PNG preview](https://beareditor.com/api/levels/internal/31/preview.png) · [JSON](https://beareditor.com/api/levels/internal/31)
+- 32. Steep Corner: [PNG preview](https://beareditor.com/api/levels/internal/32/preview.png) · [JSON](https://beareditor.com/api/levels/internal/32)
+- 33. Zig-Zag: [PNG preview](https://beareditor.com/api/levels/internal/33/preview.png) · [JSON](https://beareditor.com/api/levels/internal/33)
+- 34. Bumpy Journey: [PNG preview](https://beareditor.com/api/levels/internal/34/preview.png) · [JSON](https://beareditor.com/api/levels/internal/34)
+- 35. Labyrinth Pro: [PNG preview](https://beareditor.com/api/levels/internal/35/preview.png) · [JSON](https://beareditor.com/api/levels/internal/35)
+- 36. Fruit in the Den: [PNG preview](https://beareditor.com/api/levels/internal/36/preview.png) · [JSON](https://beareditor.com/api/levels/internal/36)
+- 37. Jaws: [PNG preview](https://beareditor.com/api/levels/internal/37/preview.png) · [JSON](https://beareditor.com/api/levels/internal/37)
+- 38. Curvaceous: [PNG preview](https://beareditor.com/api/levels/internal/38/preview.png) · [JSON](https://beareditor.com/api/levels/internal/38)
+- 39. Haircut: [PNG preview](https://beareditor.com/api/levels/internal/39/preview.png) · [JSON](https://beareditor.com/api/levels/internal/39)
+- 40. Double Trouble: [PNG preview](https://beareditor.com/api/levels/internal/40/preview.png) · [JSON](https://beareditor.com/api/levels/internal/40)
+- 41. Framework: [PNG preview](https://beareditor.com/api/levels/internal/41/preview.png) · [JSON](https://beareditor.com/api/levels/internal/41)
+- 42. Enduro: [PNG preview](https://beareditor.com/api/levels/internal/42/preview.png) · [JSON](https://beareditor.com/api/levels/internal/42)
+- 43. Hehe: [PNG preview](https://beareditor.com/api/levels/internal/43/preview.png) · [JSON](https://beareditor.com/api/levels/internal/43)
+- 44. Freefall: [PNG preview](https://beareditor.com/api/levels/internal/44/preview.png) · [JSON](https://beareditor.com/api/levels/internal/44)
+- 45. Sink: [PNG preview](https://beareditor.com/api/levels/internal/45/preview.png) · [JSON](https://beareditor.com/api/levels/internal/45)
+- 46. Bowling: [PNG preview](https://beareditor.com/api/levels/internal/46/preview.png) · [JSON](https://beareditor.com/api/levels/internal/46)
+- 47. Enigma: [PNG preview](https://beareditor.com/api/levels/internal/47/preview.png) · [JSON](https://beareditor.com/api/levels/internal/47)
+- 48. Downhill: [PNG preview](https://beareditor.com/api/levels/internal/48/preview.png) · [JSON](https://beareditor.com/api/levels/internal/48)
+- 49. What the Heck: [PNG preview](https://beareditor.com/api/levels/internal/49/preview.png) · [JSON](https://beareditor.com/api/levels/internal/49)
+- 50. Expert System: [PNG preview](https://beareditor.com/api/levels/internal/50/preview.png) · [JSON](https://beareditor.com/api/levels/internal/50)
+- 51. Tricks Abound: [PNG preview](https://beareditor.com/api/levels/internal/51/preview.png) · [JSON](https://beareditor.com/api/levels/internal/51)
+- 52. Hang Tight: [PNG preview](https://beareditor.com/api/levels/internal/52/preview.png) · [JSON](https://beareditor.com/api/levels/internal/52)
+- 53. Hooked: [PNG preview](https://beareditor.com/api/levels/internal/53/preview.png) · [JSON](https://beareditor.com/api/levels/internal/53)
+- 54. Apple Harvest: [PNG preview](https://beareditor.com/api/levels/internal/54/preview.png) · [JSON](https://beareditor.com/api/levels/internal/54)
 
 ## Geometry
 
@@ -133,7 +192,7 @@ Center the artwork at `(0, 0)` and scale its longest dimension to about 20 world
 
 ## Preview
 
-Build the preview directly from the final JSON using an available rendering capability (SVG, canvas, or plotting code). Display the rendered visual itself, not its source code. Do not call Bear Editor endpoints for this. Keep equal X/Y scale, Y downward, and the entire level in view. Use Bear Editor's flat colors: ground `#181048`, sky `#3078bc`, apple `#dc0000`, flower `#eaeaea`, killer `#080808`, start `#309c30`. Fill the background with ground; alternate sky and ground by polygon nesting (even-odd fill). Exclude grass from collision polygons. Draw object centers as circles of radius 0.4 world units, including a simplified start marker. Show only the level, with no legend, axes, dimensions, labels, captions, annotations, textures or decorations. It is a geometry rendering, not a verified ride.
+Compose and inspect the layout visually before returning the response when rendering is available. Refine the geometry if needed, then build the output preview directly from the final JSON using an available rendering capability (SVG, canvas, or plotting code). Display the rendered visual itself, not its source code. Do not call Bear Editor endpoints for this. Keep equal X/Y scale, Y downward, and the entire level in view. Use Bear Editor's flat colors: ground `#181048`, sky `#3078bc`, apple `#dc0000`, flower `#eaeaea`, killer `#080808`, start `#309c30`. Fill the background with ground; alternate sky and ground by polygon nesting (even-odd fill). Exclude grass from collision polygons. Draw object centers as circles of radius 0.4 world units, including a simplified start marker. Show only the level, with no legend, axes, dimensions, labels, captions, annotations, textures or decorations. It is a geometry rendering, not a verified ride.
 
 ## Embedded internal reference layouts
 
