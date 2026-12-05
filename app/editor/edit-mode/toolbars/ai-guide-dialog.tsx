@@ -30,11 +30,9 @@ import {
 } from "~/components/ui/tooltip";
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import { isAiGuideShortcut, AI_GUIDE_SHORTCUT } from "./keyboard-shortcuts";
-import aiGuide from "/llms.txt?raw";
+import { buildAiPrompt } from "./ai-prompt";
 
 const AI_DOCUMENTATION_URL = "https://beareditor.com/llms.txt";
-const COPIED_AI_CONTEXT = `Use this Bear Editor guide as context.\n\n${aiGuide.trimEnd()}`;
-const LINKED_AI_CONTEXT = `Read the Bear Editor guide at ${AI_DOCUMENTATION_URL}. If you can’t open the link, ask me to paste the guide.`;
 const COPY_FEEDBACK_DURATION = 2000;
 
 const EXAMPLE_REQUESTS = [
@@ -90,7 +88,7 @@ function AiGuideDialog(props: DialogProps) {
           <div>
             <DialogTitle>Create with AI</DialogTitle>
             <DialogDescription className="mt-0.5 text-secondary">
-              Copy a prompt with the full guide and paste it into your AI chat.
+              Copy a prompt with the full guide and real reference levels, then paste it into your AI chat. No web retrieval is required. Opening an AI assistant also copies the prompt; paste it into the new chat.
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -117,8 +115,8 @@ function UniversalPrompt() {
         </a>
       </p>
       <div className="absolute top-1 right-1 flex gap-1">
-        <CopyPromptButton text={withRequest(COPIED_AI_CONTEXT)} />
-        <OpenInAiMenu text={withRequest(LINKED_AI_CONTEXT)} />
+        <CopyPromptButton />
+        <OpenInAiMenu />
       </div>
     </section>
   );
@@ -137,9 +135,9 @@ function ExampleRequests() {
             <span className="leading-6 italic select-text">{request}</span>
             <div className="absolute top-1 right-1 flex gap-1">
               <CopyPromptButton
-                text={withRequest(COPIED_AI_CONTEXT, request)}
+                request={request}
               />
-              <OpenInAiMenu text={withRequest(LINKED_AI_CONTEXT, request)} />
+              <OpenInAiMenu request={request} />
             </div>
           </li>
         ))}
@@ -148,11 +146,7 @@ function ExampleRequests() {
   );
 }
 
-function withRequest(context: string, request = "") {
-  return `${context}\n\nRequest: ${request}`;
-}
-
-function CopyPromptButton({ text }: { text: string }) {
+function CopyPromptButton({ request = "" }: { request?: string }) {
   const [status, setStatus] = useState<"" | "copied" | "error">("");
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const resetTimer = useRef<number | undefined>(undefined);
@@ -173,7 +167,7 @@ function CopyPromptButton({ text }: { text: string }) {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(buildAiPrompt(request));
       showFeedback("copied");
     } catch {
       showFeedback("error");
@@ -210,32 +204,45 @@ function CopyPromptButton({ text }: { text: string }) {
   );
 }
 
-function OpenInAiMenu({ text }: { text: string }) {
+function OpenInAiMenu({ request = "" }: { request?: string }) {
+  const [copyError, setCopyError] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  function open(href: string) {
+    setCopyError(false);
+    setCopied(false);
+    void navigator.clipboard.writeText(buildAiPrompt(request)).then(
+      () => setCopied(true),
+      () => setCopyError(true),
+    );
+    window.open(href, "_blank", "noopener,noreferrer");
+  }
   const providers = [
     {
       name: "ChatGPT",
-      href: `https://chatgpt.com/?q=${encodeURIComponent(text)}`,
+      href: "https://chatgpt.com/",
       icon: <OpenAiLogoIcon weight="fill" />,
     },
     {
       name: "Claude",
-      href: `https://claude.ai/new?q=${encodeURIComponent(text)}`,
+      href: "https://claude.ai/new",
       icon: <ClaudeLogo />,
     },
     {
       name: "Gemini",
-      href: `https://gemini.google.com/app?q=${encodeURIComponent(text)}`,
+      href: "https://gemini.google.com/app",
       icon: <GeminiLogo />,
     },
   ];
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger>
         <IconButton
           size="sm"
-          aria-label="Open in AI assistant"
-          title="Open in AI assistant"
+          aria-label="Copy prompt and open AI assistant"
+          title="Copy prompt and open AI assistant"
         >
           <ArrowUpRightIcon />
         </IconButton>
@@ -246,15 +253,16 @@ function OpenInAiMenu({ text }: { text: string }) {
             key={provider.name}
             iconBefore={provider.icon}
             iconAfter={<ArrowUpRightIcon />}
-            onClick={() =>
-              window.open(provider.href, "_blank", "noopener,noreferrer")
-            }
+            onClick={() => open(provider.href)}
           >
             {provider.name}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+    {copied && <span role="status" className="sr-only">Prompt copied. Paste it into your AI chat.</span>}
+    {copyError && <span role="alert" className="absolute right-0 top-full z-10 whitespace-nowrap rounded bg-primary px-2 py-1 text-xs">Copy failed. Use the copy button.</span>}
+    </>
   );
 }
 

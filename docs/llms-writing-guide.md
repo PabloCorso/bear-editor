@@ -24,7 +24,7 @@ questions, help design Elma levels, and produce content ready to paste.
 Keep one official entry point at public/llms.txt. Put task-specific details in
 public/ai/ and link them using absolute production URLs. Keep the sole embedded
 example synchronized with Internal 1 (Warm Up); the reference generator checks it
-against the bundled level. Use the catalogue instead of embedding more levels.
+against the bundled level. Keep three complete collision references in the marked design-reference section as an offline fallback, synchronized with reference-samples.txt. The editor copies the main guide, detailed guides and three rotating complete reference levels from the bundled collection. The HTML /ai-guide route uses the same source files, so it cannot drift independently. Keep the Warm Up fenced example for format validation only.
 
 Run `npm run generate:ai-references` to create the 54 JSON/PNG pairs locally;
 commit the generated files under public/ai/internals/ after reviewing them.

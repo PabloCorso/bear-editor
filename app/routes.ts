@@ -10,6 +10,7 @@ export default (desktop
     ]
   : [
       index("routes/home.tsx"),
+      route("ai-guide", "routes/ai-guide.ts"),
       route("level/:id", "routes/elma-level.tsx"),
       route("lev/:id", "routes/elma-level-alias.ts"),
       route("internal", "routes/internal-index.ts"),
