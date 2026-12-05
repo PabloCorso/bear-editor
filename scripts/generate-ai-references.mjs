@@ -17,9 +17,9 @@ const server = await createServer({ ...config, server: { middlewareMode: true },
 let browser;
 let staticServer;
 try {
-  await writeFile(entry, '<html><body><script type="module" src="/scripts/ai-reference-renderer.ts"></script></body></html>');
-  await build({ ...config, publicDir: false, build: { outDir: bundle, emptyOutDir: true, rollupOptions: { input: entry } } });
-  staticServer = await preview({ configFile: false, publicDir: false, build: { outDir: bundle }, preview: { host: "127.0.0.1", port: 0 } });
+  await writeFile(entry, '<html><body><script type="module" src="../../scripts/ai-reference-renderer.ts"></script></body></html>');
+  await build({ configFile: false, root: temp, publicDir: false, resolve: { alias: { "~": resolve("app") } }, build: { outDir: bundle, emptyOutDir: true } });
+  staticServer = await preview({ configFile: false, root: temp, publicDir: false, build: { outDir: bundle }, preview: { host: "127.0.0.1", port: 0 } });
   const address = staticServer.httpServer.address();
   assert(address && typeof address !== "string");
   const { internalLevels } = await server.ssrLoadModule("/app/levels/internal-levels.ts");
@@ -31,7 +31,7 @@ try {
   browser = await launchRenderer({ timeout: 60_000, protocolTimeout: 120_000 });
   const page = await browser.newPage();
   page.on("pageerror", (error) => console.error("Preview page:", error));
-  const response = await page.goto("http://127.0.0.1:" + address.port + "/" + entry.slice(process.cwd().length + 1), { timeout: 30000 });
+  const response = await page.goto("http://127.0.0.1:" + address.port + "/", { timeout: 30000 });
   assert(response?.ok(), "Preview page did not load");
   await page.waitForFunction(() => typeof window.renderBearLevelPreview === "function", { timeout: 15000, polling: 250 });
   const links = [];
@@ -75,7 +75,7 @@ try {
     await browser?.close();
   } finally {
     try {
-      await staticServer?.close();
+      if (staticServer) await new Promise((done, reject) => staticServer.httpServer.close((error) => error ? reject(error) : done()));
       await server.close();
     } finally {
       await rm(temp, { recursive: true, force: true });
