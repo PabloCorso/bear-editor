@@ -49,13 +49,15 @@ for = "/assets/*.lgr"
 for = "/ai/internals/*.json"
   [headers.values]
   Content-Type = "application/json; charset=utf-8"
-  Cache-Control = "public, max-age=3600"
+  Cache-Control = "no-cache, max-age=0, must-revalidate"
+  Netlify-CDN-Cache-Control = "no-store"
 
 [[headers]]
 for = "/ai/internals/*.png"
   [headers.values]
   Content-Type = "image/png"
-  Cache-Control = "public, max-age=3600"
+  Cache-Control = "no-cache, max-age=0, must-revalidate"
+  Netlify-CDN-Cache-Control = "no-store"
 
 [[headers]]
 for = "/ai/*.md"
