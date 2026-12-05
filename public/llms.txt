@@ -40,9 +40,9 @@ A level is **finishable** if the rider can collect every apple and then touch a 
 
 ## Output
 
-For a new level, return only these elements, in order:
+For a new level, the following output contract is mandatory. Complete reference retrieval, generation, rendering and checks before responding. The first visible element must be the rendered preview when available, before the title or any prose. Return only these elements, in this exact order:
 
-1. The rendered level image alone (see Preview). No legend, title, caption, labels, axes, dimensions or other text inside or around it. If rendering is unavailable, say so briefly instead.
+1. The rendered level image alone (see Preview). No legend, title, caption, labels, axes, dimensions or other text inside or around it. If rendering is unavailable, omit the preview and begin with the title.
 2. A short creative title and one short, objective sentence describing the actual geometry or layout. Do not narrate hypothetical riding maneuvers or claim a particular flow or difficulty.
 3. A compact list of these measured statistics only, including zeros:
    - Size: width × height world units (non-grass polygon bounds)
@@ -52,7 +52,7 @@ For a new level, return only these elements, in order:
    - Killers: count
 4. **Copy into Bear Editor**, immediately followed by one complete fenced `json` code block. Include `pasteStart` for new levels or moves of the start; omit it for image tracing and edits preserving the start. Finish all checks before output. End the response after the code block. For corrections, return the complete replacement, never a partial polygon patch.
 
-Do not add a difficulty estimate, reference-retrieval report, validation summary, gameplay predictions, finishability disclaimer, copy/paste explanation or closing remarks. Do not claim a successful ride unless actually tested. Answer additional questions only when the designer asks.
+Keep reference retrieval, rendering availability and validation status internal. If reference retrieval fails, silently use the embedded examples. If gameplay has not been tested, silently omit any claim about finishability. Do not report these limitations in the level output. Do not add a difficulty estimate, reference-retrieval report, validation summary, gameplay predictions, finishability disclaimer, copy/paste explanation or closing remarks. The closing fence of the JSON block is the end of the response. Answer additional questions only when the designer asks.
 
 Example of the paste format (include only fields needed by the brief):
 
