@@ -1,0 +1,32 @@
+name: Generate AI references once
+on:
+  push:
+    branches: [temporary/ai-reference-assets]
+    paths: [.github/workflows/generate-ai-references-once.yml]
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refactor/ai-documentation
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run generate:ai-references
+        env:
+          BEAR_PREVIEW_CHROME_PATH: /usr/bin/google-chrome
+      - name: Verify and commit assets
+        run: |
+          test "$(find public/ai/internals -name '*.json' | wc -l)" -eq 54
+          test "$(find public/ai/internals -name '*.png' | wc -l)" -eq 54
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/ai/internals
+          git commit -m "Add generated static internal level references"
+          git push origin HEAD:refs/heads/refactor/ai-documentation
