@@ -11,6 +11,7 @@ export type LevelRenderInput = {
   ground?: string;
   sky?: string;
   appearance: PreviewAppearance;
+  flat?: boolean;
 };
 
 export function parsePreviewAppearance(value: unknown = "editor") {

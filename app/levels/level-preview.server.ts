@@ -19,7 +19,7 @@ function getRendererUrl(requestUrl: string) {
   );
 }
 
-async function launchRenderer() {
+export async function launchRenderer({ timeout = 12_000, protocolTimeout = 18_000 } = {}) {
   const localPath =
     process.env.BEAR_PREVIEW_CHROME_PATH ||
     (process.platform === "darwin" ? chromeOnMac : undefined);
@@ -28,12 +28,13 @@ async function launchRenderer() {
       executablePath: localPath,
       headless: true,
       args: [
+        ...(process.env.CI ? ["--no-sandbox", "--disable-setuid-sandbox"] : []),
         "--use-gl=angle",
         "--use-angle=swiftshader",
         "--enable-unsafe-swiftshader",
       ],
-      timeout: 12_000,
-      protocolTimeout: 18_000,
+      timeout,
+      protocolTimeout,
     });
   }
 
@@ -49,8 +50,8 @@ async function launchRenderer() {
         arg !== "--disable-web-security" &&
         arg !== "--allow-running-insecure-content",
     ),
-    timeout: 12_000,
-    protocolTimeout: 18_000,
+    timeout,
+    protocolTimeout,
   });
 }
 
