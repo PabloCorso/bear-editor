@@ -1,7 +1,7 @@
-import guide from "/llms.txt?raw";
-import generation from "/ai/level-generation.md?raw";
-import tracing from "/ai/image-to-polygons.md?raw";
-import samples from "/ai/reference-samples.txt?raw";
+import guide from "../../public/llms.txt?raw";
+import generation from "../../public/ai/level-generation.md?raw";
+import tracing from "../../public/ai/image-to-polygons.md?raw";
+import samples from "../../public/ai/reference-samples.txt?raw";
 import { internalLevels } from "~/levels/internal-levels";
 
 function escapeHtml(value: string) {

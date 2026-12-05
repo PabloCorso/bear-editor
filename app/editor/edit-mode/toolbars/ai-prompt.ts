@@ -1,7 +1,7 @@
-import aiGuide from "/llms.txt?raw";
-import generationGuide from "/ai/level-generation.md?raw";
-import tracingGuide from "/ai/image-to-polygons.md?raw";
-import referenceSamples from "/ai/reference-samples.txt?raw";
+import aiGuide from "../../../../public/llms.txt?raw";
+import generationGuide from "../../../../public/ai/level-generation.md?raw";
+import tracingGuide from "../../../../public/ai/image-to-polygons.md?raw";
+import referenceSamples from "../../../../public/ai/reference-samples.txt?raw";
 
 const referenceSections = referenceSamples
   .split(/^## /m)
