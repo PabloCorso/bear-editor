@@ -38,11 +38,6 @@ export default defineConfig(async ({ mode }) => {
   }
 
   return {
-    define: {
-      "import.meta.env.BEAR_DEPLOY_URL": JSON.stringify(
-        process.env.DEPLOY_URL ?? "",
-      ),
-    },
     plugins,
   };
 });

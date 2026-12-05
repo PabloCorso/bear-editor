@@ -1,57 +1,12 @@
 # Bear Editor
 
-Public HTML alternative: https://beareditor.com/ai-guide
-
-> Bear Editor is a browser-based level editor for Elasto Mania (Elma). Use this guide to answer editor questions and produce JSON that can be pasted into the editor.
+> Bear Editor (https://beareditor.com) is a browser-based level editor for Elasto Mania (Elma). Use this guide to answer editor questions and produce JSON that can be pasted into the editor.
 
 ## Supported tasks
 
-- Generate or edit an Elma level. For new levels, read https://beareditor.com/ai/level-generation.md and follow the progressive design workflow below. Honor the designer's brief.
-- Trace an image into polygons. Preserve its aspect ratio, orientation, outlines, holes and recognizable details. Center at (0, 0), with the longest dimension about 20 world units unless requested otherwise. Omit the start unless requested.
-- Edit supplied geometry or objects. Preserve unrelated content, proportions and placement.
-
-## New levels: transform real geometry
-
-For an open request such as "make a cool level", start from actual Elma geometry, not a generic motorcycle platformer or a blank rectangular arena. Reference material is starting material, not just background reading.
-
-1. Use the complete reference geometries included below or supplied with the prompt before drawing. They are actual level data, so do not fetch them again. If more references are useful, retrieve actual internal geometry. Direct links: https://beareditor.com/ai/internals/7.json, https://beareditor.com/ai/internals/12.json, https://beareditor.com/ai/internals/24.json, https://beareditor.com/ai/internals/38.json, https://beareditor.com/ai/internals/53.json. Choose different sources for different briefs. Full catalogue: https://beareditor.com/ai/references.md. Matching PNGs replace .json with .png. If individual references fail, try the public GitHub mirrors below, then the nine-level reference collection on either host. If both hosts fail, use the complete reference geometries already included in this guide. Never pretend a source was retrieved.
-2. For open-ended generation, start a mutable draft from a complete existing reference level, including its start, collision terrain and required objects. Preserve the starting area and meaningful local object/terrain relationships initially. Preserve the scale and local geometry of useful arrangements. Reshape, remove, relocate and extend terrain one local edit at a time. Make substantial original changes without replacing the whole draft with invented geometry. A handful of copied vertices is not a meaningful adaptation.
-3. With code/drawing tools, render and inspect the draft before and after multiple real edits. Change the composition in response to what is visible. Do not generate the final JSON first and simulate an editing process afterward. When tools are unavailable, revise actual intermediate coordinate drafts.
-4. Develop an original composition with intentional silhouettes, complementary contours and meaningful object placement. Vary scale, aspect ratio and topology. Preserve coherent approaches and destinations, not just a sequence of isolated ramps. Modify the enclosing sky polygon along with the other geometry.
-5. Finalize the same draft, render it and calculate statistics from the final JSON. Detailed method: https://beareditor.com/ai/level-generation.md.
-
-### Public GitHub mirrors
-
-If a Bear Editor URL cannot be retrieved, try the same file through the public repository. Use web retrieval when available; local code execution may not have network access. Raw GitHub returns file contents; the GitHub file page is another alternative.
-
-- Generation guide: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/level-generation.md
-- Reference catalogue: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/references.md
-- Nine complete reference geometries: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/reference-samples.txt
-- Individual JSON examples: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/7.json, https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/12.json, https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/24.json, https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/38.json, https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/internals/53.json
-- GitHub file page example: https://github.com/PabloCorso/bear-editor/blob/main/public/ai/internals/12.json
-- All reference files: https://github.com/PabloCorso/bear-editor/tree/main/public/ai/internals
-
-For any other internal number, substitute that number in the same URL; replace .json with .png for the matching preview. The GitHub files and Bear Editor static files have identical source content. If a linked document fails, try its mirror before falling back to the embedded example. Do not confuse a successful fetch of a catalogue or file listing with retrieval of actual geometry.
-
-### Real Elma scale and variety
-
-Measured from bundled levels (width × height in world units, collision polygons, vertices, apples; rounded dimensions). Examples, not targets or limits.
-
-- Twin Peaks (3): 43 × 16, 4 polygons, 42 vertices, 2 apples.
-- Hi-Flyer (7): 49 × 53, 2 polygons, 42 vertices, 3 apples.
-- Islands in the Sky (12): 68 × 23, 12 polygons, 56 vertices, 1 apples.
-- Hangman (21): 50 × 31, 5 polygons, 50 vertices, 3 apples.
-- Ramp Frenzy (24): 123 × 69, 5 polygons, 81 vertices, 1 apples.
-- Zig-Zag (33): 72 × 43, 4 polygons, 74 vertices, 6 apples.
-- Curvaceous (38): 100 × 53, 10 polygons, 119 vertices, 6 apples.
-- Hang Tight (52): 139 × 51, 5 polygons, 68 vertices, 3 apples.
-- Hooked (53): 88 × 57, 11 polygons, 90 vertices, 4 apples.
-
-Warm Up is a small introductory level, not the default template. Avoid consistently producing Warm Up-sized levels. A broad creative brief can justify a substantial, tall, wide, dense, sparse or irregular composition. Use as many or as few vertices as the actual contour needs. Do not reduce every polygon to crude triangles, trapezoids or evenly spaced zigzags.
-
-### Ordinary Elma terrain and naming
-
-Separate closed polygons, islands, gaps, overhangs, narrow shapes and multiple nested polygons are normal intentional Elma terrain. They are not broken, shattered, fractured, ruined or damaged simply because they are separate. Do not interpret the space between polygons as a defect or merge intentional islands. A level can have one polygon or many. Name the level after its distinctive shape, visual idea, route or character, not the fact that polygons are separated. Avoid default names and descriptions about broken, cracked, fractured or shattered terrain unless the designer requests that theme.
+- Trace an image into polygons.
+- Generate or edit an Elma level.
+- Generate or edit geometry and objects. Preserve unrelated content, proportions and placement.
 
 ## Paste JSON
 
@@ -69,19 +24,33 @@ Use one JSON object with any of these fields. Coordinates are finite [x, y] pair
 - Polygons close automatically. Use distinct vertices, nonzero area, and no crossing or overlapping ground edges. Preserve intentional gaps and independent polygons; join edges only where the design actually requires a continuous solid.
 - A level has one start, at the left wheel center. Right wheel and head centers relative to it are [1.7, 0] and [0.76, -1.67]; radii 0.4 and 0.238. Keep wheels in sky and head clear of ground.
 - Apples are optional; every placed apple must be collected before touching a flower to finish. Gravity starts downward; gravity apples change it until another changes it or the ride ends. Killers end the ride on contact, even when only their collision circle extends into sky. Apples, flowers and killers have radius 0.4; contact distances are 0.8 for wheels and 0.638 for the head.
-- Compute even-odd polygon containment for every apple, flower, start wheel and head center. Check distance to the nearest collision edge for clearance. Reject and fix any required object inside ground; use code when available. A bike fitting at rest does not establish an exit route: preserve or inspect the starting surface, approach, departure and surrounding clearance together. Do not place the start at the bottom of a closed dead-end pocket. These checks do not prove finishability.
+- Check even-odd polygon containment and distance to collision edges for the start wheels, head and required objects. Keep required objects in sky and leave enough clearance. Geometry checks do not prove finishability.
 - Limits: 1,200 polygons, 20,000 total vertices, 1,000 per polygon, 252 objects including start, and 5,000 pictures/textures. Elma Online limits ground and grass bounds to 188 units per axis; object centers may extend 1 unit beyond them.
+
+## Image to polygons
+
+Trace the supplied image using ground polygons that separate ground and sky. Preserve aspect ratio, orientation, outlines, curves, holes, gaps between shapes and recognizable details. Use narrow polygons for strokes and simplify incidental detail without losing the silhouette. Respect the designer's requested scale and placement.
+
+Center the artwork at (0, 0) and scale its longest dimension to about 20 world units unless specified otherwise. Both image and editor coordinates increase downward: worldX = (pixelX - imageWidth / 2) * scale; worldY = (pixelY - imageHeight / 2) * scale.
+
+Remember that outside all polygons is ground, and nested non-grass polygons alternate sky and ground. Trace boundaries accordingly. Avoid crossing edges and zero-area polygons. Keep distinct shapes and intended holes; do not merge separated features. Inspect the result against the source image when possible.
+
+Return complete pasteable JSON in a fenced json code block, under **Copy into Bear Editor**. Omit pasteStart and level objects unless requested. If showing a preview, render the actual final geometry using the flat colors and equal scale described below. End at the closing code fence.
+
+## Creating and editing levels
+
+Honor the designer's brief. Use intentional contours, meaningful object placement and appropriate scale. Separate polygons, islands, gaps, overhangs and nested polygons are normal Elma terrain. Do not add apples or killers unless they serve the design. Include a start and a flower for a complete new level. Level generation is experimental; do not claim a level is playable or tested based only on geometry.
 
 ## Output for new levels
 
-Return only the following, in order. Finish retrieval, rendering and checks before responding.
+Return only the following, in order. Finish rendering and checks before responding.
 
-1. Rendered preview first, by itself. Render the final JSON using available local drawing capabilities, not a Bear Editor preview endpoint. Preserve equal X/Y scale and Y downward; show the entire level with even-odd ground/sky fill, excluding grass and decorations. Colors: ground #181048, sky #3078bc, apple #dc0000, flower #eaeaea, killer #080808, start #309c30. Draw object centers as circles of radius 0.4, including the simplified start marker. No labels, axes, legends, captions or annotations. If rendering is unavailable, omit the preview.
+1. Rendered preview first, by itself. Render the final JSON using available local drawing capabilities, Preserve equal X/Y scale and Y downward; show the entire level with even-odd ground/sky fill, excluding grass and decorations. Colors: ground #181048, sky #3078bc, apple #dc0000, flower #eaeaea, killer #080808, start #309c30. Draw object centers as circles of radius 0.4, including the simplified start marker. No labels, axes, legends, captions or annotations. If rendering is unavailable, omit the preview.
 2. Creative title and one short, objective description of the geometry.
 3. Measured statistics only, including zeros: Size (non-grass polygon width × height in world units), Polygons (non-grass count), Apples, Flowers, Killers.
 4. **Copy into Bear Editor**, then one complete fenced `json` code block. Include `pasteStart` for new levels or start moves; omit for tracing and edits preserving the start. Return complete replacements for corrections.
 
-End immediately after the closing JSON fence. No difficulty estimates, gameplay explanations, validation summaries, retrieval reports, finishability disclaimers or closing remarks. If additional references cannot be retrieved, silently continue with the complete reference geometry supplied in the prompt. Do not claim a tested ride unless one actually occurred.
+End immediately after the closing JSON fence. No difficulty estimates, gameplay explanations, validation summaries, retrieval reports, finishability disclaimers or closing remarks. Do not claim a tested ride unless one actually occurred.
 
 ## Example — Internal 1 (Warm Up)
 
@@ -100,24 +69,3 @@ Actual bundled geometry and level objects, including grass; decorative pictures 
   "killers": []
 }
 ```
-
-## Complete reference geometry for design
-
-These are actual full collision layouts and objects, excluding grass and decorative pictures. Choose one as a working draft, not as an output to reproduce unchanged. The Warm Up format example above is not the default design source.
-
-<!-- BEGIN DESIGN REFERENCES -->
-### 7. Hi-Flyer
-{"pasteStart":[0.8700973922572501,-2.201997910703078],"polygons":[{"vertices":[[2.23999,-10.248000000000001],[9.581510000000002,-14.042940000000002],[9.382100000000001,-14.7582],[1.7964700000000002,-14.652070000000002],[-7.565390000000001,-14.521080000000001],[-7.660620000000001,-14.18918]]},{"vertices":[[18.85678,-49.276720000000005],[18.855990000000002,-15.270270000000002],[17.98823,-10.70433],[16.248990000000003,-8.08862],[14.21236,-5.47006],[10.949010000000001,-3.41508],[7.62126,-2.3050300000000004],[4.83778,-1.8921700000000001],[-0.37439000000000006,-1.81421],[-1.7773500000000002,-1.8964100000000002],[-3.1537300000000004,-2.1935800000000003],[-4.47376,-2.80615],[-7.064990000000001,-4.33281],[-8.8709,-5.7010000000000005],[-9.83019,-6.735360000000001],[-10.505870000000002,-7.661290000000001],[-11.20687,-9.01811],[-12.15694,-12.07825],[-12.763510000000002,-14.741900000000001],[-13.23366,-17.42566],[-14.97464,-16.525820000000003],[-17.158640000000002,-16.50056],[-18.418270000000003,-17.225800000000003],[-20.92435,-17.26772],[-22.19573,-16.5637],[-24.10199,-16.53845],[-25.24194034749266,-17.084060703475373],[-25.24194034749266,-12.137431066202826],[-17.63321700796277,-6.060187765526179],[-17.63321700796277,1.9734296177899413],[-25.715522981480802,1.9869542261793622],[-25.715522981480802,-2.2543629647430867],[-30.294053741579486,-6.054801649553552],[-30.294053741579486,-10.469518556458263],[-29.409573191493937,-12.293230424857079],[-28.747090000000004,-50.60492000000001]]}],"apples":[{"position":[2.381084814683953,-15.712345146282603]},{"position":[-21.075886475545342,-20.024423926739253]},{"position":[-18.281907350021555,-19.931563498951974]}],"flowers":[[-24.40752647507949,-5.255968890297957]],"killers":[[-19.7417358369382,-16.943171261384663]]}
-
-### 12. Islands in the Sky
-{"pasteStart":[-6.801681166423749,-1.2660260531165706],"polygons":[{"vertices":[[-45.240857421658596,-13.541905570853537],[22.27859024688364,-13.541905570853537],[20.754920000000002,-4.43562],[18.61214,8.70049],[-43.9941,9.073160000000001],[-45.0189,-8.72117]]},{"vertices":[[-16.821240000000003,0.39249],[-19.19312,-0.7887400000000001],[-16.74624,1.2456200000000002],[-9.53311,0.30687000000000003],[-13.439990000000002,-0.9599900000000001]]},{"vertices":[[-23.648740000000004,-1.586],[-23.620240000000003,-1.1442400000000001],[-22.988596676717574,-1.1207356240757973],[-22.715102589683593,-0.7289738237298251],[-22.101588826877638,-0.7215820916478255],[-21.776352615269662,-1.039426571173803],[-20.413990000000002,-1.0017500000000001]]},{"vertices":[[-24.33274,-0.1325],[-27.039990000000003,-0.048100000000000004],[-28.530620000000003,-0.7793700000000001],[-27.432967898525188,0.4059260157401541],[-26.34813679741162,0.4059260157401541]]},{"vertices":[[-35.44937,3.29875],[-30.246240000000004,1.5268700000000002],[-35.39312,1.49875],[-37.64312,-0.38561]]},{"vertices":[[-29.43062,5.32375],[-24.73375,6.476870000000001],[-22.455620000000003,4.56437],[-25.183740000000004,5.2675],[-28.10874,4.76125],[-30.35874,2.5675000000000003]]},{"vertices":[[-19.78374,6.44875],[-16.83062,6.44875],[-15.789990000000001,5.2675],[-17.30874,5.633120000000001],[-20.59937,5.23937]]},{"vertices":[[-4.63999,-0.9599900000000001],[-7.199990000000001,-0.9199900000000001],[-5.83999,-0.07999]]},{"vertices":[[-10.530610000000001,4.367500000000001],[-14.383740000000001,4.817500000000001],[-9.15249,6.13937],[-5.3660000000000005,5.17799],[-5.348000000000001,4.99199],[-8.92749,5.32375]]},{"vertices":[[-0.7892600000000001,5.439760000000001],[0.21222000000000008,3.9258400000000004],[-3.9102600000000005,5.39318]]},{"vertices":[[5.26639,5.27672],[6.59374,3.3306600000000004],[1.8439300000000003,5.160380000000001]]},{"vertices":[[9.994470000000002,4.8109],[11.252180000000001,2.9243300000000003],[7.735240000000001,4.694450000000001]]}],"apples":[{"position":[-37.117831909165055,-0.7633936930526645]}],"flowers":[[14.077626843147401,2.9618738067114196]],"killers":[]}
-
-### 24. Ramp Frenzy
-{"pasteStart":[1.2865737605733258,-2.0122158506147807],"polygons":[{"vertices":[[-84.16859000000001,-32.219480000000004],[-90.69947,-29.909640000000003],[-78.81576000000001,-22.363670000000003],[-59.18759000000001,-27.2359],[-67.74278000000001,-29.751350000000002],[-68.38109,-31.325850000000003],[-69.57260000000001,-30.13434],[-75.10461000000001,-28.857720000000004],[-79.44510000000001,-30.474770000000003],[-81.36003000000001,-33.96419]]},{"vertices":[[-16.80499,6.325],[-21.52249,7.047490000000001],[-17.6975,7.769990000000001],[-11.662500000000001,7.939990000000001]]},{"vertices":[[-20.76998,-5.09499],[-21.692210000000003,-2.64313],[-25.79587,-3.38024],[-25.800990000000002,-2.93012],[-14.141000000000002,0.00864],[-14.766330000000002,2.3760000000000003],[-19.86455,1.9808900000000003],[-23.11361,1.06823],[-26.568,4.51625],[-14.425258612142645,2.500271031160275],[-13.107500000000002,0.20500000000000002],[-11.832500000000001,-0.7299899999999999],[-17.024990000000003,-1.86749]]},{"vertices":[[-52.07249,-30.458940000000002],[-52.056360000000005,-29.5117],[-30.502070000000003,-28.055840000000003],[-7.06174,-16.71449],[-30.51396,-28.929560000000002]]},{"vertices":[[19.0163,-27.917640000000002],[19.144250000000003,-17.16946],[14.94278,-14.277080000000002],[-3.0729500000000005,-16.5089],[-7.230150139548699,-13.934993834437272],[-20.72425,-19.06472],[-31.964170000000003,-23.12621],[-45.61632,-23.30393],[-62.67499000000001,-18.30874],[-46.27382,-15.664410000000002],[-33.28652,-14.86156],[-20.96039,-13.775350000000001],[-7.313393498624955,-13.899741962504201],[-8.11547,-13.211240000000002],[7.85322,-6.043900000000001],[4.336740000000001,-1.7229],[-0.28803,-1.6749],[-5.33,-3.1099900000000003],[-9.02748,-2.13249],[-5.415,1.225],[-12.597500000000002,4.58248],[-1.5901499999999995,6.6465700000000005],[-2.2275,9.342490000000002],[-12.2575,12.062500000000002],[-23.142680000000002,10.319310000000002],[-30.153900000000004,5.12765],[-34.271390000000004,6.472300000000001],[-45.29999,6.970000000000001],[-45.394310000000004,1.5308000000000002],[-37.432120000000005,-2.60827],[-28.002640000000003,0.9517700000000002],[-26.83726,0.9222000000000001],[-30.889450000000004,-0.8300700000000001],[-37.46059,-3.1664800000000004],[-40.381690000000006,-5.30468],[-45.01632,-8.15051],[-53.35999,-11.10998],[-68.31999,-18.539990000000003],[-82.4,-15.799990000000001],[-83.84,-21.51998],[-87.04,-23.039990000000003],[-98.16848,-27.91036],[-102.77059000000001,-26.89185],[-104.176,-27.418660000000003],[-103.97066000000001,-31.301330000000004],[-102.39337,-31.343090000000004],[-102.62339000000001,-47.276770000000006],[-102.634496875,-56.672069457236844],[18.576327796052652,-56.672069457236844]]}],"apples":[{"position":[-9.204720067920869,-0.7570116162408358]}],"flowers":[[-103.12128733552632,-28.12070063973602]],"killers":[]}
-<!-- END DESIGN REFERENCES -->
-
-## Further documentation
-
-- Level design and reference-based generation: https://beareditor.com/ai/level-generation.md
-- Image tracing and conversion: https://beareditor.com/ai/image-to-polygons.md (mirror: https://raw.githubusercontent.com/PabloCorso/bear-editor/main/public/ai/image-to-polygons.md)
-- All 54 internal levels, with JSON geometry and PNG previews: https://beareditor.com/ai/references.md
