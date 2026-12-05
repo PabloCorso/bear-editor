@@ -9,7 +9,7 @@ const output = resolve("public/ai/internals");
 const origin = "https://beareditor.com";
 const server = await createServer({
   server: { host: "127.0.0.1", port: 0, hmr: false },
-  optimizeDeps: { noDiscovery: true, include: [] },
+  optimizeDeps: { include: ["elmajs", "clsx", "fast-deep-equal", "polygon-clipping", "opentype.js"] },
 });
 let browser;
 try {
