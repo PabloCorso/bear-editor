@@ -8,17 +8,35 @@
 - Trace an image into polygons. Preserve its aspect ratio, orientation, outlines, holes and recognizable details. Center at (0, 0), with the longest dimension about 20 world units unless requested otherwise. Omit the start unless requested.
 - Edit supplied geometry or objects. Preserve unrelated content, proportions and placement.
 
-## New levels: design by editing, not by writing JSON
+## New levels: transform real geometry
 
-Treat level creation as a sequence of spatial edits to an evolving drawing. Do not plan or generate the complete polygon layout in one pass.
+For an open request such as "make a cool level", start from actual Elma geometry, not a generic motorcycle platformer or a blank rectangular arena. Reference material is starting material, not just background reading.
 
-1. Explore contrasting real levels using https://beareditor.com/ai/references.md. Inspect previews and retrieve exact geometry for useful local arrangements. Choose a spatial idea, not a checklist of obstacles.
-2. Start with just one small piece of riding geometry (or a local arrangement adapted from a reference). Keep a mutable working draft. Leave the rest undecided.
-3. Extend from the current geometry one local decision at a time. Consider how the next surface relates to the previous one. Draw it, inspect the result, then reshape, move or delete existing geometry before continuing. Revisit earlier sections freely; do not merely append more obstacles. Place an apple only when a particular arrangement makes collecting it interesting.
-4. When code/drawing tools exist, execute this loop on actual intermediate geometry and render intermediate snapshots for visual inspection. Compare local dimensions and object relationships against reference JSON. Revise the draft based on what you see. Do not just describe an imaginary iteration or draw the final answer once.
-5. Close and refine the playable sky boundary around the emerging design (or modify a temporary enclosure as you go). Finalize objects and inspect the complete composition. Serialize the final draft, not a newly invented replacement.
+1. Retrieve actual internal geometry before drawing. Direct links: https://beareditor.com/ai/internals/7.json, https://beareditor.com/ai/internals/12.json, https://beareditor.com/ai/internals/24.json, https://beareditor.com/ai/internals/38.json, https://beareditor.com/ai/internals/53.json. Choose different sources for different briefs. Full catalogue: https://beareditor.com/ai/references.md. Matching PNGs replace .json with .png. If individual references fail, try https://beareditor.com/ai/reference-samples.txt (nine real geometry examples in plain text). If those fail too, use the embedded example; never pretend a source was retrieved.
+2. Start a mutable draft from an interesting actual contour, group of polygons, or complete reference level. Preserve the scale and local geometry of useful arrangements. Reshape, remove, relocate and extend terrain one local edit at a time. Reuse source coordinates in the draft rather than inventing all vertices from scratch.
+3. With code/drawing tools, render and inspect the draft before and after multiple real edits. Change the composition in response to what is visible. Do not generate the final JSON first and simulate an editing process afterward. When tools are unavailable, revise actual intermediate coordinate drafts.
+4. Develop an original composition with intentional silhouettes, complementary contours and meaningful object placement. Vary scale, aspect ratio and topology. Preserve coherent approaches and destinations, not just a sequence of isolated ramps. Modify the enclosing sky polygon along with the other geometry.
+5. Finalize the same draft, render it and calculate statistics from the final JSON. Detailed method: https://beareditor.com/ai/level-generation.md.
 
-The detailed workflow is in the level-generation guide. If tools are limited, use the same sequence with intermediate coordinate drafts and explicit revisions in your working process. Do not expose these drafts in the response. Do not invent physics limits or claim a ride was tested without simulation.
+### Real Elma scale and variety
+
+Measured from bundled levels (width × height in world units, collision polygons, vertices, apples; rounded dimensions). Examples, not targets or limits.
+
+- Twin Peaks (3): 43 × 16, 4 polygons, 42 vertices, 2 apples.
+- Hi-Flyer (7): 49 × 53, 2 polygons, 42 vertices, 3 apples.
+- Islands in the Sky (12): 68 × 23, 12 polygons, 56 vertices, 1 apples.
+- Hangman (21): 50 × 31, 5 polygons, 50 vertices, 3 apples.
+- Ramp Frenzy (24): 123 × 69, 5 polygons, 81 vertices, 1 apples.
+- Zig-Zag (33): 72 × 43, 4 polygons, 74 vertices, 6 apples.
+- Curvaceous (38): 100 × 53, 10 polygons, 119 vertices, 6 apples.
+- Hang Tight (52): 139 × 51, 5 polygons, 68 vertices, 3 apples.
+- Hooked (53): 88 × 57, 11 polygons, 90 vertices, 4 apples.
+
+Warm Up is a small introductory level, not the default template. Avoid consistently producing Warm Up-sized levels. A broad creative brief can justify a substantial, tall, wide, dense, sparse or irregular composition. Use as many or as few vertices as the actual contour needs. Do not reduce every polygon to crude triangles, trapezoids or evenly spaced zigzags.
+
+### Ordinary Elma terrain and naming
+
+Separate closed polygons, islands, gaps, overhangs, narrow shapes and multiple nested polygons are normal intentional Elma terrain. They are not broken, shattered, fractured, ruined or damaged simply because they are separate. Do not interpret the space between polygons as a defect or merge intentional islands. A level can have one polygon or many. Name the level after its distinctive shape, visual idea, route or character, not the fact that polygons are separated. Avoid default names and descriptions about broken, cracked, fractured or shattered terrain unless the designer requests that theme.
 
 ## Paste JSON
 
@@ -33,7 +51,7 @@ Use one JSON object with any of these fields. Coordinates are finite [x, y] pair
 ## Geometry and objects
 
 - Outside all non-grass polygons is ground. The outermost polygon encloses sky; each nested polygon alternates ground and sky. A floor has sky above and ground below. Grass does not affect collision.
-- Polygons close automatically. Use distinct vertices, nonzero area, and no crossing or overlapping ground edges. Merge intended connected terrain rather than leaving accidental gaps.
+- Polygons close automatically. Use distinct vertices, nonzero area, and no crossing or overlapping ground edges. Preserve intentional gaps and independent polygons; join edges only where the design actually requires a continuous solid.
 - A level has one start, at the left wheel center. Right wheel and head centers relative to it are [1.7, 0] and [0.76, -1.67]; radii 0.4 and 0.238. Keep wheels in sky and head clear of ground.
 - Apples are optional; every placed apple must be collected before touching a flower to finish. Gravity starts downward; gravity apples change it until another changes it or the ride ends. Killers end the ride on contact, even when only their collision circle extends into sky. Apples, flowers and killers have radius 0.4; contact distances are 0.8 for wheels and 0.638 for the head.
 - Check actual coordinates and start/object clearance. Keep required apple and flower centers in sky for ordinary designs; never leave them fully in ground.
@@ -52,7 +70,7 @@ End immediately after the closing JSON fence. No difficulty estimates, gameplay 
 
 ## Example — Internal 1 (Warm Up)
 
-Actual bundled geometry and level objects, including grass; decorative pictures omitted. This is a reference, not a level to reproduce unchanged.
+Actual bundled geometry and level objects, including grass; decorative pictures omitted. This small tutorial level demonstrates paste format, not a typical target size or preferred design style.
 
 ```json
 {
