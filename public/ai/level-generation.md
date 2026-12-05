@@ -1,32 +1,57 @@
-# Level generation
+# Level design — progressive construction
 
-Shared format, geometry rules and response contract: https://beareditor.com/llms.txt
+Shared format, geometry rules and final response: https://beareditor.com/llms.txt
 
-## Learn from actual levels
+## Change the process, not the recipe
 
-Use https://beareditor.com/ai/references.md to find relevant or contrasting examples. Inspect a few previews for silhouettes, scale and complementary terrain; read their JSON for exact coordinates and object relationships. Prefer a supplied reference when present. Use the embedded Warm Up example when external retrieval is unavailable; do not repeatedly retry or report retrieval failures in the level output.
+Design like someone working in the editor. The finished level should emerge from a series of local spatial decisions, not a complete route plan followed by a single JSON dump. Do not start by outlining a large empty arena, distributing obstacles, or assigning an apple to every platform. Do not default to a left-to-right track, staircase, rectangular room, or collection of floating islands. These are valid only when the evolving design calls for them.
 
-Adapt coherent local arrangements (adjacent edges, complementary polygons, approaches and objects together). Preserve their relative scale unless the brief calls for a change. Develop a distinct composition rather than copying an entire internal. Vary topology, dimensions and terrain detail as appropriate to the brief. A boundary, interior polygons, islands, hangs or loops are options, not required ingredients. Add objects deliberately; honor requested counts and placement.
+For an open brief, explore distinct ideas; select one with an interesting spatial relationship and develop it. A compact arrangement can be more interesting than a long sequence. Returning through earlier terrain, using the same surface in a different direction, shared approaches, asymmetry, and interacting surfaces are possibilities, not mandatory features.
 
-Examples to explore: Flat Track (2), Islands in the Sky (12), Loop-de-Loop (14), Hangman (21), Animal Farm (31), Zig-Zag (33), Hang Tight (52), Hooked (53). Learn from the coordinates rather than inventing jump limits or relying on real-world motorcycle intuition.
+## 1. Study real geometry before drawing
 
-## Terrain vocabulary
+Open https://beareditor.com/ai/references.md. Inspect a few contrasting previews rather than always using the same internal levels. Retrieve JSON for the arrangements that actually inspire the new design. The PNG shows composition; the JSON gives exact distances, angles, contours and object positions.
 
-- Run-up: riding surface before a climb, jump or corner.
-- Interior polygon: separate terrain inside the boundary; an island is a relatively small isolated riding surface.
-- Hang: narrow terrain supporting the driving wheel while the rider and other wheel hang below.
-- Loop: terrain shaped around a curved or angular turn.
+Look at a local relationship: an approach and its destination, two complementary edges, a pocket and its entrance, a turn and the surrounding clearance, or an object and the terrain used to reach it. Study these together. A fragment is a temporary design aid, not necessarily a standalone playable level. Extract local vertices and nearby objects as needed from the full reference; there is no separate fragment catalogue.
+
+Reuse proportions and relationships where useful. Translate, adapt, extend or combine them. Do not arbitrarily stretch a maneuver, or assume a mirrored or rotated arrangement behaves identically under Elma physics. Do not copy an entire internal unchanged unless asked. Another valid starting point is a small modification of supplied or reference geometry, followed by progressive mutation. If retrieval is unavailable, continue with the reference already in context; do not claim to have inspected other levels.
+
+## 2. Work on a real mutable draft
+
+When execution tools are available, use a data structure or file holding the evolving vertices, objects and temporary construction geometry. Give yourself operations such as add/move/delete vertex, add/remove polygon, move object and replace a local edge. These are local operations in your own code, not Bear Editor API endpoints. Preserve the draft between operations. A sketch or open chain may be useful before converting it into closed polygons.
+
+Begin with a small surface or a coherent reference fragment, not a finished outer boundary. Pick its local scale from actual reference coordinates and the bike dimensions in llms.txt. Use a provisional sky enclosure only if needed to view the draft correctly; treat it as disposable.
+
+## 3. Iterate in small spatial edits
+
+Repeat this loop until the design feels complete for the brief. Do not decide the full layout upfront.
+
+- **Observe:** inspect the current draft and identify an existing edge, pocket, surface or junction worth developing.
+- **Propose:** consider a few local continuations or revisions. Where might the bike come from, go next, or return? Compare uncertain arrangements with actual reference geometry instead of inventing jump distances.
+- **Edit:** implement one coherent local change in the working data. This might be a new surface, a change to an existing edge, a repositioned island, an opening, a removed obstacle, or an apple and its surrounding geometry designed together.
+- **Inspect:** render the changed draft when tools permit and actually examine the result. Use equal axis scale, inspect the local region at a useful zoom and periodically inspect the whole draft. Check spatial continuity, awkward gaps, silhouettes, and the relationship to previous geometry. A render is evidence of shape and placement, not physics.
+- **Revise:** if the arrangement looks weak, disconnected, repetitive or unsupported by reference scale, alter or discard it before extending. Revisit prior edits when a later idea improves them. Keep actual revisions in the same working draft.
+
+Execute multiple real edit/inspect cycles for a nontrivial new level; do not generate the final geometry first and then replay cosmetic steps. Do not impose a fixed number of stages, polygons, apples or maneuvers. Stop when the brief is satisfied. With limited tools, maintain intermediate coordinate drafts and revise them before assembling the final JSON; never fabricate tool use.
+
+## 4. Let objects and the boundary emerge
+
+An apple is a reason to ride somewhere, turn around or choose a route, not decoration. Add it alongside the local arrangement that gives it a purpose, or omit it if the design does not benefit from it. Avoid sprinkling apples at equal intervals or adding a killer simply to increase difficulty. Respect explicitly requested objects and counts.
+
+Consider how required destinations relate to approaches, departures and return routes, including the flower. Reuse an existing section when it improves the level rather than continually increasing its size. Refine the starting area and finish together with their surrounding terrain.
+
+The outer sky boundary should follow the developing composition, with intentional room around riding surfaces. Modify it as needed or close it at the end. Avoid an arbitrary oversized frame, redundant vertices, and unintended pockets. Remember outside all polygons is ground and nesting alternates sky and ground; do not accidentally turn a riding area into solid ground.
+
+## 5. Finalize the same draft
+
+Inspect the final overall silhouette and local junctions. Remove geometry and objects that serve no purpose. Check topology, nesting, coordinate limits and start/object clearance against llms.txt. Compare uncertain local arrangements with actual references. If a section cannot be justified geometrically, simplify it or revise it; do not claim that geometric checks establish rideability. Without a physics test, finishability is unknown.
+
+Generate the final preview and measured statistics from the same finalized data that is serialized to JSON. Keep intermediate drawings, reference selection, deliberation and revisions out of the user-facing output unless requested. Follow the final output contract in llms.txt.
 
 ## Grass
 
-Grass polygons are decorative and have no collision. Add grass along chosen floor edges. Keep the ground polygon and output grass separately with `"grass": true`.
-
-Use one grass polygon per continuous stretch of floor. Skip edges steeper than about 61° in the default graphics pack. Offset each edge about a third of a unit into ground, perpendicular to the edge. Join adjacent offset lines where they meet. Inset only the two ends of the stretch and list the joined points in order.
-
-Grass follows the listed points. Make the closing edge from last vertex to first the longest and the one with the largest difference in X. If needed, split at a shared point without insetting that join. For a straight stretch, place a midpoint slightly deeper in ground to form a thin triangle.
+Grass is optional decoration and does not collide. Add it after collision geometry is settled. Keep it separate with `"grass": true`. For a continuous floor stretch, skip edges steeper than about 61° in the default graphics pack; offset the edges roughly a third of a unit into ground, join neighboring offsets and inset the ends. The closing edge should be longest and have the largest X difference. Split at shared points if needed; a straight stretch can use a slightly deeper midpoint to form a thin triangle.
 
 ## Other references
 
-For a requested Elma Online level, use the read-only endpoint https://beareditor.com/api/levels/elma-online/<id> (replace <id> with the numeric level ID). Its response contains selection, start and previewUrl. Use start as pasteStart when reproducing geometry. Existing internal API routes remain supported, but prefer the static catalogue for internal references.
-
-A preview or topology check is not a test ride. Do not include gameplay assessments or retrieval/validation reports in generated level output. Follow the output contract in llms.txt.
+For a requested Elma Online level use https://beareditor.com/api/levels/elma-online/<id> (replace <id> with its numeric ID). The response contains selection, start and previewUrl. Use start as pasteStart when reproducing geometry.

@@ -4,9 +4,21 @@
 
 ## Supported tasks
 
-- Generate or edit an Elma level. Follow the designer's brief; learn from actual internal levels instead of real-world motorcycle intuition. Adapt reference geometry and object arrangements rather than copying a complete level unchanged.
+- Generate or edit an Elma level. For new levels, read https://beareditor.com/ai/level-generation.md and follow the progressive design workflow below. Honor the designer's brief.
 - Trace an image into polygons. Preserve its aspect ratio, orientation, outlines, holes and recognizable details. Center at (0, 0), with the longest dimension about 20 world units unless requested otherwise. Omit the start unless requested.
 - Edit supplied geometry or objects. Preserve unrelated content, proportions and placement.
+
+## New levels: design by editing, not by writing JSON
+
+Treat level creation as a sequence of spatial edits to an evolving drawing. Do not plan or generate the complete polygon layout in one pass.
+
+1. Explore contrasting real levels using https://beareditor.com/ai/references.md. Inspect previews and retrieve exact geometry for useful local arrangements. Choose a spatial idea, not a checklist of obstacles.
+2. Start with just one small piece of riding geometry (or a local arrangement adapted from a reference). Keep a mutable working draft. Leave the rest undecided.
+3. Extend from the current geometry one local decision at a time. Consider how the next surface relates to the previous one. Draw it, inspect the result, then reshape, move or delete existing geometry before continuing. Revisit earlier sections freely; do not merely append more obstacles. Place an apple only when a particular arrangement makes collecting it interesting.
+4. When code/drawing tools exist, execute this loop on actual intermediate geometry and render intermediate snapshots for visual inspection. Compare local dimensions and object relationships against reference JSON. Revise the draft based on what you see. Do not just describe an imaginary iteration or draw the final answer once.
+5. Close and refine the playable sky boundary around the emerging design (or modify a temporary enclosure as you go). Finalize objects and inspect the complete composition. Serialize the final draft, not a newly invented replacement.
+
+The detailed workflow is in the level-generation guide. If tools are limited, use the same sequence with intermediate coordinate drafts and explicit revisions in your working process. Do not expose these drafts in the response. Do not invent physics limits or claim a ride was tested without simulation.
 
 ## Paste JSON
 
@@ -36,7 +48,7 @@ Return only the following, in order. Finish retrieval, rendering and checks befo
 3. Measured statistics only, including zeros: Size (non-grass polygon width × height in world units), Polygons (non-grass count), Apples, Flowers, Killers.
 4. **Copy into Bear Editor**, then one complete fenced `json` code block. Include `pasteStart` for new levels or start moves; omit for tracing and edits preserving the start. Return complete replacements for corrections.
 
-End immediately after the closing JSON fence. No difficulty estimates, gameplay explanations, validation summaries, retrieval reports, finishability disclaimers or closing remarks. If references cannot be retrieved, silently use the available example. Do not claim a tested ride unless one actually occurred.
+End immediately after the closing JSON fence. No difficulty estimates, gameplay explanations, validation summaries, retrieval reports, finishability disclaimers or closing remarks. If references cannot be retrieved, silently continue with the available reference geometry. Do not claim a tested ride unless one actually occurred.
 
 ## Example — Internal 1 (Warm Up)
 

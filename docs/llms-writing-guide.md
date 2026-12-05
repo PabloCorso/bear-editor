@@ -17,6 +17,8 @@ questions, help design Elma levels, and produce content ready to paste.
   returns the complete JSON as plain text. Keep explanations and previews
   outside the copyable content.
 
+- **Design through edits, not one-shot generation.** For new levels, favor a mutable draft, reference-derived local geometry, repeated inspection and actual revision. Do not prescribe a universal level layout or add more speculative gameplay rules. Keep the workflow in the generation guide; the entry point must summarize it.
+
 ## Public AI documentation
 
 Keep one official entry point at public/llms.txt. Put task-specific details in
