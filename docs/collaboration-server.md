@@ -27,9 +27,9 @@ Netlify does not proxy WebSockets or require a backend change.
 
 1. Create/sign into a Cloudflare account on the Workers Free plan. Enable a
    `workers.dev` subdomain if prompted.
-2. Check `NETLIFY_SITE` in `collaboration-server/cloudflare.config.ts` against
-   the actual Netlify site's slug (the part preceding `.netlify.app`). The
-   Worker accepts this site's deploy previews, localhost and beareditor.com.
+2. `NETLIFY_SITE` in `collaboration-server/cloudflare.config.ts` is set to
+   `bear-editor`, the existing Netlify site's slug. The Worker accepts this
+   site's deploy previews, localhost and beareditor.com.
 3. From `collaboration-server`, run `npx cf auth login`, then `npm run deploy`.
    The config declares the SQLite-backed room namespace and connection rate
    limiter; no manually created database or custom domain is needed.
@@ -66,9 +66,20 @@ Run `npm run validate` at the root and `npm --prefix collaboration-server run
 typecheck`, `npm --prefix collaboration-server test`, and `npm --prefix
 collaboration-server run build` for the Worker.
 
-The Worker runtime tests use actual WebSocket upgrades with separate Yjs
-documents, verify edits in both directions, simultaneous updates, separate room
-isolation, and reconnect catch-up. They also test health and rejected requests.
+Verified locally on 2026-12-06:
+
+- Root validation (ESLint, TypeScript, 14 tests) and Netlify production build passed.
+- Worker typecheck, build, and two runtime tests passed. The tests use actual
+  WebSocket upgrades with separate Yjs documents, verify edits in both directions,
+  simultaneous updates, separate room isolation, and reconnect catch-up. They
+  also test health and rejected requests.
+- Two independent Chromium browser contexts connected via the local Worker with
+  BroadcastChannel disabled. Share/join, bidirectional level title changes,
+  offline status, automatic reconnection and catching up with an edit made while
+  offline passed. Both contexts used the real editor UI.
+- Netlify's PR #65 deploy preview build succeeded. Full collaboration there
+  requires deploying the Worker and configuring the preview URL as above.
+
 Browser-to-browser synchronization on the deployed Netlify preview and mobile
 Safari remains a release gate, including presence, simultaneous geometry edits,
 offline editing pause, automatic reconnect, and Continue solo/export.
