@@ -45,6 +45,94 @@ Name the level after its distinctive shape, visual idea, route or character, not
 
 Do not add apples or killers unless they serve the design. Include a start and a flower for a complete new level. Level generation is experimental; do not claim a level is playable or tested based only on geometry.
 
+### Terrain construction
+
+Learn geometric construction techniques from classic Elma levels, not their complete layouts. There is no single correct visual style: angular, curved, architectural, abstract, representational, minimal and highly detailed terrain are all valid.
+
+- Design surfaces and playable space, not just solid objects. Many internal ground polygons are thin riding surfaces, walls or ramps, not bulky islands. Avoid defaulting to rounded blobs, irregular ellipses, radial vertex placement or randomly distorted rectangles.
+- Thin surfaces: draw an open primary contour, construct a complementary return contour and connect their ends. The return may closely follow the primary contour, have fewer vertices, vary in thickness or contain distinct features. Preserve sharp corners; verify that offsets and joins do not self-intersect. Thin terrain can be smaller than the wheel diameter (0.8 units); terrain thickness is not the clearance between surfaces.
+- Angular shapes: triangles, quadrilaterals and concave wedges often need only 3–5 vertices. Use long straight edges, precise corners and deliberate proportions. Do not add arbitrary jitter, waviness or rounding.
+- Curves: use deliberate arcs, sampled Bezier curves or a sequence of progressively changing edge directions. Concentrate vertices where needed to resolve curvature; retain long straight sections and abrupt transitions elsewhere. All output edges must be straight.
+- Compound shapes: connect shelves, steep slopes, vertical walls, hooks, notches, protrusions and curves into one continuous outline when appropriate. A polygon can be highly concave and extend in several directions.
+- Complementary contours: construct opposing surfaces together to define corridors, pockets, takeoff and landing areas, and changing clearance. Design the playable sky route first when the level is corridor-based.
+- Nested contours: use even-odd containment for thin rings, holes, hollow structures and other layered terrain. Preserve the relative position of nested contours and avoid crossings or touching edges.
+- Repeated motifs: intentionally repeat triangles, thin platforms, teeth, steps or curved turns. Vary orientation, spacing, size and placement when useful; regular repetition and symmetry are also valid. Substantial ground masses are valid when they serve the design.
+
+### Boundary and composition
+
+The outer boundary may define the entire playable route, including floor, ceiling, ramps, walls, loops and narrow passages. A simple rectangular or quadrilateral boundary is equally valid when internal geometry defines the composition. Do not default to a box filled with unrelated blobs, or add arbitrary irregularity to the boundary.
+
+Establish a distinctive geometric concept first. Consider horizontal or vertical progression, winding routes, multiple elevations, repeated motifs, interconnected structures or recognizable imagery. Position polygons in relation to one another and design the negative space between them. Consider acceleration, jumping, landing, turning, climbing and clearance; keep required objects reachable in principle. Do not assume geometric checks establish actual rideability.
+
+### Scale references
+
+Measurements from all 54 bundled internals (excluding grass and pictures): middle 50% of level widths 54–127 units, heights 33–78, polygon counts 4–12, total collision vertices 70–155, and per-level median edge lengths 2.35–3.56 units. Median dimensions are approximately 82 × 46 units. These are descriptive references, never quotas. Uphill Battle is about 139 units wide with 20 vertices; Labyrinth has a 134-vertex boundary; Apple Harvest uses 35 triangular islands. Thin internal surfaces may have effective thickness around 0.2–1 unit (twice area divided by perimeter, not local thickness). Choose scale, complexity and thickness according to the brief.
+
+### Generation workflow
+
+When computational tools are available, use deliberate geometric construction rather than guessing large vertex arrays: outline a concept and route; construct primary contours, return contours and complementary structures; sample curves or use offsets and polygon boolean operations when helpful; convert to valid closed polygons; render the actual JSON; inspect and refine the silhouettes, negative space, clearances and object placement before returning. Do not output intermediate steps. For edits, preserve unrelated geometry and the existing scale. Do not claim successful gameplay testing unless it occurred.
+
+### Real polygon reference examples
+
+The following isolated ground polygons are extracted from the actual bundled internal levels, translated to local origins and rounded to four decimals for readability. They are construction examples, not complete levels. Place them inside sky if using them as ground shapes. Learn from their contour topology, edge directions, thickness, proportions and vertex distribution; design new shapes and compositions rather than copying these coordinates. Do not use translation, mirroring, scaling or random perturbation of an existing complete level as a substitute for originality.
+
+- Internal 3, collision polygon 2 (grass excluded) — Small angular shelf:
+  `{"vertices":[[0.1373,0],[0,0.1494],[1.2013,1.1178],[2.815,1.1715],[2.7702,0.8515]]}`
+- Internal 3, collision polygon 4 (grass excluded) — Asymmetric zigzag island:
+  `{"vertices":[[0.1039,1.101],[0,1.4674],[2.6579,2.4295],[5.8304,1.2734],[9.1297,1.3661],[10.2691,1.5855],[10.3051,1.4125],[7.8763,0],[3.0662,1.8852],[2.1102,1.0973]]}`
+- Internal 10, collision polygon 1 (grass excluded) — Long stepped strip with a thin vertical protrusion:
+  `{"vertices":[[8.1832,3.7257],[5.4507,5.8484],[0,5.9569],[4.9469,7.871],[10.3212,7.8396],[50.1513,4.9378],[57.9047,2.9859],[61.3024,3.4919],[66.4404,3.5278],[66.4404,3.3358],[61.7542,3.1486],[59.6035,2.2088],[57.2721,2.7148],[54.9949,2.1364],[52.5551,3.4919],[49.3742,3.4558],[49.3697,0],[49.1147,0],[49.117,3.4529],[43.7808,3.464],[40.9167,2.44],[40.1647,3.448],[39.0767,4.024],[32.8527,4.088],[32.1487,3.512],[31.3167,3.512],[30.7727,4.184],[26.5167,4.248],[26.0349,3.6302],[25.069,3.644],[24.9864,4.3048],[21.4463,4.3166],[21.4463,4.9892],[20.1837,5.06],[20.2073,4.2222],[17.4169,4.2129],[15.7568,3.7852],[15.7479,5.0035],[13.8469,5.2675],[14.0194,3.5755]]}`
+- Internal 12, collision polygon 2 (grass excluded) — Five-vertex concave wedge:
+  `{"vertices":[[2.3719,1.3525],[0,0.1713],[2.4469,2.2056],[9.66,1.2669],[5.7531,0]]}`
+- Internal 12, collision polygon 5 (grass excluded) — Four-vertex concave wedge:
+  `{"vertices":[[2.1938,3.6844],[7.3969,1.9125],[2.25,1.8844],[0,0]]}`
+- Internal 12, collision polygon 8 (grass excluded) — Small triangle:
+  `{"vertices":[[2.56,0],[0,0.04],[1.36,0.88]]}`
+- Internal 14, collision polygon 4 (grass excluded) — Open curved ring segment:
+  `{"vertices":[[0.0204,6.9614],[2.0823,9.207],[5.1854,9.207],[5.3024,8.8428],[2.5316,8.1456],[1.5343,7.4203],[0.8543,6.304],[0.8089,5.1083],[1.3529,3.567],[2.2596,2.615],[3.7556,1.8896],[5.4896,1.7338],[6.6768,1.9406],[7.6259,2.4081],[8.2351,3.0031],[8.6034,3.8956],[8.578,5.4991],[9.9222,5.5085],[9.9242,2.9028],[7.5205,0.0968],[3.1031,0],[0,2.7968]]}`
+- Internal 15, collision polygon 1 (grass excluded) — Thin straight quadrilateral:
+  `{"vertices":[[0.1223,0],[0,0.3938],[4.2537,1.0071],[4.3556,0.6615]]}`
+- Internal 15, collision polygon 8 (grass excluded) — Thin inclined quadrilateral:
+  `{"vertices":[[3.8283,2.473],[0.2832,0],[0,0.3891],[3.5509,2.9413]]}`
+- Internal 17, collision polygon 2 (grass excluded) — Long narrow shelf:
+  `{"vertices":[[21.7157,1.1515],[21.8204,0.4187],[16.4815,0],[13.4457,0.3141],[10.8286,0],[7.5834,0.4187],[3.874,0.1832],[0.1918,0.5668],[0,0.8737],[2.9773,1.3609],[6.6412,1.4656],[11.1427,1.0468],[15.33,1.5703],[16.2722,0.5234]]}`
+- Internal 24, collision polygon 1 (grass excluded) — Angular compound island:
+  `{"vertices":[[6.5309,1.7447],[0,4.0545],[11.8837,11.6005],[31.5119,6.7283],[22.9567,4.2128],[22.3184,2.6383],[21.1269,3.8299],[15.5949,5.1065],[11.2544,3.4894],[9.3394,0]]}`
+- Internal 24, collision polygon 3 (grass excluded) — Connected angular obstacle:
+  `{"vertices":[[5.798,0],[4.8758,2.4519],[0.7721,1.7147],[0.767,2.1649],[12.427,5.1036],[11.8017,7.471],[6.7035,7.0759],[3.4544,6.1632],[0,9.6112],[12.1427,7.5953],[13.4605,5.3],[14.7355,4.365],[9.543,3.2275]]}`
+- Internal 24, collision polygon 4 (grass excluded) — Long thin bent ramp:
+  `{"vertices":[[0,0],[0.0161,0.9472],[21.5704,2.4031],[45.0108,13.7445],[21.5585,1.5294]]}`
+- Internal 25, collision polygon 4 (grass excluded) — Compound shelf and wall:
+  `{"vertices":[[18.1508,4.9298],[17.4597,0.2764],[16.0775,0],[16.3203,3.8011],[10.0404,3.8411],[7.6694,2.5759],[7.2946,3.176],[10.2309,5.1057],[10.2004,11.7211],[1.583,11.803],[0.0357,10.9245],[0,10.9954],[1.9947,12.2274],[10.6064,12.5202]]}`
+- Internal 38, collision polygon 1 (grass excluded) — Curved surface with steep extension:
+  `{"vertices":[[23.4113,20.7954],[20.8858,24.1314],[17.3447,26.2561],[14.3702,26.9643],[11.2044,27.2782],[7.5901,27.19],[4.9455,26.7052],[3.1825,26],[2.0309,24.764],[1.5715,23.3133],[0,23.7002],[3.0062,27.146],[9.4126,27.9558],[17.4864,27.2476],[23.5954,23.4131],[32.7406,0.2965],[31.8258,0]]}`
+- Internal 38, collision polygon 2 (grass excluded) — Short curved strip:
+  `{"vertices":[[0.1626,2.7507],[0,3.1134],[1.4433,3.7211],[6.6089,4.025],[8.9156,3.6907],[11.9149,1.7518],[11.9996,0],[9.3408,2.4151],[6.7894,3.4073],[1.8991,3.1514]]}`
+- Internal 38, collision polygon 4 (grass excluded) — Bent ramp with different return contour:
+  `{"vertices":[[2.3285,2.3932],[0.3234,0.0323],[0,0],[4.2759,5.1328],[5.5044,8.1833],[7.749,11.5664],[10.514,13.876],[13.4416,14.3965],[18.8753,13.9208],[19.1588,13.3538],[13.3474,14.0625],[10.6543,13.4956],[8.103,11.3694],[5.9768,8.1094],[5.2681,5.2746],[4.713,2.4007]]}`
+- Internal 38, collision polygon 6 (grass excluded) — Curved trough:
+  `{"vertices":[[14.731,0],[11.6148,3.3995],[8.782,4.6743],[5.5241,4.8159],[2.6912,3.966],[0.9915,1.8414],[0,2.2663],[2.2663,4.6743],[7.2239,5.6658],[11.8981,4.2493],[14.5894,1.5581]]}`
+- Internal 51, collision polygon 2 (grass excluded) — Angular zigzag strip:
+  `{"vertices":[[0.1708,2.4302],[2.4199,1.633],[3.2739,4.0814],[4.9536,3.512],[5.7196,5.4456],[8.2876,4.4918],[8.0675,3.9048],[6.1117,4.6319],[5.3527,2.8042],[3.5918,3.3912],[2.9315,1.4102],[5.466,0.4658],[5.3299,0],[0,1.9462]]}`
+- Internal 51, collision polygon 3 (grass excluded) — V-shaped strip:
+  `{"vertices":[[0.2931,2.0231],[0,2.4811],[2.976,5.0143],[5.1845,0.2251],[4.6458,0],[2.8047,4.1424]]}`
+- Internal 52, collision polygon 4 (grass excluded) — Long thin irregular track:
+  `{"vertices":[[42.7,3.5835],[39.1601,4.5754],[32.9926,4.3241],[32.2283,3.9463],[29.5258,4.0696],[28.704,4.4245],[23.2906,4.5096],[20.3542,3.6798],[16.9031,4.5971],[12.9656,4.6146],[10.2537,2.336],[6.7869,1.7748],[4.4352,2.229],[1.7855,1.6262],[0.5004,0.6027],[0.8529,0.2502],[0.5231,0],[0,0.5914],[1.5466,1.9447],[4.4939,2.6362],[6.5948,2.2941],[10.0568,2.7124],[12.8914,4.9893],[17.2363,4.9893],[20.373,4.06],[23.3238,5.0358],[28.8537,4.8964],[29.6021,4.428],[32.1578,4.334],[32.719,4.6355],[39.1419,4.9484],[42.8036,4.0496],[45.2704,4.838],[49.1479,4.8265],[50.3783,4.0678],[50.1692,3.8202],[49.1221,4.3992],[45.3284,4.4239]]}`
+- Internal 53, collision polygon 3 (grass excluded) — Thin hooked structure:
+  `{"vertices":[[14.0118,2.8165],[3.4931,4.8204],[3.5437,5.0226],[6.6987,4.3869],[7.093,4.6378],[6.617,5.4513],[6.7542,5.5199],[7.5183,4.2369],[14.0498,3.0441],[14.429,5.7749],[13.9739,6.8369],[11.0462,8.3777],[11.1544,8.5823],[14.8083,6.6472],[13.8854,0],[2.2285,2.4],[0.72,2.16],[0,2.9828],[0.1029,3.1885],[0.7886,2.4],[2.2628,2.6399],[13.6797,0.3086]]}`
+- Internal 54, collision polygon 1 (grass excluded) — Large triangle:
+  `{"vertices":[[2.5049,0],[0,15.8257],[24.1661,6.0243]]}`
+- Internal 54, collision polygon 2 (grass excluded) — Small scalene triangle:
+  `{"vertices":[[6.2871,0],[0,0.4639],[4.1711,2.2923]]}`
+
+Nested example — Internal 53 (Hooked), collision polygons 10 and 11, translated together. Within an enclosing sky polygon these form a thin angular ground ring with sky inside. Keep their relative alignment when studying the technique:
+`{"polygons":[{"vertices":[[2.0881,3.9152],[0,6.1599],[0.1044,11.067],[2.8189,19.1585],[12.7897,20.3069],[22.2384,17.4358],[25.3184,9.9707],[22.2906,1.7227],[11.1714,0]]},{"vertices":[[0.261,6.3687],[2.2447,4.124],[11.2236,0.3132],[22.0818,1.9837],[25.0052,10.0229],[21.9774,17.227],[12.7375,20.0459],[3.0277,18.8974],[0.4176,11.0148]]}]}`
+
+Boundary example — Internal 29 (Headbanger), collision polygon 1. This encloses a winding sky corridor; it is not an isolated ground island. Other original level polygons are omitted:
+`{"vertices":[[3.8346,0],[41.5414,13.1015],[87.5564,20.4511],[88.1955,41.5414],[129.4173,58.4774],[129.4173,62.9511],[139.3233,71.5789],[130.3759,78.9286],[98.7406,81.8045],[82.1241,87.8759],[66.1466,100.9774],[8.6278,102.8947],[8.6278,95.2256],[60.3947,93.3083],[72.5376,82.1241],[98.1015,73.4962],[129.0833,70.6088],[82.1241,47.6128],[39.9436,38.3459],[39.6241,30.0376],[44.0977,28.1203],[0,7.6692]]}`
+
+Further reference compositions: Internal 10 (Steppes) combines precise steps and local curves; 12 (Islands in the Sky) uses small angular islands; 15 (Serpents Tale) uses repeated thin quadrilaterals; 17 and 35 (Labyrinth and Labyrinth Pro) carve winding routes into complex boundaries; 37 (Jaws) combines repeated teeth and rounded turns; 38 (Curvaceous) uses thin curved surfaces in a rectangular boundary; 40 (Double Trouble) uses a compound polygon of repeated turns and shelves; 52 (Hang Tight) uses long thin irregular tracks; 53 (Hooked) uses nested thin structures; 54 (Apple Harvest) achieves a complex composition entirely with triangular internal islands. These are design references, not layouts to reproduce.
+
 ## Output for new levels
 
 Return only the following, in order. Finish rendering and checks before responding.
