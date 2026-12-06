@@ -1,4 +1,6 @@
 import {
+  CheckIcon,
+  CopyIcon,
   DownloadSimpleIcon,
   SlidersHorizontalIcon,
 } from "@phosphor-icons/react/dist/ssr";
@@ -12,7 +14,7 @@ import {
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
 import { useCallback, useState } from "react";
-import { Button } from "~/components/ui/button";
+import { Button, IconButton } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
   Dialog,
@@ -50,6 +52,12 @@ export function ExportImageDialog({
     getImageFileName(initialFileName),
   );
   const [busy, setBusy] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const canCopy =
+    typeof ClipboardItem !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.clipboard?.write === "function";
   const [error, setError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const canChooseLocation =
@@ -74,6 +82,25 @@ export function ExportImageDialog({
     [snapshot, appearance, area],
   );
   const dimensions = snapshot.dimensions(options);
+
+  async function handleCopy() {
+    setCopying(true);
+    setCopied(false);
+    setError(null);
+    try {
+      // Pass the PNG promise directly to preserve user activation in Safari.
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": snapshot.toBlob(options) }),
+      ]);
+      setCopied(true);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Failed to copy image.",
+      );
+    } finally {
+      setCopying(false);
+    }
+  }
 
   async function handleExport() {
     setBusy(true);
@@ -108,16 +135,36 @@ export function ExportImageDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose();
+        if (!open && !busy && !copying) onClose();
       }}
     >
       <DialogContent className="sm:max-w-md">
-        <DialogHeader className="gap-2 px-4 py-3" showCloseButton={!busy}>
+        <DialogHeader className="gap-2 px-4 py-3" showCloseButton={!busy && !copying}>
           <DialogTitle className="text-base">Export image</DialogTitle>
         </DialogHeader>
         <DialogBody className="gap-4 px-4 pb-4">
           <div className="overflow-hidden rounded-lg border border-default bg-black/20">
-            <div className="flex min-h-28 items-center justify-center p-4">
+            <div className="relative flex min-h-28 items-center justify-center p-4">
+              <IconButton
+                size="sm"
+                type="button"
+                className="absolute top-2 right-2 bg-primary shadow-sm"
+                aria-label={copied ? "Image copied" : "Copy image"}
+                title={
+                  !canCopy
+                    ? "Image copying is unavailable in this browser"
+                    : copied
+                      ? "Image copied"
+                      : "Copy image"
+                }
+                disabled={!canCopy || busy || copying || !!previewError}
+                onClick={() => void handleCopy()}
+              >
+                {copied ? <CheckIcon /> : <CopyIcon />}
+              </IconButton>
+              <span role="status" className="sr-only">
+                {copied ? "Image copied to clipboard" : ""}
+              </span>
               {previewError && (
                 <p className="text-sm text-secondary" role="alert">
                   {previewError}
@@ -140,7 +187,7 @@ export function ExportImageDialog({
           </div>
           <Input
             aria-label="Filename"
-            disabled={busy}
+            disabled={busy || copying}
             value={fileName}
             className="h-9 w-full rounded-md border-default bg-primary/40 px-3"
             onChange={(event) => setFileName(event.target.value)}
@@ -160,7 +207,10 @@ export function ExportImageDialog({
                 <ExportOption
                   label="Area"
                   value={area}
-                  onChange={(area) => setOptions({ ...options, area })}
+                  onChange={(area) => {
+                    setCopied(false);
+                    setOptions({ ...options, area });
+                  }}
                   items={[
                     { value: "level", label: "Whole level" },
                     { value: "view", label: "Current view" },
@@ -169,9 +219,10 @@ export function ExportImageDialog({
                 <ExportOption
                   label="Appearance"
                   value={appearance}
-                  onChange={(appearance) =>
-                    setOptions({ ...options, appearance })
-                  }
+                  onChange={(appearance) => {
+                    setCopied(false);
+                    setOptions({ ...options, appearance });
+                  }}
                   items={[
                     {
                       value: "shown",
@@ -188,7 +239,10 @@ export function ExportImageDialog({
                 <ExportOption
                   label="Resolution"
                   value={options.scale}
-                  onChange={(scale) => setOptions({ ...options, scale })}
+                  onChange={(scale) => {
+                    setCopied(false);
+                    setOptions({ ...options, scale });
+                  }}
                   items={[1, 2, 4].map((scale) => ({
                     value: scale,
                     label: `${scale}×`,
@@ -226,7 +280,7 @@ export function ExportImageDialog({
             size="sm"
             variant="accent"
             iconBefore={<DownloadSimpleIcon />}
-            disabled={busy || !!previewError}
+            disabled={busy || copying || !!previewError}
             onClick={() => void handleExport()}
           >
             {busy ? "Exporting…" : "Export"}
