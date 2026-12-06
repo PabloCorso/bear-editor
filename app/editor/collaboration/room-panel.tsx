@@ -386,6 +386,21 @@ export default function RoomPanel({
                 <Button size="sm" onClick={leave}>
                   {room.initialized ? "Leave room" : "Cancel"}
                 </Button>
+                {connected && room.initialized && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "End the room for everyone? The shared level will be deleted from the server.",
+                        )
+                      )
+                        sessionRef.current?.endRoom();
+                    }}
+                  >
+                    End room
+                  </Button>
+                )}
                 {room.initialized && (
                   <Button
                     size="sm"

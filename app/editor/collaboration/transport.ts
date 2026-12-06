@@ -32,6 +32,5 @@ export function createTransport(room: RoomDocument, invite: string) {
     protocol: url.protocol === "https:" ? "wss" : "ws",
     disableBc: true,
     maxBackoffTime: 5000,
-    resyncInterval: 10000,
   });
 }

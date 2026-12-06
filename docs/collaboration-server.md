@@ -46,9 +46,18 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
 
 ## Limits and privacy
 
-- Sessions are in memory and may disappear after the last participant leaves,
-  a Worker restart, or eviction. A connected client can re-sync its local Yjs
-  state on reconnect. Export important levels; invitation URLs are not backups.
+- Rooms hibernate while idle, keeping WebSockets open. The Yjs document is
+  restored from the room's built-in SQLite storage after eviction or restart;
+  presence is restored from WebSocket attachments. Updates are saved before
+  broadcast and periodically compacted into a snapshot. No D1 database is used.
+- Leaving a room does not end it. Once its last participant disconnects, an
+  alarm deletes its state after 24 hours. Rejoining before the deadline cancels
+  the alarm; the next empty period starts a new 24-hour countdown.
+- **End room** closes the session for everyone and deletes its saved document
+  immediately. Anyone in the room can end it; the confirmation explains this.
+  A temporary 24-hour marker prevents automatic reconnect from restoring an
+  explicitly ended room. Local editor copies remain available for export.
+  Export important levels; invitation URLs are not backups.
 - The room ID uses both random UUIDs from the existing invitation. Anyone with
   the link can edit; TLS protects transport, but the server can read the level.
   This is not end-to-end encryption. Avoid logging or sharing room URLs publicly.
@@ -56,12 +65,12 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
   connections/room, 8 MiB/frame and 500 frames or 16 MiB/10 seconds/connection
   provide baseline abuse protection. These are not comprehensive DDoS defenses
   or authorization against malicious room members.
-- SQLite backing is required on Workers Free, but level updates never write to
-  storage. The Yjs document stays in memory, so socket hibernation is disabled.
-  Review [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
-  before wider release: active room duration counts against the free allowance
-  even for idle clients. Free quotas can be exhausted; remain on Free to avoid
-  automatic paid usage. Leave rooms when done. No permanence is promised.
+- Idle clients no longer send periodic Yjs resyncs or unchanged presence.
+  A lightweight ping/pong uses Cloudflare's WebSocket auto-response without
+  waking the room. The standard Yjs sync handshake runs on reconnect; edits and
+  actual presence changes wake rooms. SQLite writes and active room duration
+  still count against the free allowance. Review [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+  before wider release; Free quotas can be exhausted. No permanence is promised.
 
 ## Verification
 
@@ -86,6 +95,12 @@ Verified locally on 2026-12-06:
 Browser-to-browser synchronization on the deployed Netlify preview and mobile
 Safari remains a release gate, including presence, simultaneous geometry edits,
 offline editing pause, automatic reconnect, and Continue solo/export.
+
+The runtime suite also forces Durable Object eviction with live sockets, checks
+document and presence recovery, heartbeat responses, simultaneous editing after
+hibernation, empty-room reconnect and alarm cancellation, and runs the scheduled
+expiration alarm without waiting 24 hours. It checks explicit ending closes
+all sockets and removes the stored document.
 
 References: [PartyServer](https://github.com/cloudflare/partyserver),
 [y-partyserver](https://www.npmjs.com/package/y-partyserver).

@@ -45,7 +45,7 @@ export class RoomSession {
   private queued = false;
   private remotePending = false;
   private lastPresence = "";
-  private lastPresenceAt = 0;
+  private lastPingAt = 0;
 
   constructor(
     readonly store: EditorStore,
@@ -143,9 +143,28 @@ export class RoomSession {
     const transportStatus = () => this.refreshStatus();
     this.provider.on("status", transportStatus);
     this.provider.on("sync", transportStatus);
+    const heartbeat = (message: string) => {
+      if (message === "pong") this.provider.wsLastMessageReceived = Date.now();
+    };
+    const closed = (event: CloseEvent) => {
+      if (event.code === 4000) {
+        this.provider.shouldConnect = false;
+        this.store.getState().actions.getActiveTool()?.cancelInteraction();
+        this.store.history.cancelActive();
+        this.patch({
+          status: "error",
+          message: "Room ended. Save a local copy.",
+          participants: [],
+        });
+      }
+    };
+    this.provider.on("custom-message", heartbeat);
+    this.provider.on("connection-close", closed);
     this.disposers.push(() => {
       this.provider.off("status", transportStatus);
       this.provider.off("sync", transportStatus);
+      this.provider.off("custom-message", heartbeat);
+      this.provider.off("connection-close", closed);
     });
     const offline = () => this.refreshStatus();
     window.addEventListener("offline", offline);
@@ -155,11 +174,18 @@ export class RoomSession {
       window.removeEventListener("online", offline);
     });
     this.timer = setInterval(() => {
-      if (
-        this.provider.wsconnected &&
-        Date.now() - this.provider.wsLastMessageReceived > 30000
-      )
-        this.provider.ws?.close();
+      const now = Date.now();
+      if (this.provider.wsconnected) {
+        if (now - this.provider.wsLastMessageReceived > 45000)
+          this.provider.ws?.close();
+        else if (
+          now - this.lastPingAt > 15000 &&
+          this.provider.ws?.readyState === WebSocket.OPEN
+        ) {
+          this.lastPingAt = now;
+          this.provider.sendMessage("ping");
+        }
+      }
       this.refreshStatus();
       this.updateParticipants();
     }, 1000);
@@ -384,11 +410,7 @@ export class RoomSession {
   publishView(view: Omit<Participant, "id" | "name" | "avatar" | "color">) {
     if (this.stopped || !this.loaded) return;
     const serialized = JSON.stringify(view);
-    if (
-      serialized !== this.lastPresence ||
-      Date.now() - this.lastPresenceAt > 5000
-    ) {
-      this.lastPresenceAt = Date.now();
+    if (serialized !== this.lastPresence) {
       this.lastPresence = serialized;
       this.provider.awareness.setLocalStateField("view", view);
     }
@@ -401,6 +423,11 @@ export class RoomSession {
   }
   get url() {
     return inviteUrl(this.invite);
+  }
+
+  endRoom() {
+    if (!this.stopped && this.provider.wsconnected)
+      this.provider.sendMessage("end");
   }
 
   leave(restorePrevious = false) {

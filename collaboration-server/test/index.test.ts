@@ -1,9 +1,16 @@
-import { SELF } from "cloudflare:test";
+import {
+  SELF,
+  evictDurableObject,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import * as Y from "yjs";
 import * as encoding from "lib0/encoding";
 import * as decoding from "lib0/decoding";
 import * as sync from "y-protocols/sync";
+import * as awareness from "y-protocols/awareness";
 
 const newRoom = () =>
   `https://example.com/parties/rooms/bear-editor-v1-${crypto.randomUUID()}.${crypto.randomUUID()}`;
@@ -16,6 +23,13 @@ async function connect(room: string, doc = new Y.Doc()) {
   const ws = response.webSocket!;
   ws.accept();
   ws.binaryType = "arraybuffer";
+  const presence = new awareness.Awareness(doc);
+  clearInterval(presence._checkInterval);
+  const messages: string[] = [];
+  let closeCode: number | undefined;
+  ws.addEventListener("close", (event) => {
+    closeCode = event.code;
+  });
   const send = (write: (encoder: encoding.Encoder) => void) => {
     const encoder = encoding.createEncoder();
     encoding.writeVarUint(encoder, 0);
@@ -23,9 +37,21 @@ async function connect(room: string, doc = new Y.Doc()) {
     ws.send(encoding.toUint8Array(encoder));
   };
   ws.addEventListener("message", (event) => {
-    if (typeof event.data === "string") return;
+    if (typeof event.data === "string") {
+      messages.push(event.data);
+      return;
+    }
     const decoder = decoding.createDecoder(new Uint8Array(event.data));
-    if (decoding.readVarUint(decoder) !== 0) return;
+    const type = decoding.readVarUint(decoder);
+    if (type === 1) {
+      awareness.applyAwarenessUpdate(
+        presence,
+        decoding.readVarUint8Array(decoder),
+        ws,
+      );
+      return;
+    }
+    if (type !== 0) return;
     const encoder = encoding.createEncoder();
     encoding.writeVarUint(encoder, 0);
     sync.readSyncMessage(decoder, encoder, doc, ws);
@@ -38,9 +64,26 @@ async function connect(room: string, doc = new Y.Doc()) {
   send((encoder) => sync.writeSyncStep1(encoder, doc));
   return {
     doc,
+    ws,
+    presence,
+    messages,
+    get closeCode() {
+      return closeCode;
+    },
+    publish(name: string) {
+      presence.setLocalState({ person: { name } });
+      const encoder = encoding.createEncoder();
+      encoding.writeVarUint(encoder, 1);
+      encoding.writeVarUint8Array(
+        encoder,
+        awareness.encodeAwarenessUpdate(presence, [doc.clientID]),
+      );
+      ws.send(encoding.toUint8Array(encoder));
+    },
     close() {
       doc.off("update", update);
       ws.close(1000);
+      presence.destroy();
     },
   };
 }
@@ -77,6 +120,85 @@ it("syncs independent clients, merges edits, isolates rooms and catches up after
     a.doc.destroy();
     b.doc.destroy();
     other.doc.destroy();
+  }
+});
+
+it("restores edits and presence across hibernation with live sockets, retains empty rooms, and expires them", async () => {
+  const room = newRoom();
+  const stub = env.Rooms.getByName(room.split("/").at(-1)!);
+  const a = await connect(room);
+  const b = await connect(room);
+  a.publish("Alice");
+  a.doc.getMap("level").set("name", "Saved");
+  await expect.poll(() => b.doc.getMap("level").get("name")).toBe("Saved");
+  await expect
+    .poll(() => b.presence.getStates().get(a.doc.clientID)?.person?.name)
+    .toBe("Alice");
+  await evictDurableObject(stub);
+  a.ws.send("__YPS:ping");
+  await expect.poll(() => a.messages.includes("__YPS:pong")).toBe(true);
+  expect(a.closeCode).toBeUndefined();
+  const c = await connect(room);
+  await expect.poll(() => c.doc.getMap("level").get("name")).toBe("Saved");
+  await expect
+    .poll(() => c.presence.getStates().get(a.doc.clientID)?.person?.name)
+    .toBe("Alice");
+  a.doc.getMap("level").set("a", 1);
+  b.doc.getMap("level").set("b", 2);
+  await expect.poll(() => c.doc.getMap("level").get("a")).toBe(1);
+  await expect.poll(() => c.doc.getMap("level").get("b")).toBe(2);
+  a.close();
+  b.close();
+  c.close();
+  const alarm = () =>
+    runInDurableObject(stub, (_, state) => state.storage.getAlarm());
+  await expect.poll(alarm).not.toBeNull();
+  expect(await alarm()).toBeGreaterThan(Date.now() + 23 * 60 * 60 * 1000);
+  await evictDurableObject(stub);
+  const d = await connect(room);
+  await expect.poll(() => d.doc.getMap("level").get("name")).toBe("Saved");
+  expect(await alarm()).toBeNull();
+  d.close();
+  await expect.poll(alarm).not.toBeNull();
+  expect(await runDurableObjectAlarm(stub)).toBe(true);
+  expect(
+    await runInDurableObject(stub, (_, state) =>
+      state.storage.sql
+        .exec("SELECT name FROM sqlite_master WHERE name = 'updates'")
+        .toArray(),
+    ),
+  ).toEqual([]);
+  for (const client of [a, b, c, d]) client.doc.destroy();
+});
+
+it("explicitly ends a room for every participant and deletes its document", async () => {
+  const room = newRoom();
+  const stub = env.Rooms.getByName(room.split("/").at(-1)!);
+  const a = await connect(room);
+  const b = await connect(room);
+  a.doc.getMap("level").set("name", "Delete me");
+  await expect.poll(() => b.doc.getMap("level").get("name")).toBe("Delete me");
+  a.ws.send("__YPS:end");
+  await expect.poll(() => a.closeCode).toBe(4000);
+  await expect.poll(() => b.closeCode).toBe(4000);
+  await expect
+    .poll(() =>
+      runInDurableObject(stub, (_, state) => state.storage.get("ended")),
+    )
+    .toBe(true);
+  expect(
+    await runInDurableObject(stub, (_, state) =>
+      state.storage.sql
+        .exec("SELECT name FROM sqlite_master WHERE name = 'updates'")
+        .toArray(),
+    ),
+  ).toEqual([]);
+  await evictDurableObject(stub);
+  const c = await connect(room);
+  await expect.poll(() => c.closeCode).toBe(4000);
+  for (const client of [a, b, c]) {
+    client.presence.destroy();
+    client.doc.destroy();
   }
 });
 

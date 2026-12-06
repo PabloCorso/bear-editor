@@ -1,28 +1,101 @@
 import { routePartykitRequest } from "partyserver";
 import type { Connection, ConnectionContext, WSMessage } from "partyserver";
 import { YServer } from "y-partyserver";
+import * as Y from "yjs";
+import * as awareness from "y-protocols/awareness";
 
 const roomPath =
   /^\/parties\/rooms\/bear-editor-v1-[a-f0-9-]{36}\.[a-f0-9-]{36}$/;
 const maxMessage = 8 * 1024 * 1024;
+const retention = 24 * 60 * 60 * 1000;
+const chunkSize = 64 * 1024;
+type PresenceState = { __ypsAwarenessIds?: number[]; presence?: number[] };
 
 export class Rooms extends YServer {
-  // The shared document stays in memory, with no onSave/onLoad persistence.
-  static options = { hibernate: false };
+  static options = { hibernate: true };
+  private ended = false;
+  private writes = 0;
   private budgets = new Map<
     string,
     { start: number; messages: number; bytes: number }
   >();
 
-  onConnect(connection: Connection, context: ConnectionContext) {
+  async onLoad() {
+    this.ctx.setWebSocketAutoResponse(
+      new WebSocketRequestResponsePair("__YPS:ping", "__YPS:pong"),
+    );
+    const sql = this.ctx.storage.sql;
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY, data BLOB NOT NULL)",
+    );
+    this.ended = Boolean(await this.ctx.storage.get("ended"));
+    const rows = sql
+      .exec<{ data: ArrayBuffer }>("SELECT data FROM updates ORDER BY id")
+      .toArray();
+    // Each stored sequence is a complete Yjs update (large updates are split by
+    // the storage layer below and reassembled before applying).
+    let pieces: Uint8Array[] = [];
+    for (const { data } of rows) {
+      const bytes = new Uint8Array(data);
+      pieces.push(bytes.subarray(1));
+      if (bytes[0] === 1) {
+        const update = new Uint8Array(pieces.reduce((n, p) => n + p.length, 0));
+        let offset = 0;
+        for (const piece of pieces) {
+          update.set(piece, offset);
+          offset += piece.length;
+        }
+        Y.applyUpdate(this.document, update);
+        pieces = [];
+        this.writes++;
+      }
+    }
+    for (const rawConnection of this.getConnections()) {
+      const connection = rawConnection as Connection<PresenceState>;
+      if (connection.state?.presence)
+        awareness.applyAwarenessUpdate(
+          this.document.awareness,
+          Uint8Array.from(connection.state.presence),
+          connection,
+        );
+    }
+    // Persist synchronously before YServer broadcasts the update. A debounced
+    // onSave alone could lose edits on eviction or explicit cleanup.
+    this.document.on("update", (update: Uint8Array) => {
+      if (this.ended) return;
+      this.ctx.storage.transactionSync(() => {
+        if (++this.writes >= 128) {
+          sql.exec("DELETE FROM updates");
+          update = Y.encodeStateAsUpdate(this.document);
+          this.writes = 1;
+        }
+        for (let offset = 0; offset < update.length; offset += chunkSize) {
+          const piece = update.subarray(offset, offset + chunkSize);
+          const row = new Uint8Array(piece.length + 1);
+          row[0] = offset + piece.length === update.length ? 1 : 0;
+          row.set(piece, 1);
+          sql.exec("INSERT INTO updates (data) VALUES (?)", row.buffer);
+        }
+      });
+    });
+  }
+
+  async onConnect(connection: Connection, context: ConnectionContext) {
+    if (this.ended) {
+      connection.close(4000, "Room ended");
+      return;
+    }
     if ([...this.getConnections()].length > 8) {
       connection.close(1008, "Room is full");
       return;
     }
+    await this.ctx.storage.deleteAlarm();
     super.onConnect(connection, context);
   }
 
   onMessage(connection: Connection, message: WSMessage) {
+    if (this.ended) return;
+    if (message === "__YPS:end") return this.endRoom();
     if (typeof message === "string" || message.byteLength > maxMessage) {
       connection.close(1009, "Invalid message size or format");
       return;
@@ -39,10 +112,34 @@ export class Rooms extends YServer {
       connection.close(1008, "Rate limit exceeded");
       return;
     }
+    const bytes =
+      message instanceof ArrayBuffer
+        ? new Uint8Array(message)
+        : new Uint8Array(
+            message.buffer,
+            message.byteOffset,
+            message.byteLength,
+          );
+    if (bytes[0] === 1 && bytes.length > 1024) {
+      connection.close(1009, "Presence message too large");
+      return;
+    }
     super.onMessage(connection, message);
+    if (bytes[0] === 1) {
+      const conn = connection as Connection<PresenceState>;
+      const ids = conn.state?.__ypsAwarenessIds ?? [];
+      const presence = awareness.encodeAwarenessUpdate(
+        this.document.awareness,
+        ids.filter((id) => this.document.awareness.getStates().has(id)),
+      );
+      conn.setState({
+        __ypsAwarenessIds: Array.from(ids),
+        presence: Array.from(presence),
+      });
+    }
   }
 
-  onClose(
+  async onClose(
     connection: Connection,
     code: number,
     reason: string,
@@ -50,6 +147,34 @@ export class Rooms extends YServer {
   ) {
     this.budgets.delete(connection.id);
     super.onClose(connection, code, reason, clean);
+    if (
+      !this.ended &&
+      ![...this.getConnections()].some(
+        (c) => c !== connection && c.readyState === WebSocket.OPEN,
+      )
+    )
+      await this.ctx.storage.setAlarm(Date.now() + retention);
+  }
+
+  async onAlarm() {
+    if (
+      this.ended ||
+      ![...this.getConnections()].some((c) => c.readyState === WebSocket.OPEN)
+    ) {
+      this.ended = true;
+      await this.ctx.storage.deleteAll();
+    }
+  }
+
+  private async endRoom() {
+    this.ended = true;
+    for (const connection of this.getConnections())
+      connection.close(4000, "Room ended");
+    await this.ctx.storage.deleteAll();
+    // A short-lived marker prevents disconnected clients from re-seeding an
+    // explicitly ended room on automatic reconnect. No level data remains.
+    await this.ctx.storage.put("ended", true);
+    await this.ctx.storage.setAlarm(Date.now() + retention);
   }
 }
 
