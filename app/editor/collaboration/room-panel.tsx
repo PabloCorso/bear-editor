@@ -198,9 +198,9 @@ export default function RoomPanel({
                 )}
                 {room.status === "offline" && (
                   <p className="text-xs">
-                    No peer is reachable. Keep this tab open to reconnect, or
-                    continue solo with your local copy. An empty session cannot
-                    be recovered from its link.
+                    The session is unavailable. Keep this tab open to reconnect,
+                    or continue solo with your local copy. An empty session
+                    cannot be recovered from its link.
                   </p>
                 )}
                 {room.initialized && (

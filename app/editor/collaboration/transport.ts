@@ -1,4 +1,4 @@
-import { WebrtcProvider } from "y-webrtc";
+import YProvider from "y-partyserver/provider";
 import type { RoomDocument } from "./document";
 
 export function createInvite() {
@@ -17,14 +17,21 @@ export function inviteUrl(invite: string) {
 }
 export function createTransport(room: RoomDocument, invite: string) {
   if (!parseInvite(invite)) throw new Error("This session link is invalid.");
-  const [name, password] = invite.split(".");
-  return new WebrtcProvider(`bear-editor-v1-${name}`, room.doc, {
-    password,
-    maxConns: 5,
-    // No TURN subscription or hosted database. Public signaling only introduces
-    // peers; the invitation secret encrypts signaling and stays in the fragment.
-    peerOpts: {
-      config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] },
-    },
+  const endpoint =
+    import.meta.env.VITE_COLLABORATION_URL ||
+    (import.meta.env.DEV ? "http://localhost:8787" : "");
+  if (!endpoint) throw new Error("The collaboration server is not configured.");
+  const url = new URL(endpoint);
+  if (
+    url.protocol !== "https:" &&
+    !(import.meta.env.DEV && url.protocol === "http:")
+  )
+    throw new Error("The collaboration server must use HTTPS.");
+  return new YProvider(url.host, `bear-editor-v1-${invite}`, room.doc, {
+    party: "rooms",
+    protocol: url.protocol === "https:" ? "wss" : "ws",
+    disableBc: true,
+    maxBackoffTime: 5000,
+    resyncInterval: 10000,
   });
 }

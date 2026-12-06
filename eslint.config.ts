@@ -12,6 +12,7 @@ export default defineConfig([
       "desktop/build/**",
       "desktop/dist/**",
       "desktop/node_modules/**",
+      "collaboration-server/**",
       "dist/**",
       ".react-router/**",
       ".agents/**",

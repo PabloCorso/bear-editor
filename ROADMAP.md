@@ -23,7 +23,7 @@ Planned features and feedback for Bear Editor.
 
 ## Multiplayer editing
 
-Temporary shared levels use Yjs and peer-to-peer WebRTC, with public signaling and STUN. No paid service, database, TURN relay, or recurring infrastructure is configured. Collaboration code loads when Share or an invitation is opened.
+This experiment replaces PR #41's peer-to-peer WebRTC transport with Yjs over WebSockets, using Cloudflare Workers and Durable Objects. Netlify continues to host the editor. See [collaboration server setup and verification](docs/collaboration-server.md). Collaboration code loads when Share or an invitation is opened.
 
 The implementation is **experimental and opt-in** while cross-network connectivity remains unverified. Open the editor with `?multiplayer=1` to show Share, or set `VITE_MULTIPLAYER=true` for an evaluation deployment. Invitation links enable the join UI automatically. Keep the default gate until the release checks below pass.
 
@@ -36,7 +36,7 @@ The implementation is **experimental and opt-in** while cross-network connectivi
 
 ### Validation and release checks
 
-Completed on 2026-11-07:
+Inherited baseline checks from the WebRTC implementation (2026-11-07; not evidence of Cloudflare transport behavior):
 
 - `npm run validate`: TypeScript, ESLint and all 14 existing tests pass.
 - In-memory Yjs checks: one-time initialization, full-precision different-vertex edits, same-vertex convergence, concurrent additions/reordering, deletion winning over a stale move, refresh from a remaining peer, and incompatible-schema rejection.
@@ -46,11 +46,11 @@ Completed on 2026-11-07:
 
 Required before enabling by default:
 
-- Two distinct browsers, including mobile Safari, on different real networks: direct WebRTC connection through public signaling, edits, export, refresh, reconnect, remaining-peer recovery and unreachable-room handling. The separate-process WebRTC check with a local signaling broker timed out in this environment; it is **not** a connectivity pass. Public signaling was also unreachable from this execution environment.
+- Two distinct browsers, including mobile Safari, on different real networks: WebSocket connection to deployed Worker, edits, export, refresh, reconnect, remaining-participant recovery and unreachable-room handling.
 - Manual concurrent drag/deletion, paste and supported-tool checks, plus touch layout, riding/following and connection-loss recovery. The guarded runtime paths are implemented, but their complete real-device matrix is pending.
-- Confirm that free signaling and direct connections provide useful reliability. If reliable connections require a paid relay, reassess delivery scope before enabling the feature.
+- Confirm that the Cloudflare Free plan's request and duration allowances are sufficient for actual usage before enabling the feature.
 
-References: [Yjs](https://docs.yjs.dev/), [y-webrtc](https://github.com/yjs/y-webrtc), [WebRTC connectivity](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Protocols).
+References: [Yjs](https://docs.yjs.dev/), [y-partyserver](https://www.npmjs.com/package/y-partyserver), [Cloudflare Durable Objects](https://developers.cloudflare.com/durable-objects/).
 
 ## Known issues
 

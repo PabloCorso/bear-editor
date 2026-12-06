@@ -39,5 +39,6 @@ export default defineConfig(async ({ mode }) => {
 
   return {
     plugins,
+    test: { include: ["app/**/*.test.ts", "app/**/*.test.tsx"] },
   };
 });

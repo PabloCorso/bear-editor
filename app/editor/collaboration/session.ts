@@ -37,8 +37,7 @@ export class RoomSession {
   private disposers: (() => void)[] = [];
   private timer: ReturnType<typeof setInterval>;
   private startedAt = Date.now();
-  private lastPeerAt = Date.now();
-  private hadPeers = false;
+  private lastConnectedAt = Date.now();
   private loaded = false;
   private stopped = false;
   private applying = false;
@@ -46,7 +45,6 @@ export class RoomSession {
   private remotePending = false;
   private lastPresence = "";
   private lastPresenceAt = 0;
-  private awarenessSeen = new Map<number, number>();
 
   constructor(
     readonly store: EditorStore,
@@ -139,22 +137,18 @@ export class RoomSession {
           this.scheduleApply();
       }),
     );
-    const awareness = ({
-      added,
-      updated,
-      removed,
-    }: {
-      added: number[];
-      updated: number[];
-      removed: number[];
-    }) => {
-      for (const id of [...added, ...updated])
-        this.awarenessSeen.set(id, Date.now());
-      for (const id of removed) this.awarenessSeen.delete(id);
+    const awareness = () => {
       this.updateParticipants();
     };
     this.provider.awareness.on("update", awareness);
     this.disposers.push(() => this.provider.awareness.off("update", awareness));
+    const transportStatus = () => this.refreshStatus();
+    this.provider.on("status", transportStatus);
+    this.provider.on("sync", transportStatus);
+    this.disposers.push(() => {
+      this.provider.off("status", transportStatus);
+      this.provider.off("sync", transportStatus);
+    });
     const offline = () => this.refreshStatus();
     window.addEventListener("offline", offline);
     window.addEventListener("online", offline);
@@ -163,6 +157,11 @@ export class RoomSession {
       window.removeEventListener("online", offline);
     });
     this.timer = setInterval(() => {
+      if (
+        this.provider.wsconnected &&
+        Date.now() - this.provider.wsLastMessageReceived > 30000
+      )
+        this.provider.ws?.close();
       this.refreshStatus();
       this.updateParticipants();
     }, 1000);
@@ -312,22 +311,15 @@ export class RoomSession {
   private refreshStatus() {
     if (this.stopped || this.store.getState().collaboration?.status === "error")
       return;
-    const room = this.provider.room;
-    // provider.connected means "searching", not an established peer connection.
-    const peers = room
-      ? [...room.webrtcConns.values()].filter((peer) => peer.connected).length +
-        room.bcConns.size
-      : 0;
-    if (peers) {
-      this.hadPeers = true;
-      this.lastPeerAt = Date.now();
-    }
+    const synced = this.provider.wsconnected && this.provider.synced;
+    if (synced && this.loaded) this.lastConnectedAt = Date.now();
     let status: CollaborationState["status"];
     if (!navigator.onLine) status = "offline";
-    else if (peers && this.loaded) status = "active";
-    else if (this.loaded && !this.hadPeers) status = "waiting";
+    else if (synced && this.loaded)
+      status =
+        this.provider.awareness.getStates().size > 1 ? "active" : "waiting";
     else if (
-      Date.now() - (this.hadPeers ? this.lastPeerAt : this.startedAt) >
+      Date.now() - Math.max(this.startedAt, this.lastConnectedAt) >
       20000
     )
       status = "offline";
@@ -347,11 +339,7 @@ export class RoomSession {
   private updateParticipants() {
     const participants: Participant[] = [];
     for (const [id, value] of this.provider.awareness.getStates()) {
-      if (
-        id === this.document.doc.clientID ||
-        Date.now() - (this.awarenessSeen.get(id) ?? 0) > 30000
-      )
-        continue;
+      if (id === this.document.doc.clientID) continue;
       const p = value.person;
       const view = value.view;
       if (!p || typeof p.name !== "string" || !avatars.has(p.avatar)) continue;
