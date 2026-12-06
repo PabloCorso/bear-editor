@@ -33,29 +33,40 @@ function useAvatarSprite(name: string) {
 export function ElmaAvatar({
   avatar,
   color,
+  iconOnly = false,
 }: {
   avatar: Avatar;
   color?: string;
+  iconOnly?: boolean;
 }) {
   const sprite = useAvatarSprite(
     avatar === "apple"
       ? "qfood1"
-      : avatar === "flower"
-        ? "qexit"
-        : avatar === "killer"
-          ? "qkiller"
-          : avatar,
+      : avatar === "apple2"
+        ? "qfood2"
+        : avatar === "flower"
+          ? "qexit"
+          : avatar === "killer"
+            ? "qkiller"
+            : avatar,
   );
   return (
     <span
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-default bg-screen"
+      className={
+        iconOnly
+          ? "inline-flex size-7 shrink-0 items-center justify-center"
+          : "inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-default bg-screen"
+      }
       style={{ borderColor: color }}
       aria-hidden
     >
       {avatar === "rider" ? (
         <KuskiIcon className="size-4" color={color} />
       ) : (
-        <PictureIcon className="size-5" src={sprite} />
+        <PictureIcon
+          className={iconOnly ? "size-full" : "size-5"}
+          src={sprite}
+        />
       )}
     </span>
   );

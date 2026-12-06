@@ -29,7 +29,7 @@ const colors = [
   "#89c96c",
   "#72b9ff",
 ];
-const avatars = new Set<string>(["rider", ...roomAvatars]);
+const avatars = new Set<string>(["rider", "flag", ...roomAvatars]);
 
 export class RoomSession {
   readonly document = new RoomDocument();
@@ -120,11 +120,7 @@ export class RoomSession {
         }
       },
     });
-    this.provider.awareness.setLocalStateField("person", {
-      name: profile.name.trim().slice(0, 24) || "Rider",
-      avatar: profile.avatar,
-      color: colors[this.document.doc.clientID % colors.length],
-    });
+    this.updateProfile(profile);
     const update = (_update: Uint8Array, origin: unknown) => {
       if (origin !== LOCAL_EDIT) {
         this.remotePending = true;
@@ -373,6 +369,15 @@ export class RoomSession {
       ...(!participants.some((p) => p.id === following)
         ? { following: undefined }
         : {}),
+    });
+  }
+
+  updateProfile(profile: { name: string; avatar: Avatar }) {
+    if (this.stopped) return;
+    this.provider.awareness.setLocalStateField("person", {
+      name: profile.name.trim().slice(0, 24) || "Rider",
+      avatar: profile.avatar,
+      color: colors[this.document.doc.clientID % colors.length],
     });
   }
 

@@ -3,13 +3,14 @@ import type { EditorHistoryAction } from "../history/editor-history-actions";
 
 export const roomAvatars = [
   "apple",
-  "flower",
+  "apple2",
   "killer",
+  "flower",
   "barrel",
+  "bush2",
   "mushroom",
-  "flag",
 ] as const;
-export type Avatar = (typeof roomAvatars)[number] | "rider";
+export type Avatar = (typeof roomAvatars)[number] | "rider" | "flag";
 export type Participant = {
   id: number;
   name: string;

@@ -38,6 +38,25 @@ function initialAvatar(): Avatar {
   return roomAvatars[Math.floor(Math.random() * roomAvatars.length)];
 }
 
+const avatarLabels: Record<(typeof roomAvatars)[number], string> = {
+  apple: "Apple (animation 1)",
+  apple2: "Apple (animation 2)",
+  killer: "Killer",
+  flower: "Flower",
+  barrel: "Barrel",
+  bush2: "Bush 2",
+  mushroom: "Mushroom",
+};
+
+function rememberProfile(name: string, avatar: Avatar) {
+  try {
+    localStorage.setItem("bear-room-name", name);
+    localStorage.setItem("bear-room-avatar", avatar);
+  } catch {
+    /* Storage may be unavailable. */
+  }
+}
+
 export default function RoomPanel({
   open,
   onOpenChange,
@@ -59,6 +78,7 @@ export default function RoomPanel({
     }
   });
   const [avatar, setAvatar] = useState(initialAvatar);
+  const publishedName = useRef("");
   const [choosingAvatar, setChoosingAvatar] = useState(false);
   const [invite, setInvite] = useState<string | null>(inviteFromLocation);
   const [error, setError] = useState<string>();
@@ -111,12 +131,9 @@ export default function RoomPanel({
       const key = invite ?? createInvite();
       const session = new RoomSession(store, key, { name, avatar }, !invite);
       sessionRef.current = session;
-      try {
-        localStorage.setItem("bear-room-name", name.trim());
-        localStorage.setItem("bear-room-avatar", avatar);
-      } catch {
-        /* Storage may be unavailable. */
-      }
+      publishedName.current = name.trim();
+      setName(publishedName.current);
+      rememberProfile(publishedName.current, avatar);
       history.replaceState(history.state, "", session.url);
       setChoosingAvatar(false);
       if (!invite) void copyLink(session.url);
@@ -139,6 +156,89 @@ export default function RoomPanel({
   };
 
   const connected = room?.status === "active" || room?.status === "waiting";
+  const commitProfile = (nextAvatar = avatar) => {
+    const session = sessionRef.current;
+    if (!session) return;
+    const nextName = name.trim() || publishedName.current;
+    publishedName.current = nextName;
+    setName(nextName);
+    session.updateProfile({ name: nextName, avatar: nextAvatar });
+    rememberProfile(nextName, nextAvatar);
+  };
+  const changeOpen = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      commitProfile();
+      setChoosingAvatar(false);
+    }
+    onOpenChange(nextOpen);
+  };
+  const profileFields = (
+    <>
+      <label htmlFor="room-nickname" className="text-xs font-medium">
+        {room ? "Nickname (you)" : "Nickname"}
+      </label>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          iconOnly
+          className="border border-default"
+          aria-label="Choose avatar"
+          aria-expanded={choosingAvatar}
+          onClick={() => setChoosingAvatar(!choosingAvatar)}
+        >
+          <ElmaAvatar avatar={avatar} iconOnly />
+        </Button>
+        <Input
+          id="room-nickname"
+          className="flex-1"
+          required
+          maxLength={24}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          onBlur={() => commitProfile()}
+          onKeyDown={(event) => {
+            if (room && event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+          placeholder="Your nickname"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+      </div>
+      {choosingAvatar && (
+        <div
+          className="flex flex-wrap gap-1 rounded border border-default p-2"
+          role="group"
+          aria-label="Choose avatar"
+        >
+          {roomAvatars.map((choice) => (
+            <Button
+              key={choice}
+              type="button"
+              size="sm"
+              iconOnly
+              title={avatarLabels[choice]}
+              aria-label={avatarLabels[choice]}
+              aria-pressed={avatar === choice}
+              variant={avatar === choice ? "accent" : "default"}
+              onClick={() => {
+                setAvatar(choice);
+                commitProfile(choice);
+                setChoosingAvatar(false);
+              }}
+            >
+              <ElmaAvatar avatar={choice} iconOnly />
+            </Button>
+          ))}
+        </div>
+      )}
+    </>
+  );
   return (
     <>
       {room?.initialized && sessionRef.current && (
@@ -159,7 +259,7 @@ export default function RoomPanel({
             </Button>
           </div>
         )}
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader showCloseButton>
             <DialogTitle>
@@ -174,61 +274,7 @@ export default function RoomPanel({
               }}
             >
               <DialogBody>
-                <label htmlFor="room-nickname" className="text-xs font-medium">
-                  Nickname
-                </label>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    iconOnly
-                    className="border border-default"
-                    aria-label="Choose avatar"
-                    aria-expanded={choosingAvatar}
-                    onClick={() => setChoosingAvatar(!choosingAvatar)}
-                  >
-                    <ElmaAvatar avatar={avatar} />
-                  </Button>
-                  <Input
-                    id="room-nickname"
-                    className="flex-1"
-                    required
-                    maxLength={24}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    placeholder="Your nickname"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                  />
-                </div>
-                {choosingAvatar && (
-                  <div
-                    className="flex flex-wrap gap-1 rounded border border-default p-2"
-                    role="group"
-                    aria-label="Choose avatar"
-                  >
-                    {roomAvatars.map((choice) => (
-                      <Button
-                        key={choice}
-                        type="button"
-                        size="sm"
-                        iconOnly
-                        title={choice}
-                        aria-label={choice}
-                        aria-pressed={avatar === choice}
-                        variant={avatar === choice ? "accent" : "default"}
-                        onClick={() => {
-                          setAvatar(choice);
-                          setChoosingAvatar(false);
-                        }}
-                      >
-                        <ElmaAvatar avatar={choice} />
-                      </Button>
-                    ))}
-                  </div>
-                )}
+                {profileFields}
                 {error && (
                   <p role="alert" className="text-xs text-amber-500">
                     {error}
@@ -269,17 +315,11 @@ export default function RoomPanel({
                 )}
                 {room.initialized && (
                   <>
+                    {profileFields}
                     <div
                       className="flex flex-col gap-1"
                       aria-label="Participants"
                     >
-                      <div className="flex items-center gap-2 text-sm">
-                        <ElmaAvatar avatar={avatar} />
-                        <span className="truncate">
-                          {name.trim()}{" "}
-                          <span className="text-secondary">(you)</span>
-                        </span>
-                      </div>
                       {room.participants.map((person) => (
                         <div
                           key={person.id}
@@ -300,7 +340,7 @@ export default function RoomPanel({
                             onClick={() => {
                               store.getState().actions.stopPlayMode();
                               sessionRef.current?.follow(person.id);
-                              onOpenChange(false);
+                              changeOpen(false);
                             }}
                           >
                             Follow
@@ -350,7 +390,7 @@ export default function RoomPanel({
                   <Button
                     size="sm"
                     variant="accent"
-                    onClick={() => onOpenChange(false)}
+                    onClick={() => changeOpen(false)}
                   >
                     Done
                   </Button>
