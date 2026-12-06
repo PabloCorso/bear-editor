@@ -187,12 +187,10 @@ export function elmaLevelFromEditorState(state: EditorState) {
   level.ground = state.ground || Texture.Ground;
   level.sky = state.sky || Texture.Sky;
 
-  const normalizedPolygons = state.polygons.map((polygon) => {
-    const correctedPolygon = correctPolygonPrecision(polygon);
-    return polygon.grass
-      ? correctedPolygon
-      : correctPolygonWinding(correctedPolygon, state.polygons);
-  });
+  const precisePolygons = state.polygons.map(correctPolygonPrecision);
+  const normalizedPolygons = precisePolygons.map((polygon) =>
+    polygon.grass ? polygon : correctPolygonWinding(polygon, precisePolygons),
+  );
 
   level.polygons = normalizedPolygons;
 

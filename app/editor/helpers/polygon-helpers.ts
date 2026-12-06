@@ -20,33 +20,17 @@ export function shouldPolygonBeGround(
   polygon: Polygon,
   allPolygons: Polygon[],
 ): boolean {
-  const samplePoints: Position[] = computePolygonSamples(polygon);
-
-  // Majority vote from all sample points
-  let groundVotes = 0;
-  let skyVotes = 0;
-
-  for (const point of samplePoints) {
-    let containmentCount = 0;
-
-    for (const otherPolygon of allPolygons) {
-      // Skip the current polygon and grass polygons (grass is decorative only)
-      if (otherPolygon === polygon || otherPolygon.grass) continue;
-      if (isPointInPolygon(point, otherPolygon.vertices)) {
-        containmentCount++;
-      }
-    }
-
-    // If contained by odd number of polygons, it should be sky (not ground)
-    if (containmentCount % 2 === 0) {
-      groundVotes++;
-    } else {
-      skyVotes++;
-    }
-  }
-
-  // Return the majority vote
-  return groundVotes >= skyVotes;
+  // Classic determines nesting using the first vertex of the polygon,
+  // excluding the polygon itself and decorative grass.
+  const point = polygon.vertices[0];
+  if (!point) return true;
+  const containmentCount = allPolygons.filter(
+    (other) =>
+      other !== polygon &&
+      !other.grass &&
+      isPointInPolygon(point, other.vertices),
+  ).length;
+  return containmentCount % 2 === 0;
 }
 
 export function correctPolygonWinding(
@@ -281,9 +265,7 @@ export function debugPolygonOrientation(
     containmentResults.push({ point, containmentCount, isGround });
   }
 
-  const groundVotes = containmentResults.filter((r) => r.isGround).length;
-  const skyVotes = containmentResults.filter((r) => !r.isGround).length;
-  const shouldBeGround = groundVotes >= skyVotes;
+  const shouldBeGround = shouldPolygonBeGround(polygon, allPolygons);
 
   return {
     isClockwise,

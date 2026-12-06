@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ElmaLevel } from "../elma-types";
+import { readFileSync } from "node:fs";
+import { ElmaLevel, ObjectType } from "../elma-types";
 import { levelToBlob } from "./download-level";
 
 describe("level export identifiers", () => {
@@ -37,4 +38,57 @@ describe("level export identifiers", () => {
     expect(ElmaLevel.from(second).link).not.toBe(ElmaLevel.from(first).link);
     expect(ElmaLevel.from(second).top10).toEqual({ single: [], multi: [] });
   });
+  it("marks invalid geometry in the serialized topology flag", async () => {
+    const level = new ElmaLevel();
+    level.objects = level.objects.filter(
+      (object) => object.type !== ObjectType.Exit,
+    );
+    const bytes = await levelToBlob(level).arrayBuffer();
+    const view = new DataView(bytes);
+    const sum = view.getFloat64(11, true) + view.getFloat64(27, true);
+    expect(sum).toBeGreaterThanOrEqual(20961);
+    expect(sum).toBeLessThan(25943);
+  });
+
+  it("keeps valid topology unflagged and null-terminates a long title", async () => {
+    const level = new ElmaLevel();
+    level.polygons = [{
+      grass: false,
+      vertices: [
+        { x: -20, y: -20 }, { x: 20, y: -20 },
+        { x: 20, y: 20 }, { x: -20, y: 20 },
+      ],
+    }];
+    level.objects = level.objects.map((object) => ({
+      ...object,
+      position: { x: object.type === ObjectType.Start ? -5 : 5, y: 0 },
+    }));
+    level.name = "A".repeat(51);
+    const bytes = await levelToBlob(level).arrayBuffer();
+    const view = new DataView(bytes);
+    const sum = view.getFloat64(11, true) + view.getFloat64(27, true);
+    expect(sum).toBeGreaterThanOrEqual(11877);
+    expect(sum).toBeLessThan(17748);
+    expect(view.getUint8(93)).toBe(0);
+    expect(ElmaLevel.from(bytes).name).toBe("A".repeat(50));
+  });
+
+  it.each(["QWQUU001.lev", "Pipo001.lev"])(
+    "round-trips bundled level %s through the save serializer",
+    async (fileName) => {
+      const original = ElmaLevel.from(
+        readFileSync(new URL(`../../assets/lev/${fileName}`, import.meta.url)),
+      );
+      const expected = structuredClone({
+        polygons: original.polygons,
+        objects: original.objects,
+        pictures: original.pictures,
+      });
+      const saved = ElmaLevel.from(await levelToBlob(original).arrayBuffer());
+      expect(saved.polygons).toEqual(expected.polygons);
+      expect(saved.objects).toEqual(expected.objects);
+      expect(saved.pictures).toEqual(expected.pictures);
+      expect(saved.top10).toEqual({ single: [], multi: [] });
+    },
+  );
 });
