@@ -22,13 +22,19 @@ describe("level export identifiers", () => {
     expect(ElmaLevel.from(bytes).link).toBe(expected);
   });
 
-  it("generates a new revision on each save without clearing best times", async () => {
+  it("generates a new revision and clears both best-time tables on each save", async () => {
     const level = new ElmaLevel();
-    const top10 = structuredClone(level.top10);
+    const top10 = {
+      single: [{ name1: "Rider", name2: "", time: 1234 }],
+      multi: [{ name1: "Rider", name2: "Partner", time: 2345 }],
+    };
+    level.top10 = structuredClone(top10);
     const first = await levelToBlob(level).arrayBuffer();
+    expect(ElmaLevel.from(first).top10).toEqual({ single: [], multi: [] });
+    level.top10 = structuredClone(top10);
     const second = await levelToBlob(level).arrayBuffer();
     expect(ElmaLevel.from(first).link).not.toBe(0);
     expect(ElmaLevel.from(second).link).not.toBe(ElmaLevel.from(first).link);
-    expect(ElmaLevel.from(second).top10).toEqual(top10);
+    expect(ElmaLevel.from(second).top10).toEqual({ single: [], multi: [] });
   });
 });
