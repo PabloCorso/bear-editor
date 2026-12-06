@@ -8,6 +8,7 @@ import { RoomDocument, LOCAL_EDIT } from "./document";
 import { getRoomId, identify } from "./identity";
 import { createTransport, inviteUrl } from "./transport";
 import type { Avatar, CollaborationState, Participant } from "./types";
+import { roomAvatars } from "./types";
 import type { EditorHistoryActionKind } from "../history/editor-history-actions";
 
 const unsupported = new Set<EditorHistoryActionKind>([
@@ -28,7 +29,7 @@ const colors = [
   "#89c96c",
   "#72b9ff",
 ];
-const avatars = new Set(["rider", "apple", "flower", "killer"]);
+const avatars = new Set<string>(["rider", ...roomAvatars]);
 
 export class RoomSession {
   readonly document = new RoomDocument();
@@ -76,7 +77,7 @@ export class RoomSession {
     store.history.setCollaborationBridge({
       referenceImages: this.previous.referenceImages,
       onUndoBlocked: () =>
-        this.patch({ message: "Undo and redo are available in solo mode." }),
+        this.patch({ message: "Undo and redo aren't available in rooms yet." }),
       allowEdit: (action) => {
         const personal =
           action.kind.startsWith("reference-image.") ||
@@ -87,14 +88,15 @@ export class RoomSession {
         if (!this.loaded || (status !== "active" && status !== "waiting")) {
           this.patch({
             message:
-              "Editing is paused. Reconnect or continue solo to keep working.",
+              status === "error"
+                ? "Sync paused."
+                : "Editing paused. Reconnecting…",
           });
           return false;
         }
         if (unsupported.has(action.kind)) {
           this.patch({
-            message:
-              "This polygon operation is available in solo mode. Continue solo to use it.",
+            message: "Leave the room to use this polygon operation.",
           });
           return false;
         }
@@ -223,7 +225,7 @@ export class RoomSession {
             baselineLevel: level,
             origin: {
               kind: "workspace",
-              label: "Shared session",
+              label: "Shared room",
               canOverwrite: false,
             },
             displayName: level.levelName,
@@ -303,7 +305,7 @@ export class RoomSession {
       message:
         error instanceof Error
           ? error.message
-          : "The session could not sync. Continue solo to keep this copy.",
+          : "Could not sync. Leave the room to keep editing locally.",
     });
     this.provider.disconnect();
   }
@@ -331,7 +333,9 @@ export class RoomSession {
       }
       this.patch({
         status,
-        ...(status === "active" ? { message: undefined } : {}),
+        ...(status === "active" || status === "waiting"
+          ? { message: undefined }
+          : {}),
       });
     }
   }

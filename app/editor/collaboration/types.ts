@@ -1,7 +1,15 @@
 import type { EditorLevel, Position } from "../elma-types";
 import type { EditorHistoryAction } from "../history/editor-history-actions";
 
-export type Avatar = "rider" | "apple" | "flower" | "killer";
+export const roomAvatars = [
+  "apple",
+  "flower",
+  "killer",
+  "barrel",
+  "mushroom",
+  "flag",
+] as const;
+export type Avatar = (typeof roomAvatars)[number] | "rider";
 export type Participant = {
   id: number;
   name: string;

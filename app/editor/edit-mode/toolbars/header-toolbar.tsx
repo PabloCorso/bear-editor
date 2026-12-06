@@ -330,9 +330,9 @@ export function HeaderToolbar({
           <LevelPropertiesControl />
           <LevelNameControl isLoading={isLoading} />
           <TopologyCheck isLoading={isLoading} />
+          <ShareButton />
           <TestStartPicker mobile />
           <PlayModeControl />
-          <ShareButton />
         </Toolbar>
 
         <div className="hidden grid-cols-[auto_minmax(0,1fr)_auto] gap-4 sm:grid">
@@ -362,9 +362,9 @@ export function HeaderToolbar({
           </Toolbar>
 
           <Toolbar className="pointer-events-auto w-fit gap-2 justify-self-end">
+            <ShareButton />
             <TestStartPicker />
             <PlayModeControl />
-            <ShareButton />
           </Toolbar>
         </div>
 

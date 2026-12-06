@@ -8,27 +8,35 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
 import { useEditor, useEditorStore } from "../use-editor-store";
-import { downloadLevel } from "../helpers/download-level";
-import { elmaLevelFromEditorState } from "../helpers/level-parser";
 import { useEditorDocumentGuard } from "../session/document-guard";
 import { createInvite, inviteFromLocation, parseInvite } from "./transport";
 import { RoomSession } from "./session";
-import type { Avatar, CollaborationState } from "./types";
+import { roomAvatars, type Avatar, type CollaborationState } from "./types";
 
 const statuses: Record<CollaborationState["status"], string> = {
   connecting: "Connecting…",
-  active: "Session active",
-  waiting: "Waiting for friends",
+  active: "Connected",
+  waiting: "Connected",
   reconnecting: "Reconnecting…",
   offline: "Offline",
   error: "Sync paused",
 };
+
+function initialAvatar(): Avatar {
+  try {
+    const saved = localStorage.getItem("bear-room-avatar");
+    const match = roomAvatars.find((value) => value === saved);
+    if (match) return match;
+  } catch {
+    /* Storage may be unavailable. */
+  }
+  return roomAvatars[Math.floor(Math.random() * roomAvatars.length)];
+}
 
 export default function RoomPanel({
   open,
@@ -41,7 +49,6 @@ export default function RoomPanel({
 }) {
   const store = useEditorStore();
   const room = useEditor((state) => state.collaboration);
-  const documentSession = useEditor((state) => state.documentSession);
   const { confirmDiscardChanges } = useEditorDocumentGuard();
   const sessionRef = useRef<RoomSession | null>(null);
   const [name, setName] = useState(() => {
@@ -51,14 +58,18 @@ export default function RoomPanel({
       return "";
     }
   });
-  const [avatar, setAvatar] = useState<Avatar>("rider");
+  const [avatar, setAvatar] = useState(initialAvatar);
+  const [choosingAvatar, setChoosingAvatar] = useState(false);
   const [invite, setInvite] = useState<string | null>(inviteFromLocation);
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(
     () => () => {
       sessionRef.current?.leave();
       sessionRef.current = null;
+      clearTimeout(copyTimer.current);
     },
     [],
   );
@@ -69,50 +80,65 @@ export default function RoomPanel({
     window.addEventListener("hashchange", changed);
     return () => window.removeEventListener("hashchange", changed);
   }, []);
-  const start = () => {
+
+  const copyLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      if (sessionRef.current?.url !== url) return;
+      setCopied(true);
+      setError(undefined);
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2500);
+    } catch {
+      if (sessionRef.current?.url === url)
+        setError("Copy the link from the field.");
+    }
+  };
+  const start = async () => {
+    if (!name.trim() || starting || sessionRef.current) return;
     setError(undefined);
+    setStarting(true);
     try {
       const rawInvite = new URLSearchParams(location.hash.slice(1)).get("room");
       if (rawInvite && !parseInvite(rawInvite))
-        throw new Error("This session link is invalid.");
+        throw new Error("Invalid room link.");
+      if (invite && store.getState().documentSession.dirty) {
+        onOpenChange(false);
+        const confirmed = await confirmDiscardChanges();
+        onOpenChange(true);
+        if (!confirmed) return;
+      }
       const key = invite ?? createInvite();
-      if (!parseInvite(key)) throw new Error("This session link is invalid.");
-      sessionRef.current = new RoomSession(
-        store,
-        key,
-        { name, avatar },
-        !invite,
-      );
+      const session = new RoomSession(store, key, { name, avatar }, !invite);
+      sessionRef.current = session;
       try {
         localStorage.setItem("bear-room-name", name.trim());
+        localStorage.setItem("bear-room-avatar", avatar);
       } catch {
-        /* Private browsing may disable storage. */
+        /* Storage may be unavailable. */
       }
-      history.replaceState(history.state, "", sessionRef.current.url);
+      history.replaceState(history.state, "", session.url);
+      setChoosingAvatar(false);
+      if (!invite) void copyLink(session.url);
     } catch (error) {
       setError(
-        error instanceof Error ? error.message : "Could not start the session.",
+        error instanceof Error ? error.message : "Could not connect to room.",
       );
+    } finally {
+      setStarting(false);
     }
   };
-  const leave = async (restore = false) => {
-    if (restore && room?.initialized && !(await confirmDiscardChanges()))
-      return;
-    sessionRef.current?.leave(restore);
+  const leave = () => {
+    sessionRef.current?.leave();
     sessionRef.current = null;
     setInvite(null);
+    setError(undefined);
+    setCopied(false);
+    clearTimeout(copyTimer.current);
     onOpenChange(false);
   };
-  const save = (previous = false) => {
-    try {
-      const state = previous ? sessionRef.current?.previous : store.getState();
-      if (state) downloadLevel(elmaLevelFromEditorState(state));
-    } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Could not export this level.",
-      );
-    }
-  };
+
+  const connected = room?.status === "active" || room?.status === "waiting";
   return (
     <>
       {room?.initialized && sessionRef.current && (
@@ -129,94 +155,135 @@ export default function RoomPanel({
           >
             <span>{room.message ?? "Connection lost. Editing is paused."}</span>
             <Button size="sm" onClick={() => onOpenChange(true)}>
-              Session
+              Room
             </Button>
           </div>
         )}
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader showCloseButton>
             <DialogTitle>
-              {room
-                ? "Shared session"
-                : invite
-                  ? "Join session"
-                  : "Share level"}
+              {room ? "Room" : invite ? "Join room" : "Create room"}
             </DialogTitle>
           </DialogHeader>
-          <DialogBody>
-            <DialogDescription>
-              Experimental sessions for a few friends. Everyone with the link
-              can edit and forward it. The link stops working after everyone
-              leaves.
-            </DialogDescription>
-            {!room ? (
-              <>
-                <label className="mt-2 flex flex-col gap-1 text-xs">
-                  Display name
+          {!room ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void start();
+              }}
+            >
+              <DialogBody>
+                <label htmlFor="room-nickname" className="text-xs font-medium">
+                  Nickname
+                </label>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    iconOnly
+                    className="border border-default"
+                    aria-label="Choose avatar"
+                    aria-expanded={choosingAvatar}
+                    onClick={() => setChoosingAvatar(!choosingAvatar)}
+                  >
+                    <ElmaAvatar avatar={avatar} />
+                  </Button>
                   <Input
+                    id="room-nickname"
+                    className="flex-1"
+                    required
                     maxLength={24}
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Rider"
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Your nickname"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                   />
-                </label>
-                <label className="flex flex-col gap-1 text-xs">
-                  Avatar
-                  <select
-                    className="rounded border border-default bg-screen p-2"
-                    value={avatar}
-                    onChange={(e) => setAvatar(e.target.value as Avatar)}
+                </div>
+                {choosingAvatar && (
+                  <div
+                    className="flex flex-wrap gap-1 rounded border border-default p-2"
+                    role="group"
+                    aria-label="Choose avatar"
                   >
-                    <option value="rider">Rider</option>
-                    <option value="apple">Apple</option>
-                    <option value="flower">Flower</option>
-                    <option value="killer">Killer</option>
-                  </select>
-                </label>
-                {invite && (
-                  <p className="text-xs opacity-70">
-                    Your current level stays available in this tab. Export it
-                    before closing the tab.
+                    {roomAvatars.map((choice) => (
+                      <Button
+                        key={choice}
+                        type="button"
+                        size="sm"
+                        iconOnly
+                        title={choice}
+                        aria-label={choice}
+                        aria-pressed={avatar === choice}
+                        variant={avatar === choice ? "accent" : "default"}
+                        onClick={() => {
+                          setAvatar(choice);
+                          setChoosingAvatar(false);
+                        }}
+                      >
+                        <ElmaAvatar avatar={choice} />
+                      </Button>
+                    ))}
+                  </div>
+                )}
+                {error && (
+                  <p role="alert" className="text-xs text-amber-500">
+                    {error}
                   </p>
                 )}
-                {invite && (
-                  <Button size="sm" onClick={() => save()}>
-                    Export current level
-                  </Button>
-                )}
-              </>
-            ) : (
-              <>
-                <p role="status" className="mt-2 text-sm font-medium">
+              </DialogBody>
+              <DialogFooter>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="accent"
+                  disabled={!name.trim() || starting}
+                >
+                  {invite ? "Join room" : "Create room"}
+                </Button>
+              </DialogFooter>
+            </form>
+          ) : (
+            <>
+              <DialogBody>
+                <p role="status" className="flex items-center gap-2 text-xs">
+                  <span
+                    aria-hidden
+                    className={
+                      connected
+                        ? "size-2 rounded-full bg-green-500"
+                        : "size-2 rounded-full bg-amber-500"
+                    }
+                  />
                   {statuses[room.status]}
                 </p>
-                {documentSession.lastSavedAt && (
-                  <p className="text-xs opacity-70">
-                    Saved to file on this device
-                  </p>
-                )}
                 {room.status === "offline" && (
                   <p className="text-xs">
-                    The session is unavailable. Keep this tab open to reconnect,
-                    or continue solo with your local copy. An empty session
-                    cannot be recovered from its link.
+                    {room.initialized
+                      ? "Editing paused. Reconnecting automatically."
+                      : "Room unavailable. It may have expired."}
                   </p>
                 )}
                 {room.initialized && (
                   <>
                     <div
-                      className="flex flex-col gap-2"
+                      className="flex flex-col gap-1"
                       aria-label="Participants"
                     >
-                      <div className="flex items-center gap-2 text-xs">
+                      <div className="flex items-center gap-2 text-sm">
                         <ElmaAvatar avatar={avatar} />
-                        <span>{name.trim() || "Rider"} (you)</span>
+                        <span className="truncate">
+                          {name.trim()}{" "}
+                          <span className="text-secondary">(you)</span>
+                        </span>
                       </div>
                       {room.participants.map((person) => (
                         <div
                           key={person.id}
-                          className="flex items-center gap-2 text-xs"
+                          className="flex items-center gap-2 text-sm"
                         >
                           <ElmaAvatar
                             avatar={person.avatar}
@@ -224,9 +291,6 @@ export default function RoomPanel({
                           />
                           <span className="min-w-0 flex-1 truncate">
                             {person.name}
-                            <span className="ml-2 opacity-60">
-                              {person.mode === "riding" ? "Riding" : "Editing"}
-                            </span>
                           </span>
                           <Button
                             size="sm"
@@ -239,76 +303,71 @@ export default function RoomPanel({
                               onOpenChange(false);
                             }}
                           >
-                            Follow camera
+                            Follow
                           </Button>
                         </div>
                       ))}
                     </div>
-                    <label className="flex flex-col gap-1 text-xs">
+                    <label htmlFor="room-link" className="text-xs font-medium">
                       Invite link
+                    </label>
+                    <div className="flex items-center gap-2">
                       <Input
+                        id="room-link"
+                        className="flex-1"
                         value={sessionRef.current?.url ?? ""}
                         readOnly
-                        onFocus={(e) => e.target.select()}
+                        onFocus={(event) => event.target.select()}
                       />
-                    </label>
-                    <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(
-                              sessionRef.current!.url,
-                            );
-                            setCopied(true);
-                          } catch {
-                            setError(
-                              "Copy the invite link from the field above.",
-                            );
-                          }
+                        variant="accent"
+                        onClick={() => {
+                          if (sessionRef.current)
+                            void copyLink(sessionRef.current.url);
                         }}
                       >
                         {copied ? "Copied" : "Copy link"}
                       </Button>
-                      <Button size="sm" onClick={() => save()}>
-                        Export session level
-                      </Button>
                     </div>
-                    <p className="text-xs opacity-70">
-                      Undo, redo, and advanced polygon operations are available
-                      in solo mode. Export a copy to keep the level.
+                    <p className="text-xs text-secondary">
+                      Anyone with the link can edit. Rooms are temporary; save a
+                      local copy.
                     </p>
                   </>
                 )}
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => save(true)}>
-                    Export previous level
+                {(error || room.message) && (
+                  <p role="alert" className="text-xs text-amber-500">
+                    {error ?? room.message}
+                  </p>
+                )}
+              </DialogBody>
+              <DialogFooter>
+                <Button size="sm" onClick={leave}>
+                  {room.initialized ? "Leave room" : "Cancel"}
+                </Button>
+                {room.initialized && (
+                  <Button
+                    size="sm"
+                    variant="accent"
+                    onClick={() => onOpenChange(false)}
+                  >
+                    Done
                   </Button>
-                  <Button size="sm" onClick={() => void leave(true)}>
-                    Return to previous level
-                  </Button>
-                </div>
-              </>
-            )}
-            {(error || room?.message) && (
-              <p role="alert" className="text-sm text-amber-500">
-                {error ?? room?.message}
-              </p>
-            )}
-          </DialogBody>
-          <DialogFooter>
-            {room ? (
-              <Button size="sm" variant="accent" onClick={() => void leave()}>
-                {room.initialized ? "Continue solo" : "Cancel join"}
-              </Button>
-            ) : (
-              <Button size="sm" variant="accent" onClick={start}>
-                {invite ? "Join session" : "Start session"}
-              </Button>
-            )}
-          </DialogFooter>
+                )}
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
+      {copied && (
+        <div
+          role="status"
+          className="pointer-events-none fixed right-4 bottom-16 z-[60] rounded-lg border border-default bg-screen px-4 py-2 text-sm shadow-lg"
+        >
+          Link copied
+        </div>
+      )}
     </>
   );
 }

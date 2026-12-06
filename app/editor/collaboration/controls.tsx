@@ -1,4 +1,3 @@
-import { ElmaAvatar } from "./avatar";
 import {
   createContext,
   lazy,
@@ -8,7 +7,7 @@ import {
   useState,
 } from "react";
 import type { RefObject, ReactNode } from "react";
-import { ShareNetworkIcon, UsersIcon } from "@phosphor-icons/react/dist/ssr";
+import { UsersIcon } from "@phosphor-icons/react/dist/ssr";
 import { ToolButton } from "~/components/tool-button";
 import { useEditor } from "../use-editor-store";
 
@@ -74,25 +73,12 @@ export function ShareButton() {
   if (!controls.enabled) return null;
   return (
     <ToolButton
-      className="w-auto min-w-10 gap-1.5 px-2 [&>svg]:size-4"
-      name={room ? "Shared session" : "Share level"}
+      name={room ? `Room (${room.participants.length + 1})` : "Collaborate"}
       onClick={controls.open}
-      aria-label={room ? "Shared session" : "Share level"}
+      aria-pressed={!!room}
+      className={room ? "bg-primary" : undefined}
     >
-      {room?.participants.length ? (
-        <span className="flex -space-x-2">
-          {room.participants.slice(0, 3).map((p) => (
-            <ElmaAvatar key={p.id} avatar={p.avatar} color={p.color} />
-          ))}
-        </span>
-      ) : room ? (
-        <UsersIcon />
-      ) : (
-        <ShareNetworkIcon />
-      )}
-      <span className="text-xs">
-        {room ? room.participants.length + 1 : "Share"}
-      </span>
+      <UsersIcon weight={room ? "fill" : "regular"} />
     </ToolButton>
   );
 }
