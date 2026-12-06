@@ -77,7 +77,7 @@ import {
   DotsThreeVerticalIcon,
   ArrowRightIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -826,31 +826,13 @@ function SelectionActionsMenu({
   // so opening a submenu does not dismiss the parent as a sibling menu.
   const MenuRoot = direct ? ContextMenu.Root : DropdownMenu;
 
-  return (
-    <MenuRoot
-      {...(direct ? {} : { modal: false })}
-      open={direct ? true : undefined}
-      onOpenChange={(open) => {
-        if (direct && !open) onClose();
-      }}
-    >
-      {!direct && (
-        <DropdownMenuTrigger>
-          <ToolbarButton type="button" aria-label="More selection actions">
-            <DotsThreeVerticalIcon weight="light" />
-          </ToolbarButton>
-        </DropdownMenuTrigger>
-      )}
-      <DropdownMenuContent
-        anchor={direct ? anchor : undefined}
-        positionMethod={direct ? "fixed" : undefined}
-        finalFocus={false}
-        align={direct ? "start" : "end"}
-        side="bottom"
-        sideOffset={direct ? 0 : 12}
-      >
-        {canTransform && (
-          <>
+  const actionGroups = [
+    {
+      key: "transform",
+      visible: canTransform || canArrange,
+      content: (
+        <>
+          {canTransform && (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger openOnHover>
                 Transform
@@ -876,10 +858,67 @@ function SelectionActionsMenu({
                 </DropdownMenuGroup>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            {(canDuplicate || canDelete) && <DropdownMenuSeparator />}
-          </>
-        )}
-        <DropdownMenuGroup>
+          )}
+          {canArrange && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger openOnHover>
+                Arrange
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    shortcut={`${modifier} + ]`}
+                    onClick={() => onArrange("forward")}
+                  >
+                    Bring forward
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    shortcut={`${modifier} + Shift + ]`}
+                    onClick={() => onArrange("front")}
+                  >
+                    Bring to front
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    shortcut={`${modifier} + [`}
+                    onClick={() => onArrange("backward")}
+                  >
+                    Send backward
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    shortcut={`${modifier} + Shift + [`}
+                    onClick={() => onArrange("back")}
+                  >
+                    Send to back
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "clipboard",
+      visible: canDuplicate,
+      content: (
+        <>
+          <DropdownMenuItem shortcut={`${modifier} + C`} onClick={onCopy}>
+            Copy
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            shortcut={`${modifier} + D`}
+            onClick={onDuplicate}
+          >
+            Duplicate
+          </DropdownMenuItem>
+        </>
+      ),
+    },
+    {
+      key: "content",
+      visible: canFill || canReplace || canConvertPicture,
+      content: (
+        <>
           {canFill && (
             <DropdownMenuItem onClick={onFill}>Fill</DropdownMenuItem>
           )}
@@ -891,84 +930,75 @@ function SelectionActionsMenu({
               Convert picture…
             </DropdownMenuItem>
           )}
-          {canDuplicate && (
-            <>
-              <DropdownMenuItem shortcut={`${modifier} + C`} onClick={onCopy}>
-                Copy
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                shortcut={`${modifier} + D`}
-                onClick={onDuplicate}
-              >
-                Duplicate
-              </DropdownMenuItem>
-            </>
-          )}
-          {canDelete && !onlyTestStartActions && (
-            <DropdownMenuItem shortcut="Delete" onClick={onDelete}>
-              Delete
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuGroup>
-        {canArrange && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger openOnHover>
-                  Arrange
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      shortcut={`${modifier} + ]`}
-                      onClick={() => onArrange("forward")}
-                    >
-                      Bring forward
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      shortcut={`${modifier} + Shift + ]`}
-                      onClick={() => onArrange("front")}
-                    >
-                      Bring to front
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      shortcut={`${modifier} + [`}
-                      onClick={() => onArrange("backward")}
-                    >
-                      Send backward
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      shortcut={`${modifier} + Shift + [`}
-                      onClick={() => onArrange("back")}
-                    >
-                      Send to back
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            </DropdownMenuGroup>
-          </>
-        )}
-        {canSaveToLibrary && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={onSaveToLibrary}>
-                Save to library
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </>
-        )}
-        {singleStartSelected &&
-          (onlyTestStartActions ? (
+        </>
+      ),
+    },
+    {
+      key: "library",
+      visible: canSaveToLibrary,
+      content: (
+        <>
+          <DropdownMenuItem onClick={onSaveToLibrary}>
+            Save to library
+          </DropdownMenuItem>
+        </>
+      ),
+    },
+    {
+      key: "test-start",
+      visible: singleStartSelected,
+      content: (
+        <>
+          {onlyTestStartActions ? (
             <TestStartMenuItems />
           ) : (
-            <>
-              <DropdownMenuSeparator />
-              <TestStartSubmenu />
-            </>
-          ))}
+            <TestStartSubmenu />
+          )}
+        </>
+      ),
+    },
+    {
+      key: "delete",
+      visible: canDelete && !onlyTestStartActions,
+      content: (
+        <>
+          <DropdownMenuItem shortcut="Delete" onClick={onDelete}>
+            Delete
+          </DropdownMenuItem>
+        </>
+      ),
+    },
+  ].filter((group) => group.visible);
+
+  return (
+    <MenuRoot
+      {...(direct ? {} : { modal: false })}
+      open={direct ? true : undefined}
+      onOpenChange={(open) => {
+        if (direct && !open) onClose();
+      }}
+    >
+      {!direct && (
+        <DropdownMenuTrigger>
+          <ToolbarButton type="button" aria-label="More selection actions">
+            <DotsThreeVerticalIcon weight="light" />
+          </ToolbarButton>
+        </DropdownMenuTrigger>
+      )}
+      <DropdownMenuContent
+        anchor={direct ? anchor : undefined}
+        positionMethod={direct ? "fixed" : undefined}
+        finalFocus={false}
+        align={direct ? "start" : "end"}
+        side="bottom"
+        sideOffset={direct ? 0 : 12}
+      >
+        {actionGroups.map((group, index) => (
+          <Fragment key={group.key}>
+            {index > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuGroup>{group.content}</DropdownMenuGroup>
+          </Fragment>
+        ))}
       </DropdownMenuContent>
     </MenuRoot>
   );
