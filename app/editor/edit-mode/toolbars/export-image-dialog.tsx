@@ -85,7 +85,6 @@ export function ExportImageDialog({
 
   async function handleCopy() {
     setCopying(true);
-    setCopied(false);
     setError(null);
     try {
       // Pass the PNG promise directly to preserve user activation in Safari.
@@ -94,6 +93,7 @@ export function ExportImageDialog({
       ]);
       setCopied(true);
     } catch (error) {
+      setCopied(false);
       setError(
         error instanceof Error ? error.message : "Failed to copy image.",
       );
@@ -135,11 +135,11 @@ export function ExportImageDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy && !copying) onClose();
+        if (!open && !busy) onClose();
       }}
     >
       <DialogContent className="sm:max-w-md">
-        <DialogHeader className="gap-2 px-4 py-3" showCloseButton={!busy && !copying}>
+        <DialogHeader className="gap-2 px-4 py-3" showCloseButton={!busy}>
           <DialogTitle className="text-base">Export image</DialogTitle>
         </DialogHeader>
         <DialogBody className="gap-4 px-4 pb-4">
@@ -157,8 +157,12 @@ export function ExportImageDialog({
                       ? "Image copied"
                       : "Copy image"
                 }
-                disabled={!canCopy || busy || copying || !!previewError}
-                onClick={() => void handleCopy()}
+                disabled={!canCopy || busy || !!previewError}
+                aria-disabled={copying}
+                aria-busy={copying}
+                onClick={() => {
+                  if (!copying) void handleCopy();
+                }}
               >
                 {copied ? <CheckIcon /> : <CopyIcon />}
               </IconButton>
@@ -187,7 +191,7 @@ export function ExportImageDialog({
           </div>
           <Input
             aria-label="Filename"
-            disabled={busy || copying}
+            disabled={busy}
             value={fileName}
             className="h-9 w-full rounded-md border-default bg-primary/40 px-3"
             onChange={(event) => setFileName(event.target.value)}
@@ -280,8 +284,11 @@ export function ExportImageDialog({
             size="sm"
             variant="accent"
             iconBefore={<DownloadSimpleIcon />}
-            disabled={busy || copying || !!previewError}
-            onClick={() => void handleExport()}
+            disabled={busy || !!previewError}
+            aria-disabled={copying}
+            onClick={() => {
+              if (!copying) void handleExport();
+            }}
           >
             {busy ? "Exporting…" : "Export"}
           </Button>
