@@ -144,7 +144,7 @@ export function ExportImageDialog({
         </DialogHeader>
         <DialogBody className="gap-4 px-4 pb-4">
           <div className="overflow-hidden rounded-lg border border-default bg-black/20">
-            <div className="relative flex min-h-28 items-center justify-center p-4">
+            <div className="relative flex min-h-28 items-center justify-center">
               <IconButton
                 size="sm"
                 type="button"
@@ -166,7 +166,7 @@ export function ExportImageDialog({
                 {copied ? "Image copied to clipboard" : ""}
               </span>
               {previewError && (
-                <p className="text-sm text-secondary" role="alert">
+                <p className="p-4 text-sm text-secondary" role="alert">
                   {previewError}
                 </p>
               )}
