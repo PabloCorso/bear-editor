@@ -38,8 +38,11 @@ Netlify does not proxy WebSockets or require a backend change.
    this PR preview. Open it with `?multiplayer=1`, share a level and send the
    invitation to the other browser. Do not enable the flag globally yet.
 
-The existing WebRTC PR does not use this environment variable. No Cloudflare
-account resources have been deployed by this PR.
+The existing WebRTC PR does not use this environment variable. For PR #65,
+the Worker has been deployed on Workers Free at
+`https://bear-editor-collaboration.pabcorso-1bf.workers.dev` and its `/health`
+endpoint has returned `OK`. The Netlify environment variable is configured;
+use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netlify.app/?multiplayer=1).
 
 ## Limits and privacy
 
@@ -77,8 +80,8 @@ Verified locally on 2026-12-06:
   BroadcastChannel disabled. Share/join, bidirectional level title changes,
   offline status, automatic reconnection and catching up with an edit made while
   offline passed. Both contexts used the real editor UI.
-- Netlify's PR #65 deploy preview build succeeded. Full collaboration there
-  requires deploying the Worker and configuring the preview URL as above.
+- Netlify's PR #65 deploy preview build succeeded before the Worker was
+  configured. A new build is required to include the endpoint.
 
 Browser-to-browser synchronization on the deployed Netlify preview and mobile
 Safari remains a release gate, including presence, simultaneous geometry edits,
