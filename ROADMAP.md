@@ -9,6 +9,7 @@ Planned features and feedback for Bear Editor.
 
 - More vertex tool options or new polygon tools
   - Continuable pipes: automatically join a new pipe when it starts close enough to an existing pipe. @iCS
+  - When selecting overlapping polygons could have Merge option or polygon Boolean operations at selection menu with clear quick shortcuts for merging.
   - Experimental
     - Text number sequence tool.
     - Roller coaster tool
