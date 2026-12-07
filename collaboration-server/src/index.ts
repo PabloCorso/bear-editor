@@ -5,7 +5,7 @@ import * as Y from "yjs";
 import * as awareness from "y-protocols/awareness";
 
 const roomPath =
-  /^\/parties\/rooms\/bear-editor-v1-[a-f0-9-]{36}\.[a-f0-9-]{36}$/;
+  /^\/parties\/rooms\/bear-editor-(?:v1-[a-f0-9-]{36}\.[a-f0-9-]{36}|name-[a-z0-9][a-z0-9-]{0,31})$/;
 const maxMessage = 8 * 1024 * 1024;
 const retention = 24 * 60 * 60 * 1000;
 const chunkSize = 64 * 1024;
@@ -13,7 +13,11 @@ type PresenceState = { __ypsAwarenessIds?: number[]; presence?: number[] };
 
 export class Rooms extends YServer {
   static options = { hibernate: true };
+  declare document: InstanceType<typeof YServer>["document"];
   private ended = false;
+  private generation?: string;
+  private needsFreshDocument = false;
+  private resetting?: Promise<void>;
   private writes = 0;
   private budgets = new Map<
     string,
@@ -29,6 +33,14 @@ export class Rooms extends YServer {
       "CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY, data BLOB NOT NULL)",
     );
     this.ended = Boolean(await this.ctx.storage.get("ended"));
+    if (this.name.startsWith("bear-editor-name-")) {
+      sql.exec(
+        "CREATE TABLE IF NOT EXISTS room_generation (id TEXT PRIMARY KEY)",
+      );
+      this.generation = sql
+        .exec<{ id: string }>("SELECT id FROM room_generation")
+        .toArray()[0]?.id;
+    }
     const rows = sql
       .exec<{ data: ArrayBuffer }>("SELECT data FROM updates ORDER BY id")
       .toArray();
@@ -64,7 +76,12 @@ export class Rooms extends YServer {
     this.document.on("update", (update: Uint8Array) => {
       if (this.ended) return;
       this.ctx.storage.transactionSync(() => {
-        if (++this.writes >= 128) {
+        if (++this.writes >= 128 || (this.writes === 1 && this.generation)) {
+          if (this.writes === 1 && this.generation)
+            sql.exec(
+              "INSERT INTO room_generation (id) VALUES (?)",
+              this.generation,
+            );
           sql.exec("DELETE FROM updates");
           update = Y.encodeStateAsUpdate(this.document);
           this.writes = 1;
@@ -80,8 +97,62 @@ export class Rooms extends YServer {
     });
   }
 
+  async onRequest(request: Request) {
+    if (!this.name.startsWith("bear-editor-name-") || request.method !== "POST")
+      return new Response("Not found", { status: 404 });
+    if (this.needsFreshDocument && !this.resetting) {
+      // A reused name must start with a completely new CRDT, not a cleared
+      // Y.Map: deleted structs can still conflict with independent seeds.
+      const SharedDocument = this.document
+        .constructor as new () => InstanceType<typeof YServer>["document"];
+      this.document.destroy();
+      this.document = new SharedDocument();
+      this.needsFreshDocument = false;
+      this.resetting = Promise.resolve(super.onStart()).finally(() => {
+        this.resetting = undefined;
+      });
+    }
+    if (this.resetting) await this.resetting;
+    if (this.ended) return new Response("Room ended", { status: 410 });
+    if (this.generation)
+      return Response.json({ created: false, generation: this.generation });
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.length > maxMessage)
+      return new Response("Level too large", { status: 413 });
+    // Another request may have initialized the room while reading the body.
+    if (this.ended) return new Response("Room ended", { status: 410 });
+    if (this.generation)
+      return Response.json({ created: false, generation: this.generation });
+    const candidate = new Y.Doc();
+    try {
+      Y.applyUpdate(candidate, bytes);
+      if (candidate.getMap("level").get("version") !== 1)
+        return new Response("Invalid level", { status: 400 });
+      this.ctx.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY, data BLOB NOT NULL)",
+      );
+      this.ctx.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS room_generation (id TEXT PRIMARY KEY)",
+      );
+      this.generation = crypto.randomUUID();
+      Y.applyUpdate(this.document, bytes);
+      await this.ctx.storage.setAlarm(Date.now() + retention);
+      return Response.json({ created: true, generation: this.generation });
+    } catch {
+      return new Response("Invalid level", { status: 400 });
+    } finally {
+      candidate.destroy();
+    }
+  }
+
   async onConnect(connection: Connection, context: ConnectionContext) {
-    if (this.ended) {
+    if (
+      this.ended ||
+      (this.name.startsWith("bear-editor-name-") &&
+        (!this.generation ||
+          new URL(context.request.url).searchParams.get("generation") !==
+            this.generation))
+    ) {
       connection.close(4000, "Room ended");
       return;
     }
@@ -94,7 +165,14 @@ export class Rooms extends YServer {
   }
 
   onMessage(connection: Connection, message: WSMessage) {
-    if (this.ended) return;
+    if (
+      this.ended ||
+      (this.name.startsWith("bear-editor-name-") &&
+        (!connection.uri ||
+          new URL(connection.uri).searchParams.get("generation") !==
+            this.generation))
+    )
+      return;
     if (message === "__YPS:end") return this.endRoom();
     if (typeof message === "string" || message.byteLength > maxMessage) {
       connection.close(1009, "Invalid message size or format");
@@ -146,6 +224,13 @@ export class Rooms extends YServer {
     clean: boolean,
   ) {
     this.budgets.delete(connection.id);
+    if (
+      this.name.startsWith("bear-editor-name-") &&
+      (!connection.uri ||
+        new URL(connection.uri).searchParams.get("generation") !==
+          this.generation)
+    )
+      return;
     super.onClose(connection, code, reason, clean);
     if (
       !this.ended &&
@@ -163,6 +248,12 @@ export class Rooms extends YServer {
     ) {
       this.ended = true;
       await this.ctx.storage.deleteAll();
+      if (this.name.startsWith("bear-editor-name-")) {
+        this.needsFreshDocument = true;
+        this.writes = 0;
+        this.generation = undefined;
+        this.ended = false;
+      }
     }
   }
 
@@ -171,6 +262,13 @@ export class Rooms extends YServer {
     for (const connection of this.getConnections())
       connection.close(4000, "Room ended");
     await this.ctx.storage.deleteAll();
+    if (this.name.startsWith("bear-editor-name-")) {
+      this.needsFreshDocument = true;
+      this.writes = 0;
+      this.generation = undefined;
+      this.ended = false;
+      return;
+    }
     // A short-lived marker prevents disconnected clients from re-seeding an
     // explicitly ended room on automatic reconnect. No level data remains.
     await this.ctx.storage.put("ended", true);
@@ -184,7 +282,10 @@ export default {
     if (url.pathname === "/health") return new Response("OK");
     if (!roomPath.test(url.pathname))
       return new Response("Not found", { status: 404 });
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
+    const named = url.pathname.includes("/bear-editor-name-");
+    const websocket =
+      request.headers.get("Upgrade")?.toLowerCase() === "websocket";
+    if (!websocket && !named)
       return new Response("WebSocket required", { status: 426 });
     const origin = request.headers.get("Origin");
     const previewOrigin =
@@ -200,13 +301,31 @@ export default {
         ))
     )
       return new Response("Origin not allowed", { status: 403 });
+    const cors = {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      Vary: "Origin",
+    };
+    if (named && request.method === "OPTIONS")
+      return new Response(null, { status: 204, headers: cors });
+    if (!websocket && request.method !== "POST")
+      return new Response("Method not allowed", { status: 405, headers: cors });
     const { success } = await env.CONNECT_LIMIT.limit({
       key: request.headers.get("CF-Connecting-IP") || "local",
     });
-    if (!success) return new Response("Too many connections", { status: 429 });
-    return (
+    if (!success)
+      return new Response("Too many connections", {
+        status: 429,
+        headers: cors,
+      });
+    const response =
       (await routePartykitRequest(request, env)) ||
-      new Response("Not found", { status: 404 })
-    );
+      new Response("Not found", { status: 404 });
+    if (websocket) return response;
+    return new Response(response.body, {
+      status: response.status,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
   },
 } satisfies ExportedHandler<Env>;

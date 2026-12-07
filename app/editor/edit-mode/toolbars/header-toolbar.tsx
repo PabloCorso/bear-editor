@@ -330,7 +330,7 @@ export function HeaderToolbar({
           <LevelPropertiesControl />
           <LevelNameControl isLoading={isLoading} />
           <TopologyCheck isLoading={isLoading} />
-          <ShareButton />
+          <ShareButton separator />
           <TestStartPicker mobile />
           <PlayModeControl />
         </Toolbar>
@@ -362,7 +362,7 @@ export function HeaderToolbar({
           </Toolbar>
 
           <Toolbar className="pointer-events-auto w-fit gap-2 justify-self-end">
-            <ShareButton />
+            <ShareButton separator />
             <TestStartPicker />
             <PlayModeControl />
           </Toolbar>

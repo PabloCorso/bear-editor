@@ -25,10 +25,11 @@ import { Button } from "~/components/ui/button";
 type PendingConfirmation = {
   onConfirm: () => void;
   onCancel: () => void;
+  preferStay?: boolean;
 };
 
 type EditorDocumentGuardContextValue = {
-  confirmDiscardChanges: () => Promise<boolean>;
+  confirmDiscardChanges: (preferStay?: boolean) => Promise<boolean>;
 };
 
 const EditorDocumentGuardContext =
@@ -61,7 +62,7 @@ export function EditorDocumentGuardProvider({
     ),
   );
 
-  const pendingBlockerConfirmation = useMemo(
+  const pendingBlockerConfirmation = useMemo<PendingConfirmation | null>(
     () =>
       blocker.state === "blocked"
         ? {
@@ -87,16 +88,24 @@ export function EditorDocumentGuardProvider({
     });
   }, [pendingActionConfirmation, pendingBlockerConfirmation]);
 
-  const confirmDiscardChanges = useCallback(() => {
-    if (!isDirty) return Promise.resolve(true);
+  const confirmDiscardChanges = useCallback(
+    (preferStay = false) => {
+      if (
+        !store.getState().documentSession.dirty &&
+        !store.getState().collaboration
+      )
+        return Promise.resolve(true);
 
-    return new Promise<boolean>((resolve) => {
-      setPendingActionConfirmation({
-        onConfirm: () => resolve(true),
-        onCancel: () => resolve(false),
+      return new Promise<boolean>((resolve) => {
+        setPendingActionConfirmation({
+          preferStay,
+          onConfirm: () => resolve(true),
+          onCancel: () => resolve(false),
+        });
       });
-    });
-  }, [isDirty]);
+    },
+    [store],
+  );
 
   const handleDiscard = useCallback(() => {
     if (!pendingActionConfirmation && pendingBlockerConfirmation) {
@@ -147,10 +156,18 @@ export function EditorDocumentGuardProvider({
             </DialogDescription>
           </DialogBody>
           <DialogFooter>
-            <Button size="sm" onClick={handleCancel}>
+            <Button
+              size="sm"
+              variant={pendingConfirmation?.preferStay ? "accent" : "default"}
+              onClick={handleCancel}
+            >
               Keep editing
             </Button>
-            <Button size="sm" variant="accent" onClick={handleDiscard}>
+            <Button
+              size="sm"
+              variant={pendingConfirmation?.preferStay ? "default" : "accent"}
+              onClick={handleDiscard}
+            >
               Discard changes
             </Button>
           </DialogFooter>

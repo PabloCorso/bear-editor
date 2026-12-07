@@ -52,6 +52,7 @@ export class RoomSession {
     readonly invite: string,
     profile: { name: string; avatar: Avatar },
     create: boolean,
+    generation?: string,
   ) {
     store.getState().actions.getActiveTool()?.cancelInteraction();
     store.history.cancelActive();
@@ -59,7 +60,7 @@ export class RoomSession {
     if (create)
       this.document.seed(structuredClone(getLevelSnapshot(this.previous)));
     try {
-      this.provider = createTransport(this.document, invite);
+      this.provider = createTransport(this.document, invite, generation);
     } catch (error) {
       this.document.doc.destroy();
       throw error;
@@ -461,11 +462,16 @@ export class RoomSession {
       selectedPictures: [],
     });
     this.store.history.clear();
-    if (location.hash.includes("room="))
+    if (
+      location.pathname.startsWith("/meet/") ||
+      location.hash.includes("room=")
+    )
       history.replaceState(
         history.state,
         "",
-        location.pathname + location.search,
+        location.pathname.startsWith("/meet/")
+          ? "/"
+          : location.pathname + location.search,
       );
   }
 }

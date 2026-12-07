@@ -2,7 +2,7 @@
 
 This is an alternative to PR #41, not a migration of the Netlify frontend. It
 uses `y-partyserver` (Yjs protocol, awareness and reconnecting WebSocket provider)
-and PartyServer on one SQLite-backed Durable Object per invitation. The existing
+and PartyServer on one SQLite-backed Durable Object per room. The existing
 editor document and feature flag are unchanged. No accounts, external database,
 TURN or permanent level storage are required.
 
@@ -20,7 +20,8 @@ npm --prefix collaboration-server run dev -- --host 127.0.0.1 --port 8787
 In another terminal, run `npm run dev` and open the editor with
 `?multiplayer=1`. The development default is `http://localhost:8787`.
 Set `VITE_COLLABORATION_URL` in your root `.env` to override it. The production
-frontend requires an HTTPS endpoint. The browser connects directly over WSS;
+frontend requires an HTTPS endpoint. The browser initializes named rooms over
+HTTPS and connects directly over WSS;
 Netlify does not proxy WebSockets or require a backend change.
 
 ## One-time Cloudflare setup
@@ -46,6 +47,19 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
 
 ## Limits and privacy
 
+- Open `/meet/pab` to create or join the room named `pab`, or open the
+  collaboration toolbar panel and enter a room name. Names are case-insensitive,
+  with 1–32 ASCII letters, numbers or hyphens (starting with a letter or number).
+  The nickname defaults to the room name if no profile is saved; duplicate
+  nicknames are allowed. The initial level is selected atomically by the room,
+  so simultaneous opens never merge two starting levels. Joining an existing
+  room prompts before discarding unsaved local changes.
+- Named rooms are public: anyone who knows or guesses the name can join, edit
+  or end them. Share only levels intended for this kind of collaboration.
+  The name can be reused after expiry or explicit ending. Each incarnation has
+  a server-generated connection generation so stale clients cannot reconnect
+  into a newly created room under the same name.
+
 - Rooms hibernate while idle, keeping WebSockets open. The Yjs document is
   restored from the room's built-in SQLite storage after eviction or restart;
   presence is restored from WebSocket attachments. Updates are saved before
@@ -55,11 +69,12 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
   the alarm; the next empty period starts a new 24-hour countdown.
 - **End room** closes the session for everyone and deletes its saved document
   immediately. Anyone in the room can end it; the confirmation explains this.
-  A temporary 24-hour marker prevents automatic reconnect from restoring an
-  explicitly ended room. Local editor copies remain available for export.
+  Legacy invitation rooms retain a temporary 24-hour marker; named rooms use
+  the connection generation to prevent automatic reconnect into a new session.
+  Local editor copies remain available for export.
   Export important levels; invitation URLs are not backups.
-- The room ID uses both random UUIDs from the existing invitation. Anyone with
-  the link can edit; TLS protects transport, but the server can read the level.
+- Old random UUID invitation links continue to work. TLS protects transport,
+  but the server can read the level.
   This is not end-to-end encryption. Avoid logging or sharing room URLs publicly.
 - Origin allowlist, 60 connection attempts/minute/IP (edge-local), eight
   connections/room, 8 MiB/frame and 500 frames or 16 MiB/10 seconds/connection

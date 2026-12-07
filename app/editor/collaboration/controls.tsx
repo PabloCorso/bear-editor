@@ -10,11 +10,17 @@ import type { RefObject, ReactNode } from "react";
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr";
 import { ToolButton } from "~/components/tool-button";
 import { useEditor } from "../use-editor-store";
+import { ToolbarSeparator } from "~/components/ui/toolbar";
 
 const LazyRoomPanel = lazy(() => import("./room-panel"));
-const ControlsContext = createContext<{ enabled: boolean; open: () => void }>({
+const ControlsContext = createContext<{
+  enabled: boolean;
+  open: () => void;
+  visible: boolean;
+}>({
   enabled: false,
   open: () => {},
+  visible: false,
 });
 
 export function CollaborationControls({
@@ -31,7 +37,9 @@ export function CollaborationControls({
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const check = () => {
-      const invited = new URLSearchParams(location.hash.slice(1)).has("room");
+      const invited =
+        location.pathname.startsWith("/meet/") ||
+        new URLSearchParams(location.hash.slice(1)).has("room");
       // Enable for evaluation until real cross-network/Safari checks pass.
       setEnabled(
         invited ||
@@ -49,10 +57,12 @@ export function CollaborationControls({
   }, []);
   const show = () => {
     setMounted(true);
-    setOpen(true);
+    setOpen((value) => !value);
   };
   return (
-    <ControlsContext.Provider value={{ enabled: enabled && ready, open: show }}>
+    <ControlsContext.Provider
+      value={{ enabled: enabled && ready, open: show, visible: open }}
+    >
       {children}
       {mounted && ready && (
         <Suspense fallback={null}>
@@ -67,18 +77,21 @@ export function CollaborationControls({
   );
 }
 
-export function ShareButton() {
+export function ShareButton({ separator = false }: { separator?: boolean }) {
   const controls = useContext(ControlsContext);
   const room = useEditor((state) => state.collaboration);
   if (!controls.enabled) return null;
   return (
-    <ToolButton
-      name={room ? `Room (${room.participants.length + 1})` : "Collaborate"}
-      onClick={controls.open}
-      aria-pressed={!!room}
-      className={room ? "bg-primary" : undefined}
-    >
-      <UsersIcon weight={room ? "fill" : "regular"} />
-    </ToolButton>
+    <>
+      <ToolButton
+        name={room ? `Room (${room.participants.length + 1})` : "Collaborate"}
+        onClick={controls.open}
+        aria-expanded={controls.visible}
+        className={room ? "bg-primary" : undefined}
+      >
+        <UsersIcon weight={room ? "fill" : "regular"} />
+      </ToolButton>
+      {separator && <ToolbarSeparator />}
+    </>
   );
 }

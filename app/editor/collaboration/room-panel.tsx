@@ -4,17 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
+import { getLevelSnapshot } from "../editor-store";
+import { RoomDocument } from "./document";
 import { useEditor, useEditorStore } from "../use-editor-store";
 import { useEditorDocumentGuard } from "../session/document-guard";
-import { createInvite, inviteFromLocation, parseInvite } from "./transport";
+import {
+  inviteFromLocation,
+  isNamedRoom,
+  prepareRoom,
+  roomName,
+} from "./transport";
 import { RoomSession } from "./session";
 import { roomAvatars, type Avatar, type CollaborationState } from "./types";
 
@@ -72,7 +71,12 @@ export default function RoomPanel({
   const sessionRef = useRef<RoomSession | null>(null);
   const [name, setName] = useState(() => {
     try {
-      return localStorage.getItem("bear-room-name") ?? "";
+      return (
+        localStorage.getItem("bear-room-name") ??
+        (isNamedRoom(inviteFromLocation() ?? "")
+          ? inviteFromLocation()!.slice(0, 24)
+          : "")
+      );
     } catch {
       return "";
     }
@@ -81,6 +85,11 @@ export default function RoomPanel({
   const publishedName = useRef("");
   const [choosingAvatar, setChoosingAvatar] = useState(false);
   const [invite, setInvite] = useState<string | null>(inviteFromLocation);
+  const [roomInput, setRoomInput] = useState(() =>
+    invite && isNamedRoom(invite) ? invite : name,
+  );
+  const manualName = useRef(Boolean(name && name !== invite));
+  const autoStarted = useRef(false);
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -115,28 +124,69 @@ export default function RoomPanel({
     }
   };
   const start = async () => {
-    if (!name.trim() || starting || sessionRef.current) return;
+    const key = invite && !isNamedRoom(invite) ? invite : roomName(roomInput);
+    const nickname = name.trim() || key;
+    if (starting || sessionRef.current || !key) return;
+    if ((!invite || isNamedRoom(invite)) && !isNamedRoom(key)) {
+      setError("Use 1–32 letters, numbers or hyphens.");
+      return;
+    }
     setError(undefined);
     setStarting(true);
     try {
-      const rawInvite = new URLSearchParams(location.hash.slice(1)).get("room");
-      if (rawInvite && !parseInvite(rawInvite))
-        throw new Error("Invalid room link.");
-      if (invite && store.getState().documentSession.dirty) {
-        onOpenChange(false);
-        const confirmed = await confirmDiscardChanges();
-        onOpenChange(true);
-        if (!confirmed) return;
+      let created = false;
+      let generation: string | undefined;
+      const documentId = store.getState().documentSession.clipboardSessionId;
+      const snapshot = getLevelSnapshot(store.getState());
+      if (isNamedRoom(key)) {
+        const candidate = new RoomDocument();
+        try {
+          let seedError: unknown;
+          try {
+            candidate.seed(structuredClone(snapshot));
+          } catch (error) {
+            seedError = error;
+          }
+          try {
+            ({ created, generation } = await prepareRoom(key, candidate));
+          } catch (error) {
+            throw seedError ?? error;
+          }
+        } finally {
+          candidate.doc.destroy();
+        }
       }
-      const key = invite ?? createInvite();
-      const session = new RoomSession(store, key, { name, avatar }, !invite);
+      if (store.getState().documentSession.clipboardSessionId !== documentId)
+        throw new Error("The open level changed. Open the room again.");
+      if (
+        (!created ||
+          (store.getState().documentSession.dirty &&
+            JSON.stringify(snapshot) !==
+              JSON.stringify(getLevelSnapshot(store.getState())))) &&
+        store.getState().documentSession.dirty
+      ) {
+        const confirmed = await confirmDiscardChanges(true);
+        if (!confirmed) {
+          if (location.pathname.startsWith("/meet/"))
+            history.replaceState(history.state, "", "/");
+          setInvite(null);
+          return;
+        }
+      }
+      const session = new RoomSession(
+        store,
+        key,
+        { name: nickname, avatar },
+        false,
+        generation,
+      );
       sessionRef.current = session;
-      publishedName.current = name.trim();
+      publishedName.current = nickname.slice(0, 24);
       setName(publishedName.current);
       rememberProfile(publishedName.current, avatar);
       history.replaceState(history.state, "", session.url);
       setChoosingAvatar(false);
-      if (!invite) void copyLink(session.url);
+      if (!invite && created) void copyLink(session.url);
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Could not connect to room.",
@@ -145,10 +195,18 @@ export default function RoomPanel({
       setStarting(false);
     }
   };
+  useEffect(() => {
+    if (!autoStarted.current && invite && isNamedRoom(invite)) {
+      autoStarted.current = true;
+      void start();
+    }
+  });
   const leave = () => {
     sessionRef.current?.leave();
     sessionRef.current = null;
     setInvite(null);
+    setRoomInput("");
+    manualName.current = true;
     setError(undefined);
     setCopied(false);
     clearTimeout(copyTimer.current);
@@ -192,10 +250,14 @@ export default function RoomPanel({
         <Input
           id="room-nickname"
           className="flex-1"
-          required
+          required={Boolean(invite && !isNamedRoom(invite))}
+          disabled={starting}
           maxLength={24}
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            manualName.current = true;
+            setName(event.target.value);
+          }}
           onBlur={() => commitProfile()}
           onKeyDown={(event) => {
             if (room && event.key === "Enter") {
@@ -259,13 +321,11 @@ export default function RoomPanel({
             </Button>
           </div>
         )}
-      <Dialog open={open} onOpenChange={changeOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader showCloseButton>
-            <DialogTitle>
-              {room ? "Room" : invite ? "Join room" : "Create room"}
-            </DialogTitle>
-          </DialogHeader>
+      {open && (
+        <section
+          aria-label="Collaboration"
+          className="absolute top-16 right-4 z-40 flex max-h-[calc(100dvh-6rem)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-auto rounded-xl border border-default bg-screen/95 p-2 shadow-sm"
+        >
           {!room ? (
             <form
               onSubmit={(event) => {
@@ -273,39 +333,65 @@ export default function RoomPanel({
                 void start();
               }}
             >
-              <DialogBody>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="room-name" className="text-xs font-medium">
+                  Room
+                </label>
+                <Input
+                  id="room-name"
+                  value={roomInput}
+                  disabled={starting || Boolean(invite && !isNamedRoom(invite))}
+                  maxLength={32}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="Room name"
+                  onChange={(event) => {
+                    setRoomInput(event.target.value);
+                    if (!manualName.current)
+                      setName(event.target.value.slice(0, 24));
+                  }}
+                />
                 {profileFields}
+                <p className="text-xs text-secondary">
+                  Anyone who knows the room name can edit.
+                </p>
                 {error && (
                   <p role="alert" className="text-xs text-amber-500">
                     {error}
                   </p>
                 )}
-              </DialogBody>
-              <DialogFooter>
+              </div>
+              <div className="mt-2 flex justify-end">
                 <Button
                   type="submit"
                   size="sm"
                   variant="accent"
-                  disabled={!name.trim() || starting}
+                  disabled={(!roomInput.trim() && !invite) || starting}
                 >
-                  {invite ? "Join room" : "Create room"}
+                  {starting ? "Opening…" : "Open room"}
                 </Button>
-              </DialogFooter>
+              </div>
             </form>
           ) : (
             <>
-              <DialogBody>
-                <p role="status" className="flex items-center gap-2 text-xs">
-                  <span
-                    aria-hidden
-                    className={
-                      connected
-                        ? "size-2 rounded-full bg-green-500"
-                        : "size-2 rounded-full bg-amber-500"
-                    }
-                  />
-                  {statuses[room.status]}
-                </p>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-medium">
+                    {room.invite}
+                  </span>
+                  <p role="status" className="flex items-center gap-2 text-xs">
+                    <span
+                      aria-hidden
+                      className={
+                        connected
+                          ? "size-2 rounded-full bg-green-500"
+                          : "size-2 rounded-full bg-amber-500"
+                      }
+                    />
+                    {statuses[room.status]}
+                  </p>
+                </div>
                 {room.status === "offline" && (
                   <p className="text-xs">
                     {room.initialized
@@ -371,8 +457,7 @@ export default function RoomPanel({
                       </Button>
                     </div>
                     <p className="text-xs text-secondary">
-                      Anyone with the link can edit. Rooms are temporary; save a
-                      local copy.
+                      Public room · expires after 24 hours empty.
                     </p>
                   </>
                 )}
@@ -381,8 +466,8 @@ export default function RoomPanel({
                     {error ?? room.message}
                   </p>
                 )}
-              </DialogBody>
-              <DialogFooter>
+              </div>
+              <div className="flex justify-end gap-1 border-t border-default pt-2">
                 <Button size="sm" onClick={leave}>
                   {room.initialized ? "Leave room" : "Cancel"}
                 </Button>
@@ -401,20 +486,11 @@ export default function RoomPanel({
                     End room
                   </Button>
                 )}
-                {room.initialized && (
-                  <Button
-                    size="sm"
-                    variant="accent"
-                    onClick={() => changeOpen(false)}
-                  >
-                    Done
-                  </Button>
-                )}
-              </DialogFooter>
+              </div>
             </>
           )}
-        </DialogContent>
-      </Dialog>
+        </section>
+      )}
       {copied && (
         <div
           role="status"
