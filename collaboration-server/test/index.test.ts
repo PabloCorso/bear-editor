@@ -223,23 +223,40 @@ it("reports health and rejects invalid room requests", async () => {
 it("atomically opens named rooms and prevents stale reconnects after expiration", async () => {
   const room = `https://example.com/parties/rooms/bear-editor-name-${crypto.randomUUID().slice(0, 8)}`;
   const stub = env.Rooms.getByName(room.split("/").at(-1)!);
-  const prepare = async (name: string) => {
+  const prepare = async (
+    name: string,
+    token = crypto.randomUUID(),
+    password = "",
+  ) => {
     const doc = new Y.Doc();
     doc.getMap("level").set("version", 1);
     doc.getMap("level").set("name", name);
     const response = await SELF.fetch(room, {
       method: "POST",
-      headers: { Origin: "http://localhost:5173" },
+      headers: {
+        Origin: "http://localhost:5173",
+        "X-Room-Token": token,
+        "X-Room-Password": password,
+      },
       body: new Uint8Array(Y.encodeStateAsUpdate(doc)),
     });
     doc.destroy();
     expect(response.status).toBe(200);
-    return (await response.json()) as { created: boolean; generation: string };
+    return {
+      ...((await response.json()) as {
+        created: boolean;
+        generation: string;
+        owner: boolean;
+      }),
+      token,
+    };
   };
   const [a, b] = await Promise.all([prepare("A"), prepare("B")]);
   expect(Number(a.created) + Number(b.created)).toBe(1);
   expect(a.generation).toBe(b.generation);
-  const client = await connect(`${room}?generation=${a.generation}`);
+  const client = await connect(
+    `${room}?generation=${a.generation}&token=${a.token}`,
+  );
   await expect
     .poll(() => client.doc.getMap("level").get("name"))
     .toBe(a.created ? "A" : "B");
@@ -262,11 +279,76 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   ).toBe("New");
   const stale = await connect(`${room}?generation=${a.generation}`);
   await expect.poll(() => stale.closeCode).toBe(4000);
-  const fresh = await connect(`${room}?generation=${next.generation}`);
+  const fresh = await connect(
+    `${room}?generation=${next.generation}&token=${next.token}`,
+  );
   await expect
     .poll(() => fresh.doc.getMap("level").get("name"), { timeout: 5000 })
     .toBe("New");
-  fresh.ws.send("__YPS:end");
+  const manage = async (token: string, action: string, body = "") => {
+    const response = await SELF.fetch(room, {
+      method: "POST",
+      headers: {
+        Origin: "http://localhost:5173",
+        "X-Room-Token": token,
+        "X-Room-Generation": next.generation,
+        "X-Room-Action": action,
+      },
+      body,
+    });
+    await response.text();
+    return response;
+  };
+  expect((await manage(a.token, "end")).status).toBe(403);
+  expect((await manage(next.token, "lock", "secret")).status).toBe(200);
+  await evictDurableObject(stub);
+  const denied = await SELF.fetch(room, {
+    method: "POST",
+    headers: {
+      Origin: "http://localhost:5173",
+      "X-Room-Token": crypto.randomUUID(),
+    },
+  });
+  expect(denied.status).toBe(401);
+  await denied.text();
+  const noGrant = await connect(`${room}?generation=${next.generation}`);
+  await expect.poll(() => noGrant.closeCode).toBe(4001);
+  expect(noGrant.doc.getMap("level").size).toBe(0);
+  noGrant.presence.destroy();
+  noGrant.doc.destroy();
+  const guest = await prepare("Guest", crypto.randomUUID(), "secret");
+  expect(guest.owner).toBe(false);
+  expect((await manage(guest.token, "lock", "other")).status).toBe(403);
+  expect((await manage(guest.token, "end")).status).toBe(403);
+  expect((await prepare("Reconnect", guest.token)).generation).toBe(
+    next.generation,
+  );
+  const peer = await connect(
+    `${room}?generation=${next.generation}&token=${guest.token}`,
+  );
+  peer.publish("Guest");
+  await expect
+    .poll(() => fresh.presence.getStates().get(peer.doc.clientID)?.person?.name)
+    .toBe("Guest");
+  expect(
+    (await manage(next.token, "kick", String(peer.doc.clientID))).status,
+  ).toBe(200);
+  await expect.poll(() => peer.closeCode).toBe(4001);
+  expect(
+    (
+      await SELF.fetch(room, {
+        method: "POST",
+        headers: {
+          Origin: "http://localhost:5173",
+          "X-Room-Token": guest.token,
+          "X-Room-Password": "secret",
+        },
+      })
+    ).status,
+  ).toBe(403);
+  peer.presence.destroy();
+  peer.doc.destroy();
+  expect((await manage(next.token, "end")).status).toBe(200);
   await expect.poll(() => fresh.closeCode).toBe(4000);
   const reopened = await prepare("After ending");
   expect(reopened.created).toBe(true);
@@ -274,4 +356,4 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   stale.presence.destroy();
   fresh.presence.destroy();
   for (const c of [client, stale, fresh]) c.doc.destroy();
-});
+}, 30000);

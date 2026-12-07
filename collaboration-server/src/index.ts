@@ -10,12 +10,51 @@ const maxMessage = 8 * 1024 * 1024;
 const retention = 24 * 60 * 60 * 1000;
 const chunkSize = 64 * 1024;
 type PresenceState = { __ypsAwarenessIds?: number[]; presence?: number[] };
+type Access = { owner: string; password?: string; salt?: string };
+async function passwordHash(password: string, salt: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      hash: "SHA-256",
+      salt: encoder.encode(salt),
+      iterations: 100000,
+    },
+    key,
+    256,
+  );
+  return Array.from(new Uint8Array(bits), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
 
 export class Rooms extends YServer {
   static options = { hibernate: true };
   declare document: InstanceType<typeof YServer>["document"];
   private ended = false;
   private generation?: string;
+  private access?: Access;
+  private grants = new Set<string>();
+  private revoked = new Set<string>();
+  private token(connection: Connection) {
+    return (
+      new URL(connection.uri ?? "https://invalid.invalid").searchParams.get(
+        "token",
+      ) ?? ""
+    );
+  }
+  private saveAccess() {
+    if (this.access) this.ctx.storage.kv.put("access", this.access);
+    this.ctx.storage.kv.put("grants", [...this.grants]);
+    this.ctx.storage.kv.put("revoked", [...this.revoked]);
+  }
   private needsFreshDocument = false;
   private resetting?: Promise<void>;
   private writes = 0;
@@ -33,6 +72,9 @@ export class Rooms extends YServer {
       "CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY, data BLOB NOT NULL)",
     );
     this.ended = Boolean(await this.ctx.storage.get("ended"));
+    this.access = this.ctx.storage.kv.get<Access>("access");
+    this.grants = new Set(this.ctx.storage.kv.get<string[]>("grants") ?? []);
+    this.revoked = new Set(this.ctx.storage.kv.get<string[]>("revoked") ?? []);
     if (this.name.startsWith("bear-editor-name-")) {
       sql.exec(
         "CREATE TABLE IF NOT EXISTS room_generation (id TEXT PRIMARY KEY)",
@@ -114,15 +156,103 @@ export class Rooms extends YServer {
     }
     if (this.resetting) await this.resetting;
     if (this.ended) return new Response("Room ended", { status: 410 });
-    if (this.generation)
-      return Response.json({ created: false, generation: this.generation });
+    const token = request.headers.get("X-Room-Token") ?? "";
+    if (!/^[a-f0-9-]{36}$/.test(token))
+      return new Response("Invalid token", { status: 400 });
+    const action = request.headers.get("X-Room-Action");
+    if (action) {
+      const isOwner = () =>
+        token === this.access?.owner &&
+        request.headers.get("X-Room-Generation") === this.generation;
+      if (!isOwner()) return new Response("Not allowed", { status: 403 });
+      if (action === "end") {
+        await this.endRoom();
+        return Response.json({ ended: true });
+      }
+      if (action === "kick") {
+        const id = Number(await request.text());
+        if (!isOwner()) return new Response("Room changed", { status: 409 });
+        const target = [...this.getConnections()].find((c) =>
+          (c.state as PresenceState)?.__ypsAwarenessIds?.includes(id),
+        );
+        if (target && this.token(target) !== token) {
+          const kicked = this.token(target);
+          this.grants.delete(kicked);
+          this.revoked.add(kicked);
+          this.saveAccess();
+          for (const c of this.getConnections())
+            if (this.token(c) === kicked) c.close(4001, "Removed from room");
+        }
+        return Response.json({});
+      }
+      if (action !== "lock")
+        return new Response("Invalid action", { status: 400 });
+      const password = await request.text();
+      if (password.length > 128)
+        return new Response("Password too long", { status: 400 });
+      const previous = this.access;
+      const salt = crypto.randomUUID();
+      const hash = password ? await passwordHash(password, salt) : undefined;
+      if (previous !== this.access || !isOwner())
+        return new Response("Room changed", { status: 409 });
+      this.access = {
+        owner: token,
+        password: hash,
+        salt: hash ? salt : undefined,
+      };
+      this.saveAccess();
+      this.broadcast(`__YPS:lock:${Boolean(hash)}`);
+      return Response.json({ locked: Boolean(hash) });
+    }
+    const authorize = async () => {
+      const access = this.access;
+      const generation = this.generation;
+      if (this.revoked.has(token))
+        return new Response("Removed from room", { status: 403 });
+      if (
+        access?.password &&
+        token !== access.owner &&
+        !this.grants.has(token)
+      ) {
+        let password: string;
+        try {
+          password = decodeURIComponent(
+            request.headers.get("X-Room-Password") ?? "",
+          );
+        } catch {
+          return new Response("Invalid password", { status: 400 });
+        }
+        if (
+          !password ||
+          password.length > 128 ||
+          (await passwordHash(password, access.salt!)) !== access.password
+        )
+          return new Response("Password required", { status: 401 });
+      }
+      if (
+        access !== this.access ||
+        generation !== this.generation ||
+        this.revoked.has(token)
+      )
+        return new Response("Room changed", { status: 409 });
+      this.grants.add(token);
+      this.saveAccess();
+      return Response.json({
+        created: false,
+        generation,
+        owner: token === access?.owner,
+        locked: Boolean(access?.password),
+      });
+    };
+    if (this.generation) return authorize();
+    if (request.headers.get("X-Room-Password"))
+      return new Response("Room ended", { status: 410 });
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (bytes.length > maxMessage)
       return new Response("Level too large", { status: 413 });
     // Another request may have initialized the room while reading the body.
     if (this.ended) return new Response("Room ended", { status: 410 });
-    if (this.generation)
-      return Response.json({ created: false, generation: this.generation });
+    if (this.generation) return authorize();
     const candidate = new Y.Doc();
     try {
       Y.applyUpdate(candidate, bytes);
@@ -135,9 +265,17 @@ export class Rooms extends YServer {
         "CREATE TABLE IF NOT EXISTS room_generation (id TEXT PRIMARY KEY)",
       );
       this.generation = crypto.randomUUID();
+      this.access = { owner: token };
+      this.grants.add(token);
+      this.saveAccess();
       Y.applyUpdate(this.document, bytes);
       await this.ctx.storage.setAlarm(Date.now() + retention);
-      return Response.json({ created: true, generation: this.generation });
+      return Response.json({
+        created: true,
+        generation: this.generation,
+        owner: true,
+        locked: false,
+      });
     } catch {
       return new Response("Invalid level", { status: 400 });
     } finally {
@@ -160,8 +298,19 @@ export class Rooms extends YServer {
       connection.close(1008, "Room is full");
       return;
     }
+    if (
+      this.name.startsWith("bear-editor-name-") &&
+      (!this.grants.has(this.token(connection)) ||
+        this.revoked.has(this.token(connection)))
+    ) {
+      connection.close(4001, "Room access denied");
+      return;
+    }
     await this.ctx.storage.deleteAlarm();
+    if (connection.readyState !== WebSocket.OPEN || this.ended) return;
     super.onConnect(connection, context);
+    if (this.name.startsWith("bear-editor-name-"))
+      connection.send(`__YPS:lock:${Boolean(this.access?.password)}`);
   }
 
   onMessage(connection: Connection, message: WSMessage) {
@@ -173,7 +322,16 @@ export class Rooms extends YServer {
             this.generation))
     )
       return;
-    if (message === "__YPS:end") return this.endRoom();
+    if (
+      this.name.startsWith("bear-editor-name-") &&
+      (!this.grants.has(this.token(connection)) ||
+        this.revoked.has(this.token(connection)))
+    )
+      return;
+    if (message === "__YPS:end") {
+      if (!this.name.startsWith("bear-editor-name-")) return this.endRoom();
+      return;
+    }
     if (typeof message === "string" || message.byteLength > maxMessage) {
       connection.close(1009, "Invalid message size or format");
       return;
@@ -228,7 +386,9 @@ export class Rooms extends YServer {
       this.name.startsWith("bear-editor-name-") &&
       (!connection.uri ||
         new URL(connection.uri).searchParams.get("generation") !==
-          this.generation)
+          this.generation ||
+        (!this.grants.has(this.token(connection)) &&
+          !this.revoked.has(this.token(connection))))
     )
       return;
     super.onClose(connection, code, reason, clean);
@@ -252,6 +412,9 @@ export class Rooms extends YServer {
         this.needsFreshDocument = true;
         this.writes = 0;
         this.generation = undefined;
+        this.access = undefined;
+        this.grants.clear();
+        this.revoked.clear();
         this.ended = false;
       }
     }
@@ -266,6 +429,9 @@ export class Rooms extends YServer {
       this.needsFreshDocument = true;
       this.writes = 0;
       this.generation = undefined;
+      this.access = undefined;
+      this.grants.clear();
+      this.revoked.clear();
       this.ended = false;
       return;
     }
@@ -304,7 +470,8 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers":
+        "Content-Type, X-Room-Token, X-Room-Password, X-Room-Action, X-Room-Generation",
       Vary: "Origin",
     };
     if (named && request.method === "OPTIONS")

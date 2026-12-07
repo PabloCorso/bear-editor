@@ -6,7 +6,12 @@ import { FileSession } from "../helpers/file-session";
 import { emptyTestStarts } from "../test-starts";
 import { RoomDocument, LOCAL_EDIT } from "./document";
 import { getRoomId, identify } from "./identity";
-import { createTransport, inviteUrl } from "./transport";
+import {
+  createTransport,
+  inviteUrl,
+  manageRoom,
+  type RoomAccess,
+} from "./transport";
 import type { Avatar, CollaborationState, Participant } from "./types";
 import { roomAvatars } from "./types";
 import type { EditorHistoryActionKind } from "../history/editor-history-actions";
@@ -52,7 +57,7 @@ export class RoomSession {
     readonly invite: string,
     profile: { name: string; avatar: Avatar },
     create: boolean,
-    generation?: string,
+    readonly access?: RoomAccess,
   ) {
     store.getState().actions.getActiveTool()?.cancelInteraction();
     store.history.cancelActive();
@@ -60,7 +65,7 @@ export class RoomSession {
     if (create)
       this.document.seed(structuredClone(getLevelSnapshot(this.previous)));
     try {
-      this.provider = createTransport(this.document, invite, generation);
+      this.provider = createTransport(this.document, invite, access);
     } catch (error) {
       this.document.doc.destroy();
       throw error;
@@ -70,6 +75,8 @@ export class RoomSession {
         status: "connecting",
         initialized: false,
         invite,
+        owner: access?.owner,
+        locked: access?.locked,
         participants: [],
       },
     });
@@ -146,15 +153,20 @@ export class RoomSession {
     this.provider.on("sync", transportStatus);
     const heartbeat = (message: string) => {
       if (message === "pong") this.provider.wsLastMessageReceived = Date.now();
+      if (message === "lock:true" || message === "lock:false")
+        this.patch({ locked: message === "lock:true" });
     };
     const closed = (event: CloseEvent) => {
-      if (event.code === 4000) {
+      if (event.code === 4000 || event.code === 4001) {
         this.provider.shouldConnect = false;
         this.store.getState().actions.getActiveTool()?.cancelInteraction();
         this.store.history.cancelActive();
         this.patch({
           status: "error",
-          message: "Room ended. Save a local copy.",
+          message:
+            event.code === 4001
+              ? "Removed from room. Your local copy is safe."
+              : "Room ended. Your local copy is safe.",
           participants: [],
         });
       }
@@ -426,9 +438,17 @@ export class RoomSession {
     return inviteUrl(this.invite);
   }
 
-  endRoom() {
-    if (!this.stopped && this.provider.wsconnected)
-      this.provider.sendMessage("end");
+  async endRoom() {
+    if (this.access?.owner) await manageRoom(this.invite, this.access, "end");
+  }
+  async lockRoom(password: string) {
+    if (!this.access?.owner) return;
+    await manageRoom(this.invite, this.access, "lock", password);
+    this.patch({ locked: Boolean(password) });
+  }
+  async kickParticipant(id: number) {
+    if (this.access?.owner)
+      await manageRoom(this.invite, this.access, "kick", String(id));
   }
 
   leave(restorePrevious = false) {

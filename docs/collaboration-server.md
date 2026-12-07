@@ -54,8 +54,14 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
   nicknames are allowed. The initial level is selected atomically by the room,
   so simultaneous opens never merge two starting levels. Joining an existing
   room prompts before discarding unsaved local changes.
-- Named rooms are public: anyone who knows or guesses the name can join, edit
-  or end them. Share only levels intended for this kind of collaboration.
+- Named rooms are unlisted and public by default: anyone who knows or guesses
+  the name can join and edit. The creator can lock or unlock the room, change
+  its password, remove participants, or end the session. Passwords are salted
+  and hashed in room storage and never included in invitation links. The
+  browser remembers an opaque room credential for reconnects and refreshes.
+  Existing authorized participants retain access when locked. Removal revokes
+  that credential; it is not an account ban, so lock the room to prevent
+  strangers from rejoining with a new browser identity.
   The name can be reused after expiry or explicit ending. Each incarnation has
   a server-generated connection generation so stale clients cannot reconnect
   into a newly created room under the same name.
@@ -68,7 +74,7 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
   alarm deletes its state after 24 hours. Rejoining before the deadline cancels
   the alarm; the next empty period starts a new 24-hour countdown.
 - **End room** closes the session for everyone and deletes its saved document
-  immediately. Anyone in the room can end it; the confirmation explains this.
+  immediately. Only the named room creator can end it; the confirmation explains this.
   Legacy invitation rooms retain a temporary 24-hour marker; named rooms use
   the connection generation to prevent automatic reconnect into a new session.
   Local editor copies remain available for export.

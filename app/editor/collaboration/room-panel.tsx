@@ -3,6 +3,7 @@ import { RoomPresence } from "./presence";
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Button } from "~/components/ui/button";
+import { LockSimple, LockSimpleOpen, X } from "@phosphor-icons/react";
 import { Input } from "~/components/ui/input";
 import { getLevelSnapshot } from "../editor-store";
 import { RoomDocument } from "./document";
@@ -13,6 +14,8 @@ import {
   isNamedRoom,
   prepareRoom,
   roomName,
+  RoomPasswordRequired,
+  type RoomAccess,
 } from "./transport";
 import { RoomSession } from "./session";
 import { roomAvatars, type Avatar, type CollaborationState } from "./types";
@@ -93,6 +96,10 @@ export default function RoomPanel({
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [passwordRequired, setPasswordRequired] = useState(false);
+  const [editingLock, setEditingLock] = useState(false);
+  const [managing, setManaging] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(
     () => () => {
@@ -135,7 +142,7 @@ export default function RoomPanel({
     setStarting(true);
     try {
       let created = false;
-      let generation: string | undefined;
+      let access: RoomAccess | undefined;
       const documentId = store.getState().documentSession.clipboardSessionId;
       const snapshot = getLevelSnapshot(store.getState());
       if (isNamedRoom(key)) {
@@ -148,9 +155,13 @@ export default function RoomPanel({
             seedError = error;
           }
           try {
-            ({ created, generation } = await prepareRoom(key, candidate));
+            const result = await prepareRoom(key, candidate, password);
+            created = result.created;
+            access = result;
           } catch (error) {
-            throw seedError ?? error;
+            throw error instanceof RoomPasswordRequired
+              ? error
+              : (seedError ?? error);
           }
         } finally {
           candidate.doc.destroy();
@@ -178,7 +189,7 @@ export default function RoomPanel({
         key,
         { name: nickname, avatar },
         false,
-        generation,
+        access,
       );
       sessionRef.current = session;
       publishedName.current = nickname.slice(0, 24);
@@ -186,8 +197,14 @@ export default function RoomPanel({
       rememberProfile(publishedName.current, avatar);
       history.replaceState(history.state, "", session.url);
       setChoosingAvatar(false);
+      setPassword("");
+      setPasswordRequired(false);
       if (!invite && created) void copyLink(session.url);
     } catch (error) {
+      if (error instanceof RoomPasswordRequired) {
+        setPasswordRequired(true);
+        onOpenChange(true);
+      }
       setError(
         error instanceof Error ? error.message : "Could not connect to room.",
       );
@@ -209,11 +226,27 @@ export default function RoomPanel({
     manualName.current = true;
     setError(undefined);
     setCopied(false);
+    setPassword("");
+    setPasswordRequired(false);
+    setEditingLock(false);
     clearTimeout(copyTimer.current);
     onOpenChange(false);
   };
 
   const connected = room?.status === "active" || room?.status === "waiting";
+  const manage = async (action: () => Promise<void>) => {
+    setManaging(true);
+    setError(undefined);
+    try {
+      await action();
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Could not update room.",
+      );
+    } finally {
+      setManaging(false);
+    }
+  };
   const commitProfile = (nextAvatar = avatar) => {
     const session = sessionRef.current;
     if (!session) return;
@@ -348,11 +381,32 @@ export default function RoomPanel({
                   placeholder="Room name"
                   onChange={(event) => {
                     setRoomInput(event.target.value);
+                    setPasswordRequired(false);
+                    setPassword("");
                     if (!manualName.current)
                       setName(event.target.value.slice(0, 24));
                   }}
                 />
                 {profileFields}
+                {passwordRequired && (
+                  <>
+                    <label
+                      htmlFor="room-password"
+                      className="text-xs font-medium"
+                    >
+                      Password
+                    </label>
+                    <Input
+                      id="room-password"
+                      type="password"
+                      autoComplete="off"
+                      value={password}
+                      maxLength={128}
+                      onChange={(event) => setPassword(event.target.value)}
+                      required
+                    />
+                  </>
+                )}
                 <p className="text-xs text-secondary">
                   Anyone who knows the room name can edit.
                 </p>
@@ -380,6 +434,23 @@ export default function RoomPanel({
                   <span className="truncate text-sm font-medium">
                     {room.invite}
                   </span>
+                  {room.owner ? (
+                    <Button
+                      size="sm"
+                      iconOnly
+                      title={room.locked ? "Room locked" : "Lock room"}
+                      aria-label={room.locked ? "Room locked" : "Lock room"}
+                      disabled={!connected || managing}
+                      onClick={() => {
+                        setEditingLock(!editingLock);
+                        setPassword("");
+                      }}
+                    >
+                      {room.locked ? <LockSimple /> : <LockSimpleOpen />}
+                    </Button>
+                  ) : room.locked ? (
+                    <LockSimple aria-label="Room locked" />
+                  ) : null}
                   <p role="status" className="flex items-center gap-2 text-xs">
                     <span
                       aria-hidden
@@ -392,6 +463,61 @@ export default function RoomPanel({
                     {statuses[room.status]}
                   </p>
                 </div>
+                {editingLock && room.owner && (
+                  <form
+                    className="flex flex-col gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void manage(async () => {
+                        await sessionRef.current?.lockRoom(password);
+                        setEditingLock(false);
+                        setPassword("");
+                      });
+                    }}
+                  >
+                    <label
+                      htmlFor="set-room-password"
+                      className="text-xs font-medium"
+                    >
+                      {room.locked ? "Change password" : "Room password"}
+                    </label>
+                    <Input
+                      id="set-room-password"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      maxLength={128}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                    />
+                    <div className="flex justify-end gap-1">
+                      {room.locked && (
+                        <Button
+                          size="sm"
+                          type="button"
+                          disabled={managing}
+                          onClick={() =>
+                            void manage(async () => {
+                              await sessionRef.current?.lockRoom("");
+                              setEditingLock(false);
+                              setPassword("");
+                            })
+                          }
+                        >
+                          Unlock
+                        </Button>
+                      )}
+                      <Button
+                        type="submit"
+                        size="sm"
+                        variant="accent"
+                        disabled={managing || !password}
+                      >
+                        {room.locked ? "Change" : "Lock"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
                 {room.status === "offline" && (
                   <p className="text-xs">
                     {room.initialized
@@ -431,6 +557,29 @@ export default function RoomPanel({
                           >
                             Follow
                           </Button>
+                          {room.owner && (
+                            <Button
+                              size="sm"
+                              iconOnly
+                              title={`Remove ${person.name}`}
+                              aria-label={`Remove ${person.name}`}
+                              disabled={!connected || managing}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Remove ${person.name} from the room?`,
+                                  )
+                                )
+                                  void manage(async () => {
+                                    await sessionRef.current?.kickParticipant(
+                                      person.id,
+                                    );
+                                  });
+                              }}
+                            >
+                              <X />
+                            </Button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -457,7 +606,8 @@ export default function RoomPanel({
                       </Button>
                     </div>
                     <p className="text-xs text-secondary">
-                      Public room · expires after 24 hours empty.
+                      {room.locked ? "Locked room" : "Public room"} · expires
+                      after 24 hours empty.
                     </p>
                   </>
                 )}
@@ -471,7 +621,7 @@ export default function RoomPanel({
                 <Button size="sm" onClick={leave}>
                   {room.initialized ? "Leave room" : "Cancel"}
                 </Button>
-                {connected && room.initialized && (
+                {connected && room.initialized && room.owner && (
                   <Button
                     size="sm"
                     onClick={() => {
@@ -480,8 +630,12 @@ export default function RoomPanel({
                           "End the room for everyone? The shared level will be deleted from the server.",
                         )
                       )
-                        sessionRef.current?.endRoom();
+                        void manage(async () => {
+                          await sessionRef.current?.endRoom();
+                          leave();
+                        });
                     }}
+                    disabled={managing}
                   >
                     End room
                   </Button>

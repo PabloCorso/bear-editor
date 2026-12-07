@@ -31,6 +31,8 @@ export type CollaborationState = {
     | "error";
   initialized: boolean;
   invite: string;
+  owner?: boolean;
+  locked?: boolean;
   message?: string;
   participants: Participant[];
   following?: number;
