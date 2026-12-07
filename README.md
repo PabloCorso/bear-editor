@@ -23,3 +23,4 @@ Have a question, need help, found a bug or have an idea for the editor? Join the
 - [Changelog](./CHANGELOG.md) — See what's new.
 - [Roadmap](./ROADMAP.md) — Explore what's planned.
 - [AI guide](https://beareditor.com/llms.txt) — Use an AI assistant to help create levels and assets.
+- [Local development](./docs/collaboration-server.md#local-development) — Run the editor and collaboration Worker locally.

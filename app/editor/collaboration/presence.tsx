@@ -1,10 +1,12 @@
 import { getRideView } from "./ride-view";
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
-import { Button } from "~/components/ui/button";
-import { useEditor, useEditorStore } from "../use-editor-store";
+import { canFollowCamera, stopFollowingCamera } from "./follow-camera";
+import { useEditorStore } from "../use-editor-store";
 import type { RoomSession } from "./session";
 import type { Participant } from "./types";
+import { getViewportWorldRectFromOffset } from "../render/world-geometry";
+import { captureDraft } from "./drafts";
 
 type Cursor = { id: number; x: number; y: number; color: string; name: string };
 export function RoomPresence({
@@ -15,19 +17,22 @@ export function RoomPresence({
   canvasRef: RefObject<HTMLCanvasElement | null>;
 }) {
   const store = useEditorStore();
-  const following = useEditor((state) => state.collaboration?.following);
-  const participants = useEditor((state) => state.collaboration?.participants);
   const [cursors, setCursors] = useState<Cursor[]>([]);
-  const followed = participants?.find((p) => p.id === following);
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let applyingCamera = false;
-    const stop = () => {
-      if (store.getState().collaboration?.following !== undefined)
-        session.follow();
-    };
+    const stop = () => stopFollowingCamera(store);
     const key = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        event.defaultPrevented ||
+        (target instanceof Element &&
+          target.closest(
+            'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]',
+          ))
+      )
+        return;
       if (
         event.key === "Escape" &&
         store.getState().collaboration?.following !== undefined
@@ -56,12 +61,7 @@ export function RoomPresence({
       if (!room) return;
       const target = room.participants.find((p) => p.id === room.following);
       if (target) {
-        if (
-          target.following !== undefined ||
-          !target.camera ||
-          state.isPlayMode
-        )
-          stop();
+        if (!canFollowCamera(target) || state.isPlayMode) stop();
         else {
           applyingCamera = true;
           store.setState({
@@ -75,6 +75,7 @@ export function RoomPresence({
         }
       }
       const current = store.getState();
+      const following = current.collaboration?.following;
       const camera: Participant["camera"] = {
         center: {
           x: (rect.width / 2 - current.viewPortOffset.x) / current.zoom,
@@ -82,20 +83,36 @@ export function RoomPresence({
         },
         zoom: current.zoom,
       };
-      session.publishView({
-        mode: current.isPlayMode ? "riding" : "editing",
-        following: room.following,
-        camera:
-          room.following !== undefined
-            ? undefined
-            : current.isPlayMode
-              ? getRideView(store)
-              : camera,
-        cursor:
-          current.mouseOnCanvas && !current.isPlayMode
-            ? current.mousePosition
-            : undefined,
-      });
+      const draft =
+        room.status === "active" && !current.isPlayMode
+          ? captureDraft(
+              current,
+              getViewportWorldRectFromOffset({
+                width: rect.width,
+                height: rect.height,
+                offsetX: current.viewPortOffset.x,
+                offsetY: current.viewPortOffset.y,
+                zoom: current.zoom,
+              }),
+            )
+          : undefined;
+      session.publishView(
+        {
+          mode: current.isPlayMode ? "riding" : "editing",
+          following,
+          camera:
+            following !== undefined
+              ? undefined
+              : current.isPlayMode
+                ? getRideView(store)
+                : camera,
+          cursor:
+            current.mouseOnCanvas && !current.isPlayMode
+              ? current.mousePosition
+              : undefined,
+        },
+        draft,
+      );
       setCursors(
         current.isPlayMode
           ? []
@@ -128,41 +145,31 @@ export function RoomPresence({
     };
   }, [canvasRef, session, store]);
   return (
-    <>
-      <div
-        className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
-        aria-hidden
-      >
-        {cursors.map((cursor) => (
-          <div
-            key={cursor.id}
-            className="absolute flex items-start gap-1"
-            style={{
-              transform: `translate(${cursor.x}px, ${cursor.y}px)`,
-              color: cursor.color,
-            }}
-          >
-            <svg width="14" height="20" viewBox="0 0 14 20">
-              <path
-                d="M1 1 L1 16 L5 12 L8 19 L11 17 L8 11 L13 10 Z"
-                fill="currentColor"
-                stroke="#172135"
-              />
-            </svg>
-            <span className="rounded bg-screen px-1 py-0.5 text-xs shadow">
-              {cursor.name}
-            </span>
-          </div>
-        ))}
-      </div>
-      {followed && (
-        <div className="absolute top-20 right-4 z-40 flex items-center gap-2 rounded-lg border border-default bg-screen p-2 text-xs">
-          <span>Following {followed.name}</span>
-          <Button size="sm" onClick={() => session.follow()}>
-            Stop following
-          </Button>
+    <div
+      className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
+      aria-hidden
+    >
+      {cursors.map((cursor) => (
+        <div
+          key={cursor.id}
+          className="absolute flex items-start gap-1"
+          style={{
+            transform: `translate(${cursor.x}px, ${cursor.y}px)`,
+            color: cursor.color,
+          }}
+        >
+          <svg width="14" height="20" viewBox="0 0 14 20">
+            <path
+              d="M1 1 L1 16 L5 12 L8 19 L11 17 L8 11 L13 10 Z"
+              fill="currentColor"
+              stroke="#172135"
+            />
+          </svg>
+          <span className="rounded bg-screen px-1 py-0.5 text-xs shadow">
+            {cursor.name}
+          </span>
         </div>
-      )}
-    </>
+      ))}
+    </div>
   );
 }

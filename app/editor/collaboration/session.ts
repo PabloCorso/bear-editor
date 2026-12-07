@@ -1,3 +1,4 @@
+import type { Doc, Transaction } from "yjs";
 import type { EditorStore } from "../editor-store";
 import { getLevelSnapshot } from "../editor-store";
 import type { EditorLevel } from "../elma-types";
@@ -13,8 +14,9 @@ import {
   type RoomAccess,
 } from "./transport";
 import type { Avatar, CollaborationState, Participant } from "./types";
-import { roomAvatars } from "./types";
+import { canEditRoom, roomAvatars } from "./types";
 import type { EditorHistoryActionKind } from "../history/editor-history-actions";
+import { readDraft, type DraftPayload } from "./drafts";
 
 const unsupported = new Set<EditorHistoryActionKind>([
   "polygon.smooth",
@@ -34,7 +36,14 @@ const colors = [
   "#89c96c",
   "#72b9ff",
 ];
-const avatars = new Set<string>(["rider", "flag", ...roomAvatars]);
+const avatars = new Set<string>([
+  ...Object.keys(roomAvatars),
+  "barrel",
+  "bush2",
+  "mushroom",
+  "rider",
+  "flag",
+]);
 
 export class RoomSession {
   readonly document = new RoomDocument();
@@ -48,7 +57,7 @@ export class RoomSession {
   private stopped = false;
   private applying = false;
   private queued = false;
-  private remotePending = false;
+  private remotePending?: "title" | "level";
   private lastPresence = "";
   private lastPingAt = 0;
 
@@ -56,14 +65,12 @@ export class RoomSession {
     readonly store: EditorStore,
     readonly invite: string,
     profile: { name: string; avatar: Avatar },
-    create: boolean,
     readonly access?: RoomAccess,
+    private readonly created = false,
   ) {
     store.getState().actions.getActiveTool()?.cancelInteraction();
     store.history.cancelActive();
     this.previous = store.getState();
-    if (create)
-      this.document.seed(structuredClone(getLevelSnapshot(this.previous)));
     try {
       this.provider = createTransport(this.document, invite, access);
     } catch (error) {
@@ -74,6 +81,9 @@ export class RoomSession {
       collaboration: {
         status: "connecting",
         initialized: false,
+        canUndo: false,
+        canRedo: false,
+        hasUnsavedPreviousLevel: this.previous.documentSession.dirty,
         invite,
         owner: access?.owner,
         locked: access?.locked,
@@ -84,24 +94,15 @@ export class RoomSession {
     // sync has supplied a valid initialized document. Guests never seed.
     store.history.setCollaborationBridge({
       referenceImages: this.previous.referenceImages,
-      onUndoBlocked: () =>
-        this.patch({ message: "Undo and redo aren't available in rooms yet." }),
+      undo: () => this.restoreHistory("undo"),
+      redo: () => this.restoreHistory("redo"),
       allowEdit: (action) => {
         const personal =
           action.kind.startsWith("reference-image.") ||
           (action.kind.startsWith("test-start.") &&
             action.kind !== "test-start.promote");
         if (personal) return true;
-        const status = store.getState().collaboration?.status;
-        if (!this.loaded || (status !== "active" && status !== "waiting")) {
-          this.patch({
-            message:
-              status === "error"
-                ? "Sync paused."
-                : "Editing paused. Reconnecting…",
-          });
-          return false;
-        }
+        if (!this.allowSharedEdit()) return false;
         if (unsupported.has(action.kind)) {
           this.patch({
             message: "Leave the room to use this polygon operation.",
@@ -114,7 +115,11 @@ export class RoomSession {
       commit: (before, after) => {
         if (this.applying || !this.loaded) return;
         try {
-          this.document.commit(before, after);
+          this.document.commit(
+            getLevelSnapshot(before),
+            getLevelSnapshot(after),
+          );
+          this.updateHistoryAvailability();
           identify(after.start, "start");
           for (const apple of after.apples)
             identify(apple.position, getRoomId(apple)!);
@@ -129,9 +134,23 @@ export class RoomSession {
       },
     });
     this.updateProfile(profile);
-    const update = (_update: Uint8Array, origin: unknown) => {
+    const update = (
+      _update: Uint8Array,
+      origin: unknown,
+      _doc: Doc,
+      { changed }: Transaction,
+    ) => {
       if (origin !== LOCAL_EDIT) {
-        this.remotePending = true;
+        const titleOnly =
+          changed.size === 1 &&
+          [...changed].some(
+            ([type, keys]) =>
+              Object.is(type, this.document.root) &&
+              keys.size === 1 &&
+              keys.has("levelName"),
+          );
+        if (this.remotePending !== "level")
+          this.remotePending = titleOnly ? "title" : "level";
         this.scheduleApply();
       }
     };
@@ -157,7 +176,7 @@ export class RoomSession {
         this.patch({ locked: message === "lock:true" });
     };
     const closed = (event: CloseEvent) => {
-      if (event.code === 4000 || event.code === 4001) {
+      if (event.code === 4000 || event.code === 4001 || event.code === 4002) {
         this.provider.shouldConnect = false;
         this.store.getState().actions.getActiveTool()?.cancelInteraction();
         this.store.history.cancelActive();
@@ -166,7 +185,9 @@ export class RoomSession {
           message:
             event.code === 4001
               ? "Removed from room. Your local copy is safe."
-              : "Room ended. Your local copy is safe.",
+              : event.code === 4002
+                ? "The room rejected an edit. Leave the room to keep editing your local copy."
+                : "Room ended. Your local copy is safe.",
           participants: [],
         });
       }
@@ -202,7 +223,6 @@ export class RoomSession {
       this.refreshStatus();
       this.updateParticipants();
     }, 1000);
-    if (create) this.apply();
     this.refreshStatus();
   }
 
@@ -210,6 +230,52 @@ export class RoomSession {
     const state = this.store.getState().collaboration;
     if (state && !this.stopped)
       this.store.setState({ collaboration: { ...state, ...patch } });
+  }
+
+  private allowSharedEdit() {
+    const status = this.store.getState().collaboration?.status;
+    if (this.loaded && canEditRoom(status)) return true;
+    this.patch({
+      message:
+        status === "error" ? "Sync paused." : "Editing paused. Reconnecting…",
+    });
+    return false;
+  }
+
+  private updateHistoryAvailability() {
+    const state = this.store.getState().collaboration;
+    const { canUndo, canRedo } = this.document;
+    if (state && (state.canUndo !== canUndo || state.canRedo !== canRedo))
+      this.patch({ canUndo, canRedo });
+  }
+
+  private restoreHistory(direction: "undo" | "redo") {
+    if (!this.allowSharedEdit()) return;
+    const tool = this.store.getState().actions.getActiveTool();
+    if (this.store.history.state.getState().active || tool?.isInteracting?.()) {
+      tool?.cancelInteraction();
+      this.store.history.cancelActive();
+      return;
+    }
+    try {
+      const result = this.document.restore(direction);
+      this.updateHistoryAvailability();
+      if (result === "applied") {
+        this.patch({ following: undefined, message: undefined });
+        // A pending title-only update must not hide the geometry we just wrote.
+        if (this.remotePending === "title") this.remotePending = "level";
+        this.apply();
+      } else if (result === "conflict") {
+        this.patch({
+          message:
+            direction === "undo"
+              ? "Skipped Undo because the edit has no clear match."
+              : "Skipped Redo because the edit has no clear match.",
+        });
+      }
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   private scheduleApply() {
@@ -232,6 +298,13 @@ export class RoomSession {
     try {
       const level = this.document.read();
       const active = this.store.history.state.getState().active;
+      if (this.loaded && this.remotePending === "title") {
+        if (active) return;
+        this.remotePending = undefined;
+        this.store.setState({ levelName: level.levelName });
+        this.refreshStatus();
+        return;
+      }
       if (active) {
         const nextIds = collectIds(level);
         const removed = [
@@ -248,6 +321,7 @@ export class RoomSession {
         this.applying = false;
       }
       this.applying = true;
+      const fitAfterLoad = !this.loaded && !this.created;
       if (!this.loaded) {
         this.store.setState({
           fileSession: new FileSession(this.store),
@@ -325,7 +399,8 @@ export class RoomSession {
           },
         },
       }));
-      this.remotePending = false;
+      this.remotePending = undefined;
+      if (fitAfterLoad) this.store.getState().actions.triggerFitToView();
       this.refreshStatus();
     } catch (error) {
       this.fail(error);
@@ -390,6 +465,8 @@ export class RoomSession {
         mode: view?.mode === "riding" ? "riding" : "editing",
       };
       if (validPoint(view?.cursor)) participant.cursor = view.cursor;
+      if (participant.mode === "editing")
+        participant.draft = readDraft(view?.draft);
       if (
         validPoint(view?.camera?.center) &&
         Number.isFinite(view.camera.zoom) &&
@@ -413,26 +490,26 @@ export class RoomSession {
 
   updateProfile(profile: { name: string; avatar: Avatar }) {
     if (this.stopped) return;
-    this.provider.awareness.setLocalStateField("person", {
+    const localProfile = {
       name: profile.name.trim().slice(0, 24) || "Rider",
       avatar: profile.avatar,
       color: colors[this.document.doc.clientID % colors.length],
-    });
+    };
+    this.provider.awareness.setLocalStateField("person", localProfile);
+    this.patch({ localProfile });
   }
 
-  publishView(view: Omit<Participant, "id" | "name" | "avatar" | "color">) {
+  publishView(
+    view: Pick<Participant, "mode" | "camera" | "cursor" | "following">,
+    draft: DraftPayload | undefined,
+  ) {
     if (this.stopped || !this.loaded) return;
-    const serialized = JSON.stringify(view);
+    const presence = { ...view, draft };
+    const serialized = JSON.stringify(presence);
     if (serialized !== this.lastPresence) {
       this.lastPresence = serialized;
-      this.provider.awareness.setLocalStateField("view", view);
+      this.provider.awareness.setLocalStateField("view", presence);
     }
-  }
-  follow(id?: number) {
-    this.patch({ following: id });
-  }
-  clearMessage() {
-    this.patch({ message: undefined });
   }
   get url() {
     return inviteUrl(this.invite);
@@ -474,6 +551,7 @@ export class RoomSession {
         referenceImages,
         isPlayMode: false,
       });
+      if (restorePrevious) this.store.getState().actions.triggerFitToView();
     }
     this.store.getState().actions.getActiveTool()?.clear?.();
     this.store.getState().actions.setToolState("select", {
@@ -482,17 +560,6 @@ export class RoomSession {
       selectedPictures: [],
     });
     this.store.history.clear();
-    if (
-      location.pathname.startsWith("/meet/") ||
-      location.hash.includes("room=")
-    )
-      history.replaceState(
-        history.state,
-        "",
-        location.pathname.startsWith("/meet/")
-          ? "/"
-          : location.pathname + location.search,
-      );
   }
 }
 function collectIds(level: EditorLevel) {

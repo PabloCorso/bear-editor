@@ -16,6 +16,30 @@ import type { Rooms } from "../src/index";
 const newRoom = () =>
   `https://example.com/parties/rooms/bear-editor-v1-${crypto.randomUUID()}.${crypto.randomUUID()}`;
 
+function seed(doc: Y.Doc, levelName: string) {
+  doc.transact(() => {
+    const level = doc.getMap("level");
+    level.set("version", 1);
+    level.set("levelName", levelName);
+    level.set("lgr", "default");
+    level.set("ground", "ground");
+    level.set("sky", "sky");
+    level.set("start", { x: 0, y: 0 });
+    for (const key of [
+      "polygons",
+      "apples",
+      "killers",
+      "flowers",
+      "pictures",
+    ]) {
+      const collection = new Y.Map();
+      collection.set("records", new Y.Map());
+      collection.set("order", new Y.Array());
+      level.set(key, collection);
+    }
+  });
+}
+
 async function connect(room: string, doc = new Y.Doc()) {
   const url = new URL(room);
   url.searchParams.set("_pk", crypto.randomUUID());
@@ -97,22 +121,24 @@ it("syncs independent clients, merges edits, isolates rooms and catches up after
   const b = await connect(room);
   const other = await connect(newRoom());
   try {
-    a.doc.getMap("level").set("name", "Shared");
-    await expect.poll(() => b.doc.getMap("level").get("name")).toBe("Shared");
-    a.doc.getMap("level").set("a", 1);
-    b.doc.getMap("level").set("b", 2);
-    await expect.poll(() => a.doc.getMap("level").get("b")).toBe(2);
-    await expect.poll(() => b.doc.getMap("level").get("a")).toBe(1);
+    seed(a.doc, "Shared");
+    await expect
+      .poll(() => b.doc.getMap("level").get("levelName"))
+      .toBe("Shared");
+    a.doc.getMap("level").set("ground", "brick");
+    b.doc.getMap("level").set("sky", "sky2");
+    await expect.poll(() => a.doc.getMap("level").get("sky")).toBe("sky2");
+    await expect.poll(() => b.doc.getMap("level").get("ground")).toBe("brick");
     expect(other.doc.getMap("level").size).toBe(0);
     b.close();
-    a.doc.getMap("level").set("name", "Reconnected");
+    a.doc.getMap("level").set("levelName", "Reconnected");
     const rejoined = await connect(room, b.doc);
     try {
       await expect
-        .poll(() => rejoined.doc.getMap("level").get("name"))
+        .poll(() => rejoined.doc.getMap("level").get("levelName"))
         .toBe("Reconnected");
-      rejoined.doc.getMap("level").set("back", true);
-      await expect.poll(() => a.doc.getMap("level").get("back")).toBe(true);
+      rejoined.doc.getMap("level").set("lgr", "custom");
+      await expect.poll(() => a.doc.getMap("level").get("lgr")).toBe("custom");
     } finally {
       rejoined.close();
     }
@@ -132,8 +158,8 @@ it("restores edits and presence across hibernation with live sockets, retains em
   const a = await connect(room);
   const b = await connect(room);
   a.publish("Alice");
-  a.doc.getMap("level").set("name", "Saved");
-  await expect.poll(() => b.doc.getMap("level").get("name")).toBe("Saved");
+  seed(a.doc, "Saved");
+  await expect.poll(() => b.doc.getMap("level").get("levelName")).toBe("Saved");
   await expect
     .poll(() => b.presence.getStates().get(a.doc.clientID)?.person?.name)
     .toBe("Alice");
@@ -142,14 +168,14 @@ it("restores edits and presence across hibernation with live sockets, retains em
   await expect.poll(() => a.messages.includes("__YPS:pong")).toBe(true);
   expect(a.closeCode).toBeUndefined();
   const c = await connect(room);
-  await expect.poll(() => c.doc.getMap("level").get("name")).toBe("Saved");
+  await expect.poll(() => c.doc.getMap("level").get("levelName")).toBe("Saved");
   await expect
     .poll(() => c.presence.getStates().get(a.doc.clientID)?.person?.name)
     .toBe("Alice");
-  a.doc.getMap("level").set("a", 1);
-  b.doc.getMap("level").set("b", 2);
-  await expect.poll(() => c.doc.getMap("level").get("a")).toBe(1);
-  await expect.poll(() => c.doc.getMap("level").get("b")).toBe(2);
+  a.doc.getMap("level").set("ground", "brick");
+  b.doc.getMap("level").set("sky", "sky2");
+  await expect.poll(() => c.doc.getMap("level").get("ground")).toBe("brick");
+  await expect.poll(() => c.doc.getMap("level").get("sky")).toBe("sky2");
   a.close();
   b.close();
   c.close();
@@ -159,7 +185,7 @@ it("restores edits and presence across hibernation with live sockets, retains em
   expect(await alarm()).toBeGreaterThan(Date.now() + 23 * 60 * 60 * 1000);
   await evictDurableObject(stub);
   const d = await connect(room);
-  await expect.poll(() => d.doc.getMap("level").get("name")).toBe("Saved");
+  await expect.poll(() => d.doc.getMap("level").get("levelName")).toBe("Saved");
   expect(await alarm()).toBeNull();
   d.close();
   await expect.poll(alarm).not.toBeNull();
@@ -179,8 +205,10 @@ it("explicitly ends a room for every participant and deletes its document", asyn
   const stub = env.Rooms.getByName(room.split("/").at(-1)!);
   const a = await connect(room);
   const b = await connect(room);
-  a.doc.getMap("level").set("name", "Delete me");
-  await expect.poll(() => b.doc.getMap("level").get("name")).toBe("Delete me");
+  seed(a.doc, "Delete me");
+  await expect
+    .poll(() => b.doc.getMap("level").get("levelName"))
+    .toBe("Delete me");
   a.ws.send("__YPS:end");
   await expect.poll(() => a.closeCode).toBe(4000);
   await expect.poll(() => b.closeCode).toBe(4000);
@@ -223,24 +251,30 @@ it("reports health and rejects invalid room requests", async () => {
 it("atomically opens named rooms and prevents stale reconnects after expiration", async () => {
   const room = `https://example.com/parties/rooms/bear-editor-name-${crypto.randomUUID().slice(0, 8)}`;
   const stub = env.Rooms.getByName(room.split("/").at(-1)!);
-  const prepare = async (
-    name: string,
-    token = crypto.randomUUID(),
-    password = "",
-  ) => {
-    const doc = new Y.Doc();
-    doc.getMap("level").set("version", 1);
-    doc.getMap("level").set("name", name);
-    const response = await SELF.fetch(room, {
+  const requestRoom = (token: string, password: string, doc?: Y.Doc) =>
+    SELF.fetch(room, {
       method: "POST",
       headers: {
         Origin: "http://localhost:5173",
         "X-Room-Token": token,
         "X-Room-Password": password,
+        ...(doc && { "X-Room-Action": "create" }),
       },
-      body: new Uint8Array(Y.encodeStateAsUpdate(doc)),
+      body: doc ? new Uint8Array(Y.encodeStateAsUpdate(doc)) : undefined,
     });
-    doc.destroy();
+  const prepare = async ({
+    levelName,
+    token = crypto.randomUUID(),
+    password = "",
+  }: {
+    levelName?: string;
+    token?: string;
+    password?: string;
+  } = {}) => {
+    const doc = levelName ? new Y.Doc() : undefined;
+    if (doc && levelName) seed(doc, levelName);
+    const response = await requestRoom(token, password, doc);
+    doc?.destroy();
     expect(response.status).toBe(200);
     return {
       ...((await response.json()) as {
@@ -251,17 +285,23 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
       token,
     };
   };
-  const [a, b] = await Promise.all([prepare("A"), prepare("B")]);
+  const missing = await requestRoom(crypto.randomUUID(), "");
+  expect(missing.status).toBe(404);
+  await missing.text();
+  const [a, b] = await Promise.all([
+    prepare({ levelName: "A" }),
+    prepare({ levelName: "B" }),
+  ]);
   expect(Number(a.created) + Number(b.created)).toBe(1);
   expect(a.generation).toBe(b.generation);
   const client = await connect(
     `${room}?generation=${a.generation}&token=${a.token}`,
   );
   await expect
-    .poll(() => client.doc.getMap("level").get("name"))
+    .poll(() => client.doc.getMap("level").get("levelName"))
     .toBe(a.created ? "A" : "B");
   await evictDurableObject(stub);
-  expect((await prepare("Discard this")).generation).toBe(a.generation);
+  expect((await prepare()).generation).toBe(a.generation);
   client.close();
   await expect
     .poll(() =>
@@ -269,12 +309,12 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
     )
     .not.toBeNull();
   expect(await runDurableObjectAlarm(stub)).toBe(true);
-  const next = await prepare("New");
+  const next = await prepare({ levelName: "New" });
   expect(next.created).toBe(true);
   expect(next.generation).not.toBe(a.generation);
   expect(
     await runInDurableObject(stub, (instance) =>
-      (instance as Rooms).document.getMap("level").get("name"),
+      (instance as Rooms).document.getMap("level").get("levelName"),
     ),
   ).toBe("New");
   const stale = await connect(`${room}?generation=${a.generation}`);
@@ -283,7 +323,7 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
     `${room}?generation=${next.generation}&token=${next.token}`,
   );
   await expect
-    .poll(() => fresh.doc.getMap("level").get("name"), { timeout: 5000 })
+    .poll(() => fresh.doc.getMap("level").get("levelName"), { timeout: 5000 })
     .toBe("New");
   const manage = async (token: string, action: string, body = "") => {
     const response = await SELF.fetch(room, {
@@ -316,11 +356,11 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   expect(noGrant.doc.getMap("level").size).toBe(0);
   noGrant.presence.destroy();
   noGrant.doc.destroy();
-  const guest = await prepare("Guest", crypto.randomUUID(), "secret");
+  const guest = await prepare({ password: "secret" });
   expect(guest.owner).toBe(false);
   expect((await manage(guest.token, "lock", "other")).status).toBe(403);
   expect((await manage(guest.token, "end")).status).toBe(403);
-  expect((await prepare("Reconnect", guest.token)).generation).toBe(
+  expect((await prepare({ token: guest.token })).generation).toBe(
     next.generation,
   );
   const peer = await connect(
@@ -350,7 +390,10 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   peer.doc.destroy();
   expect((await manage(next.token, "end")).status).toBe(200);
   await expect.poll(() => fresh.closeCode).toBe(4000);
-  const reopened = await prepare("After ending");
+  const ended = await requestRoom(crypto.randomUUID(), "");
+  expect(ended.status).toBe(404);
+  await ended.text();
+  const reopened = await prepare({ levelName: "After ending" });
   expect(reopened.created).toBe(true);
   expect(reopened.generation).not.toBe(next.generation);
   stale.presence.destroy();

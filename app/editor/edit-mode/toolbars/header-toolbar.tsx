@@ -1,6 +1,7 @@
 import { trackEvent } from "~/analytics";
 import { DesktopDownloadDialog } from "./desktop-download-dialog";
 import { ShareButton } from "~/editor/collaboration/controls";
+import { ParticipantStack } from "~/editor/collaboration/participant-controls";
 import { TestStartPicker } from "../test-start-controls";
 import { useLgrAssets } from "~/components/use-lgr-assets";
 import { getLevelTopology } from "~/editor/helpers/level-topology";
@@ -334,6 +335,7 @@ export function HeaderToolbar({
           <TestStartPicker mobile />
           <PlayModeControl />
         </Toolbar>
+        <ParticipantStack className="mt-2 ml-auto sm:hidden" />
 
         <div className="hidden grid-cols-[auto_minmax(0,1fr)_auto] gap-4 sm:grid">
           <Toolbar className="pointer-events-auto w-fit gap-2">
@@ -361,11 +363,14 @@ export function HeaderToolbar({
             <TopologyCheck isLoading={isLoading} />
           </Toolbar>
 
-          <Toolbar className="pointer-events-auto w-fit gap-2 justify-self-end">
-            <ShareButton separator />
-            <TestStartPicker />
-            <PlayModeControl />
-          </Toolbar>
+          <div className="flex items-center gap-3">
+            <ParticipantStack />
+            <Toolbar className="pointer-events-auto w-fit gap-2">
+              <ShareButton separator />
+              <TestStartPicker />
+              <PlayModeControl />
+            </Toolbar>
+          </div>
         </div>
 
         <LevelFileName
@@ -826,10 +831,12 @@ function LevelTitleInput({
         cancelled.current = false;
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          cancelled.current = true;
-          event.currentTarget.blur();
-        } else if (event.key === "Enter") event.currentTarget.blur();
+        if (event.nativeEvent.isComposing) return;
+        if (event.key !== "Escape" && event.key !== "Enter") return;
+        event.preventDefault();
+        event.stopPropagation();
+        cancelled.current = event.key === "Escape";
+        event.currentTarget.blur();
       }}
       onChange={(event) =>
         setDraft({ source: levelName, value: event.target.value })

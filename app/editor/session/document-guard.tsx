@@ -22,14 +22,16 @@ import {
 } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
 
+type ConfirmationReason = "discard" | "join-room" | "leave-room";
+
 type PendingConfirmation = {
   onConfirm: () => void;
   onCancel: () => void;
-  preferStay?: boolean;
+  reason: ConfirmationReason;
 };
 
 type EditorDocumentGuardContextValue = {
-  confirmDiscardChanges: (preferStay?: boolean) => Promise<boolean>;
+  confirmDiscardChanges: (reason?: ConfirmationReason) => Promise<boolean>;
 };
 
 const EditorDocumentGuardContext =
@@ -42,18 +44,29 @@ export function EditorDocumentGuardProvider({
 }) {
   const store = useEditorStore();
   const documentSession = useEditorDocumentSession();
-  const inSession = useEditor((state) => !!state.collaboration);
-  const isDirty = documentSession.dirty || inSession;
-  const blocker = useBlocker(isDirty);
+  const inRoom = useEditor((state) => Boolean(state.collaboration));
+  const hasUnsavedPreviousLevel = useEditor(
+    (state) =>
+      Boolean(state.collaboration?.initialized) &&
+      Boolean(state.collaboration?.hasUnsavedPreviousLevel),
+  );
+  const blocker = useBlocker(documentSession.dirty || inRoom);
   const [pendingActionConfirmation, setPendingActionConfirmation] =
     useState<PendingConfirmation | null>(null);
 
   useBeforeUnload(
     useCallback(
       (event) => {
-        const session = store.getState().documentSession;
-        const saving = session.saveState === "saving";
-        if (!session.dirty && !(window.bearDesktop && saving)) return;
+        const { documentSession, collaboration } = store.getState();
+        const saving = documentSession.saveState === "saving";
+        if (
+          !documentSession.dirty &&
+          !(
+            collaboration?.initialized && collaboration.hasUnsavedPreviousLevel
+          ) &&
+          !(window.bearDesktop && saving)
+        )
+          return;
         if (window.bearDesktop?.confirmClose(saving)) return;
         event.preventDefault();
         event.returnValue = "";
@@ -66,11 +79,12 @@ export function EditorDocumentGuardProvider({
     () =>
       blocker.state === "blocked"
         ? {
+            reason: inRoom ? "leave-room" : "discard",
             onConfirm: () => blocker.proceed(),
             onCancel: () => blocker.reset(),
           }
         : null,
-    [blocker],
+    [blocker, inRoom],
   );
 
   const pendingConfirmation =
@@ -89,7 +103,7 @@ export function EditorDocumentGuardProvider({
   }, [pendingActionConfirmation, pendingBlockerConfirmation]);
 
   const confirmDiscardChanges = useCallback(
-    (preferStay = false) => {
+    (reason: ConfirmationReason = "discard") => {
       if (
         !store.getState().documentSession.dirty &&
         !store.getState().collaboration
@@ -98,7 +112,7 @@ export function EditorDocumentGuardProvider({
 
       return new Promise<boolean>((resolve) => {
         setPendingActionConfirmation({
-          preferStay,
+          reason,
           onConfirm: () => resolve(true),
           onCancel: () => resolve(false),
         });
@@ -135,6 +149,21 @@ export function EditorDocumentGuardProvider({
     () => ({ confirmDiscardChanges }),
     [confirmDiscardChanges],
   );
+  const reason = pendingConfirmation?.reason;
+  const title =
+    reason === "join-room"
+      ? "Open the shared level?"
+      : reason === "leave-room"
+        ? "Leave the room?"
+        : "Discard unsaved changes?";
+  const description =
+    reason === "join-room"
+      ? "You can export or return to your current level from the room panel."
+      : reason === "leave-room"
+        ? hasUnsavedPreviousLevel
+          ? "Your previous level has unsaved changes. Export it or return to it from the room panel before leaving."
+          : "You’ll disconnect from the room."
+        : "You have unsaved changes. If you continue, those edits will be lost.";
 
   return (
     <EditorDocumentGuardContext.Provider value={value}>
@@ -147,28 +176,29 @@ export function EditorDocumentGuardProvider({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Discard unsaved changes?</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <DialogDescription>
-              You have unsaved changes. If you continue, those edits will be
-              lost.
-            </DialogDescription>
+            <DialogDescription>{description}</DialogDescription>
           </DialogBody>
           <DialogFooter>
             <Button
               size="sm"
-              variant={pendingConfirmation?.preferStay ? "accent" : "default"}
+              variant={reason === "discard" ? "default" : "accent"}
               onClick={handleCancel}
             >
               Keep editing
             </Button>
             <Button
               size="sm"
-              variant={pendingConfirmation?.preferStay ? "default" : "accent"}
+              variant={reason === "discard" ? "accent" : "default"}
               onClick={handleDiscard}
             >
-              Discard changes
+              {reason === "join-room"
+                ? "Open shared level"
+                : reason === "leave-room"
+                  ? "Leave room"
+                  : "Discard changes"}
             </Button>
           </DialogFooter>
         </DialogContent>

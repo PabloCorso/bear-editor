@@ -3,6 +3,9 @@ import type { Connection, ConnectionContext, WSMessage } from "partyserver";
 import { YServer } from "y-partyserver";
 import * as Y from "yjs";
 import * as awareness from "y-protocols/awareness";
+import * as decoding from "lib0/decoding";
+import { messageYjsSyncStep2, messageYjsUpdate } from "y-protocols/sync";
+import { readRoomLevel } from "../../app/editor/collaboration/room-schema";
 
 const roomPath =
   /^\/parties\/rooms\/bear-editor-(?:v1-[a-f0-9-]{36}\.[a-f0-9-]{36}|name-[a-z0-9][a-z0-9-]{0,31})$/;
@@ -57,6 +60,7 @@ export class Rooms extends YServer {
   }
   private needsFreshDocument = false;
   private resetting?: Promise<void>;
+  private validationDocument?: Y.Doc;
   private writes = 0;
   private budgets = new Map<
     string,
@@ -160,7 +164,9 @@ export class Rooms extends YServer {
     if (!/^[a-f0-9-]{36}$/.test(token))
       return new Response("Invalid token", { status: 400 });
     const action = request.headers.get("X-Room-Action");
-    if (action) {
+    const createLocked = action === "create-locked";
+    const create = action === "create" || createLocked;
+    if (action && !create) {
       const isOwner = () =>
         token === this.access?.owner &&
         request.headers.get("X-Room-Generation") === this.generation;
@@ -175,8 +181,12 @@ export class Rooms extends YServer {
         const target = [...this.getConnections()].find((c) =>
           (c.state as PresenceState)?.__ypsAwarenessIds?.includes(id),
         );
-        if (target && this.token(target) !== token) {
+        if (target) {
           const kicked = this.token(target);
+          if (kicked === token)
+            return new Response("Cannot remove the room owner", {
+              status: 422,
+            });
           this.grants.delete(kicked);
           this.revoked.add(kicked);
           this.saveAccess();
@@ -204,7 +214,10 @@ export class Rooms extends YServer {
       this.broadcast(`__YPS:lock:${Boolean(hash)}`);
       return Response.json({ locked: Boolean(hash) });
     }
+    const passwordHeader = request.headers.get("X-Room-Password") ?? "";
     const authorize = async () => {
+      if (createLocked)
+        return new Response("Room already exists", { status: 409 });
       const access = this.access;
       const generation = this.generation;
       if (this.revoked.has(token))
@@ -216,9 +229,7 @@ export class Rooms extends YServer {
       ) {
         let password: string;
         try {
-          password = decodeURIComponent(
-            request.headers.get("X-Room-Password") ?? "",
-          );
+          password = decodeURIComponent(passwordHeader);
         } catch {
           return new Response("Invalid password", { status: 400 });
         }
@@ -245,8 +256,20 @@ export class Rooms extends YServer {
       });
     };
     if (this.generation) return authorize();
-    if (request.headers.get("X-Room-Password"))
-      return new Response("Room ended", { status: 410 });
+    if (!create) return new Response("Room not found", { status: 404 });
+    const access: Access = { owner: token };
+    if (createLocked) {
+      let password: string;
+      try {
+        password = decodeURIComponent(passwordHeader);
+      } catch {
+        return new Response("Invalid password", { status: 400 });
+      }
+      if (!password || password.length > 128)
+        return new Response("Invalid password", { status: 400 });
+      access.salt = crypto.randomUUID();
+      access.password = await passwordHash(password, access.salt);
+    }
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (bytes.length > maxMessage)
       return new Response("Level too large", { status: 413 });
@@ -256,8 +279,9 @@ export class Rooms extends YServer {
     const candidate = new Y.Doc();
     try {
       Y.applyUpdate(candidate, bytes);
-      if (candidate.getMap("level").get("version") !== 1)
+      if (candidate.store.pendingStructs || candidate.store.pendingDs)
         return new Response("Invalid level", { status: 400 });
+      readRoomLevel(candidate.getMap("level"), Y);
       this.ctx.storage.sql.exec(
         "CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY, data BLOB NOT NULL)",
       );
@@ -265,7 +289,7 @@ export class Rooms extends YServer {
         "CREATE TABLE IF NOT EXISTS room_generation (id TEXT PRIMARY KEY)",
       );
       this.generation = crypto.randomUUID();
-      this.access = { owner: token };
+      this.access = access;
       this.grants.add(token);
       this.saveAccess();
       Y.applyUpdate(this.document, bytes);
@@ -274,7 +298,7 @@ export class Rooms extends YServer {
         created: true,
         generation: this.generation,
         owner: true,
-        locked: false,
+        locked: Boolean(access.password),
       });
     } catch {
       return new Response("Invalid level", { status: 400 });
@@ -308,9 +332,47 @@ export class Rooms extends YServer {
     }
     await this.ctx.storage.deleteAlarm();
     if (connection.readyState !== WebSocket.OPEN || this.ended) return;
-    super.onConnect(connection, context);
+    void super.onConnect(connection, context);
     if (this.name.startsWith("bear-editor-name-"))
       connection.send(`__YPS:lock:${Boolean(this.access?.password)}`);
+  }
+
+  private discardValidationDocument() {
+    this.validationDocument?.destroy();
+    this.validationDocument = undefined;
+  }
+
+  private applyLevelUpdate(connection: Connection, update: Uint8Array) {
+    if (this.isReadOnly(connection)) return;
+    if (!this.validationDocument) {
+      this.validationDocument = new Y.Doc();
+      Y.applyUpdate(
+        this.validationDocument,
+        Y.encodeStateAsUpdate(this.document),
+      );
+    }
+    const candidate = this.validationDocument;
+    let changed = false;
+    const markChanged = () => {
+      changed = true;
+    };
+    candidate.on("update", markChanged);
+    try {
+      Y.applyUpdate(candidate, update);
+      // Missing dependencies can integrate later, outside this validation.
+      if (candidate.store.pendingStructs || candidate.store.pendingDs)
+        throw new Error("Incomplete level update");
+      if (!changed) return;
+      readRoomLevel(candidate.getMap("level"), Y);
+    } catch {
+      this.discardValidationDocument();
+      connection.close(4002, "Invalid shared level edit");
+      return;
+    } finally {
+      candidate.off("update", markChanged);
+    }
+    // Updating the live document triggers the existing persistence and broadcast listeners.
+    Y.applyUpdate(this.document, update, connection);
   }
 
   onMessage(connection: Connection, message: WSMessage) {
@@ -356,12 +418,29 @@ export class Rooms extends YServer {
             message.byteOffset,
             message.byteLength,
           );
-    if (bytes[0] === 1 && bytes.length > 1024) {
+    let type: number;
+    try {
+      const decoder = decoding.createDecoder(bytes);
+      type = decoding.readVarUint(decoder);
+      if (type === 0) {
+        const syncType = decoding.readVarUint(decoder);
+        if (syncType === messageYjsSyncStep2 || syncType === messageYjsUpdate)
+          return this.applyLevelUpdate(
+            connection,
+            decoding.readVarUint8Array(decoder),
+          );
+      }
+    } catch {
+      this.discardValidationDocument();
+      connection.close(4002, "Invalid shared level edit");
+      return;
+    }
+    if (type === 1 && bytes.length > 1024) {
       connection.close(1009, "Presence message too large");
       return;
     }
-    super.onMessage(connection, message);
-    if (bytes[0] === 1) {
+    void super.onMessage(connection, message);
+    if (type === 1) {
       const conn = connection as Connection<PresenceState>;
       const ids = conn.state?.__ypsAwarenessIds ?? [];
       const presence = awareness.encodeAwarenessUpdate(
@@ -391,7 +470,7 @@ export class Rooms extends YServer {
           !this.revoked.has(this.token(connection))))
     )
       return;
-    super.onClose(connection, code, reason, clean);
+    void super.onClose(connection, code, reason, clean);
     if (
       !this.ended &&
       ![...this.getConnections()].some(
@@ -407,6 +486,7 @@ export class Rooms extends YServer {
       ![...this.getConnections()].some((c) => c.readyState === WebSocket.OPEN)
     ) {
       this.ended = true;
+      this.discardValidationDocument();
       await this.ctx.storage.deleteAll();
       if (this.name.startsWith("bear-editor-name-")) {
         this.needsFreshDocument = true;
@@ -422,6 +502,7 @@ export class Rooms extends YServer {
 
   private async endRoom() {
     this.ended = true;
+    this.discardValidationDocument();
     for (const connection of this.getConnections())
       connection.close(4000, "Room ended");
     await this.ctx.storage.deleteAll();

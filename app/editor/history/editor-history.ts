@@ -148,11 +148,11 @@ export function createEditorHistory(
         bridge = next;
       },
       undo: () => {
-        if (bridge) bridge.onUndoBlocked();
+        if (bridge) bridge.undo();
         else history.undo();
       },
       redo: () => {
-        if (bridge) bridge.onUndoBlocked();
+        if (bridge) bridge.redo();
         else history.redo();
       },
       begin: (action: EditorHistoryAction) =>

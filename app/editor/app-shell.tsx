@@ -1,4 +1,5 @@
 import { CollaborationControls } from "./collaboration/controls";
+import { FollowCameraBorder } from "./collaboration/participant-controls";
 import { TestStartContextMenu } from "~/editor/edit-mode/test-start-controls";
 import { lazy, Suspense } from "react";
 import { useHotkeys } from "@mantine/hooks";
@@ -53,6 +54,7 @@ export function EditorShell({
     >
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
+        <FollowCameraBorder />
         <TextEditorOverlay />
         {isPlayMode ? (
           <Suspense fallback={<PlayModeOverlayFallback />}>

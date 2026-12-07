@@ -77,6 +77,7 @@ import {
 } from "~/editor/edit-mode/tools/default-tools";
 import type { EditorDocumentInput } from "~/editor/editor-state";
 import { buildEditorWorldScene } from "~/editor/edit-mode/scene/editor-scene-builder";
+import { addRemoteDrafts } from "~/editor/collaboration/drafts";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import {
   getPictureWorldDimensions,
@@ -198,7 +199,8 @@ function getLongestGrassEdgeIndex(polygon: Polygon): number {
 
 export class EditorEngine {
   private canvas: HTMLCanvasElement;
-  private worldRenderer: WorldSceneRenderer;
+  private worldRenderer: WorldSceneRenderer | undefined;
+  private readonly rendererBackend: WorldSceneRendererBackend;
   private animationId: number | null = null;
   private needsRender = true;
   private debugMode = false;
@@ -270,6 +272,9 @@ export class EditorEngine {
 
     this.canvas = canvas;
     this.worldRenderer = worldRenderer;
+    this.rendererBackend = rendererBackend;
+    canvas.addEventListener("webglcontextlost", this.handleContextLost);
+    canvas.addEventListener("webglcontextrestored", this.handleContextRestored);
 
     this.minZoom = minZoom;
     this.maxZoom = maxZoom;
@@ -974,7 +979,7 @@ export class EditorEngine {
       event.preventDefault();
       return;
     }
-    if (isUserTyping()) return;
+    if (isUserTyping(event.target) || isUserTyping()) return;
     if (
       event.target instanceof Element &&
       (event.target.closest('[role="menu"]') ||
@@ -1359,7 +1364,28 @@ export class EditorEngine {
     this.requestRender();
   }
 
+  private handleContextLost = (event: Event) => {
+    // Allow the browser to restore the context. Its GPU resources are invalid.
+    event.preventDefault();
+    this.worldRenderer?.destroy();
+    this.worldRenderer = undefined;
+    if (this.animationId !== null) {
+      cancelAnimationFrame(this.animationId);
+      this.animationId = null;
+    }
+  };
+
+  private handleContextRestored = () => {
+    this.worldRenderer = createWorldSceneRenderer({
+      canvas: this.canvas,
+      lgrAssets: this.lgrAssets,
+      backend: this.rendererBackend,
+    });
+    this.requestRender();
+  };
+
   private requestRender() {
+    if (!this.worldRenderer) return;
     this.needsRender = true;
     if (this.animationId !== null) return;
 
@@ -1371,11 +1397,14 @@ export class EditorEngine {
 
   public setLgrAssets(lgrAssets: LgrAssets) {
     this.lgrAssets = lgrAssets;
-    this.worldRenderer.setLgrAssets(lgrAssets);
+    this.worldRenderer?.setLgrAssets(lgrAssets);
     this.requestRender();
   }
 
-  public createImageExport({ includeStart = true, flat = false } = {}): ImageExport {
+  public createImageExport({
+    includeStart = true,
+    flat = false,
+  } = {}): ImageExport {
     const state = this.store.getState();
     const start = includeStart ? state.start : undefined;
     const scenes = new Map<string, ReturnType<typeof this.buildScene>>();
@@ -1480,9 +1509,18 @@ export class EditorEngine {
           scene.backgroundOverlays = [];
           scene.referenceImages = [];
           scene.overlays = [
-            ...state.apples.map(({ position }) => ({ center: position, fillColor: colors.apple })),
-            ...state.flowers.map((center) => ({ center, fillColor: colors.flower })),
-            ...state.killers.map((center) => ({ center, fillColor: colors.killer })),
+            ...state.apples.map(({ position }) => ({
+              center: position,
+              fillColor: colors.apple,
+            })),
+            ...state.flowers.map((center) => ({
+              center,
+              fillColor: colors.flower,
+            })),
+            ...state.killers.map((center) => ({
+              center,
+              fillColor: colors.killer,
+            })),
             ...(start ? [{ center: start, fillColor: colors.start }] : []),
           ].map((marker) => ({
             type: "circle" as const,
@@ -1595,7 +1633,10 @@ export class EditorEngine {
   }
 
   private render() {
-    this.worldRenderer.render(this.buildScene());
+    const state = this.store.getState();
+    const scene = this.buildScene(state);
+    addRemoteDrafts(scene, state);
+    this.worldRenderer?.render(scene);
   }
 
   private refreshSelectionHoverForModifierKeys(
@@ -2196,13 +2237,19 @@ export class EditorEngine {
     document.removeEventListener("keyup", this.handleKeyUp);
     window.removeEventListener("blur", this.handleWindowBlur);
     window.removeEventListener("resize", this.handleResize);
-    this.worldRenderer.destroy();
+    this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
+    this.canvas.removeEventListener(
+      "webglcontextrestored",
+      this.handleContextRestored,
+    );
+    this.worldRenderer?.destroy();
+    this.worldRenderer = undefined;
   }
 
   public resize(width: number, height: number) {
     this.canvas.width = width;
     this.canvas.height = height;
-    this.worldRenderer.resize({ width, height });
+    this.worldRenderer?.resize({ width, height });
     this.requestRender();
   }
 

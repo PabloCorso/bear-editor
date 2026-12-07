@@ -202,6 +202,25 @@ export class SelectTool extends Tool<SelectToolState> {
     return this.isDragging || this.isMarqueeSelecting;
   }
 
+  getCollaborationDrafts() {
+    if (!this.dragHasChanges && !this.transformDrag && !this.keyboardMoveEdit)
+      return;
+    const { state, toolState } = this.getState();
+    if (!toolState) return;
+    const objects = new Set(toolState.selectedObjects);
+    const pictures = new Set(toolState.selectedPictures);
+    return {
+      polygons: [
+        ...new Set(toolState.selectedVertices.map(({ polygon }) => polygon)),
+      ],
+      apples: state.apples.filter(({ position }) => objects.has(position)),
+      killers: state.killers.filter((position) => objects.has(position)),
+      flowers: state.flowers.filter((position) => objects.has(position)),
+      start: objects.has(state.start) ? state.start : undefined,
+      pictures: state.pictures.filter(({ position }) => pictures.has(position)),
+    };
+  }
+
   cancelInteraction(): void {
     this.finishTransformDrag(false);
     this.endDragEdit(false);

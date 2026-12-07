@@ -4,93 +4,134 @@ import {
   Suspense,
   useContext,
   useEffect,
+  useId,
   useState,
 } from "react";
 import type { RefObject, ReactNode } from "react";
-import { UsersIcon } from "@phosphor-icons/react/dist/ssr";
-import { ToolButton } from "~/components/tool-button";
+import { Popover, PopoverTrigger } from "~/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { useEditor } from "../use-editor-store";
-import { ToolbarSeparator } from "~/components/ui/toolbar";
+import { ToolbarButton, ToolbarSeparator } from "~/components/ui/toolbar";
+import { RoomIcon } from "./room-icon";
+import { RoomStatusDot, roomStatusLabels } from "./room-status";
 
 const LazyRoomPanel = lazy(() => import("./room-panel"));
-const ControlsContext = createContext<{
-  enabled: boolean;
-  open: () => void;
-  visible: boolean;
-}>({
-  enabled: false,
-  open: () => {},
-  visible: false,
-});
+const ControlsContext = createContext(false);
+
+function visibleShareTrigger() {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>("[data-room-trigger]"),
+  ).find((trigger) => trigger.getClientRects().length > 0);
+}
+
+function roomToolbarAnchor() {
+  return visibleShareTrigger()?.closest('[role="toolbar"]') ?? null;
+}
 
 export function CollaborationControls({
   children,
   canvasRef,
-  ready,
+  ready: editorReady,
 }: {
   children: ReactNode;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   ready: boolean;
 }) {
-  const [enabled, setEnabled] = useState(false);
+  const ready = editorReady && import.meta.env.VITE_BEAR_DESKTOP !== "1";
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
+  const [triggerId, setTriggerId] = useState<string | null>(null);
+  const changeOpen = (
+    nextOpen: boolean,
+    trigger: Element | undefined = visibleShareTrigger(),
+  ) => {
+    if (nextOpen) {
+      setMounted(true);
+      setTriggerId(trigger?.id ?? null);
+    }
+    setOpen(nextOpen);
+  };
   useEffect(() => {
-    const check = () => {
+    if (!ready) return;
+    const openInvitation = () => {
       const invited =
         location.pathname.startsWith("/meet/") ||
         new URLSearchParams(location.hash.slice(1)).has("room");
-      // Enable for evaluation until real cross-network/Safari checks pass.
-      setEnabled(
-        invited ||
-          import.meta.env.VITE_MULTIPLAYER === "true" ||
-          new URLSearchParams(location.search).get("multiplayer") === "1",
-      );
       if (invited) {
         setMounted(true);
+        setTriggerId(visibleShareTrigger()?.id ?? null);
         setOpen(true);
       }
     };
-    check();
-    window.addEventListener("hashchange", check);
-    return () => window.removeEventListener("hashchange", check);
-  }, []);
-  const show = () => {
-    setMounted(true);
-    setOpen((value) => !value);
-  };
+    openInvitation();
+    window.addEventListener("hashchange", openInvitation);
+    return () => window.removeEventListener("hashchange", openInvitation);
+  }, [ready]);
   return (
-    <ControlsContext.Provider
-      value={{ enabled: enabled && ready, open: show, visible: open }}
-    >
-      {children}
-      {mounted && ready && (
-        <Suspense fallback={null}>
-          <LazyRoomPanel
-            open={open}
-            onOpenChange={setOpen}
-            canvasRef={canvasRef}
-          />
-        </Suspense>
-      )}
+    <ControlsContext.Provider value={ready}>
+      <Popover
+        open={open}
+        triggerId={triggerId}
+        onOpenChange={(nextOpen, details) =>
+          changeOpen(nextOpen, details.trigger)
+        }
+      >
+        {children}
+        {mounted && ready && (
+          <Suspense fallback={null}>
+            <LazyRoomPanel
+              open={open}
+              onOpenChange={changeOpen}
+              canvasRef={canvasRef}
+              anchor={roomToolbarAnchor}
+            />
+          </Suspense>
+        )}
+      </Popover>
     </ControlsContext.Provider>
   );
 }
 
 export function ShareButton({ separator = false }: { separator?: boolean }) {
-  const controls = useContext(ControlsContext);
+  const ready = useContext(ControlsContext);
+  const id = useId();
   const room = useEditor((state) => state.collaboration);
-  if (!controls.enabled) return null;
+  if (!ready) return null;
+  const label = room ? `Room (${room.participants.length + 1})` : "Collaborate";
+  const statusLabel = room ? roomStatusLabels[room.status] : undefined;
   return (
     <>
-      <ToolButton
-        name={room ? `Room (${room.participants.length + 1})` : "Collaborate"}
-        onClick={controls.open}
-        aria-expanded={controls.visible}
-        className={room ? "bg-primary" : undefined}
-      >
-        <UsersIcon weight={room ? "fill" : "regular"} />
-      </ToolButton>
+      <Tooltip>
+        <PopoverTrigger id={id}>
+          <TooltipTrigger>
+            <ToolbarButton
+              data-room-trigger=""
+              aria-label={statusLabel ? `${label}, ${statusLabel}` : label}
+              className="relative"
+            >
+              <span className="block">
+                <RoomIcon className="size-full" />
+                {room && (
+                  <RoomStatusDot
+                    status={room.status}
+                    className="absolute top-1.5 right-1.5 size-1.5"
+                  />
+                )}
+              </span>
+            </ToolbarButton>
+          </TooltipTrigger>
+        </PopoverTrigger>
+        <TooltipContent>
+          <div>{label}</div>
+          {statusLabel && (
+            <div className="text-xs text-secondary">{statusLabel}</div>
+          )}
+        </TooltipContent>
+      </Tooltip>
       {separator && <ToolbarSeparator />}
     </>
   );

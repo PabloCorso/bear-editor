@@ -42,6 +42,7 @@ export type PopoverContentProps = Omit<
   };
 
 export function PopoverContent({
+  "aria-label": ariaLabel,
   className,
   positionerClassName,
   align = "center",
@@ -60,6 +61,7 @@ export function PopoverContent({
         {...props}
       >
         <PopoverPrimitive.Popup
+          aria-label={ariaLabel}
           className={cn("z-40", className)}
           initialFocus={initialFocus}
           finalFocus={finalFocus}
@@ -68,6 +70,22 @@ export function PopoverContent({
         </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
+  );
+}
+
+export function ToolbarPopoverContent({
+  className,
+  ...props
+}: PopoverContentProps) {
+  return (
+    <PopoverContent
+      align="end"
+      className={cn(
+        "w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-default bg-screen/80 p-1 shadow-sm",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

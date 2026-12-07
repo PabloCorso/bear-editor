@@ -53,6 +53,7 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
   }
 
   render(scene: WorldRenderScene) {
+    if (this.renderContext.gl.isContextLost()) return;
     this.renderContext.clear(scene.clearColor);
 
     this.polygonDrawer.drawWorldFill(

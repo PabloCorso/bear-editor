@@ -2,11 +2,15 @@ import YProvider from "y-partyserver/provider";
 import type { RoomDocument } from "./document";
 import * as Y from "yjs";
 
+export const ROOM_NAME_MAX_LENGTH = 32;
+
 export function roomName(value: string) {
   return value.trim().toLowerCase();
 }
 export function isNamedRoom(value: string) {
-  return /^[a-z0-9][a-z0-9-]{0,31}$/.test(value);
+  return (
+    value.length <= ROOM_NAME_MAX_LENGTH && /^[a-z0-9][a-z0-9-]*$/.test(value)
+  );
 }
 export function parseInvite(value: string | null): string | null {
   return value &&
@@ -18,6 +22,14 @@ export function inviteFromLocation() {
   const path = location.pathname.match(/^\/meet\/([^/]+)\/?$/);
   if (path) return parseInvite(roomName(path[1]));
   return parseInvite(new URLSearchParams(location.hash.slice(1)).get("room"));
+}
+export function editorUrlWithoutInvite() {
+  const { pathname, search, hash } = location;
+  if (pathname.startsWith("/meet/")) return "/" + search;
+  const params = new URLSearchParams(hash.slice(1));
+  if (!params.has("room")) return pathname + search + hash;
+  params.delete("room");
+  return pathname + search + (params.size ? `#${params}` : "");
 }
 export function inviteUrl(invite: string) {
   const url = new URL(location.href);
@@ -31,7 +43,7 @@ export function inviteUrl(invite: string) {
 function endpointUrl() {
   const endpoint =
     import.meta.env.VITE_COLLABORATION_URL ||
-    (import.meta.env.DEV ? "http://localhost:8787" : "");
+    (import.meta.env.DEV ? "http://127.0.0.1:8787" : "");
   if (!endpoint) throw new Error("The collaboration server is not configured.");
   const url = new URL(endpoint);
   if (
@@ -47,6 +59,7 @@ function roomKey(invite: string) {
     : `bear-editor-v1-${invite}`;
 }
 export class RoomPasswordRequired extends Error {}
+export class RoomNotFound extends Error {}
 export type RoomAccess = {
   generation: string;
   token: string;
@@ -67,21 +80,36 @@ function roomToken(invite: string) {
 }
 export async function prepareRoom(
   invite: string,
-  candidate: RoomDocument,
-  password = "",
+  {
+    password,
+    signal,
+    creation,
+  }: {
+    password: string;
+    signal: AbortSignal;
+    creation?: { document: RoomDocument; locked: boolean };
+  },
 ) {
   const url = endpointUrl();
   url.pathname = `/parties/rooms/${roomKey(invite)}`;
   const token = roomToken(invite);
   const response = await fetch(url, {
     method: "POST",
-    body: new Uint8Array(Y.encodeStateAsUpdate(candidate.doc)),
+    signal,
+    body: creation
+      ? new Uint8Array(Y.encodeStateAsUpdate(creation.document.doc))
+      : undefined,
     headers: {
-      "Content-Type": "application/octet-stream",
       "X-Room-Token": token,
       "X-Room-Password": encodeURIComponent(password),
+      ...(creation && {
+        "Content-Type": "application/octet-stream",
+        "X-Room-Action": creation.locked ? "create-locked" : "create",
+      }),
     },
   });
+  if (response.status === 404 && !creation)
+    throw new RoomNotFound("This room is unavailable. It may have expired.");
   if (response.status === 401)
     throw new RoomPasswordRequired(
       password ? "Incorrect password." : "Password required.",
@@ -90,9 +118,13 @@ export async function prepareRoom(
     throw new Error(
       response.status === 410
         ? "Room recently ended. Choose another name."
-        : response.status === 403
-          ? "You were removed from this room."
-          : "Could not open room.",
+        : response.status === 409 && creation?.locked
+          ? "That room already exists. Choose another name or turn off the lock to join."
+          : response.status === 403 && !creation?.locked
+            ? "You were removed from this room."
+            : response.status === 413
+              ? "This level is too large for a room."
+              : "Could not open room.",
     );
   return {
     ...((await response.json()) as Omit<RoomAccess, "token"> & {
@@ -118,6 +150,8 @@ export async function manageRoom(
     },
     body: value,
   });
+  if (action === "kick" && response.status === 422)
+    throw new Error("Can't remove a tab using your room owner access.");
   if (!response.ok) throw new Error("Could not update room.");
   return response.json();
 }

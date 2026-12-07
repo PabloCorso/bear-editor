@@ -1,28 +1,32 @@
-# Experimental Cloudflare collaboration
+# Cloudflare collaboration
 
-This is an alternative to PR #41, not a migration of the Netlify frontend. It
-uses `y-partyserver` (Yjs protocol, awareness and reconnecting WebSocket provider)
-and PartyServer on one SQLite-backed Durable Object per room. The existing
-editor document and feature flag are unchanged. No accounts, external database,
-TURN or permanent level storage are required.
+Netlify hosts the editor. Collaboration uses `y-partyserver` (Yjs protocol,
+awareness and reconnecting WebSocket provider) and PartyServer on one
+SQLite-backed Durable Object per room.
 
 ## Local development
 
-Use Node 24.22 or later in the Node 24 release line (see the server package's
-engine range). Install the two independent packages:
+Use a Node version supported by the [server package](../collaboration-server/package.json).
+Its supported ranges start at 22.23.0, 24.22.0, and 26.12.0 in their respective
+release lines. Install both packages once, then start local multiplayer from
+the repository root.
 
 ```sh
 npm ci
 npm --prefix collaboration-server ci
-npm --prefix collaboration-server run dev -- --host 127.0.0.1 --port 8787
+npm run dev
 ```
 
-In another terminal, run `npm run dev` and open the editor with
-`?multiplayer=1`. The development default is `http://localhost:8787`.
-Set `VITE_COLLABORATION_URL` in your root `.env` to override it. The production
-frontend requires an HTTPS endpoint. The browser initializes named rooms over
-HTTPS and connects directly over WSS;
-Netlify does not proxy WebSockets or require a backend change.
+Open the **Local** editor URL printed in the terminal and choose
+**Collaborate**. The Worker runs at `http://127.0.0.1:8787` and prints
+warnings and errors. Press Ctrl+C to stop both. To test with two tabs, open a
+room and use its invite link in the second tab.
+
+To see the full Worker logs in their own terminal, run
+`npm run dev:collab` in one terminal and `npm run dev:editor` in another.
+Set `VITE_COLLABORATION_URL` in `.env` to use a Worker at a different
+address. The production frontend requires an HTTPS endpoint. The browser
+initializes named rooms over HTTPS and connects directly to the Worker over WSS.
 
 ## One-time Cloudflare setup
 
@@ -36,24 +40,26 @@ Netlify does not proxy WebSockets or require a backend change.
    limiter; no manually created database or custom domain is needed.
 4. Copy the deployed HTTPS `workers.dev` URL and check `/health`. In Netlify,
    add `VITE_COLLABORATION_URL` with this URL, scoped to Deploy Previews. Rebuild
-   this PR preview. Open it with `?multiplayer=1`, share a level and send the
-   invitation to the other browser. Do not enable the flag globally yet.
+   this PR preview. Open the preview, choose **Collaborate** to share a level,
+   and open the invitation in the other browser.
 
 The existing WebRTC PR does not use this environment variable. For PR #65,
 the Worker has been deployed on Workers Free at
 `https://bear-editor-collaboration.pabcorso-1bf.workers.dev` and its `/health`
 endpoint has returned `OK`. The Netlify environment variable is configured;
-use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netlify.app/?multiplayer=1).
+use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netlify.app/).
 
 ## Limits and privacy
 
-- Open `/meet/pab` to create or join the room named `pab`, or open the
-  collaboration toolbar panel and enter a room name. Names are case-insensitive,
+- Open `/meet/pab` to join the room named `pab`, or open the collaboration
+  toolbar panel and enter a room name. If the room is unavailable, choose
+  **Create room** to share the current level under that name. Names are case-insensitive,
   with 1–32 ASCII letters, numbers or hyphens (starting with a letter or number).
   The nickname defaults to the room name if no profile is saved; duplicate
   nicknames are allowed. The initial level is selected atomically by the room,
   so simultaneous opens never merge two starting levels. Joining an existing
-  room prompts before discarding unsaved local changes.
+  room prompts before switching away from an unsaved level. The room panel
+  lets you export or return to the previous level.
 - Named rooms are unlisted and public by default: anyone who knows or guesses
   the name can join and edit. The creator can lock or unlock the room, change
   its password, remove participants, or end the session. Passwords are salted
@@ -70,9 +76,15 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
   restored from the room's built-in SQLite storage after eviction or restart;
   presence is restored from WebSocket attachments. Updates are saved before
   broadcast and periodically compacted into a snapshot. No D1 database is used.
+- The packaged desktop app runs local editing. Open a room link in the web
+  editor to collaborate.
 - Leaving a room does not end it. Once its last participant disconnects, an
   alarm deletes its state after 24 hours. Rejoining before the deadline cancels
   the alarm; the next empty period starts a new 24-hour countdown.
+- Undo and Redo apply one of your own edits at a time. The room skips the edit
+  if the affected values have changed or match more than one object. A skipped
+  edit is removed from that history direction. Unrelated peer edits stay in the
+  shared level.
 - **End room** closes the session for everyone and deletes its saved document
   immediately. Only the named room creator can end it; the confirmation explains this.
   Legacy invitation rooms retain a temporary 24-hour marker; named rooms use

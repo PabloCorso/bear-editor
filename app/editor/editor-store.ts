@@ -365,6 +365,10 @@ export function createEditorStore({
           const state = get();
           const item = state.testStarts.items.find((item) => item.id === id);
           if (!item) return;
+          if (state.collaboration) {
+            set({ start: { ...item.position }, testStartMenu: null });
+            return;
+          }
           const before = state.testStarts;
           const after = {
             ...before,

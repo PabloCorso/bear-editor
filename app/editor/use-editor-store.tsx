@@ -1,6 +1,7 @@
 import { createContext, useContext, useRef } from "react";
 import { useStore as useZustand } from "zustand";
 import { createEditorStore, type EditorStore } from "./editor-store";
+import { canEditRoom } from "./collaboration/types";
 import type { Tool, ToolState } from "./edit-mode/tools/tool-interface";
 import type { EditorDocumentSession, EditorState } from "./editor-state";
 import type { ToolMeta } from "./edit-mode/tools/default-tools";
@@ -55,19 +56,24 @@ export function useEditorHistory() {
 
 export function useEditorCanUndo() {
   const store = useEditorStore();
+  const active = useZustand(store.history.state, (state) => !!state.active);
   const canUndo = useZustand(store.history.state, (state) => state.canUndo);
-  const hasDraft = useZustand(
-    store,
-    (state) => state.actions.getActiveTool()?.isInteracting?.() ?? false,
-  );
-  const collaborative = useZustand(store, (state) => !!state.collaboration);
-  return !collaborative && (canUndo || hasDraft);
+  return useZustand(store, (state) => {
+    const hasDraft = state.actions.getActiveTool()?.isInteracting?.() ?? false;
+    const room = state.collaboration;
+    return room
+      ? canEditRoom(room.status) && (room.canUndo || active || hasDraft)
+      : canUndo || hasDraft;
+  });
 }
 export function useEditorCanRedo() {
   const store = useEditorStore();
-  const collaborative = useZustand(store, (state) => !!state.collaboration);
+  const active = useZustand(store.history.state, (state) => !!state.active);
   const canRedo = useZustand(store.history.state, (state) => state.canRedo);
-  return !collaborative && canRedo;
+  return useZustand(store, (state) => {
+    const room = state.collaboration;
+    return room ? canEditRoom(room.status) && room.canRedo && !active : canRedo;
+  });
 }
 
 export function useHistoryState() {
