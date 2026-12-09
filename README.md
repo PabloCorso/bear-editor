@@ -2,22 +2,11 @@
 
 A modern level editor for [Elasto Mania](https://elastomania.com/). Create, decorate and playtest your own levels directly in your browser or with the desktop app.
 
-**[Open Bear Editor →](https://beareditor.com)** · [Desktop downloads](https://github.com/PabloCorso/bear-editor/releases)
+**[Open Bear Editor](https://beareditor.com)** · [Desktop downloads](https://github.com/PabloCorso/bear-editor/releases)
 
 ## Create your next level
 
 Bear Editor brings the classic Elasto Mania level editing experience into a modern, visual workspace. Whether you're making your first level, building a battle or working on a detailed artistic level, you can design and test it without switching between applications.
-
-## Features
-
-- **Build terrain** — Create and edit polygons, draw freehand, cut paths, build pipes and combine shapes with boolean operations.
-- **Place game objects** — Add apples, killers, flowers and starting positions.
-- **Decorate your levels** — Work with pictures, grass, textures and colors, including custom LGR graphics.
-- **Edit with precision** — Use grid snapping, lasso selection, resizing, rotation, mirroring and undo/redo.
-- **Explore creative tools** — Import reference images, create text and save reusable custom shapes.
-- **Playtest instantly** — Ride your level inside the editor, rewind and test from different starting positions.
-- **Check your level** — Find topology issues and preview repairs before sharing your creation.
-- **Work with existing levels** — Open and save standard `.lev` files and navigate your level collection.
 
 ## Play in your browser or use the desktop app
 
