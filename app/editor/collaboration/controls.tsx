@@ -117,11 +117,19 @@ export function ShareButton({ separator = false }: { separator?: boolean }) {
           <TooltipTrigger>
             <ToolbarButton
               data-room-trigger=""
-              aria-label={statusLabel ? `${label}, ${statusLabel}` : label}
+              aria-label={
+                statusLabel ? `${label} (Beta), ${statusLabel}` : `${label} (Beta)`
+              }
               className="relative"
             >
               <span className="block">
                 <RoomIcon className="size-full" />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-0.5 bottom-1 text-[9px] leading-none font-semibold tracking-tight text-white [text-shadow:0_1px_2px_#000,0_0_2px_#000]"
+                >
+                  Beta
+                </span>
                 {room && (
                   <RoomStatusDot
                     status={room.status}
