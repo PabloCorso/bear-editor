@@ -208,6 +208,7 @@ export function createTransactionHistory<
   };
   return {
     state,
+    getActiveBefore: () => pending?.before,
     begin,
     execute,
     record,

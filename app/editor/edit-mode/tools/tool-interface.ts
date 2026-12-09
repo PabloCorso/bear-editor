@@ -100,7 +100,4 @@ export abstract class Tool<T extends ToolState = ToolState> {
 
   // Draft elements for previewing while using the tool
   getDrafts?(): ToolDraft;
-
-  // Some tools render transient edits directly from local level state.
-  getCollaborationDrafts?(): ToolDraft | undefined;
 }

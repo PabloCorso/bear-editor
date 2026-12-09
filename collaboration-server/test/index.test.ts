@@ -12,6 +12,7 @@ import * as decoding from "lib0/decoding";
 import * as sync from "y-protocols/sync";
 import * as awareness from "y-protocols/awareness";
 import type { Rooms } from "../src/index";
+import { encodeRoomEdit } from "../../app/editor/collaboration/room-edit-message";
 
 const newRoom = () =>
   `https://example.com/parties/rooms/bear-editor-v1-${crypto.randomUUID()}.${crypto.randomUUID()}`;
@@ -149,6 +150,115 @@ it("syncs independent clients, merges edits, isolates rooms and catches up after
     a.doc.destroy();
     b.doc.destroy();
     other.doc.destroy();
+  }
+});
+
+function prepareTitleEdit(doc: Y.Doc, title: string) {
+  const draft = new Y.Doc();
+  Y.applyUpdate(draft, Y.encodeStateAsUpdate(doc));
+  const vector = Y.encodeStateVector(draft);
+  draft.getMap("level").set("levelName", title);
+  const edit = {
+    id: crypto.randomUUID().replaceAll("-", ""),
+    update: Y.encodeStateAsUpdate(draft, vector),
+    retryFrom: Y.encodeSnapshot(Y.snapshot(doc)),
+  };
+  draft.destroy();
+  return edit;
+}
+
+it("keeps a failed edit out of the live document and confirms a retry after reconnect", async () => {
+  const room = newRoom();
+  const stub = env.Rooms.getByName(room.split("/").at(-1)!);
+  const editor = await connect(room);
+  const peer = await connect(room);
+  let reconnected: Awaited<ReturnType<typeof connect>> | undefined;
+  try {
+    seed(editor.doc, "Saved");
+    await expect
+      .poll(() => peer.doc.getMap("level").get("levelName"))
+      .toBe("Saved");
+    await runInDurableObject(stub, (_instance, state) => {
+      state.storage.sql.exec(
+        "CREATE TRIGGER reject_update BEFORE INSERT ON updates BEGIN SELECT RAISE(ABORT, 'storage unavailable'); END",
+      );
+    });
+
+    const edit = prepareTitleEdit(editor.doc, "Retried");
+    editor.ws.send(encodeRoomEdit({ ...edit, retryFrom: undefined }));
+    await expect.poll(() => editor.closeCode).toBe(4004);
+    expect(peer.doc.getMap("level").get("levelName")).toBe("Saved");
+    const liveTitle = await runInDurableObject(stub, (instance) =>
+      (instance as Rooms).document.getMap("level").get("levelName"),
+    );
+    expect(liveTitle).toBe("Saved");
+    expect(editor.messages).not.toContain(`__YPS:room-edit-saved:${edit.id}`);
+
+    await runInDurableObject(stub, (_instance, state) => {
+      state.storage.sql.exec("DROP TRIGGER reject_update");
+    });
+    reconnected = await connect(room);
+    await expect
+      .poll(() => reconnected!.messages.includes("__YPS:room-edits:1"))
+      .toBe(true);
+    reconnected.ws.send(encodeRoomEdit(edit));
+    await expect
+      .poll(() =>
+        reconnected!.messages.includes(`__YPS:room-edit-saved:${edit.id}`),
+      )
+      .toBe(true);
+    expect(reconnected.doc.getMap("level").get("levelName")).toBe("Retried");
+    await expect
+      .poll(() => peer.doc.getMap("level").get("levelName"))
+      .toBe("Retried");
+  } finally {
+    editor.close();
+    peer.close();
+    reconnected?.close();
+  }
+});
+
+it("confirms already-saved edits on retry and skips unshared edits if the room changed", async () => {
+  const room = newRoom();
+  const editor = await connect(room);
+  const peer = await connect(room);
+  try {
+    seed(editor.doc, "Shared");
+    await expect
+      .poll(() => peer.doc.getMap("level").get("levelName"))
+      .toBe("Shared");
+    const saved = prepareTitleEdit(editor.doc, "An edit");
+    editor.ws.send(encodeRoomEdit({ ...saved, retryFrom: undefined }));
+    await expect
+      .poll(() => editor.messages.includes(`__YPS:room-edit-saved:${saved.id}`))
+      .toBe(true);
+    await expect
+      .poll(() => peer.doc.getMap("level").get("levelName"))
+      .toBe("An edit");
+    const unshared = prepareTitleEdit(editor.doc, "Unshared edit");
+    peer.doc.getMap("level").set("levelName", "Newer edit");
+    await expect
+      .poll(() => editor.doc.getMap("level").get("levelName"))
+      .toBe("Newer edit");
+    const savedReply = `__YPS:room-edit-saved:${saved.id}`;
+    editor.ws.send(encodeRoomEdit(saved));
+    await expect
+      .poll(
+        () =>
+          editor.messages.filter((message) => message === savedReply).length,
+      )
+      .toBe(2);
+    editor.ws.send(encodeRoomEdit(unshared));
+    await expect
+      .poll(() =>
+        editor.messages.includes(`__YPS:room-edit-conflict:${unshared.id}`),
+      )
+      .toBe(true);
+    expect(editor.doc.getMap("level").get("levelName")).toBe("Newer edit");
+    expect(peer.doc.getMap("level").get("levelName")).toBe("Newer edit");
+  } finally {
+    editor.close();
+    peer.close();
   }
 });
 

@@ -1,5 +1,9 @@
 import type * as Y from "yjs";
 import type { EditorLevel, Position } from "../elma-types";
+import {
+  isSharedRideSnapshot,
+  type SharedRideSnapshot,
+} from "./room-ride-snapshot";
 
 export const ROOM_SCHEMA = 1;
 type RoomSchemaTypes = Pick<typeof Y, "Map" | "Array">;
@@ -58,6 +62,55 @@ function validPosition(value: unknown): value is Position {
 function text(value: unknown): value is string {
   return typeof value === "string" && value.length <= 200;
 }
+export const testStartPrefix = "test-start:";
+export type SharedTestStart = {
+  name: string;
+  position: Position;
+  color: string;
+  order: number;
+  ride?: SharedRideSnapshot;
+};
+
+export function isTestStartKey(key: string | null) {
+  return key?.startsWith(testStartPrefix) ?? false;
+}
+
+export function readTestStartRecords(root: RecordMap, MapType: typeof Y.Map) {
+  const records = new Map<string, SharedTestStart>();
+  for (const [key, value] of root) {
+    if (!isTestStartKey(key)) continue;
+    if (!(value instanceof MapType))
+      throw new Error("The session contains an invalid test start.");
+    const entry = {
+      name: value.get("name"),
+      position: value.get("position"),
+      color: value.get("color"),
+      order: value.get("order"),
+      ride: value.get("ride"),
+    } as SharedTestStart;
+    validateTestStart(key, entry);
+    records.set(key, entry);
+  }
+  return records;
+}
+
+export function validateTestStart(key: string, entry: SharedTestStart) {
+  if (
+    key.length <= testStartPrefix.length ||
+    key.length > testStartPrefix.length + 100 ||
+    typeof entry.name !== "string" ||
+    !entry.name.trim() ||
+    typeof entry.color !== "string" ||
+    !/^#[0-9a-f]{6}$/i.test(entry.color) ||
+    !validPosition(entry.position) ||
+    !Number.isSafeInteger(entry.order) ||
+    entry.order < 1 ||
+    entry.order >= Number.MAX_SAFE_INTEGER ||
+    (entry.ride !== undefined && !isSharedRideSnapshot(entry.ride))
+  )
+    throw new Error("The session contains an invalid test start.");
+}
+
 export function validateLevel(level: EditorLevel) {
   if (
     !metadata.slice(0, 4).every((key) => text(level[key])) ||
@@ -178,5 +231,6 @@ export function readRoomLevel(
   }
   const result = level as EditorLevel;
   validateLevel(result);
+  readTestStartRecords(root, types.Map);
   return result;
 }

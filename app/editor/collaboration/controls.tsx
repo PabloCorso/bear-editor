@@ -14,7 +14,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { useEditor } from "../use-editor-store";
+import { useEditor, useEditorIsPlayMode } from "../use-editor-store";
 import { ToolbarButton, ToolbarSeparator } from "~/components/ui/toolbar";
 import { RoomIcon } from "./room-icon";
 import { RoomStatusDot, roomStatusLabels } from "./room-status";
@@ -42,9 +42,16 @@ export function CollaborationControls({
   ready: boolean;
 }) {
   const ready = editorReady && import.meta.env.VITE_BEAR_DESKTOP !== "1";
+  const isPlayMode = useEditorIsPlayMode();
+  const [previousPlayMode, setPreviousPlayMode] = useState(isPlayMode);
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [triggerId, setTriggerId] = useState<string | null>(null);
+  if (previousPlayMode !== isPlayMode) {
+    setPreviousPlayMode(isPlayMode);
+    setOpen(false);
+    setTriggerId(null);
+  }
   const changeOpen = (
     nextOpen: boolean,
     trigger: Element | undefined = visibleShareTrigger(),
@@ -59,7 +66,7 @@ export function CollaborationControls({
     if (!ready) return;
     const openInvitation = () => {
       const invited =
-        location.pathname.startsWith("/meet/") ||
+        location.pathname.startsWith("/room/") ||
         new URLSearchParams(location.hash.slice(1)).has("room");
       if (invited) {
         setMounted(true);

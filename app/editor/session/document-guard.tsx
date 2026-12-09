@@ -45,10 +45,8 @@ export function EditorDocumentGuardProvider({
   const store = useEditorStore();
   const documentSession = useEditorDocumentSession();
   const inRoom = useEditor((state) => Boolean(state.collaboration));
-  const hasUnsavedPreviousLevel = useEditor(
-    (state) =>
-      Boolean(state.collaboration?.initialized) &&
-      Boolean(state.collaboration?.hasUnsavedPreviousLevel),
+  const hasUnsharedEdit = useEditor((state) =>
+    Boolean(state.collaboration?.hasUnsharedEdit),
   );
   const blocker = useBlocker(documentSession.dirty || inRoom);
   const [pendingActionConfirmation, setPendingActionConfirmation] =
@@ -61,9 +59,7 @@ export function EditorDocumentGuardProvider({
         const saving = documentSession.saveState === "saving";
         if (
           !documentSession.dirty &&
-          !(
-            collaboration?.initialized && collaboration.hasUnsavedPreviousLevel
-          ) &&
+          !collaboration?.hasUnsharedEdit &&
           !(window.bearDesktop && saving)
         )
           return;
@@ -158,10 +154,10 @@ export function EditorDocumentGuardProvider({
         : "Discard unsaved changes?";
   const description =
     reason === "join-room"
-      ? "You can export or return to your current level from the room panel."
+      ? "Opening the shared level will discard your unsaved changes."
       : reason === "leave-room"
-        ? hasUnsavedPreviousLevel
-          ? "Your previous level has unsaved changes. Export it or return to it from the room panel before leaving."
+        ? hasUnsharedEdit
+          ? "Your last edit may not have been shared. Leaving will stop trying to share it."
           : "You’ll disconnect from the room."
         : "You have unsaved changes. If you continue, those edits will be lost.";
 
@@ -187,7 +183,7 @@ export function EditorDocumentGuardProvider({
               variant={reason === "discard" ? "default" : "accent"}
               onClick={handleCancel}
             >
-              Keep editing
+              {reason === "leave-room" ? "Stay in room" : "Keep editing"}
             </Button>
             <Button
               size="sm"

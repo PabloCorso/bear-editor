@@ -1,14 +1,54 @@
+import { CursorIcon } from "@phosphor-icons/react";
 import { getRideView } from "./ride-view";
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
-import { canFollowCamera, stopFollowingCamera } from "./follow-camera";
+import {
+  canFollowCamera,
+  getSpectatedRider,
+  stopFollowingCamera,
+} from "./follow-camera";
 import { useEditorStore } from "../use-editor-store";
 import type { RoomSession } from "./session";
 import type { Participant } from "./types";
 import { getViewportWorldRectFromOffset } from "../render/world-geometry";
+import { hexToRgb } from "../render/webgl-render-context";
 import { captureDraft } from "./drafts";
 
 type Cursor = { id: number; x: number; y: number; color: string; name: string };
+
+function CursorMarker({ cursor }: { cursor: Cursor }) {
+  const [red, green, blue] = hexToRgb(cursor.color).map((channel) =>
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
+  );
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  const whiteContrast = 1.05 / (luminance + 0.05);
+  const foreground = whiteContrast >= 4.5 ? "#fff" : "#000";
+
+  return (
+    <div
+      className="absolute motion-safe:transition-transform motion-safe:duration-80 motion-safe:ease-out"
+      style={{ transform: `translate(${cursor.x}px, ${cursor.y}px)` }}
+    >
+      <CursorIcon
+        className="absolute -top-[3px] -left-[3px] drop-shadow-sm"
+        size={24}
+        weight="fill"
+        color={cursor.color}
+        stroke={foreground}
+        strokeWidth={20}
+        strokeLinejoin="round"
+        paintOrder="stroke"
+      />
+      <span
+        className="absolute top-5 left-5 rounded border border-current px-1.5 py-0.5 text-xs font-medium whitespace-nowrap shadow"
+        style={{ backgroundColor: cursor.color, color: foreground }}
+      >
+        {cursor.name}
+      </span>
+    </div>
+  );
+}
+
 export function RoomPresence({
   session,
   canvasRef,
@@ -60,7 +100,8 @@ export function RoomPresence({
       const room = state.collaboration;
       if (!room) return;
       const target = room.participants.find((p) => p.id === room.following);
-      if (target) {
+      const spectator = getSpectatedRider(room);
+      if (target && !spectator) {
         if (!canFollowCamera(target) || state.isPlayMode) stop();
         else {
           applyingCamera = true;
@@ -84,7 +125,7 @@ export function RoomPresence({
         zoom: current.zoom,
       };
       const draft =
-        room.status === "active" && !current.isPlayMode
+        room.status === "active" && !current.isPlayMode && !spectator
           ? captureDraft(
               current,
               getViewportWorldRectFromOffset({
@@ -94,27 +135,29 @@ export function RoomPresence({
                 offsetY: current.viewPortOffset.y,
                 zoom: current.zoom,
               }),
+              store.history.getActiveBefore()?.content,
             )
           : undefined;
+      const ride = current.isPlayMode ? getRideView(store) : undefined;
       session.publishView(
         {
           mode: current.isPlayMode ? "riding" : "editing",
           following,
           camera:
-            following !== undefined
-              ? undefined
-              : current.isPlayMode
-                ? getRideView(store)
-                : camera,
+            following !== undefined ? undefined : (ride?.camera ?? camera),
+          ride: ride?.ride,
+          rideTime: ride?.time,
+          rideRevision: ride?.revision,
+          collectedApples: ride?.apples.capture(),
           cursor:
-            current.mouseOnCanvas && !current.isPlayMode
+            current.mouseOnCanvas && !current.isPlayMode && !spectator
               ? current.mousePosition
               : undefined,
         },
         draft,
       );
       setCursors(
-        current.isPlayMode
+        current.isPlayMode || spectator
           ? []
           : room.participants.flatMap((p) => {
               if (!p.cursor || p.mode !== "editing") return [];
@@ -146,29 +189,11 @@ export function RoomPresence({
   }, [canvasRef, session, store]);
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       aria-hidden
     >
       {cursors.map((cursor) => (
-        <div
-          key={cursor.id}
-          className="absolute flex items-start gap-1"
-          style={{
-            transform: `translate(${cursor.x}px, ${cursor.y}px)`,
-            color: cursor.color,
-          }}
-        >
-          <svg width="14" height="20" viewBox="0 0 14 20">
-            <path
-              d="M1 1 L1 16 L5 12 L8 19 L11 17 L8 11 L13 10 Z"
-              fill="currentColor"
-              stroke="#172135"
-            />
-          </svg>
-          <span className="rounded bg-screen px-1 py-0.5 text-xs shadow">
-            {cursor.name}
-          </span>
-        </div>
+        <CursorMarker key={cursor.id} cursor={cursor} />
       ))}
     </div>
   );

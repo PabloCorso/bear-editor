@@ -51,15 +51,14 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
 
 ## Limits and privacy
 
-- Open `/meet/pab` to join the room named `pab`, or open the collaboration
+- Open `/room/pab` to join the room named `pab`, or open the collaboration
   toolbar panel and enter a room name. If the room is unavailable, choose
   **Create room** to share the current level under that name. Names are case-insensitive,
   with 1–32 ASCII letters, numbers or hyphens (starting with a letter or number).
   The nickname defaults to the room name if no profile is saved; duplicate
   nicknames are allowed. The initial level is selected atomically by the room,
-  so simultaneous opens never merge two starting levels. Joining an existing
-  room prompts before switching away from an unsaved level. The room panel
-  lets you export or return to the previous level.
+  so simultaneous opens never merge two starting levels. If the current level
+  has unsaved changes, joining an existing room asks before discarding them.
 - Named rooms are unlisted and public by default: anyone who knows or guesses
   the name can join and edit. The creator can lock or unlock the room, change
   its password, remove participants, or end the session. Passwords are salted
@@ -98,6 +97,12 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
   connections/room, 8 MiB/frame and 500 frames or 16 MiB/10 seconds/connection
   provide baseline abuse protection. These are not comprehensive DDoS defenses
   or authorization against malicious room members.
+- The editor waits for the room to save each shared edit before accepting
+  another one. If the connection drops before confirmation, the editor shows
+  the last confirmed level and tries to reconnect. If the server cannot save
+  the edit, choose **Reconnect to room** to retry. A retry checks whether the
+  room already saved the edit. If the room changed in the meantime, make the
+  edit again on the updated level.
 - Idle clients no longer send periodic Yjs resyncs or unchanged presence.
   A lightweight ping/pong uses Cloudflare's WebSocket auto-response without
   waking the room. The standard Yjs sync handshake runs on reconnect; edits and

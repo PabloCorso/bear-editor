@@ -1,6 +1,6 @@
 import equal from "fast-deep-equal";
 import type { EditorLevel, Polygon } from "../elma-types";
-import { getRoomId, preserveRoomId } from "./identity";
+import { getRoomId, identify, preserveRoomId } from "./identity";
 import { collections, metadata } from "./room-schema";
 
 // Geometry consists of plain data. Ignore room IDs and property insertion order.
@@ -61,9 +61,9 @@ function replayCollection<T extends object>(
     const key = valueKey(before);
     const match = visible.get(key);
     if (source.get(key) === null || match === null) return;
-    // A polygon's existing room key can locate the vertex collection when a
-    // peer edited a different vertex. Changed vertices still match by value.
-    const live = replayItem && after ? (byId.get(id) ?? match) : match;
+    // Use the existing collaboration key to reject a coincidental value match.
+    const live = byId.get(id);
+    if (!(replayItem && after) && live !== match) return;
     if (!live || replacements.has(live)) return;
     const replacement = after
       ? replayItem
@@ -92,15 +92,22 @@ function replayCollection<T extends object>(
   for (let index = to.length - 1; index >= 0; index--) {
     const id = toIds[index];
     if (fromSet.has(id)) {
-      anchor =
-        orderedSlots.get(id) ??
-        anchors.get(id) ??
-        visible.get(valueKey(to[index])) ??
-        anchor;
+      anchor = orderedSlots.get(id) ?? anchors.get(id) ?? anchor;
       continue;
     }
-    // Insert a fresh record. History never resurrects a deleted Yjs record.
+    // Restore a fresh Y.Map under the original room key. Level files never
+    // contain these keys.
+    if (byId.has(id)) return;
     const addition = structuredClone(to[index]);
+    if (id) identify(addition, id);
+    if (replayItem) {
+      const original = to[index] as Polygon;
+      const polygon = addition as Polygon;
+      for (const [index, vertex] of original.vertices.entries()) {
+        const key = getRoomId(vertex);
+        if (key) identify(polygon.vertices[index], key);
+      }
+    }
     written.add(addition);
     const items = insertBefore.get(anchor);
     if (items) items.push(addition);

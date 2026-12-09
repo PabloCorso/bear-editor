@@ -1,7 +1,10 @@
 import { Fragment, useRef, useState, useSyncExternalStore } from "react";
 import { useEditor, useEditorStore } from "~/editor/use-editor-store";
 import { activeTestStart } from "~/editor/test-starts";
-import { screenToWorld } from "~/editor/helpers/coordinate-helpers";
+import {
+  screenToWorld,
+  worldToScreen,
+} from "~/editor/helpers/coordinate-helpers";
 import { goToTestStart } from "~/editor/helpers/test-start-navigation";
 import { GO_TO_PLAY_START_SHORTCUT } from "./toolbars/keyboard-shortcuts";
 import {
@@ -187,7 +190,7 @@ export function TestStartPicker({ mobile = false }: { mobile?: boolean }) {
                     document.getElementById("test-start-name") ?? true
                   }
                 >
-                  <TestStartActions id={item.id} />
+                  <TestStartActions id={item.id} revealOffscreenPlayer />
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -209,8 +212,7 @@ export function TestStartPicker({ mobile = false }: { mobile?: boolean }) {
               .querySelector("canvas")
               ?.getBoundingClientRect();
             if (!rect) return;
-            addTestStartAndGoTo(
-              store,
+            state.actions.addTestStart(
               screenToWorld(
                 { x: rect.width / 2, y: rect.height / 2 },
                 state.viewPortOffset,
@@ -283,27 +285,21 @@ export function TestStartMenuItems() {
         closeMenu();
       }}
     >
-      Add test start here
+      Add test player here
     </DropdownMenuItem>
   ) : (
     <TestStartActions id={menu.id} onAction={closeMenu} />
   );
 }
 
-function addTestStartAndGoTo(
-  store: ReturnType<typeof useEditorStore>,
-  position: Position,
-) {
-  store.getState().actions.addTestStart(position);
-  goToTestStart(store, position);
-}
-
 function TestStartActions({
   id,
   onAction,
+  revealOffscreenPlayer = false,
 }: {
   id: string | null;
   onAction?: () => void;
+  revealOffscreenPlayer?: boolean;
 }) {
   const store = useEditorStore();
   const session = useEditor((state) => state.testStarts);
@@ -316,6 +312,25 @@ function TestStartActions({
   function run(action: () => void) {
     action();
     onAction?.();
+  }
+  function addNearbyPlayer(startPosition: Position) {
+    const position = { x: startPosition.x + 1, y: startPosition.y };
+    const state = store.getState();
+    state.actions.addTestStart(position);
+    if (!revealOffscreenPlayer) return;
+
+    const canvas = document.querySelector("canvas");
+    const rect = canvas?.getBoundingClientRect();
+    if (!rect) return;
+    const point = worldToScreen(position, state.viewPortOffset, state.zoom);
+    if (
+      point.x < 0 ||
+      point.x >= rect.width ||
+      point.y < 0 ||
+      point.y >= rect.height
+    ) {
+      goToTestStart(store, position, canvas);
+    }
   }
   return (
     <>
@@ -379,16 +394,9 @@ function TestStartActions({
         Rename…
       </DropdownMenuItem>
       <DropdownMenuItem
-        onClick={() =>
-          run(() =>
-            addTestStartAndGoTo(store, {
-              x: item.position.x + 1,
-              y: item.position.y,
-            }),
-          )
-        }
+        onClick={() => run(() => addNearbyPlayer(item.position))}
       >
-        Add test player
+        Add test player nearby
       </DropdownMenuItem>
       {id !== null && (
         <>

@@ -5,6 +5,11 @@ import * as Y from "yjs";
 import * as awareness from "y-protocols/awareness";
 import * as decoding from "lib0/decoding";
 import { messageYjsSyncStep2, messageYjsUpdate } from "y-protocols/sync";
+import {
+  confirmedEditsReady,
+  decodeRoomEdit,
+  roomEditMessage,
+} from "../../app/editor/collaboration/room-edit-message";
 import { readRoomLevel } from "../../app/editor/collaboration/room-schema";
 
 const roomPath =
@@ -117,30 +122,33 @@ export class Rooms extends YServer {
           connection,
         );
     }
-    // Persist synchronously before YServer broadcasts the update. A debounced
-    // onSave alone could lose edits on eviction or explicit cleanup.
-    this.document.on("update", (update: Uint8Array) => {
-      if (this.ended) return;
-      this.ctx.storage.transactionSync(() => {
-        if (++this.writes >= 128 || (this.writes === 1 && this.generation)) {
-          if (this.writes === 1 && this.generation)
-            sql.exec(
-              "INSERT INTO room_generation (id) VALUES (?)",
-              this.generation,
-            );
-          sql.exec("DELETE FROM updates");
-          update = Y.encodeStateAsUpdate(this.document);
-          this.writes = 1;
-        }
-        for (let offset = 0; offset < update.length; offset += chunkSize) {
-          const piece = update.subarray(offset, offset + chunkSize);
-          const row = new Uint8Array(piece.length + 1);
-          row[0] = offset + piece.length === update.length ? 1 : 0;
-          row.set(piece, 1);
-          sql.exec("INSERT INTO updates (data) VALUES (?)", row.buffer);
-        }
-      });
+  }
+
+  private persistUpdate(
+    update: Uint8Array,
+    candidate: Y.Doc,
+    generation?: string,
+    access?: Access,
+  ) {
+    const sql = this.ctx.storage.sql;
+    const compact = this.writes + 1 >= 128 || generation !== undefined;
+    if (compact) update = Y.encodeStateAsUpdate(candidate);
+    this.ctx.storage.transactionSync(() => {
+      if (generation && access) {
+        sql.exec("INSERT INTO room_generation (id) VALUES (?)", generation);
+        this.ctx.storage.kv.put("access", access);
+        this.ctx.storage.kv.put("grants", [access.owner]);
+      }
+      if (compact) sql.exec("DELETE FROM updates");
+      for (let offset = 0; offset < update.length; offset += chunkSize) {
+        const piece = update.subarray(offset, offset + chunkSize);
+        const row = new Uint8Array(piece.length + 1);
+        row[0] = offset + piece.length === update.length ? 1 : 0;
+        row.set(piece, 1);
+        sql.exec("INSERT INTO updates (data) VALUES (?)", row.buffer);
+      }
     });
+    this.writes = compact ? 1 : this.writes + 1;
   }
 
   async onRequest(request: Request) {
@@ -288,10 +296,16 @@ export class Rooms extends YServer {
       this.ctx.storage.sql.exec(
         "CREATE TABLE IF NOT EXISTS room_generation (id TEXT PRIMARY KEY)",
       );
-      this.generation = crypto.randomUUID();
+      const generation = crypto.randomUUID();
+      try {
+        this.persistUpdate(bytes, candidate, generation, access);
+      } catch (error) {
+        console.error("Could not store a new room", error);
+        return new Response("Could not save room", { status: 503 });
+      }
+      this.generation = generation;
       this.access = access;
       this.grants.add(token);
-      this.saveAccess();
       Y.applyUpdate(this.document, bytes);
       await this.ctx.storage.setAlarm(Date.now() + retention);
       return Response.json({
@@ -319,7 +333,7 @@ export class Rooms extends YServer {
       return;
     }
     if ([...this.getConnections()].length > 8) {
-      connection.close(1008, "Room is full");
+      connection.close(4003, "Room is full");
       return;
     }
     if (
@@ -332,6 +346,7 @@ export class Rooms extends YServer {
     }
     await this.ctx.storage.deleteAlarm();
     if (connection.readyState !== WebSocket.OPEN || this.ended) return;
+    this.sendCustomMessage(connection, confirmedEditsReady);
     void super.onConnect(connection, context);
     if (this.name.startsWith("bear-editor-name-"))
       connection.send(`__YPS:lock:${Boolean(this.access?.password)}`);
@@ -342,7 +357,11 @@ export class Rooms extends YServer {
     this.validationDocument = undefined;
   }
 
-  private applyLevelUpdate(connection: Connection, update: Uint8Array) {
+  private applyLevelUpdate(
+    connection: Connection,
+    update: Uint8Array,
+    edit?: ReturnType<typeof decodeRoomEdit>,
+  ) {
     if (this.isReadOnly(connection)) return;
     if (!this.validationDocument) {
       this.validationDocument = new Y.Doc();
@@ -352,9 +371,9 @@ export class Rooms extends YServer {
       );
     }
     const candidate = this.validationDocument;
-    let changed = false;
-    const markChanged = () => {
-      changed = true;
+    let changed: Uint8Array | undefined;
+    const markChanged = (bytes: Uint8Array) => {
+      changed = bytes;
     };
     candidate.on("update", markChanged);
     try {
@@ -362,7 +381,22 @@ export class Rooms extends YServer {
       // Missing dependencies can integrate later, outside this validation.
       if (candidate.store.pendingStructs || candidate.store.pendingDs)
         throw new Error("Incomplete level update");
-      if (!changed) return;
+      if (!changed) {
+        if (edit)
+          this.sendCustomMessage(connection, `room-edit-saved:${edit.id}`);
+        return;
+      }
+      if (
+        edit?.retryFrom &&
+        !Y.equalSnapshots(
+          Y.decodeSnapshot(edit.retryFrom),
+          Y.snapshot(this.document),
+        )
+      ) {
+        this.discardValidationDocument();
+        this.sendCustomMessage(connection, `room-edit-conflict:${edit.id}`);
+        return;
+      }
       readRoomLevel(candidate.getMap("level"), Y);
     } catch {
       this.discardValidationDocument();
@@ -371,8 +405,19 @@ export class Rooms extends YServer {
     } finally {
       candidate.off("update", markChanged);
     }
-    // Updating the live document triggers the existing persistence and broadcast listeners.
-    Y.applyUpdate(this.document, update, connection);
+    try {
+      this.persistUpdate(changed, candidate);
+    } catch (error) {
+      this.discardValidationDocument();
+      console.error("Could not store a room edit", error);
+      connection.close(4004, "Could not save edit");
+      return;
+    }
+    // YServer broadcasts only after the validated change has been stored.
+    Y.applyUpdate(this.document, changed, connection);
+    // Cloudflare's output gate holds the broadcast and confirmation until the
+    // storage write has succeeded.
+    if (edit) this.sendCustomMessage(connection, `room-edit-saved:${edit.id}`);
   }
 
   onMessage(connection: Connection, message: WSMessage) {
@@ -395,7 +440,7 @@ export class Rooms extends YServer {
       return;
     }
     if (typeof message === "string" || message.byteLength > maxMessage) {
-      connection.close(1009, "Invalid message size or format");
+      connection.close(4005, "Invalid message size or format");
       return;
     }
     const now = Date.now();
@@ -407,7 +452,7 @@ export class Rooms extends YServer {
     budget.messages++;
     budget.bytes += message.byteLength;
     if (budget.messages > 500 || budget.bytes > 16 * 1024 * 1024) {
-      connection.close(1008, "Rate limit exceeded");
+      connection.close(4005, "Rate limit exceeded");
       return;
     }
     const bytes =
@@ -422,6 +467,10 @@ export class Rooms extends YServer {
     try {
       const decoder = decoding.createDecoder(bytes);
       type = decoding.readVarUint(decoder);
+      if (type === roomEditMessage) {
+        const edit = decodeRoomEdit(bytes);
+        return this.applyLevelUpdate(connection, edit.update, edit);
+      }
       if (type === 0) {
         const syncType = decoding.readVarUint(decoder);
         if (syncType === messageYjsSyncStep2 || syncType === messageYjsUpdate)
@@ -436,7 +485,7 @@ export class Rooms extends YServer {
       return;
     }
     if (type === 1 && bytes.length > 1024) {
-      connection.close(1009, "Presence message too large");
+      connection.close(4005, "Presence message too large");
       return;
     }
     void super.onMessage(connection, message);

@@ -7,7 +7,9 @@ export const roomStatusLabels: Record<CollaborationState["status"], string> = {
   waiting: "Connected",
   reconnecting: "Reconnecting…",
   offline: "Offline",
-  error: "Sync paused",
+  sharing: "Sharing edit…",
+  paused: "Editing paused",
+  error: "Editing paused",
 };
 
 export function RoomStatusDot({

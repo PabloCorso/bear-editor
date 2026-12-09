@@ -1,13 +1,21 @@
 import * as Y from "yjs";
 import equal from "fast-deep-equal";
 import type { EditorLevel, Polygon, Position } from "../elma-types";
+import type { EditorHistoryContent } from "../editor-state";
 import { getRoomId, identify } from "./identity";
 import { replayRoomEdit } from "./room-history";
+import { emptyTestStarts, type TestStartSession } from "../test-starts";
+import {
+  applyTestStartRecords,
+  testStartChanges,
+  type TestStartChange,
+} from "./room-test-starts";
 
 import {
   collections,
   metadata,
   readRoomLevel,
+  readTestStartRecords,
   requireMap,
   requireOrder,
   ROOM_SCHEMA,
@@ -15,9 +23,23 @@ import {
   type RecordMap,
 } from "./room-schema";
 
-export const LOCAL_EDIT = Symbol("local-room-edit");
 const HISTORY_LIMIT = 200;
-type RoomEdit = { before: EditorLevel; after: EditorLevel };
+type LocalHistory = Pick<EditorHistoryContent, "referenceImages"> & {
+  activeId: TestStartSession["activeId"];
+};
+export type PreparedRoomEdit = {
+  update: Uint8Array;
+  base: Uint8Array;
+  confirm: () => void;
+};
+type RoomEdit = {
+  before: EditorLevel;
+  after: EditorLevel;
+  starts: TestStartChange[];
+  shared: boolean;
+  localBefore: LocalHistory;
+  localAfter: LocalHistory;
+};
 
 function id(value: object) {
   return getRoomId(value) ?? getRoomId(identify(value))!;
@@ -117,15 +139,35 @@ export class RoomDocument {
   readonly root = this.doc.getMap("level");
   private undoStack: RoomEdit[] = [];
   private redoStack: RoomEdit[] = [];
+  // The transport only sees confirmed edits. The draft produces one outgoing
+  // update at a time and is never passed to the Yjs provider.
+  private draft?: Y.Doc;
+
+  constructor() {
+    this.doc.on("update", (update: Uint8Array) => {
+      if (this.draft) Y.applyUpdate(this.draft, update);
+    });
+  }
+
+  discardDraft() {
+    this.draft?.destroy();
+    this.draft = undefined;
+  }
+
+  destroy() {
+    this.discardDraft();
+    this.doc.destroy();
+  }
 
   get initialized() {
     return this.root.has("version");
   }
 
-  seed(level: EditorLevel) {
+  seed(level: EditorLevel, testStarts = emptyTestStarts()) {
     if (this.initialized)
       throw new Error("This session is already initialized.");
     validateLevel(level);
+    const starts = testStartChanges(new Map(), emptyTestStarts(), testStarts);
     this.doc.transact(() => {
       this.root.set("version", ROOM_SCHEMA);
       for (const key of metadata)
@@ -136,15 +178,64 @@ export class RoomDocument {
         this.root.set(key, collection);
         syncCollection(collection, [], level[key], false, key === "polygons");
       }
+      this.writeTestStarts(this.root, starts);
     });
   }
 
-  commit(before: EditorLevel, after: EditorLevel) {
+  commit(
+    before: EditorLevel,
+    after: EditorLevel,
+    startsBefore: TestStartSession,
+    startsAfter: TestStartSession,
+    referencesBefore: EditorHistoryContent["referenceImages"],
+    referencesAfter: EditorHistoryContent["referenceImages"],
+  ) {
     validateLevel(after);
-    if (!this.write(before, after)) return;
-    this.undoStack.push({ before, after });
-    if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
-    this.redoStack.length = 0;
+    const starts =
+      startsBefore.items === startsAfter.items
+        ? []
+        : testStartChanges(
+            readTestStartRecords(this.root, Y.Map),
+            startsBefore,
+            startsAfter,
+          );
+    const update = this.prepareUpdate(before, after, starts);
+    if (
+      !update &&
+      referencesBefore === referencesAfter &&
+      startsBefore.activeId === startsAfter.activeId
+    )
+      return;
+    const edit: RoomEdit = {
+      before,
+      after,
+      starts,
+      shared: !!update,
+      localBefore: {
+        referenceImages: referencesBefore,
+        activeId: startsBefore.activeId,
+      },
+      localAfter: {
+        referenceImages: referencesAfter,
+        activeId: startsAfter.activeId,
+      },
+    };
+    const confirm = () => {
+      this.undoStack.push(edit);
+      if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+      this.redoStack.length = 0;
+    };
+    if (update) return this.prepareConfirmation(update, confirm);
+    confirm();
+  }
+
+  retainedReferenceImages() {
+    return [...this.undoStack, ...this.redoStack].flatMap(
+      ({ localBefore, localAfter }) => [
+        ...localBefore.referenceImages,
+        ...localAfter.referenceImages,
+      ],
+    );
   }
 
   get canUndo() {
@@ -155,30 +246,74 @@ export class RoomDocument {
     return this.redoStack.length > 0;
   }
 
-  restore(direction: "undo" | "redo") {
+  restore(direction: "undo" | "redo", allowShared: boolean) {
     const undo = direction === "undo";
     const source = undo ? this.undoStack : this.redoStack;
     const destination = undo ? this.redoStack : this.undoStack;
-    const edit = source.pop();
+    const edit = source.at(-1);
     if (!edit) return "empty";
+    if (edit.shared && !allowShared) return "blocked";
+    const conflict = () => {
+      source.pop();
+      return "conflict" as const;
+    };
     const current = this.read();
     const next = replayRoomEdit(
       current,
       undo ? edit.after : edit.before,
       undo ? edit.before : edit.after,
     );
-    if (!next) return "conflict";
+    if (!next) return conflict();
+    const starts = undo
+      ? edit.starts.map(({ key, before, after }) => ({
+          key,
+          before: after,
+          after: before,
+        }))
+      : edit.starts;
+    if (starts.length) {
+      const records = readTestStartRecords(this.root, Y.Map);
+      if (starts.some(({ key, before }) => !equal(records.get(key), before)))
+        return conflict();
+    }
     try {
       validateLevel(next);
     } catch {
-      return "conflict";
+      return conflict();
     }
-    if (!this.write(current, next)) return "conflict";
-    destination.push(edit);
-    return "applied";
+    const update = this.prepareUpdate(current, next, starts);
+    const from = undo ? edit.localAfter : edit.localBefore;
+    const to = undo ? edit.localBefore : edit.localAfter;
+    const referenceImages =
+      from.referenceImages !== to.referenceImages
+        ? to.referenceImages
+        : undefined;
+    const activeId = from.activeId !== to.activeId ? to.activeId : undefined;
+    if (!update && referenceImages === undefined && activeId === undefined)
+      return conflict();
+    const confirm = () => {
+      source.pop();
+      destination.push(edit);
+    };
+    const pending = update
+      ? this.prepareConfirmation(update, confirm)
+      : undefined;
+    if (!pending) confirm();
+    return { pending, referenceImages, activeId };
   }
 
-  private write(before: EditorLevel, after: EditorLevel) {
+  private prepareConfirmation(
+    update: Uint8Array,
+    confirm: () => void,
+  ): PreparedRoomEdit {
+    return { update, base: Y.encodeSnapshot(Y.snapshot(this.doc)), confirm };
+  }
+
+  private prepareUpdate(
+    before: EditorLevel,
+    after: EditorLevel,
+    starts: TestStartChange[],
+  ) {
     // Validate identities before touching Yjs; a failed edit must be atomic.
     for (const key of collections) {
       const values = after[key];
@@ -191,23 +326,60 @@ export class RoomDocument {
           )
             throw new Error("This polygon has repeated vertices.");
     }
-    return this.doc.transact((transaction) => {
-      for (const key of metadata)
-        if (!equal(before[key], after[key])) {
-          if (after[key] === undefined) this.root.delete(key);
-          else this.root.set(key, structuredClone(after[key]));
-        }
-      for (const key of collections)
-        if (before[key] !== after[key])
-          syncCollection(
-            requireMap(this.root.get(key), Y.Map),
-            before[key],
-            after[key],
-            false,
-            key === "polygons",
-          );
-      return transaction.changed.size > 0;
-    }, LOCAL_EDIT);
+    if (!this.draft) {
+      this.draft = new Y.Doc();
+      Y.applyUpdate(this.draft, Y.encodeStateAsUpdate(this.doc));
+    }
+    const draft = this.draft;
+    const root = draft.getMap("level");
+    let update: Uint8Array | undefined;
+    const capture = (bytes: Uint8Array) => {
+      update = bytes;
+    };
+    draft.on("update", capture);
+    try {
+      draft.transact(() => {
+        this.writeTestStarts(root, starts);
+        for (const key of metadata)
+          if (!equal(before[key], after[key])) {
+            if (after[key] === undefined) root.delete(key);
+            else root.set(key, structuredClone(after[key]));
+          }
+        for (const key of collections)
+          if (before[key] !== after[key])
+            syncCollection(
+              requireMap(root.get(key), Y.Map),
+              before[key],
+              after[key],
+              false,
+              key === "polygons",
+            );
+      });
+    } catch (error) {
+      this.discardDraft();
+      throw error;
+    } finally {
+      draft.off("update", capture);
+    }
+    return update;
+  }
+
+  private writeTestStarts(root: RecordMap, starts: TestStartChange[]) {
+    for (const { key, before, after } of starts) {
+      if (!after) {
+        root.delete(key);
+        continue;
+      }
+      if (!before) root.set(key, new Y.Map());
+      updateFields(requireMap(root.get(key), Y.Map), before ?? {}, after);
+    }
+  }
+
+  readTestStarts(session: TestStartSession) {
+    return applyTestStartRecords(
+      readTestStartRecords(this.root, Y.Map),
+      session,
+    );
   }
 
   read(): EditorLevel {

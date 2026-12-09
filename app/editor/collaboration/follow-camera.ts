@@ -1,5 +1,5 @@
 import type { EditorStore } from "../editor-store";
-import type { Participant } from "./types";
+import type { CollaborationState, Participant } from "./types";
 
 export function canFollowCamera(
   participant: Participant,
@@ -28,4 +28,30 @@ export function toggleFollowingCamera(store: EditorStore, id: number) {
   if (!target || !canFollowCamera(target)) return;
   if (isPlayMode) actions.stopPlayMode();
   store.setState({ collaboration: { ...collaboration, following: id } });
+}
+
+function getFollowedRide(room: CollaborationState | undefined) {
+  const target = room?.participants.find(
+    (person) => person.id === room.following,
+  );
+  if (
+    target?.mode === "riding" &&
+    target.ride &&
+    target.rideRevision &&
+    canFollowCamera(target)
+  )
+    return { ...target, ride: target.ride, rideRevision: target.rideRevision };
+}
+
+export function getSpectatedRider(room: CollaborationState | undefined) {
+  const rider = getFollowedRide(room);
+  if (rider && rider.rideRevision === room?.levelRevision) return rider;
+}
+
+export function isFollowedRideOnDifferentLevel(
+  room: CollaborationState | undefined,
+) {
+  if (room?.levelRevision === undefined) return false;
+  const rider = getFollowedRide(room);
+  return rider !== undefined && rider.rideRevision !== room.levelRevision;
 }

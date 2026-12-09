@@ -77,7 +77,10 @@ import {
 } from "~/editor/edit-mode/tools/default-tools";
 import type { EditorDocumentInput } from "~/editor/editor-state";
 import { buildEditorWorldScene } from "~/editor/edit-mode/scene/editor-scene-builder";
+import { getSpectatedRider } from "~/editor/collaboration/follow-camera";
+import { RemoteRideBikes } from "~/editor/collaboration/ride-view";
 import { addRemoteDrafts } from "~/editor/collaboration/drafts";
+import { withRemoteMoves } from "~/editor/collaboration/room-moves";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import {
   getPictureWorldDimensions,
@@ -198,6 +201,7 @@ function getLongestGrassEdgeIndex(polygon: Polygon): number {
 }
 
 export class EditorEngine {
+  private remoteRides = new RemoteRideBikes();
   private canvas: HTMLCanvasElement;
   private worldRenderer: WorldSceneRenderer | undefined;
   private readonly rendererBackend: WorldSceneRendererBackend;
@@ -814,21 +818,21 @@ export class EditorEngine {
     const test = state.testStarts.items.find(
       (item) => item.position === hoveredObject,
     );
-    const levelHit = hoveredObject === state.start;
+    const testStartId =
+      test?.id ?? (hoveredObject === state.start ? null : undefined);
 
     const activeTool = this.store.getState().actions.getActiveTool();
     if (activeTool?.onRightClick) {
       const consumed = activeTool.onRightClick(event, context);
       if (consumed) {
         if (state.activeToolId === "select")
-          openTestStartMenu(test?.id ?? (levelHit ? null : undefined), true);
+          openTestStartMenu(testStartId, true);
         return;
       }
     }
     // Let selection resolve objects, pictures, and terrain before treating the
     // canvas as empty space for a new test start.
-    if (state.activeToolId === "select")
-      openTestStartMenu(levelHit ? null : undefined);
+    if (state.activeToolId === "select") openTestStartMenu(testStartId);
   }
 
   private getCanvasPoint(clientX: number, clientY: number) {
@@ -989,6 +993,7 @@ export class EditorEngine {
       return;
     }
 
+    if (getSpectatedRider(state.collaboration)) return;
     if (state.isPlayMode) {
       if (event.key === "Escape") {
         state.actions.stopPlayMode();
@@ -1560,6 +1565,7 @@ export class EditorEngine {
   private shouldAnimate() {
     const state = this.store.getState();
     if (this.debugMode) return true;
+    if (this.remoteRides.animating) return true;
     if (!state.animateSprites) return false;
     if (!state.levelVisibility.showObjectAnimations) return false;
     return state.levelVisibility.showObjects;
@@ -1634,8 +1640,14 @@ export class EditorEngine {
 
   private render() {
     const state = this.store.getState();
-    const scene = this.buildScene(state);
+    const scene = this.buildScene(withRemoteMoves(state));
     addRemoteDrafts(scene, state);
+    scene.drawItems.push(
+      ...this.remoteRides.sample(
+        state.collaboration?.participants,
+        performance.now(),
+      ),
+    );
     this.worldRenderer?.render(scene);
   }
 

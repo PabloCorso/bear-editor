@@ -93,7 +93,7 @@ export function FollowCameraBorder() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 z-10 border-2 opacity-70"
+      className="pointer-events-none absolute inset-0 z-10 border-4 opacity-70"
       style={{ borderColor: color }}
     />
   );

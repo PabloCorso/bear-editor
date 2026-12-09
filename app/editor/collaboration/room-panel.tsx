@@ -1,30 +1,10 @@
-import { AvatarButton, ElmaAvatar } from "./avatar";
+import { AvatarButton } from "./avatar";
 import { RoomPresence } from "./presence";
-import { canFollowCamera, toggleFollowingCamera } from "./follow-camera";
+import { toggleFollowingCamera } from "./follow-camera";
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import { Button } from "~/components/ui/button";
-import {
-  DotsThreeVerticalIcon,
-  LinkSimpleIcon,
-  PencilSimpleIcon,
-} from "@phosphor-icons/react/dist/ssr";
-import { Input, type InputProps } from "~/components/ui/input";
-import { Switch } from "~/components/ui/switch";
-import { CopyButton } from "~/components/copy-button";
-import { InlineNameInput } from "~/components/inline-name-input";
-import { ToolButton } from "~/components/tool-button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu";
-import {
-  Collapsible,
-  CollapsiblePanel,
-  CollapsibleTrigger,
-} from "~/components/ui/collapsible";
+import { Input } from "~/components/ui/input";
 import {
   Popover,
   PopoverClose,
@@ -36,8 +16,6 @@ import { getLevelSnapshot } from "../editor-store";
 import { RoomDocument } from "./document";
 import { useEditor, useEditorStore } from "../use-editor-store";
 import { useEditorDocumentGuard } from "../session/document-guard";
-import { downloadLevel } from "../helpers/download-level";
-import { elmaLevelFromEditorState } from "../helpers/level-parser";
 import {
   editorUrlWithoutInvite,
   inviteFromLocation,
@@ -50,7 +28,12 @@ import {
   type RoomAccess,
 } from "./transport";
 import { RoomSession } from "./session";
-import { RoomStatusDot, roomStatusLabels } from "./room-status";
+import { JoinedRoomPanel } from "./joined-room-panel";
+import {
+  RoomOptions,
+  RoomPasswordField,
+  RoomPasswordSwitch,
+} from "./room-options";
 import { roomAvatars, type RoomAvatar } from "./types";
 
 const avatarChoices = Object.keys(roomAvatars) as RoomAvatar[];
@@ -190,7 +173,7 @@ export default function RoomPanel({
       if (isNamedRoom(key)) {
         const candidate = create ? new RoomDocument() : undefined;
         try {
-          candidate?.seed(structuredClone(snapshot));
+          candidate?.seed(structuredClone(snapshot), initial.testStarts);
           const result = await prepareRoom(key, {
             password,
             signal,
@@ -238,7 +221,6 @@ export default function RoomPanel({
       setPasswordRequired(false);
       setMissingRoom(undefined);
       setCreateLocked(false);
-      if (!invite && created) void copyLink(session.url);
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof RoomNotFound) {
@@ -246,6 +228,7 @@ export default function RoomPanel({
         setPassword("");
         setPasswordRequired(false);
         onOpenChange(true);
+        if (invite !== key) return;
       }
       if (error instanceof RoomPasswordRequired) {
         setMissingRoom(undefined);
@@ -282,8 +265,8 @@ export default function RoomPanel({
   useEffect(() => {
     if (open && passwordRequired) passwordRef.current?.focus();
   }, [open, passwordRequired]);
-  const leave = (restorePrevious = false) => {
-    sessionRef.current?.leave(restorePrevious);
+  const leave = () => {
+    sessionRef.current?.leave();
     sessionRef.current = null;
     if (returnUrl.current) {
       history.replaceState(history.state, "", returnUrl.current);
@@ -302,32 +285,24 @@ export default function RoomPanel({
     clearTimeout(copyTimer.current);
     onOpenChange(false);
   };
-  const leaveRoom = async (session = sessionRef.current) => {
-    if (!session || sessionRef.current !== session) return;
+  const leaveRoom = async () => {
+    const session = sessionRef.current;
     if (
-      room?.initialized &&
-      room.hasUnsavedPreviousLevel &&
+      store.getState().collaboration?.hasUnsharedEdit &&
       !(await confirmDiscardChanges("leave-room"))
     )
       return;
     if (sessionRef.current === session) leave();
   };
-  const exportPreviousLevel = () => {
-    const previous = sessionRef.current?.previous;
-    if (!previous) return;
-    try {
-      downloadLevel(elmaLevelFromEditorState(previous));
-      setError(undefined);
-    } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Could not export level.",
-      );
-    }
-  };
-
-  const inviteLink = sessionRef.current?.url;
-  const namedRoom = room && isNamedRoom(room.invite);
-  const connected = room?.status === "active" || room?.status === "waiting";
+  const reconnect =
+    room?.status === "paused" || room?.status === "offline"
+      ? () => sessionRef.current?.reconnect()
+      : undefined;
+  const connectionMessage =
+    room?.message ??
+    (room?.hasUnsharedEdit
+      ? "Your last edit may not have been shared."
+      : "Connection lost. Editing is paused.");
   const creating = !legacyInvite && (createLocked || missingRoom === key);
   const manage = async (action: () => Promise<void>) => {
     setManaging(true);
@@ -352,7 +327,11 @@ export default function RoomPanel({
   const avatarPicker = (
     <Popover>
       <PopoverTrigger>
-        <AvatarButton avatar={avatar} aria-label="Choose avatar" />
+        <AvatarButton
+          avatar={avatar}
+          aria-label="Choose avatar"
+          style={{ borderColor: room?.localProfile?.color }}
+        />
       </PopoverTrigger>
       <ToolbarPopoverContent aria-label="Choose avatar" align="start">
         <div className="flex flex-wrap gap-1">
@@ -398,10 +377,16 @@ export default function RoomPanel({
             role="status"
             className="absolute right-4 bottom-16 z-40 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-lg border border-default bg-screen p-3 text-xs shadow-lg"
           >
-            <span>{room.message ?? "Connection lost. Editing is paused."}</span>
-            <Button size="sm" onClick={() => onOpenChange(true)}>
-              Room
-            </Button>
+            <span>{connectionMessage}</span>
+            {reconnect ? (
+              <Button size="sm" onClick={reconnect}>
+                Reconnect to room
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => onOpenChange(true)}>
+                Room
+              </Button>
+            )}
           </div>
         )}
       <ToolbarPopoverContent
@@ -505,266 +490,58 @@ export default function RoomPanel({
                   ((createLocked || passwordRequired) && !password)
                 }
               >
-                {starting ? "Opening…" : creating ? "Create room" : "Open room"}
+                {starting ? "Opening…" : "Open room"}
               </Button>
             </div>
           </form>
         ) : (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2
-                className="truncate text-sm font-medium"
-                title={namedRoom ? room.invite : undefined}
-              >
-                {namedRoom ? `Room: ${room.invite}` : "Room"}
-              </h2>
-              <p
-                role="status"
-                className="flex shrink-0 items-center gap-1.5 text-xs"
-              >
-                <RoomStatusDot status={room.status} />
-                <span>{roomStatusLabels[room.status]}</span>
-              </p>
-            </div>
-            {room.status === "offline" && (
-              <p className="text-xs">
-                {room.initialized
-                  ? "Editing paused. Reconnecting automatically."
-                  : "Room unavailable. It may have expired."}
-              </p>
-            )}
-            {room.initialized && (
-              <>
-                <ul
-                  role="list"
-                  aria-label="Participants"
-                  className="flex flex-col gap-1"
-                >
-                  <li className="flex items-center gap-2">
-                    {avatarPicker}
-                    <RoomNickname name={name} onRename={commitProfile} />
-                  </li>
-                  {room.participants.map((person) => {
-                    const following = room.following === person.id;
-                    return (
-                      <li
-                        key={person.id}
-                        className="flex items-center gap-2 text-sm/5"
-                      >
-                        <ElmaAvatar
-                          avatar={person.avatar}
-                          color={person.color}
-                          className="size-8"
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {person.name}
-                        </span>
-                        <span className="text-xs/5 text-secondary">
-                          {person.mode === "riding" ? "Riding" : "Editing"}
-                        </span>
-                        <DropdownMenu modal={false}>
-                          <DropdownMenuTrigger>
-                            <ToolButton
-                              name={`Actions for ${person.name}`}
-                              size="sm"
-                              iconSize="sm"
-                            >
-                              <DotsThreeVerticalIcon />
-                            </ToolButton>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" sideOffset={4}>
-                            <DropdownMenuItem
-                              disabled={!following && !canFollowCamera(person)}
-                              onClick={() => {
-                                toggleFollowingCamera(store, person.id);
-                                onOpenChange(false);
-                              }}
-                            >
-                              {following ? "Stop following" : "Follow"}
-                            </DropdownMenuItem>
-                            {room.owner && (
-                              <DropdownMenuItem
-                                disabled={!connected || managing}
-                                onClick={() => {
-                                  if (
-                                    window.confirm(
-                                      `Remove ${person.name} from the room?`,
-                                    )
-                                  )
-                                    void manage(async () => {
-                                      await sessionRef.current?.kickParticipant(
-                                        person.id,
-                                      );
-                                    });
-                                }}
-                              >
-                                Remove from room
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {inviteLink && (
-                  <div className="flex flex-col gap-1.5">
-                    <h3 className="text-xs font-medium">Invite link</h3>
-                    <div className="flex w-full items-center gap-0.5 rounded-md border border-default bg-primary/20 p-0.5">
-                      <a
-                        href={inviteLink}
-                        title={inviteLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm px-2.5 text-xs font-medium text-secondary hover:bg-primary/40 hover:text-primary focus-visible:focus-ring"
-                      >
-                        <LinkSimpleIcon
-                          aria-hidden
-                          className="size-4 shrink-0"
-                        />
-                        <span className="truncate">
-                          {inviteLink.replace(/^https?:\/\//, "")}
-                        </span>
-                      </a>
-                      <CopyButton
-                        copied={copied}
-                        copyLabel="Copy invite link"
-                        copiedLabel="Invite link copied"
-                        onCopy={() => void copyLink(inviteLink)}
-                      />
-                    </div>
-                  </div>
-                )}
-                {namedRoom && (
-                  <RoomOptions
-                    open={optionsOpen}
-                    onOpenChange={(nextOpen) => {
-                      setOptionsOpen(nextOpen);
-                      if (!nextOpen) {
-                        setEditingLock(false);
-                        setPassword("");
-                      }
-                    }}
-                    nameInput={{ value: room.invite, disabled: true }}
-                  >
-                    <RoomPasswordSwitch
-                      checked={Boolean(room.locked || editingLock)}
-                      disabled={!room.owner || !connected || managing}
-                      onCheckedChange={(checked) => {
-                        setEditingLock(checked);
-                        setPassword("");
-                        if (!checked && room.locked)
-                          void manage(async () => {
-                            await sessionRef.current?.lockRoom("");
-                          });
-                      }}
-                    />
-                    {room.owner && editingLock && (
-                      <form
-                        autoComplete="off"
-                        className="flex flex-col gap-2"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          void manage(async () => {
-                            await sessionRef.current?.lockRoom(password);
-                            setEditingLock(false);
-                            setPassword("");
-                          });
-                        }}
-                      >
-                        <RoomPasswordField
-                          id="set-room-password"
-                          label={room.locked ? "New password" : "Password"}
-                          autoFocus
-                          required
-                          disabled={!connected || managing}
-                          value={password}
-                          onChange={(event) => setPassword(event.target.value)}
-                        />
-                        <div className="flex justify-end gap-1">
-                          {room.locked && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => {
-                                setEditingLock(false);
-                                setPassword("");
-                              }}
-                            >
-                              Cancel
-                            </Button>
-                          )}
-                          <Button
-                            type="submit"
-                            size="sm"
-                            variant="accent"
-                            disabled={!connected || managing || !password}
-                          >
-                            Save password
-                          </Button>
-                        </div>
-                      </form>
-                    )}
-                    {room.owner && room.locked && !editingLock && (
-                      <div className="flex justify-end">
-                        <Button
-                          size="sm"
-                          disabled={!connected || managing}
-                          onClick={() => setEditingLock(true)}
-                        >
-                          Change password
-                        </Button>
-                      </div>
-                    )}
-                    <p className="text-xs text-secondary">
-                      The room expires after 24 hours with no one connected.
-                    </p>
-                  </RoomOptions>
-                )}
-              </>
-            )}
-            {(error || room.message) && (
-              <p role="alert" className="text-xs text-amber-500">
-                {error ?? room.message}
-              </p>
-            )}
-            {room.initialized && (
-              <div className="flex flex-wrap gap-1">
-                <Button size="sm" onClick={exportPreviousLevel}>
-                  Export previous level
-                </Button>
-                <Button size="sm" onClick={() => leave(true)}>
-                  Return to previous level
-                </Button>
-              </div>
-            )}
-            <div className="flex justify-end gap-1 border-t border-default pt-2">
-              <Button size="sm" onClick={() => void leaveRoom()}>
-                {room.initialized ? "Leave room" : "Cancel"}
-              </Button>
-              {connected && room.initialized && room.owner && (
-                <Button
-                  size="sm"
-                  variant="accent"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "End the room for everyone? The shared level will be deleted from the server.",
-                      )
-                    )
-                      void manage(async () => {
-                        const session = sessionRef.current;
-                        await session?.endRoom();
-                        await leaveRoom(session);
-                      });
-                  }}
-                  disabled={managing}
-                >
-                  End room
-                </Button>
-              )}
-            </div>
-          </div>
+          <JoinedRoomPanel
+            room={room}
+            name={name}
+            avatarPicker={avatarPicker}
+            onRename={commitProfile}
+            inviteLink={sessionRef.current?.url}
+            copied={copied}
+            onCopyLink={copyLink}
+            connectionMessage={connectionMessage}
+            error={error}
+            options={{
+              open: optionsOpen,
+              onOpenChange: setOptionsOpen,
+              editingLock,
+              onEditingLockChange: setEditingLock,
+              password,
+              onPasswordChange: setPassword,
+            }}
+            managing={managing}
+            onFollow={(id) => {
+              toggleFollowingCamera(store, id);
+              onOpenChange(false);
+            }}
+            onKick={(id) =>
+              manage(async () => {
+                await sessionRef.current?.kickParticipant(id);
+              })
+            }
+            onLock={(password) =>
+              manage(async () => {
+                await sessionRef.current?.lockRoom(password);
+                if (password) {
+                  setEditingLock(false);
+                  setPassword("");
+                }
+              })
+            }
+            onEnd={() =>
+              manage(async () => {
+                const session = sessionRef.current;
+                await session?.endRoom();
+                if (sessionRef.current === session) leave();
+              })
+            }
+            onLeave={leaveRoom}
+            onReconnect={reconnect}
+          />
         )}
       </ToolbarPopoverContent>
       {copied && !open && (
@@ -775,149 +552,6 @@ export default function RoomPanel({
           Link copied
         </div>
       )}
-    </>
-  );
-}
-
-function RoomOptions({
-  open,
-  onOpenChange,
-  nameInput,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  nameInput: InputProps;
-  children: ReactNode;
-}) {
-  return (
-    <Collapsible
-      open={open}
-      onOpenChange={onOpenChange}
-      className="rounded-lg border border-default bg-primary/20"
-    >
-      <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs font-medium text-secondary transition-colors hover:bg-primary/40 hover:text-primary aria-expanded:text-primary">
-        Room options
-      </CollapsibleTrigger>
-      <CollapsiblePanel>
-        <div className="flex flex-col gap-3 px-3 pt-1 pb-3">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="room-name" className="text-xs font-medium">
-              Name
-            </label>
-            <Input
-              id="room-name"
-              maxLength={ROOM_NAME_MAX_LENGTH}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              {...nameInput}
-            />
-          </div>
-          {children}
-        </div>
-      </CollapsiblePanel>
-    </Collapsible>
-  );
-}
-
-function RoomPasswordSwitch(
-  props: Pick<
-    React.ComponentProps<typeof Switch>,
-    "checked" | "disabled" | "onCheckedChange"
-  >,
-) {
-  return (
-    <label className="flex items-center justify-between gap-2 text-xs font-medium">
-      <span>Require a password</span>
-      <Switch {...props} />
-    </label>
-  );
-}
-
-function RoomPasswordField({
-  id,
-  label = "Password",
-  ...props
-}: InputProps & { id: string; label?: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-medium">
-        {label}
-      </label>
-      <Input
-        id={id}
-        type="text"
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        maxLength={128}
-        {...props}
-      />
-    </div>
-  );
-}
-
-function RoomNickname({
-  name,
-  onRename,
-}: {
-  name: string;
-  onRename: (name: string) => void;
-}) {
-  const [draft, setDraft] = useState<string>();
-  const pencilRef = useRef<HTMLButtonElement>(null);
-
-  const finish = () => {
-    const nextName = draft?.trim();
-    if (nextName && nextName !== name) onRename(nextName);
-    setDraft(undefined);
-  };
-  const focusPencil = () =>
-    requestAnimationFrame(() => pencilRef.current?.focus());
-
-  if (draft !== undefined) {
-    return (
-      <form
-        className="flex h-8 min-w-0 flex-1 items-center text-sm/5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          finish();
-          focusPencil();
-        }}
-      >
-        <InlineNameInput
-          aria-label="Nickname"
-          autoFocus
-          maxLength={24}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={finish}
-          onCancel={() => {
-            setDraft(undefined);
-            focusPencil();
-          }}
-        />
-      </form>
-    );
-  }
-
-  return (
-    <>
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm/5">
-        <span className="truncate">{name}</span>
-        <span className="text-xs/5 text-secondary">You</span>
-      </div>
-      <ToolButton
-        ref={pencilRef}
-        name="Edit nickname"
-        size="sm"
-        iconSize="sm"
-        onClick={() => setDraft(name)}
-      >
-        <PencilSimpleIcon />
-      </ToolButton>
     </>
   );
 }

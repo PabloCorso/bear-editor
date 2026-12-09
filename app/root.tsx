@@ -11,6 +11,7 @@ import type { Route } from "./+types/root";
 import { WebGLInitializationError } from "~/editor/render/webgl-render-context";
 import stylesheet from "./styles/tailwind.css?url";
 import {
+  analyticsBeforeSendScript,
   analyticsDomains,
   analyticsEnabled,
   analyticsPlatform,
@@ -39,16 +40,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
         {analyticsEnabled && (
-          <script
-            async={analyticsPlatform === "desktop"}
-            defer={analyticsPlatform === "web"}
-            src={analyticsScriptUrl}
-            data-website-id={analyticsWebsiteId}
-            data-domains={analyticsDomains}
-            data-tag={analyticsPlatform}
-            data-exclude-search="true"
-            data-exclude-hash="true"
-          />
+          <>
+            <script>{analyticsBeforeSendScript}</script>
+            <script
+              async={analyticsPlatform === "desktop"}
+              defer={analyticsPlatform === "web"}
+              src={analyticsScriptUrl}
+              data-website-id={analyticsWebsiteId}
+              data-domains={analyticsDomains}
+              data-tag={analyticsPlatform}
+              data-exclude-search="true"
+              data-exclude-hash="true"
+              data-before-send="bearEditorAnalyticsBeforeSend"
+            />
+          </>
         )}
       </head>
       <body

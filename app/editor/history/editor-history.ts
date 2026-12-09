@@ -130,7 +130,9 @@ export function createEditorHistory(
         ...snapshots.flatMap(({ content }) =>
           content.referenceImages.map((image) => image.bitmap),
         ),
-        ...(bridge?.referenceImages ?? []).map((image) => image.bitmap),
+        ...(bridge?.retainedReferenceImages() ?? []).map(
+          (image) => image.bitmap,
+        ),
       ]);
       for (const bitmap of bitmaps) {
         if (!retained.has(bitmap)) {

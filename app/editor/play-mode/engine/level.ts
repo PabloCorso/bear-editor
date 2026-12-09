@@ -53,6 +53,7 @@ export interface LevelData {
   foregroundName: string;
   backgroundName: string;
   polygons: Polygon[];
+  /** Objects use physics-space Y; polygons and sprites use level-space Y. */
   objects: GameObject[];
   sprites: Sprite[];
   topTens: TopTenSet;

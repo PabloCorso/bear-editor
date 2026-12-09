@@ -1,5 +1,5 @@
 import { DRAFT_PREVIEW_OPACITY } from "../constants";
-import type { EditorState } from "../editor-state";
+import type { EditorHistoryContent, EditorState } from "../editor-state";
 import { Clip, Gravity, type Position } from "../elma-types";
 import type {
   EditorWorldDrawItem,
@@ -8,6 +8,7 @@ import type {
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "../render/render-constants";
 import type { WorldRect } from "../render/world-geometry";
 import type { WorldRenderOverlayItem } from "../render/world-scene";
+import { captureMoves, readMove, type RoomMove } from "./room-moves";
 
 // Leave space in the Worker's 1 KiB awareness frame for the profile,
 // camera, cursor and Yjs protocol fields.
@@ -23,15 +24,17 @@ type DraftPath = { points: Position[]; closed: boolean };
 export type RemoteDraft = {
   paths: DraftPath[];
   items: EditorWorldDrawItem[];
+  moves: RoomMove[];
 };
 
 export function captureDraft(
   state: EditorState,
   viewportRect: WorldRect,
+  before?: EditorHistoryContent,
 ): DraftPayload | undefined {
   const tool = state.actions.getActiveTool();
   if (!tool) return;
-  const draft = tool.getCollaborationDrafts?.() ?? tool.getDrafts?.();
+  const draft = tool.getDrafts?.();
   const entries: DraftPayload = [];
   let bytes = 2;
   const add = (entry: DraftEntry) => {
@@ -42,6 +45,10 @@ export function captureDraft(
     bytes += size;
     return true;
   };
+  if (state.activeToolId === "select" && before) {
+    for (const move of captureMoves(before, state)) add(move);
+    return entries.length ? entries : undefined;
+  }
   const coords = (point: Position) => [
     Math.round(point.x * coordinateScale),
     Math.round(point.y * coordinateScale),
@@ -164,8 +171,16 @@ function isAssetName(value: unknown): value is string {
 
 export function readDraft(value: unknown): RemoteDraft | undefined {
   if (!Array.isArray(value) || value.length > maxEntries) return;
-  const draft: RemoteDraft = { paths: [], items: [] };
+  const draft: RemoteDraft = { paths: [], items: [], moves: [] };
   for (const entry of value) {
+    if (
+      Array.isArray(entry) &&
+      (entry[0] === "m" || entry[0] === "g" || entry[0] === "v")
+    ) {
+      const move = readMove(entry);
+      if (move) draft.moves.push(move);
+      continue;
+    }
     if (
       !Array.isArray(entry) ||
       entry.length < 3 ||
@@ -247,7 +262,9 @@ export function readDraft(value: unknown): RemoteDraft | undefined {
         });
     }
   }
-  return draft.paths.length || draft.items.length ? draft : undefined;
+  return draft.paths.length || draft.items.length || draft.moves.length
+    ? draft
+    : undefined;
 }
 
 export function addRemoteDrafts(scene: EditorWorldScene, state: EditorState) {

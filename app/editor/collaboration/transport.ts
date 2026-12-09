@@ -19,13 +19,13 @@ export function parseInvite(value: string | null): string | null {
     : null;
 }
 export function inviteFromLocation() {
-  const path = location.pathname.match(/^\/meet\/([^/]+)\/?$/);
+  const path = location.pathname.match(/^\/room\/([^/]+)\/?$/);
   if (path) return parseInvite(roomName(path[1]));
   return parseInvite(new URLSearchParams(location.hash.slice(1)).get("room"));
 }
 export function editorUrlWithoutInvite() {
   const { pathname, search, hash } = location;
-  if (pathname.startsWith("/meet/")) return "/" + search;
+  if (pathname.startsWith("/room/")) return "/" + search;
   const params = new URLSearchParams(hash.slice(1));
   if (!params.has("room")) return pathname + search + hash;
   params.delete("room");
@@ -34,7 +34,7 @@ export function editorUrlWithoutInvite() {
 export function inviteUrl(invite: string) {
   const url = new URL(location.href);
   if (isNamedRoom(invite)) {
-    url.pathname = `/meet/${invite}`;
+    url.pathname = `/room/${invite}`;
     url.hash = "";
     url.search = "";
   } else url.hash = new URLSearchParams({ room: invite }).toString();
@@ -114,6 +114,10 @@ export async function prepareRoom(
     throw new RoomPasswordRequired(
       password ? "Incorrect password." : "Password required.",
     );
+  if (response.status === 429)
+    throw new Error("Too many room requests. Try again in a minute.");
+  if (response.status === 503)
+    throw new Error("Could not save the room. Try again later.");
   if (!response.ok)
     throw new Error(
       response.status === 410

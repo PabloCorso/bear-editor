@@ -28,6 +28,7 @@ uniform bool u_repeatTexture;
 uniform highp vec2 u_repeatTileSize;
 uniform vec4 u_color;
 uniform bool u_recolorKuski;
+uniform bool u_spriteSilhouette;
 uniform sampler2D u_texture;
 uniform sampler2D u_maskTexture;
 
@@ -50,7 +51,9 @@ void main() {
       sprite = texture(u_texture, texCoord);
     }
     color = sprite * u_color;
-    if (u_recolorKuski) {
+    if (u_spriteSilhouette) {
+      color.rgb = u_color.rgb;
+    } else if (u_recolorKuski) {
       // Remove the original red/yellow hue before applying the identity color.
       // Keep the sprite shading, with just a little lift to keep hues readable.
       vec3 original = sprite.rgb / max(sprite.a, 0.001);
@@ -78,6 +81,7 @@ type ProgramInfo = {
   texCoordAttribute: number;
   colorUniform: WebGLUniformLocation;
   recolorKuskiUniform: WebGLUniformLocation;
+  spriteSilhouetteUniform: WebGLUniformLocation;
   maskTextureUniform: WebGLUniformLocation;
   repeatTextureUniform: WebGLUniformLocation;
   repeatTileSizeUniform: WebGLUniformLocation;
@@ -236,6 +240,7 @@ export class WebGLRenderContext {
     repeatTexture = false,
     repeatTileSize,
     recolorKuski = false,
+    spriteSilhouette = false,
   }: {
     vertices: number[];
     color: WebGLColor;
@@ -244,6 +249,7 @@ export class WebGLRenderContext {
     repeatTexture?: boolean;
     repeatTileSize?: [width: number, height: number];
     recolorKuski?: boolean;
+    spriteSilhouette?: boolean;
   }) {
     if (vertices.length === 0) return;
 
@@ -255,6 +261,7 @@ export class WebGLRenderContext {
     gl.uniform4fv(programInfo.colorUniform, color);
     gl.uniform1i(programInfo.useTextureUniform, texture ? 1 : 0);
     gl.uniform1i(programInfo.recolorKuskiUniform, recolorKuski ? 1 : 0);
+    gl.uniform1i(programInfo.spriteSilhouetteUniform, spriteSilhouette ? 1 : 0);
     gl.uniform1i(programInfo.useMaskTextureUniform, 0);
     gl.uniform1i(programInfo.repeatTextureUniform, repeatTexture ? 1 : 0);
     gl.uniform2f(
@@ -295,6 +302,7 @@ export class WebGLRenderContext {
     gl.uniform4fv(programInfo.colorUniform, color);
     gl.uniform1i(programInfo.useTextureUniform, 1);
     gl.uniform1i(programInfo.recolorKuskiUniform, 0);
+    gl.uniform1i(programInfo.spriteSilhouetteUniform, 0);
     gl.uniform1i(programInfo.useMaskTextureUniform, 1);
     gl.uniform1i(programInfo.repeatTextureUniform, 1);
     gl.uniform2f(
@@ -452,6 +460,10 @@ function createProgramInfo(gl: WebGL2RenderingContext): ProgramInfo {
   }
 
   const recolorKuskiUniform = gl.getUniformLocation(program, "u_recolorKuski");
+  const spriteSilhouetteUniform = gl.getUniformLocation(
+    program,
+    "u_spriteSilhouette",
+  );
   const colorUniform = gl.getUniformLocation(program, "u_color");
   const maskTextureUniform = gl.getUniformLocation(program, "u_maskTexture");
   const repeatTextureUniform = gl.getUniformLocation(
@@ -471,6 +483,7 @@ function createProgramInfo(gl: WebGL2RenderingContext): ProgramInfo {
   const viewRectUniform = gl.getUniformLocation(program, "u_viewRect");
   if (
     !recolorKuskiUniform ||
+    !spriteSilhouetteUniform ||
     !colorUniform ||
     !maskTextureUniform ||
     !repeatTextureUniform ||
@@ -490,6 +503,7 @@ function createProgramInfo(gl: WebGL2RenderingContext): ProgramInfo {
     texCoordAttribute: gl.getAttribLocation(program, "a_texCoord"),
     colorUniform,
     recolorKuskiUniform,
+    spriteSilhouetteUniform,
     maskTextureUniform,
     repeatTextureUniform,
     repeatTileSizeUniform,

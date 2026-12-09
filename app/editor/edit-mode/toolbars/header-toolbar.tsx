@@ -1,6 +1,7 @@
 import { trackEvent } from "~/analytics";
 import { DesktopDownloadDialog } from "./desktop-download-dialog";
 import { ShareButton } from "~/editor/collaboration/controls";
+import { canEditRoom } from "~/editor/collaboration/types";
 import { ParticipantStack } from "~/editor/collaboration/participant-controls";
 import { TestStartPicker } from "../test-start-controls";
 import { useLgrAssets } from "~/components/use-lgr-assets";
@@ -812,22 +813,26 @@ function LevelTitleInput({
 }: React.ComponentProps<typeof Input> & { isLoading?: boolean }) {
   const { setLevelName } = useEditorActions();
   const levelName = useLevelName();
-  const [draft, setDraft] = useState({ source: levelName, value: levelName });
+  const roomEditingPaused = useEditor(
+    ({ collaboration }) =>
+      !!collaboration && !canEditRoom(collaboration.status),
+  );
+  const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
-  if (draft.source !== levelName)
-    setDraft({ source: levelName, value: levelName });
+  if (roomEditingPaused && draft !== null) setDraft(null);
   return (
     <Input
       type="text"
       name="level-name"
       maxLength={LEVEL_TITLE_MAX_LENGTH}
-      value={isLoading ? "" : draft.value}
+      value={isLoading ? "" : (draft ?? levelName)}
       onFocus={() => {
         cancelled.current = false;
       }}
-      onBlur={(event) => {
-        if (!cancelled.current) setLevelName(event.currentTarget.value);
-        else setDraft({ source: levelName, value: levelName });
+      onBlur={() => {
+        if (draft !== null && !cancelled.current && !roomEditingPaused)
+          setLevelName(draft);
+        setDraft(null);
         cancelled.current = false;
       }}
       onKeyDown={(event) => {
@@ -838,25 +843,30 @@ function LevelTitleInput({
         cancelled.current = event.key === "Escape";
         event.currentTarget.blur();
       }}
-      onChange={(event) =>
-        setDraft({ source: levelName, value: event.target.value })
-      }
+      onChange={(event) => setDraft(event.target.value)}
       className={cn(
         "min-w-[12rem] flex-1 px-3",
         { "animate-pulse": isLoading },
         className,
       )}
       placeholder={isLoading ? "" : "Enter level name…"}
-      disabled={isLoading}
+      disabled={isLoading || roomEditingPaused}
       {...props}
     />
   );
 }
 
 function LevelNameControl({ isLoading }: { isLoading?: boolean }) {
+  const documentId = useEditor(
+    (state) => state.documentSession.clipboardSessionId,
+  );
   return (
     <div className="relative flex min-w-[12rem] flex-1">
-      <LevelTitleInput isLoading={isLoading} className="pr-5" />
+      <LevelTitleInput
+        key={documentId}
+        isLoading={isLoading}
+        className="pr-5"
+      />
       <LevelSaveStateIndicator className="top-0 right-0 translate-x-1/2 -translate-y-1/2" />
     </div>
   );

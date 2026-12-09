@@ -25,7 +25,13 @@ import {
   uiColors,
   uiStrokeWidths,
 } from "~/editor/constants";
-import { Clip, type Apple, type Picture, type Polygon, type Position } from "~/editor/elma-types";
+import {
+  Clip,
+  type Apple,
+  type Picture,
+  type Polygon,
+  type Position,
+} from "~/editor/elma-types";
 import type { EditorState } from "~/editor/editor-state";
 import type { EditorStore } from "~/editor/editor-store";
 import type { HistoryTransaction } from "~/editor/history/transaction-history";
@@ -200,25 +206,6 @@ export class SelectTool extends Tool<SelectToolState> {
 
   isInteracting(): boolean {
     return this.isDragging || this.isMarqueeSelecting;
-  }
-
-  getCollaborationDrafts() {
-    if (!this.dragHasChanges && !this.transformDrag && !this.keyboardMoveEdit)
-      return;
-    const { state, toolState } = this.getState();
-    if (!toolState) return;
-    const objects = new Set(toolState.selectedObjects);
-    const pictures = new Set(toolState.selectedPictures);
-    return {
-      polygons: [
-        ...new Set(toolState.selectedVertices.map(({ polygon }) => polygon)),
-      ],
-      apples: state.apples.filter(({ position }) => objects.has(position)),
-      killers: state.killers.filter((position) => objects.has(position)),
-      flowers: state.flowers.filter((position) => objects.has(position)),
-      start: objects.has(state.start) ? state.start : undefined,
-      pictures: state.pictures.filter(({ position }) => pictures.has(position)),
-    };
   }
 
   cancelInteraction(): void {
@@ -1683,7 +1670,9 @@ export class SelectTool extends Tool<SelectToolState> {
         ...content.pictures.map((picture) => ({
           ...picture,
           distance:
-            pictureOverrides?.distance ?? original?.distance ?? picture.distance,
+            pictureOverrides?.distance ??
+            original?.distance ??
+            picture.distance,
           clip: pictureOverrides?.clip ?? original?.clip ?? picture.clip,
           position: atTarget(picture.position, target),
         })),

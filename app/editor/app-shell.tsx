@@ -1,4 +1,8 @@
 import { CollaborationControls } from "./collaboration/controls";
+import {
+  getSpectatedRider,
+  isFollowedRideOnDifferentLevel,
+} from "./collaboration/follow-camera";
 import { FollowCameraBorder } from "./collaboration/participant-controls";
 import { TestStartContextMenu } from "~/editor/edit-mode/test-start-controls";
 import { lazy, Suspense } from "react";
@@ -13,6 +17,7 @@ import { EditorContextMenu } from "~/editor/edit-mode/context-menu";
 import { PlacementPropertiesMenu } from "~/editor/edit-mode/placement-properties-menu";
 import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import {
+  useEditor,
   useEditorActions,
   useEditorIsPlayMode,
   useEditorIsUIVisible,
@@ -31,6 +36,8 @@ const LazyPlayModeOverlay = lazy(async () => {
   return { default: module.PlayModeOverlay };
 });
 
+const LazyRideSpectator = lazy(() => import("./collaboration/ride-spectator"));
+
 type EditorShellProps = {
   initialLevel?: InitialLevelSource;
   rendererBackend?: WorldSceneRendererBackend;
@@ -47,6 +54,14 @@ export function EditorShell({
   });
   const isPlayMode = useEditorIsPlayMode();
 
+  const rider = useEditor((state) => {
+    const rider = getSpectatedRider(state.collaboration);
+    return rider ? `${rider.id}:${rider.rideRevision}` : undefined;
+  });
+  const rideVersionMismatch = useEditor((state) =>
+    isFollowedRideOnDifferentLevel(state.collaboration),
+  );
+
   return (
     <CollaborationControls
       canvasRef={canvasRef}
@@ -54,18 +69,42 @@ export function EditorShell({
     >
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
-        <FollowCameraBorder />
-        <TextEditorOverlay />
+        {rider === undefined && <FollowCameraBorder />}
+        {rider === undefined && <TextEditorOverlay />}
+        {!isPlayMode && rideVersionMismatch && (
+          <div className="pointer-events-none absolute inset-x-4 bottom-20 z-20 flex justify-center">
+            <p
+              role="status"
+              className="rounded-lg border border-default bg-screen px-3 py-2 text-center text-sm shadow-lg"
+            >
+              Spectating paused. The rider is on a different version of the
+              level.
+            </p>
+          </div>
+        )}
+        {!isPlayMode && rider !== undefined && (
+          <Suspense
+            fallback={
+              <div className="absolute inset-0 z-20">
+                <FollowCameraBorder />
+              </div>
+            }
+          >
+            <LazyRideSpectator key={rider} />
+          </Suspense>
+        )}
         {isPlayMode ? (
           <Suspense fallback={<PlayModeOverlayFallback />}>
             <LazyPlayModeOverlay />
           </Suspense>
         ) : null}
       </div>
-      <EditorToolbars
-        engineRef={engineRef}
-        isLoading={initialDocument.status === "loading"}
-      />
+      {rider === undefined && (
+        <EditorToolbars
+          engineRef={engineRef}
+          isLoading={initialDocument.status === "loading"}
+        />
+      )}
       <EditorContextMenu />
       <PlacementPropertiesMenu />
       <TestStartContextMenu />
@@ -100,7 +139,7 @@ function EditorToolbars({
 
   if (!isUIVisible || isPlayMode) return null;
   return (
-    <div className="pointer-events-none absolute inset-4 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto_auto] gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:grid-rows-[auto_minmax(0,1fr)_auto] sm:gap-x-4">
+    <div className="pointer-events-none absolute inset-4 z-10 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto_auto] gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:grid-rows-[auto_minmax(0,1fr)_auto] sm:gap-x-4">
       <HeaderToolbar
         engineRef={engineRef}
         isLoading={isLoading}

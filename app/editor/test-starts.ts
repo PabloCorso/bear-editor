@@ -48,3 +48,7 @@ export function activeTestStart(
     }
   );
 }
+
+export function moveTestStart(start: TestStart, position: Position): TestStart {
+  return { ...start, position, ride: start.ride?.moveTo(position) };
+}
