@@ -14,9 +14,11 @@ The web editor is available at [beareditor.com](https://beareditor.com). There's
 
 Prefer a desktop application? Bear Editor is also available for macOS, Windows and Linux, with support for offline editing and native file pickers. Visit [GitHub Releases](https://github.com/PabloCorso/bear-editor/releases) for downloads.
 
-## What's next?
+## Help & feedback
 
-Bear Editor is actively evolving with feedback from the Elasto Mania community. If you have an idea, find a bug or want to suggest an improvement, feel free to [open an issue](https://github.com/PabloCorso/bear-editor/issues).
+Have a question, need help, found a bug or have an idea for the editor? Join the conversation on [Discord](https://discord.com/channels/207629806513160192/531257164451414018).
+
+## Resources
 
 - [Changelog](./CHANGELOG.md) — See what's new.
 - [Roadmap](./ROADMAP.md) — Explore what's planned.
