@@ -286,13 +286,17 @@ it("restores edits and presence across hibernation with live sockets, retains em
   b.doc.getMap("level").set("sky", "sky2");
   await expect.poll(() => c.doc.getMap("level").get("ground")).toBe("brick");
   await expect.poll(() => c.doc.getMap("level").get("sky")).toBe("sky2");
+  const disconnectedAt = Date.now();
   a.close();
   b.close();
   c.close();
   const alarm = () =>
     runInDurableObject(stub, (_, state) => state.storage.getAlarm());
   await expect.poll(alarm).not.toBeNull();
-  expect(await alarm()).toBeGreaterThan(Date.now() + 23 * 60 * 60 * 1000);
+  const expiresAt = await alarm();
+  const week = 7 * 24 * 60 * 60 * 1000;
+  expect(expiresAt).toBeGreaterThanOrEqual(disconnectedAt + week);
+  expect(expiresAt).toBeLessThanOrEqual(Date.now() + week);
   await evictDurableObject(stub);
   const d = await connect(room);
   await expect.poll(() => d.doc.getMap("level").get("levelName")).toBe("Saved");

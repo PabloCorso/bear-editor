@@ -23,6 +23,7 @@ import {
   prepareRoom,
   ROOM_NAME_MAX_LENGTH,
   roomName,
+  roomNameFromNickname,
   RoomNotFound,
   RoomPasswordRequired,
   type RoomAccess,
@@ -76,7 +77,7 @@ export default function RoomPanel({
   const returnUrl = useRef<string>();
   const opening = useRef<AbortController | null>(null);
   const [invite, setInvite] = useState<string | null>(inviteFromLocation);
-  const legacyInvite = Boolean(invite && !isNamedRoom(invite));
+  const legacyInvite = invite !== null && !isNamedRoom(invite);
   const [name, setName] = useState(() => {
     try {
       return localStorage.getItem("bear-room-name")?.trim() || "";
@@ -92,9 +93,8 @@ export default function RoomPanel({
     Boolean(invite && isNamedRoom(invite)),
   );
   const [createLocked, setCreateLocked] = useState(false);
-  const key = legacyInvite
-    ? invite
-    : roomName(roomInput) || roomName(name);
+  const defaultRoomName = roomNameFromNickname(name);
+  const key = legacyInvite ? invite : roomName(roomInput) || defaultRoomName;
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -149,14 +149,17 @@ export default function RoomPanel({
     if (
       opening.current ||
       sessionRef.current ||
-      !key ||
       !nickname ||
       ((createLocked || passwordRequired) && !password)
     )
       return;
     if (!legacyInvite && !isNamedRoom(key)) {
       setOptionsOpen(true);
-      setError(`Use 1–${ROOM_NAME_MAX_LENGTH} letters, numbers or hyphens.`);
+      setError(
+        key
+          ? `Use 1–${ROOM_NAME_MAX_LENGTH} letters, numbers or hyphens.`
+          : "Enter a room name starting with a letter (a–z) or number.",
+      );
       return;
     }
     setError(undefined);
@@ -434,7 +437,7 @@ export default function RoomPanel({
                 nameInput={{
                   value: roomInput,
                   disabled: starting,
-                  placeholder: name,
+                  placeholder: defaultRoomName,
                   onChange: (event) => {
                     setRoomInput(event.target.value);
                     setError(undefined);
@@ -467,7 +470,6 @@ export default function RoomPanel({
                 size="sm"
                 variant="accent"
                 disabled={
-                  !key ||
                   !name.trim() ||
                   starting ||
                   ((createLocked || passwordRequired) && !password)

@@ -166,7 +166,7 @@ export function JoinedRoomPanel({
                   title={inviteLink}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm px-2.5 text-xs font-medium text-secondary hover:bg-primary/40 hover:text-primary focus-visible:focus-ring"
+                  className="inline-flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm px-2.5 text-xs font-medium text-primary hover:bg-primary/40 focus-visible:focus-ring"
                 >
                   <LinkSimpleIcon aria-hidden className="size-4 shrink-0" />
                   <span className="truncate">
@@ -259,7 +259,7 @@ export function JoinedRoomPanel({
                 </div>
               )}
               <p className="text-xs text-secondary">
-                The room expires after 24 hours with no one connected.
+                The room expires after 7 days with no one connected.
               </p>
             </RoomOptions>
           )}
@@ -270,7 +270,7 @@ export function JoinedRoomPanel({
           {error ?? room.message}
         </p>
       )}
-      <div className="flex justify-end gap-1 border-t border-default pt-2">
+      <div className="flex justify-end gap-1">
         <Button size="sm" onClick={() => void onLeave()}>
           {room.initialized ? "Leave room" : "Cancel"}
         </Button>

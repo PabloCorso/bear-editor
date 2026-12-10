@@ -15,7 +15,8 @@ import { readRoomLevel } from "../../app/editor/collaboration/room-schema";
 const roomPath =
   /^\/parties\/rooms\/bear-editor-(?:v1-[a-f0-9-]{36}\.[a-f0-9-]{36}|name-[a-z0-9][a-z0-9-]{0,31})$/;
 const maxMessage = 8 * 1024 * 1024;
-const retention = 24 * 60 * 60 * 1000;
+const dayInMilliseconds = 24 * 60 * 60 * 1000;
+const emptyRoomRetention = 7 * dayInMilliseconds;
 const chunkSize = 64 * 1024;
 type PresenceState = { __ypsAwarenessIds?: number[]; presence?: number[] };
 type Access = { owner: string; password?: string; salt?: string };
@@ -307,7 +308,7 @@ export class Rooms extends YServer {
       this.access = access;
       this.grants.add(token);
       Y.applyUpdate(this.document, bytes);
-      await this.ctx.storage.setAlarm(Date.now() + retention);
+      await this.ctx.storage.setAlarm(Date.now() + emptyRoomRetention);
       return Response.json({
         created: true,
         generation: this.generation,
@@ -526,7 +527,7 @@ export class Rooms extends YServer {
         (c) => c !== connection && c.readyState === WebSocket.OPEN,
       )
     )
-      await this.ctx.storage.setAlarm(Date.now() + retention);
+      await this.ctx.storage.setAlarm(Date.now() + emptyRoomRetention);
   }
 
   async onAlarm() {
@@ -568,7 +569,7 @@ export class Rooms extends YServer {
     // A short-lived marker prevents disconnected clients from re-seeding an
     // explicitly ended room on automatic reconnect. No level data remains.
     await this.ctx.storage.put("ended", true);
-    await this.ctx.storage.setAlarm(Date.now() + retention);
+    await this.ctx.storage.setAlarm(Date.now() + dayInMilliseconds);
   }
 }
 

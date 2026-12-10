@@ -824,6 +824,10 @@ function LevelTitleInput({
     <Input
       type="text"
       name="level-name"
+      autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="none"
+      spellCheck={false}
       maxLength={LEVEL_TITLE_MAX_LENGTH}
       value={isLoading ? "" : (draft ?? levelName)}
       onFocus={() => {

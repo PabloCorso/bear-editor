@@ -78,8 +78,8 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
 - The packaged desktop app runs local editing. Open a room link in the web
   editor to collaborate.
 - Leaving a room does not end it. Once its last participant disconnects, an
-  alarm deletes its state after 24 hours. Rejoining before the deadline cancels
-  the alarm; the next empty period starts a new 24-hour countdown.
+  alarm deletes its state after 7 days. Rejoining before the deadline cancels
+  the alarm. The next empty period starts a new 7-day countdown.
 - Undo and Redo apply one of your own edits at a time. The room skips the edit
   if the affected values have changed or match more than one object. A skipped
   edit is removed from that history direction. Unrelated peer edits stay in the
@@ -137,7 +137,7 @@ offline editing pause, automatic reconnect, and Continue solo/export.
 The runtime suite also forces Durable Object eviction with live sockets, checks
 document and presence recovery, heartbeat responses, simultaneous editing after
 hibernation, empty-room reconnect and alarm cancellation, and runs the scheduled
-expiration alarm without waiting 24 hours. It checks explicit ending closes
+expiration alarm without waiting 7 days. It checks explicit ending closes
 all sockets and removes the stored document.
 
 References: [PartyServer](https://github.com/cloudflare/partyserver),
