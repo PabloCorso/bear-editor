@@ -4,6 +4,10 @@ A modern level editor for [Elasto Mania](https://elastomania.com/). Create, deco
 
 **[Open Bear Editor](https://beareditor.com)** · [Desktop downloads](https://github.com/PabloCorso/bear-editor/releases)
 
+[![Warm Up (Internal 01) open in Bear Editor](./docs/bear-editor-warm-up.webp)](https://beareditor.com/internal/1)
+
+[Open Warm Up (Internal 01) in the editor](https://beareditor.com/internal/1)
+
 ## Create your next level
 
 Bear Editor brings the classic Elasto Mania level editing experience into a modern, visual workspace. Whether you're making your first level, building a battle or working on a detailed artistic level, you can design and test it without switching between applications.
