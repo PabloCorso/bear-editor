@@ -78,13 +78,13 @@ export default function RoomPanel({
   const [invite, setInvite] = useState<string | null>(inviteFromLocation);
   const legacyInvite = Boolean(invite && !isNamedRoom(invite));
   const [name, setName] = useState(() => {
-    const fallback = invite && isNamedRoom(invite) ? invite.slice(0, 24) : "";
     try {
-      return localStorage.getItem("bear-room-name")?.trim() || fallback;
+      return localStorage.getItem("bear-room-name")?.trim() || "";
     } catch {
-      return fallback;
+      return "";
     }
   });
+  const canAutoJoin = useRef(Boolean(name.trim()));
   const [avatar, setAvatar] = useState(initialAvatar);
   const [roomInput, setRoomInput] = useState("");
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -136,7 +136,7 @@ export default function RoomPanel({
     }
   };
   const start = async (create = false) => {
-    const nickname = name.trim() || (!legacyInvite && key);
+    const nickname = name.trim();
     if (
       opening.current ||
       sessionRef.current ||
@@ -251,7 +251,13 @@ export default function RoomPanel({
       autoStarted.current = null;
       return;
     }
-    if (autoStarted.current === invite || !isNamedRoom(invite)) return;
+    if (
+      !canAutoJoin.current ||
+      autoStarted.current === invite ||
+      !isNamedRoom(invite) ||
+      !name.trim()
+    )
+      return;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
@@ -416,7 +422,7 @@ export default function RoomPanel({
                   ref={nicknameRef}
                   id="room-nickname"
                   className="flex-1"
-                  required={legacyInvite}
+                  required
                   disabled={starting}
                   maxLength={24}
                   value={name}
@@ -440,7 +446,7 @@ export default function RoomPanel({
                 nameInput={{
                   value: roomInput,
                   disabled: starting,
-                  placeholder: name,
+                  placeholder: invite ?? name,
                   onChange: (event) => {
                     setRoomInput(event.target.value);
                     setMissingRoom(undefined);
@@ -485,7 +491,7 @@ export default function RoomPanel({
                 variant="accent"
                 disabled={
                   !key ||
-                  (legacyInvite && !name.trim()) ||
+                  !name.trim() ||
                   starting ||
                   ((createLocked || passwordRequired) && !password)
                 }
