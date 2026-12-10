@@ -8,6 +8,8 @@ Planned features and feedback for Bear Editor.
 - Consider showing all bounds by default in the visibility options.
 - @Tarogato suggests showing grass textures by default.
 
+- @Tarogato prefers right-button drag to pan the camera and the mouse wheel to zoom. Explore adding right-drag panning while keeping a stationary right-click for the canvas context menu. Consider a preference for mouse-wheel zoom since the wheel currently pans, and preserve two-finger trackpad pan and pinch-to-zoom.
+
 ## Planned features
 
 - @Tarogato i concern that being able to move polys by edge without selection could interfere with grabbing pictures and masks
