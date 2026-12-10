@@ -2,6 +2,9 @@
 
 Planned features and feedback for Bear Editor.
 
+- @Tarogato Maybe we could use regular UI icons here? Seeing in-game objects at the top confused me at first.
+- @Tarogato I think the default picture layering might be reversed. When two pictures have the same depth, I’d expect the new one to go behind the existing one. We should check how Elma Classic does it.
+
 ## Planned features
 
 - @Tarogato i concern that being able to move polys by edge without selection could interfere with grabbing pictures and masks
