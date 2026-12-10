@@ -94,7 +94,6 @@ export default function RoomPanel({
     : roomName(roomInput) || roomName(invite ?? name);
   const autoStarted = useRef<string | null>(null);
   const [error, setError] = useState<string>();
-  const [missingRoom, setMissingRoom] = useState<string>();
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
   const [password, setPassword] = useState("");
@@ -219,19 +218,15 @@ export default function RoomPanel({
       setOptionsOpen(false);
       setPassword("");
       setPasswordRequired(false);
-      setMissingRoom(undefined);
       setCreateLocked(false);
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof RoomNotFound) {
-        setMissingRoom(key);
         setPassword("");
         setPasswordRequired(false);
         onOpenChange(true);
-        if (invite !== key) return;
       }
       if (error instanceof RoomPasswordRequired) {
-        setMissingRoom(undefined);
         setRoomInput(key);
         setPasswordRequired(true);
         onOpenChange(true);
@@ -286,7 +281,6 @@ export default function RoomPanel({
     setCopied(false);
     setPassword("");
     setPasswordRequired(false);
-    setMissingRoom(undefined);
     setEditingLock(false);
     clearTimeout(copyTimer.current);
     onOpenChange(false);
@@ -309,7 +303,6 @@ export default function RoomPanel({
     (room?.hasUnsharedEdit
       ? "Your last edit may not have been shared."
       : "Connection lost. Editing is paused.");
-  const creating = !legacyInvite && (createLocked || missingRoom === key);
   const manage = async (action: () => Promise<void>) => {
     setManaging(true);
     setError(undefined);
@@ -409,7 +402,7 @@ export default function RoomPanel({
             autoComplete="off"
             onSubmit={(event) => {
               event.preventDefault();
-              void start(creating);
+              void start(!legacyInvite);
             }}
           >
             <div className="flex flex-col gap-1.5">
@@ -428,7 +421,6 @@ export default function RoomPanel({
                   value={name}
                   onChange={(event) => {
                     setName(event.target.value);
-                    setMissingRoom(undefined);
                     setError(undefined);
                   }}
                   placeholder="Your nickname"
@@ -449,7 +441,6 @@ export default function RoomPanel({
                   placeholder: invite ?? name,
                   onChange: (event) => {
                     setRoomInput(event.target.value);
-                    setMissingRoom(undefined);
                     setError(undefined);
                     if (passwordRequired) {
                       setPasswordRequired(false);
@@ -474,14 +465,6 @@ export default function RoomPanel({
             {error && (
               <p role="alert" className="text-xs text-amber-500">
                 {error}
-              </p>
-            )}
-            {creating && (
-              <p className="text-xs text-secondary">
-                The current level will be shared
-                {createLocked
-                  ? " with anyone who has the password."
-                  : " with anyone who knows the room name."}
               </p>
             )}
             <div className="flex justify-end">
