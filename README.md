@@ -4,7 +4,7 @@ A modern level editor for [Elasto Mania](https://elastomania.com/). Create, deco
 
 **[Open Bear Editor](https://beareditor.com)** · [Desktop downloads](https://github.com/PabloCorso/bear-editor/releases)
 
-[![Warm Up (Internal 01) open in Bear Editor](./docs/bear-editor-warm-up.webp)](https://beareditor.com/internal/1)
+![Warm Up (Internal 01) open in Bear Editor](./docs/bear-editor-warm-up.webp)
 
 [Open Warm Up (Internal 01) in the editor](https://beareditor.com/internal/1)
 
