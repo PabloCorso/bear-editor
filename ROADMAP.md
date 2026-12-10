@@ -39,6 +39,7 @@ Planned features and feedback for Bear Editor.
 
 - Custom lev folder management with preview thumbnails
 - Multiplayer follow-ups
+  - @Insguy found it confusing that the button says “Open room” when joining an existing room. Use “Join room” when joining and “Open room” when creating a room.
   - Explore following another participant from play mode.
   - Chain level working areas: let different designers build separate parts, with optional locks to prevent edits by others and optional hiding to keep parts secret until revealed.
 - History playback: scrub backward and forward through the existing undo/redo history with a slider, or press play to replay edits sequentially for fun. Could also help show who changed what in multiplayer editing.
