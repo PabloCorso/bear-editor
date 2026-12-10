@@ -123,17 +123,17 @@ export function ShareButton({ separator = false }: { separator?: boolean }) {
               className="relative"
             >
               <span className="block">
-                <RoomIcon className="size-full" />
+                <RoomIcon className="relative z-10 size-full" />
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-0.5 bottom-1 text-[9px] leading-none font-semibold tracking-tight text-white [text-shadow:0_1px_2px_#000,0_0_2px_#000]"
+                  className="pointer-events-none absolute right-0.5 bottom-1 z-0 text-[9px] leading-none font-semibold tracking-tight text-white [text-shadow:0_1px_2px_#000,0_0_2px_#000]"
                 >
                   Beta
                 </span>
                 {room && (
                   <RoomStatusDot
                     status={room.status}
-                    className="absolute top-1.5 right-1.5 size-1.5"
+                    className="absolute top-1.5 right-1.5 z-20 size-1.5"
                   />
                 )}
               </span>
