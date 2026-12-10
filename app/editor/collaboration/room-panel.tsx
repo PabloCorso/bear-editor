@@ -84,15 +84,17 @@ export default function RoomPanel({
       return "";
     }
   });
-  const canAutoJoin = useRef(Boolean(name.trim()));
   const [avatar, setAvatar] = useState(initialAvatar);
-  const [roomInput, setRoomInput] = useState("");
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [roomInput, setRoomInput] = useState(
+    invite && isNamedRoom(invite) ? invite : "",
+  );
+  const [optionsOpen, setOptionsOpen] = useState(
+    Boolean(invite && isNamedRoom(invite)),
+  );
   const [createLocked, setCreateLocked] = useState(false);
   const key = legacyInvite
     ? invite
-    : roomName(roomInput) || roomName(invite ?? name);
-  const autoStarted = useRef<string | null>(null);
+    : roomName(roomInput) || roomName(name);
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -115,7 +117,15 @@ export default function RoomPanel({
   );
   useEffect(() => {
     const changed = () => {
-      if (!sessionRef.current) setInvite(inviteFromLocation());
+      if (sessionRef.current) return;
+      const nextInvite = inviteFromLocation();
+      setInvite(nextInvite);
+      setRoomInput(nextInvite && isNamedRoom(nextInvite) ? nextInvite : "");
+      setOptionsOpen(Boolean(nextInvite && isNamedRoom(nextInvite)));
+      setCreateLocked(false);
+      setPasswordRequired(false);
+      setPassword("");
+      setError(undefined);
     };
     window.addEventListener("hashchange", changed);
     return () => window.removeEventListener("hashchange", changed);
@@ -173,13 +183,18 @@ export default function RoomPanel({
         const candidate = create ? new RoomDocument() : undefined;
         try {
           candidate?.seed(structuredClone(snapshot), initial.testStarts);
-          const result = await prepareRoom(key, {
-            password,
-            signal,
-            creation: candidate
-              ? { document: candidate, locked: createLocked }
-              : undefined,
-          });
+          const creation = candidate
+            ? { document: candidate, locked: createLocked }
+            : undefined;
+          // A password can authorize an existing room or protect a new one.
+          // The server rejects create-locked for existing rooms, so try joining
+          // first only when a password was supplied for a potentially new room.
+          const result = creation?.locked
+            ? await prepareRoom(key, { password, signal }).catch((error) => {
+                if (!(error instanceof RoomNotFound)) throw error;
+                return prepareRoom(key, { password, signal, creation });
+              })
+            : await prepareRoom(key, { password, signal, creation });
           created = result.created;
           access = result;
         } finally {
@@ -229,6 +244,8 @@ export default function RoomPanel({
       if (error instanceof RoomPasswordRequired) {
         setRoomInput(key);
         setPasswordRequired(true);
+        setCreateLocked(true);
+        setOptionsOpen(true);
         onOpenChange(true);
       }
       setError(
@@ -242,30 +259,9 @@ export default function RoomPanel({
     }
   };
   useEffect(() => {
-    if (!invite) {
-      autoStarted.current = null;
-      return;
-    }
-    if (
-      !canAutoJoin.current ||
-      autoStarted.current === invite ||
-      !isNamedRoom(invite) ||
-      !name.trim()
-    )
-      return;
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
-      autoStarted.current = invite;
-      void start();
-    });
-    return () => {
-      cancelled = true;
-    };
-  });
-  useEffect(() => {
-    if (open && passwordRequired) passwordRef.current?.focus();
-  }, [open, passwordRequired]);
+    if (open && optionsOpen && passwordRequired && !starting)
+      passwordRef.current?.focus();
+  }, [open, optionsOpen, passwordRequired, starting]);
   const leave = () => {
     sessionRef.current?.leave();
     sessionRef.current = null;
@@ -438,14 +434,13 @@ export default function RoomPanel({
                 nameInput={{
                   value: roomInput,
                   disabled: starting,
-                  placeholder: invite ?? name,
+                  placeholder: name,
                   onChange: (event) => {
                     setRoomInput(event.target.value);
                     setError(undefined);
-                    if (passwordRequired) {
-                      setPasswordRequired(false);
-                      setPassword("");
-                    }
+                    setPasswordRequired(false);
+                    setCreateLocked(false);
+                    setPassword("");
                   },
                 }}
               >
@@ -458,10 +453,9 @@ export default function RoomPanel({
                     setError(undefined);
                   }}
                 />
-                {createLocked && passwordField}
+                {(createLocked || passwordRequired) && passwordField}
               </RoomOptions>
             )}
-            {passwordRequired && passwordField}
             {error && (
               <p role="alert" className="text-xs text-amber-500">
                 {error}
