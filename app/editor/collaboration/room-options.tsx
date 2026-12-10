@@ -58,7 +58,7 @@ export function RoomPasswordSwitch(
 ) {
   return (
     <label className="flex items-center justify-between gap-2 text-xs font-medium">
-      <span>Require a password</span>
+      <span>Requires password</span>
       <Switch {...props} />
     </label>
   );
