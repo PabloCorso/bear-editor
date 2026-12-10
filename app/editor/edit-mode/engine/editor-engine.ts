@@ -77,6 +77,10 @@ import {
 } from "~/editor/edit-mode/tools/default-tools";
 import type { EditorDocumentInput } from "~/editor/editor-state";
 import { buildEditorWorldScene } from "~/editor/edit-mode/scene/editor-scene-builder";
+import { getSpectatedRider } from "~/editor/collaboration/follow-camera";
+import { RemoteRideBikes } from "~/editor/collaboration/ride-view";
+import { addRemoteDrafts } from "~/editor/collaboration/drafts";
+import { withRemoteMoves } from "~/editor/collaboration/room-moves";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import {
   getPictureWorldDimensions,
@@ -197,8 +201,10 @@ function getLongestGrassEdgeIndex(polygon: Polygon): number {
 }
 
 export class EditorEngine {
+  private remoteRides = new RemoteRideBikes();
   private canvas: HTMLCanvasElement;
-  private worldRenderer: WorldSceneRenderer;
+  private worldRenderer: WorldSceneRenderer | undefined;
+  private readonly rendererBackend: WorldSceneRendererBackend;
   private animationId: number | null = null;
   private needsRender = true;
   private debugMode = false;
@@ -270,6 +276,9 @@ export class EditorEngine {
 
     this.canvas = canvas;
     this.worldRenderer = worldRenderer;
+    this.rendererBackend = rendererBackend;
+    canvas.addEventListener("webglcontextlost", this.handleContextLost);
+    canvas.addEventListener("webglcontextrestored", this.handleContextRestored);
 
     this.minZoom = minZoom;
     this.maxZoom = maxZoom;
@@ -809,21 +818,21 @@ export class EditorEngine {
     const test = state.testStarts.items.find(
       (item) => item.position === hoveredObject,
     );
-    const levelHit = hoveredObject === state.start;
+    const testStartId =
+      test?.id ?? (hoveredObject === state.start ? null : undefined);
 
     const activeTool = this.store.getState().actions.getActiveTool();
     if (activeTool?.onRightClick) {
       const consumed = activeTool.onRightClick(event, context);
       if (consumed) {
         if (state.activeToolId === "select")
-          openTestStartMenu(test?.id ?? (levelHit ? null : undefined), true);
+          openTestStartMenu(testStartId, true);
         return;
       }
     }
     // Let selection resolve objects, pictures, and terrain before treating the
     // canvas as empty space for a new test start.
-    if (state.activeToolId === "select")
-      openTestStartMenu(levelHit ? null : undefined);
+    if (state.activeToolId === "select") openTestStartMenu(testStartId);
   }
 
   private getCanvasPoint(clientX: number, clientY: number) {
@@ -974,7 +983,7 @@ export class EditorEngine {
       event.preventDefault();
       return;
     }
-    if (isUserTyping()) return;
+    if (isUserTyping(event.target) || isUserTyping()) return;
     if (
       event.target instanceof Element &&
       (event.target.closest('[role="menu"]') ||
@@ -984,6 +993,7 @@ export class EditorEngine {
       return;
     }
 
+    if (getSpectatedRider(state.collaboration)) return;
     if (state.isPlayMode) {
       if (event.key === "Escape") {
         state.actions.stopPlayMode();
@@ -1359,7 +1369,28 @@ export class EditorEngine {
     this.requestRender();
   }
 
+  private handleContextLost = (event: Event) => {
+    // Allow the browser to restore the context. Its GPU resources are invalid.
+    event.preventDefault();
+    this.worldRenderer?.destroy();
+    this.worldRenderer = undefined;
+    if (this.animationId !== null) {
+      cancelAnimationFrame(this.animationId);
+      this.animationId = null;
+    }
+  };
+
+  private handleContextRestored = () => {
+    this.worldRenderer = createWorldSceneRenderer({
+      canvas: this.canvas,
+      lgrAssets: this.lgrAssets,
+      backend: this.rendererBackend,
+    });
+    this.requestRender();
+  };
+
   private requestRender() {
+    if (!this.worldRenderer) return;
     this.needsRender = true;
     if (this.animationId !== null) return;
 
@@ -1371,11 +1402,14 @@ export class EditorEngine {
 
   public setLgrAssets(lgrAssets: LgrAssets) {
     this.lgrAssets = lgrAssets;
-    this.worldRenderer.setLgrAssets(lgrAssets);
+    this.worldRenderer?.setLgrAssets(lgrAssets);
     this.requestRender();
   }
 
-  public createImageExport({ includeStart = true, flat = false } = {}): ImageExport {
+  public createImageExport({
+    includeStart = true,
+    flat = false,
+  } = {}): ImageExport {
     const state = this.store.getState();
     const start = includeStart ? state.start : undefined;
     const scenes = new Map<string, ReturnType<typeof this.buildScene>>();
@@ -1480,9 +1514,18 @@ export class EditorEngine {
           scene.backgroundOverlays = [];
           scene.referenceImages = [];
           scene.overlays = [
-            ...state.apples.map(({ position }) => ({ center: position, fillColor: colors.apple })),
-            ...state.flowers.map((center) => ({ center, fillColor: colors.flower })),
-            ...state.killers.map((center) => ({ center, fillColor: colors.killer })),
+            ...state.apples.map(({ position }) => ({
+              center: position,
+              fillColor: colors.apple,
+            })),
+            ...state.flowers.map((center) => ({
+              center,
+              fillColor: colors.flower,
+            })),
+            ...state.killers.map((center) => ({
+              center,
+              fillColor: colors.killer,
+            })),
             ...(start ? [{ center: start, fillColor: colors.start }] : []),
           ].map((marker) => ({
             type: "circle" as const,
@@ -1522,6 +1565,7 @@ export class EditorEngine {
   private shouldAnimate() {
     const state = this.store.getState();
     if (this.debugMode) return true;
+    if (this.remoteRides.animating) return true;
     if (!state.animateSprites) return false;
     if (!state.levelVisibility.showObjectAnimations) return false;
     return state.levelVisibility.showObjects;
@@ -1595,7 +1639,16 @@ export class EditorEngine {
   }
 
   private render() {
-    this.worldRenderer.render(this.buildScene());
+    const state = this.store.getState();
+    const scene = this.buildScene(withRemoteMoves(state));
+    addRemoteDrafts(scene, state);
+    scene.drawItems.push(
+      ...this.remoteRides.sample(
+        state.collaboration?.participants,
+        performance.now(),
+      ),
+    );
+    this.worldRenderer?.render(scene);
   }
 
   private refreshSelectionHoverForModifierKeys(
@@ -2196,13 +2249,19 @@ export class EditorEngine {
     document.removeEventListener("keyup", this.handleKeyUp);
     window.removeEventListener("blur", this.handleWindowBlur);
     window.removeEventListener("resize", this.handleResize);
-    this.worldRenderer.destroy();
+    this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
+    this.canvas.removeEventListener(
+      "webglcontextrestored",
+      this.handleContextRestored,
+    );
+    this.worldRenderer?.destroy();
+    this.worldRenderer = undefined;
   }
 
   public resize(width: number, height: number) {
     this.canvas.width = width;
     this.canvas.height = height;
-    this.worldRenderer.resize({ width, height });
+    this.worldRenderer?.resize({ width, height });
     this.requestRender();
   }
 

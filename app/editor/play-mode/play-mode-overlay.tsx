@@ -1,4 +1,13 @@
-import { activeTestStart } from "~/editor/test-starts";
+import { ParticipantStack } from "~/editor/collaboration/participant-controls";
+import { buildBikeSceneItem } from "./scene/live-bike";
+import { ShareButton } from "~/editor/collaboration/controls";
+import {
+  RemoteRideBikes,
+  rideLevelRevision,
+  setRideView,
+} from "~/editor/collaboration/ride-view";
+import { RideApples } from "~/editor/collaboration/ride-apples";
+import { activeTestStart, type TestStartSession } from "~/editor/test-starts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocalStorage } from "@mantine/hooks";
 import {
@@ -32,6 +41,7 @@ import {
 import {
   DEFAULT_PLAY_MODE_ZOOM,
   PLAY_MODE_MAX_ZOOM,
+  PLAY_MODE_PIXELS_PER_METER,
   PLAY_MODE_MIN_ZOOM,
   type PlayRunEndBehavior,
   type PlaySettings,
@@ -405,7 +415,10 @@ export function PlayModeOverlay() {
       if (!canvas || !container) return;
 
       let levelData: LevelData;
+      let revision: string | undefined;
       try {
+        const state = store.getState();
+        if (state.collaboration) revision = rideLevelRevision(state);
         levelData = convertLevelToGameData(
           elmaLevelFromEditorState({
             ...store.getState(),
@@ -436,6 +449,7 @@ export function PlayModeOverlay() {
       const keyBindings = keyBindingsRef.current;
 
       let gameState: GameState = createGame(levelData, input, keyBindings);
+      let rideApples: RideApples | undefined;
       let history = new RideHistory(
         gameState,
         activeTestStart(store.getState()).ride,
@@ -485,19 +499,37 @@ export function PlayModeOverlay() {
         const currentZoom = gameState.camera.zoom;
         const active = activeTestStart(store.getState());
         // The active start can change during this play session after a capture.
-        const start = correctVertexPrecision(active.position);
-        levelData = {
-          ...levelData,
-          objects: levelData.objects.map((object) =>
-            object.type === "start"
-              ? {
-                  ...object,
-                  r: new Vec2(start.x, start.y),
-                }
-              : object,
-          ),
-        };
+        const state = store.getState();
+        if (state.collaboration) {
+          try {
+            revision = rideLevelRevision(state);
+            levelData = convertLevelToGameData(
+              elmaLevelFromEditorState({
+                ...state,
+                start: active.position,
+              }),
+            );
+          } catch {
+            restartRequestedRef.current = false;
+            stopPlayMode();
+            return;
+          }
+        } else {
+          const start = correctVertexPrecision(active.position);
+          levelData = {
+            ...levelData,
+            objects: levelData.objects.map((object) =>
+              object.type === "start"
+                ? {
+                    ...object,
+                    r: new Vec2(start.x, -start.y),
+                  }
+                : object,
+            ),
+          };
+        }
         gameState = createGame(levelData, input, keyBindingsRef.current);
+        rideApples = undefined;
         history = new RideHistory(gameState, active.ride);
         gameStateRef.current = gameState;
         input.update();
@@ -545,11 +577,15 @@ export function PlayModeOverlay() {
         if (fpsTextRef.current) fpsTextRef.current.textContent = "";
       };
 
+      const remoteRides = new RemoteRideBikes();
+      let lastRenderedTestStarts: TestStartSession | undefined;
       const render = (timestamp: number, paused: boolean) => {
-        const { start, testStarts, playSettings } = store.getState();
+        const { start, testStarts, playSettings, collaboration } =
+          store.getState();
         const viewChanged =
           redraw ||
           playSettings !== lastRenderedSettings ||
+          testStarts !== lastRenderedTestStarts ||
           (paused && gameState.camera.zoom !== lastRenderedZoom);
 
         if (paused && !viewChanged) return;
@@ -578,8 +614,14 @@ export function PlayModeOverlay() {
         ) {
           resetFpsSample();
         }
-        renderer.render(gameState, playSettings, { start, testStarts });
+        renderer.render(
+          gameState,
+          playSettings,
+          { start, testStarts },
+          remoteRides.sample(collaboration?.participants, timestamp),
+        );
         lastRenderedSettings = playSettings;
+        lastRenderedTestStarts = testStarts;
         lastRenderedZoom = gameState.camera.zoom;
         redraw = false;
 
@@ -676,7 +718,28 @@ export function PlayModeOverlay() {
           }
           return currentState;
         });
-        updatePlayTimeText(formatTime(getTimeCentiseconds(gameState)));
+        const rideTime = Math.floor(getTimeCentiseconds(gameState));
+        updatePlayTimeText(formatTime(rideTime));
+        const editorState = store.getState();
+        if (editorState.collaboration && revision) {
+          const { coords, fallback } = buildBikeSceneItem(gameState);
+          rideApples ??= new RideApples(gameState.level.objects);
+          setRideView(store, {
+            camera: {
+              center: { x: gameState.camera.x, y: -gameState.camera.y },
+              zoom: gameState.camera.zoom * PLAY_MODE_PIXELS_PER_METER,
+            },
+            ride: {
+              coords,
+              bike: fallback.bike,
+              head: fallback.head,
+              color: activeTestStart(editorState).color,
+            },
+            time: rideTime,
+            revision,
+            apples: rideApples,
+          });
+        }
         render(timestamp, false);
 
         if (gameState.result === "escaped") {
@@ -691,6 +754,7 @@ export function PlayModeOverlay() {
       animationFrame = requestAnimationFrame(loop);
 
       return () => {
+        setRideView(store);
         cancelAnimationFrame(animationFrame);
         window.removeEventListener("blur", releaseRewind);
         rewindPointerRef.current = false;
@@ -716,6 +780,7 @@ export function PlayModeOverlay() {
     >
       <div className="pointer-events-none absolute top-4 right-4 left-4 z-10 flex flex-col items-end gap-3 sm:flex-row sm:items-center sm:justify-end">
         <Toolbar className="pointer-events-auto gap-2 sm:order-last">
+          <ShareButton separator />
           <ToolButton
             name="Play settings"
             onClick={() => handlePlaySettingsOpenChange(true)}
@@ -792,19 +857,22 @@ export function PlayModeOverlay() {
             <StopIcon weight="fill" />
           </ToolButton>
         </Toolbar>
-        <div className="flex items-baseline gap-3 whitespace-nowrap">
-          {playSettings.showFps ? (
+        <div className="flex items-center gap-3">
+          <div className="flex items-baseline gap-3 whitespace-nowrap">
+            {playSettings.showFps ? (
+              <span
+                ref={fpsTextRef}
+                className="font-mono text-sm text-primary tabular-nums"
+              />
+            ) : null}
             <span
-              ref={fpsTextRef}
-              className="font-mono text-sm text-primary tabular-nums"
-            />
-          ) : null}
-          <span
-            ref={playTimeTextRef}
-            className="text-right font-mono text-2xl font-bold text-primary tabular-nums"
-          >
-            {lastPlayTimeRef.current}
-          </span>
+              ref={playTimeTextRef}
+              className="text-right font-mono text-2xl font-bold text-primary tabular-nums"
+            >
+              {lastPlayTimeRef.current}
+            </span>
+          </div>
+          <ParticipantStack />
         </div>
       </div>
       <div className="pointer-events-none absolute right-4 bottom-4 z-10 flex items-center gap-2">

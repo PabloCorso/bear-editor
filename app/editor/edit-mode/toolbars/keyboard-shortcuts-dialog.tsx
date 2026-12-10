@@ -657,11 +657,11 @@ function getShortcutGroups(
         },
         {
           shortcut: "Enter",
-          label: "Save player name while renaming",
+          label: "Save player name or room nickname while renaming",
         },
         {
           shortcut: "Esc",
-          label: "Cancel player rename",
+          label: "Cancel player name or room nickname edit",
         },
         {
           shortcut: getNewLevelShortcut(modifier === "⌘"),
@@ -700,6 +700,10 @@ function getShortcutGroups(
     {
       title: "Navigation",
       items: [
+        {
+          shortcut: "Esc",
+          label: "Stop following a participant on the canvas",
+        },
         {
           shortcut: `${modifier} + Z`,
           label: "Undo",

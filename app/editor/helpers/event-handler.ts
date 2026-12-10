@@ -30,14 +30,14 @@ export function getEventContext(
   return { worldPos, screenX: coords.x, screenY: coords.y };
 }
 
-export function isUserTyping(): boolean {
-  const activeElement = document.activeElement;
-  if (!activeElement) return false;
-
+export function isUserTyping(
+  target: EventTarget | null = document.activeElement,
+): boolean {
   return (
-    activeElement.tagName === "INPUT" ||
-    activeElement.tagName === "TEXTAREA" ||
-    activeElement.tagName === "SELECT" ||
-    (activeElement as HTMLElement).contentEditable === "true"
+    target instanceof HTMLElement &&
+    (target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.tagName === "SELECT" ||
+      target.contentEditable === "true")
   );
 }

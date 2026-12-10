@@ -1,9 +1,8 @@
 import {
-  CheckIcon,
-  CopyIcon,
   DownloadSimpleIcon,
   SlidersHorizontalIcon,
 } from "@phosphor-icons/react/dist/ssr";
+import { CopyButton } from "~/components/copy-button";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -14,7 +13,7 @@ import {
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
 import { useCallback, useState } from "react";
-import { Button, IconButton } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
   Dialog,
@@ -145,11 +144,12 @@ export function ExportImageDialog({
         <DialogBody className="gap-4 px-4 pb-4">
           <div className="overflow-hidden rounded-lg border border-default bg-black/20">
             <div className="relative flex min-h-28 items-center justify-center">
-              <IconButton
-                size="sm"
-                type="button"
+              <CopyButton
                 className="absolute top-2 right-2 bg-primary shadow-sm"
-                aria-label={copied ? "Image copied" : "Copy image"}
+                copied={copied}
+                copying={copying}
+                copyLabel="Copy image"
+                copiedLabel="Image copied to clipboard"
                 title={
                   !canCopy
                     ? "Image copying is unavailable in this browser"
@@ -158,17 +158,8 @@ export function ExportImageDialog({
                       : "Copy image"
                 }
                 disabled={!canCopy || busy || !!previewError}
-                aria-disabled={copying}
-                aria-busy={copying}
-                onClick={() => {
-                  if (!copying) void handleCopy();
-                }}
-              >
-                {copied ? <CheckIcon /> : <CopyIcon />}
-              </IconButton>
-              <span role="status" className="sr-only">
-                {copied ? "Image copied to clipboard" : ""}
-              </span>
+                onCopy={() => void handleCopy()}
+              />
               {previewError && (
                 <p className="p-4 text-sm text-secondary" role="alert">
                   {previewError}

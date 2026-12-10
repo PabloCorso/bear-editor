@@ -17,6 +17,20 @@ export type PlacementPropertiesMenuState = {
   };
 };
 
+export type ToolDraft = {
+  polygons?: Polygon[];
+  polygonOpacity?: number;
+  // Complete terrain replacement for non-destructive boolean previews.
+  replacementPolygons?: Polygon[];
+  hiddenPolygons?: Polygon[];
+  apples?: Apple[];
+  killers?: Position[];
+  flowers?: Position[];
+  start?: Position;
+  pictures?: Picture[];
+  showPictureBounds?: boolean;
+};
+
 export abstract class Tool<T extends ToolState = ToolState> {
   abstract readonly meta: ToolMeta;
 
@@ -85,17 +99,5 @@ export abstract class Tool<T extends ToolState = ToolState> {
   }): WorldRenderOverlayItem[];
 
   // Draft elements for previewing while using the tool
-  getDrafts?(): {
-    polygons?: Polygon[];
-    polygonOpacity?: number;
-    // Complete terrain replacement for non-destructive boolean previews.
-    replacementPolygons?: Polygon[];
-    hiddenPolygons?: Polygon[];
-    apples?: Apple[];
-    killers?: Position[];
-    flowers?: Position[];
-    start?: Position;
-    pictures?: Picture[];
-    showPictureBounds?: boolean;
-  };
+  getDrafts?(): ToolDraft;
 }

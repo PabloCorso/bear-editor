@@ -2,7 +2,6 @@
  * Main game loop with fixed-step accumulator.
  * Ported from LEJATSZO.CPP
  */
-import { Vec2 } from "../core/vec2";
 import {
   PHYSICS_DT,
   GAME_TIME_PER_SECOND,
@@ -73,15 +72,13 @@ export function createGame(
   initMotor(motor);
 
   // Prepare level for gameplay
-  const gameObjects = level.objects.map((obj) => ({ ...obj }));
+  const gameObjects = level.objects.map((obj) => ({
+    ...obj,
+    r: obj.r.clone(),
+  }));
 
   // Sort objects: Killer, Food, Exit, Start
   sortObjects(gameObjects);
-
-  // Flip objects Y for physics space
-  for (const obj of gameObjects) {
-    obj.r = new Vec2(obj.r.x, -obj.r.y);
-  }
 
   // Initialize objects and find start position
   const { appleCount, offset } = initializeObjects(
@@ -96,7 +93,6 @@ export function createGame(
   motor.bodyR = motor.bodyR.add(offset);
   calculateHeadPosition(motor);
 
-  // Create game level data with flipped objects
   const gameLevel: LevelData = { ...level, objects: gameObjects };
 
   // Build collision segments

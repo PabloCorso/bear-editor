@@ -28,11 +28,7 @@ Planned features and feedback for Bear Editor.
 ## Other
 
 - Custom lev folder management with preview thumbnails
-- Multi-player level editor
-  - Follow a designer's view while editing; explore following them in play mode too.
+- Multiplayer follow-ups
+  - Explore following another participant from play mode.
   - Chain level working areas: let different designers build separate parts, with optional locks to prevent edits by others and optional hiding to keep parts secret until revealed.
-- Import level
 - History playback: scrub backward and forward through the existing undo/redo history with a slider, or press play to replay edits sequentially for fun. Could also help show who changed what in multiplayer editing.
-- Desktop build
-  - Bundle the shared editor with Electron for offline use and native file access; download updates in the background and offer Restart to update when the user is ready, protecting unsaved work.
-  - Keep shortcuts consistent with the web, with a few platform-specific overrides for standard desktop actions such as Cmd/Ctrl+N for a new level; show the appropriate shortcuts in menus and shortcut help.

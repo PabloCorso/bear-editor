@@ -54,7 +54,7 @@ export function convertLevelToGameData(level: Level): LevelData {
       isGrass: poly.grass,
     })),
     objects: level.objects.map((obj) => ({
-      r: new Vec2(obj.position.x, obj.position.y),
+      r: new Vec2(obj.position.x, -obj.position.y),
       type: convertObjectType(obj.type),
       property: convertGravity(obj.gravity),
       animation: obj.animation,

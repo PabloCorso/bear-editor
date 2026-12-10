@@ -25,7 +25,13 @@ import {
   uiColors,
   uiStrokeWidths,
 } from "~/editor/constants";
-import { Clip, type Apple, type Picture, type Polygon, type Position } from "~/editor/elma-types";
+import {
+  Clip,
+  type Apple,
+  type Picture,
+  type Polygon,
+  type Position,
+} from "~/editor/elma-types";
 import type { EditorState } from "~/editor/editor-state";
 import type { EditorStore } from "~/editor/editor-store";
 import type { HistoryTransaction } from "~/editor/history/transaction-history";
@@ -1664,7 +1670,9 @@ export class SelectTool extends Tool<SelectToolState> {
         ...content.pictures.map((picture) => ({
           ...picture,
           distance:
-            pictureOverrides?.distance ?? original?.distance ?? picture.distance,
+            pictureOverrides?.distance ??
+            original?.distance ??
+            picture.distance,
           clip: pictureOverrides?.clip ?? original?.clip ?? picture.clip,
           position: atTarget(picture.position, target),
         })),

@@ -87,6 +87,7 @@ export type WorldRenderStartItem = {
 
 export type WorldRenderBikeItem = {
   type: "bike";
+  outlineColor?: string;
   color?: string;
   opacity?: number;
   forceVisible?: boolean;

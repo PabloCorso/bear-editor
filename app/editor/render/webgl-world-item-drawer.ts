@@ -17,7 +17,11 @@ import { getObjectFrame, getObjectSprite } from "~/editor/render/object-assets";
 import { PICTURE_SCALE } from "~/editor/render/picture-metrics";
 import { getPictureSelectionSegments } from "~/editor/helpers/picture-selection";
 import { buildWebGLBikePose } from "~/editor/render/webgl-bike-pose";
-import { type WebGLRenderContext } from "~/editor/render/webgl-render-context";
+import {
+  colorToRgba,
+  type WebGLColor,
+  type WebGLRenderContext,
+} from "~/editor/render/webgl-render-context";
 import { WebGLShapeDrawer } from "~/editor/render/webgl-shape-drawer";
 import type {
   WorldPoint,
@@ -34,6 +38,19 @@ type TextureMapping = {
   repeatTileSize: [width: number, height: number];
 };
 
+const BIKE_OUTLINE_PIXELS = 1.25;
+const diagonal = Math.SQRT1_2;
+const bikeOutlineOffsets = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [diagonal, diagonal],
+  [-diagonal, diagonal],
+  [diagonal, -diagonal],
+  [-diagonal, -diagonal],
+];
+
 const GRAVITY_ARROW_ROTATIONS = {
   [Gravity.Up]: 0,
   [Gravity.Down]: Math.PI,
@@ -43,6 +60,7 @@ const GRAVITY_ARROW_ROTATIONS = {
 
 export class WebGLWorldItemDrawer {
   private shapes: WebGLShapeDrawer;
+  private bikeOutline: WebGLColor | undefined;
 
   constructor(
     private context: WebGLRenderContext,
@@ -480,42 +498,47 @@ export class WebGLWorldItemDrawer {
     item: Extract<WorldRenderScene["drawItems"][number], { type: "bike" }>,
     scene: WorldRenderScene,
   ) {
-    const fallback = item.fallback;
+    const { bike, head, leftWheel, rightWheel } = item.fallback;
     const opacity = item.opacity ?? 1;
     const lineWidth = 2 / Math.max(scene.viewport.zoom, 1);
-    this.shapes.drawLine(
-      fallback.leftWheel,
-      fallback.bike,
-      lineWidth,
-      "#111111",
-      scene,
-      opacity,
-    );
-    this.shapes.drawLine(
-      fallback.rightWheel,
-      fallback.bike,
-      lineWidth,
-      "#111111",
-      scene,
-      opacity,
-    );
-    this.shapes.drawLine(
-      fallback.bike,
-      fallback.head,
-      lineWidth,
-      "#111111",
-      scene,
-      opacity,
-    );
-    this.shapes.drawCircle(fallback.leftWheel, 0.26, "#111111", scene, opacity);
-    this.shapes.drawCircle(
-      fallback.rightWheel,
-      0.26,
-      "#111111",
-      scene,
-      opacity,
-    );
-    this.shapes.drawCircle(fallback.head, 0.16, "#f5d0a9", scene, opacity);
+    const draw = (padding: number, frameColor: string, headColor: string) => {
+      for (const [from, to] of [
+        [leftWheel, bike],
+        [rightWheel, bike],
+        [bike, head],
+      ]) {
+        this.shapes.drawLine(
+          from,
+          to,
+          lineWidth + padding * 2,
+          frameColor,
+          scene,
+          opacity,
+        );
+      }
+      this.shapes.drawCircle(
+        leftWheel,
+        0.26 + padding,
+        frameColor,
+        scene,
+        opacity,
+      );
+      this.shapes.drawCircle(
+        rightWheel,
+        0.26 + padding,
+        frameColor,
+        scene,
+        opacity,
+      );
+      this.shapes.drawCircle(head, 0.16 + padding, headColor, scene, opacity);
+    };
+    if (item.outlineColor)
+      draw(
+        BIKE_OUTLINE_PIXELS / scene.viewport.zoom,
+        item.outlineColor,
+        item.outlineColor,
+      );
+    draw(0, "#111111", "#f5d0a9");
   }
 
   drawBike(
@@ -531,11 +554,18 @@ export class WebGLWorldItemDrawer {
       if (!kuskiSprites || !hasKuskiSprites) {
         this.drawBikeFallback(item, scene);
       } else {
-        this.drawKuski(
-          item,
-          scene,
-          kuskiSprites as Record<string, ImageBitmap>,
-        );
+        const sprites = kuskiSprites as Record<string, ImageBitmap>;
+        if (item.outlineColor) {
+          // Draw all expanded sprite silhouettes behind the assembled bike.
+          // The original rider covers the interior, including overlapping parts.
+          this.bikeOutline = colorToRgba(item.outlineColor);
+          try {
+            this.drawKuski(item, scene, sprites);
+          } finally {
+            this.bikeOutline = undefined;
+          }
+        }
+        this.drawKuski(item, scene, sprites);
       }
     }
 
@@ -863,40 +893,55 @@ export class WebGLWorldItemDrawer {
     const bottomLeft = transformPoint(matrix, 0, 1);
     const bottomRight = transformPoint(matrix, 1, 1);
 
+    const quad = [
+      topLeft.x,
+      topLeft.y,
+      0,
+      0,
+      topRight.x,
+      topRight.y,
+      1,
+      0,
+      bottomLeft.x,
+      bottomLeft.y,
+      0,
+      1,
+      bottomLeft.x,
+      bottomLeft.y,
+      0,
+      1,
+      topRight.x,
+      topRight.y,
+      1,
+      0,
+      bottomRight.x,
+      bottomRight.y,
+      1,
+      1,
+    ];
+    const outline = this.bikeOutline;
+    const radius = BIKE_OUTLINE_PIXELS / scene.viewport.zoom;
+    const vertices = outline
+      ? bikeOutlineOffsets.flatMap(([x, y]) =>
+          quad.map((value, index) => {
+            if (index % 4 === 0) return value + x * radius;
+            if (index % 4 === 1) return value + y * radius;
+            return value;
+          }),
+        )
+      : quad;
+
     this.context.drawVertices({
-      vertices: [
-        topLeft.x,
-        topLeft.y,
-        0,
-        0,
-        topRight.x,
-        topRight.y,
-        1,
-        0,
-        bottomLeft.x,
-        bottomLeft.y,
-        0,
-        1,
-        bottomLeft.x,
-        bottomLeft.y,
-        0,
-        1,
-        topRight.x,
-        topRight.y,
-        1,
-        0,
-        bottomRight.x,
-        bottomRight.y,
-        1,
-        1,
-      ],
-      color: [
+      vertices,
+      color: outline ?? [
         this.bikeColor[0],
         this.bikeColor[1],
         this.bikeColor[2],
         opacity * this.bikeColor[3],
       ],
-      recolorKuski: this.bikeColor.slice(0, 3).some((channel) => channel < 1),
+      spriteSilhouette: outline !== undefined,
+      recolorKuski:
+        !outline && this.bikeColor.slice(0, 3).some((channel) => channel < 1),
       texture: this.context.getTexture(sprite),
       scene,
     });

@@ -8,7 +8,7 @@ import {
   DEFAULT_LEVEL_TITLE,
   normalizeLevelTitle,
 } from "./helpers/level-title";
-import { emptyTestStarts, testStartColors } from "./test-starts";
+import { moveTestStart, emptyTestStarts, testStartColors } from "./test-starts";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import {
   createEditorHistory,
@@ -308,9 +308,7 @@ export function createEditorStore({
             testStarts: {
               ...state.testStarts,
               items: state.testStarts.items.map((item) =>
-                item.id === id
-                  ? { ...item, position, ride: item.ride?.moveTo(position) }
-                  : item,
+                item.id === id ? moveTestStart(item, position) : item,
               ),
             },
           })),
@@ -365,6 +363,10 @@ export function createEditorStore({
           const state = get();
           const item = state.testStarts.items.find((item) => item.id === id);
           if (!item) return;
+          if (state.collaboration) {
+            set({ start: { ...item.position }, testStartMenu: null });
+            return;
+          }
           const before = state.testStarts;
           const after = {
             ...before,
@@ -635,6 +637,15 @@ export function createEditorStore({
           set((state) => ({ isPlayMode: !state.isPlayMode })),
 
         replaceDocument: (document) => {
+          if (get().collaboration) {
+            set({
+              collaboration: {
+                ...get().collaboration!,
+                message: "Leave the session before opening another level.",
+              },
+            });
+            return;
+          }
           (store as EditorStore).history.cancelActive();
           get().actions.getActiveTool()?.clear?.();
           const defaultLevelTitle =

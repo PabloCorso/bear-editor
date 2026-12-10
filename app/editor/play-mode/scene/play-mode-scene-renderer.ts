@@ -1,7 +1,7 @@
 import type { LgrAssets } from "~/components/lgr-assets";
 import { colors, OBJECT_FRAME_PX } from "~/editor/constants";
 import type { EditorState } from "~/editor/editor-state";
-import { Clip } from "~/editor/elma-types";
+import { Clip, type Position } from "~/editor/elma-types";
 import type { GameState } from "~/editor/play-mode/engine/game/game-loop";
 import {
   PLAY_MODE_PIXELS_PER_METER,
@@ -14,8 +14,16 @@ import { WebGLWorldItemDrawer } from "~/editor/render/webgl-world-item-drawer";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
 import { isPointVisible } from "~/editor/render/world-derived-data-cache";
 import { rectsIntersect, type WorldRect } from "~/editor/render/world-geometry";
-import type { WorldPoint, WorldRenderScene } from "~/editor/render/world-scene";
-import { testStartGhostOpacity } from "~/editor/test-starts";
+import type {
+  WorldPoint,
+  WorldRenderBikeItem,
+  WorldRenderScene,
+} from "~/editor/render/world-scene";
+import {
+  activeTestStart,
+  testStartGhostOpacity,
+  type TestStartSession,
+} from "~/editor/test-starts";
 import { buildBikeSceneItem, buildRideMomentBikeSceneItem } from "./live-bike";
 import {
   getPlayfield,
@@ -101,6 +109,28 @@ export class PlayModeSceneRenderer {
     state: GameState,
     settings: PlaySettings,
     starts: Pick<EditorState, "start" | "testStarts">,
+    remoteBikes: WorldRenderBikeItem[],
+  ) {
+    this.renderFrame(
+      state,
+      settings,
+      {
+        ...buildBikeSceneItem(state),
+        color: activeTestStart(starts).color,
+      },
+      starts,
+      remoteBikes,
+    );
+  }
+
+  renderFrame(
+    state: Pick<GameState, "level" | "gameTime"> & {
+      camera: Pick<GameState["camera"], "x" | "y" | "zoom">;
+    },
+    settings: PlaySettings,
+    bike: WorldRenderBikeItem,
+    starts?: { testStarts: TestStartSession; start?: Position },
+    remoteBikes: WorldRenderBikeItem[] = [],
   ) {
     if (this.width <= 0 || this.height <= 0) return;
     const { level, camera } = state;
@@ -228,10 +258,7 @@ export class PlayModeSceneRenderer {
       }
     }
     this.drawObjects(state, scene, origin, settings);
-    const active = starts.testStarts.items.find(
-      (item) => item.id === starts.testStarts.activeId,
-    );
-    for (const item of starts.testStarts.items) {
+    for (const item of starts?.testStarts.items ?? []) {
       if (item.ride) {
         this.items.drawBike(
           {
@@ -256,7 +283,13 @@ export class PlayModeSceneRenderer {
         );
       }
     }
-    if (active) {
+    if (
+      starts?.start &&
+      starts.testStarts.activeId &&
+      starts.testStarts.items.some(
+        (item) => item.id === starts.testStarts.activeId,
+      )
+    ) {
       this.items.drawStart(
         {
           type: "start",
@@ -270,13 +303,9 @@ export class PlayModeSceneRenderer {
         false,
       );
     }
-    this.items.drawBike(
-      {
-        ...buildBikeSceneItem(state),
-        color: active?.color ?? starts.testStarts.levelColor,
-      },
-      scene,
-    );
+    for (const remoteBike of remoteBikes)
+      this.items.drawBike(remoteBike, scene);
+    this.items.drawBike(bike, scene);
 
     if (
       settings.videoDetail === "high" &&
@@ -403,7 +432,7 @@ export class PlayModeSceneRenderer {
   }
 
   private drawObjects(
-    state: GameState,
+    state: Pick<GameState, "level" | "gameTime">,
     scene: WorldRenderScene,
     origin: WorldPoint,
     { animatedObjects, stillObjects, gravityArrows }: PlaySettings,

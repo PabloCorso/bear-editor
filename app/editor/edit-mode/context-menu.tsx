@@ -472,7 +472,7 @@ function SelectionContextToolbar({
 
   if (!hasSelection)
     return (
-      <CanvasPasteMenu
+      <CanvasContextMenu
         key={`${anchorPosition.x},${anchorPosition.y}`}
         anchor={anchor}
         selectTool={selectTool}
@@ -790,38 +790,30 @@ function SelectionActionsMenu({
   onDelete: () => void;
 }) {
   const modifier = useModifier();
-  const singleTestPlayerSelected = useEditor((state) => {
+  const testStartMenu = useEditor((state) => state.testStartMenu);
+  const singleStartTarget = useEditor((state) => {
     const selection = state.actions.getToolState<SelectToolState>("select");
+    const id = state.testStartMenu?.id;
+    const position =
+      id === null
+        ? state.start
+        : state.testStarts.items.find((item) => item.id === id)?.position;
     return Boolean(
+      position &&
       selection &&
       selection.selectedVertices.length === 0 &&
       selection.selectedPictures.length === 0 &&
       selection.selectedObjects.length === 1 &&
-      state.testStarts.items.some(
-        (item) =>
-          item.id === state.testStartMenu?.id &&
-          item.position === selection.selectedObjects[0],
-      ),
+      selection.selectedObjects[0] === position,
     );
   });
-  const singleStartSelected = useEditor((state) => {
-    const selection = state.actions.getToolState<SelectToolState>("select");
-    return Boolean(
-      selection &&
-      selection.selectedVertices.length === 0 &&
-      selection.selectedPictures.length === 0 &&
-      selection.selectedObjects.length === 1 &&
-      (selection.selectedObjects[0] === state.start ||
-        state.testStarts.items.some(
-          (item) => item.position === selection.selectedObjects[0],
-        )),
-    );
-  });
+  const showAddTestPlayer =
+    testStartMenu?.selectionMenu && testStartMenu.id === undefined;
   const onlyTestStartActions =
     !canTransform &&
     !canDuplicate &&
     !canArrange &&
-    (!canDelete || singleTestPlayerSelected);
+    (!canDelete || (singleStartTarget && testStartMenu?.id !== null));
   // Context menus register the floating parent without needing a trigger,
   // so opening a submenu does not dismiss the parent as a sibling menu.
   const MenuRoot = direct ? ContextMenu.Root : DropdownMenu;
@@ -905,10 +897,7 @@ function SelectionActionsMenu({
           <DropdownMenuItem shortcut={`${modifier} + C`} onClick={onCopy}>
             Copy
           </DropdownMenuItem>
-          <DropdownMenuItem
-            shortcut={`${modifier} + D`}
-            onClick={onDuplicate}
-          >
+          <DropdownMenuItem shortcut={`${modifier} + D`} onClick={onDuplicate}>
             Duplicate
           </DropdownMenuItem>
         </>
@@ -946,16 +935,13 @@ function SelectionActionsMenu({
     },
     {
       key: "test-start",
-      visible: singleStartSelected,
-      content: (
-        <>
-          {onlyTestStartActions ? (
-            <TestStartMenuItems />
-          ) : (
-            <TestStartSubmenu />
-          )}
-        </>
-      ),
+      visible: showAddTestPlayer || singleStartTarget,
+      content:
+        showAddTestPlayer || onlyTestStartActions ? (
+          <TestStartMenuItems />
+        ) : (
+          <TestStartSubmenu />
+        ),
     },
     {
       key: "delete",
@@ -1294,7 +1280,7 @@ function createRectAnchor(
   };
 }
 
-function CanvasPasteMenu({
+function CanvasContextMenu({
   anchor,
   selectTool,
   worldPosition,
@@ -1330,6 +1316,7 @@ function CanvasPasteMenu({
         finalFocus={false}
         sideOffset={0}
       >
+        <TestStartMenuItems />
         <DropdownMenuItem
           shortcut={`${modifier} + V`}
           closeOnClick={false}

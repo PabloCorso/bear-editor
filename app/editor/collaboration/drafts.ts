@@ -1,0 +1,303 @@
+import { DRAFT_PREVIEW_OPACITY } from "../constants";
+import type { EditorHistoryContent, EditorState } from "../editor-state";
+import { Clip, Gravity, type Position } from "../elma-types";
+import type {
+  EditorWorldDrawItem,
+  EditorWorldScene,
+} from "../edit-mode/scene/editor-scene";
+import { DEFAULT_OBJECT_RENDER_DISTANCE } from "../render/render-constants";
+import type { WorldRect } from "../render/world-geometry";
+import type { WorldRenderOverlayItem } from "../render/world-scene";
+import { captureMoves, readMove, type RoomMove } from "./room-moves";
+
+// Leave space in the Worker's 1 KiB awareness frame for the profile,
+// camera, cursor and Yjs protocol fields.
+const maxDraftBytes = 512;
+const maxEntries = 24;
+const maxPathPoints = 24;
+const coordinateScale = 1000;
+const encoder = new TextEncoder();
+
+type DraftEntry = [kind: string, ...data: (number | string)[]];
+export type DraftPayload = DraftEntry[];
+type DraftPath = { points: Position[]; closed: boolean };
+export type RemoteDraft = {
+  paths: DraftPath[];
+  items: EditorWorldDrawItem[];
+  moves: RoomMove[];
+};
+
+export function captureDraft(
+  state: EditorState,
+  viewportRect: WorldRect,
+  before?: EditorHistoryContent,
+): DraftPayload | undefined {
+  const tool = state.actions.getActiveTool();
+  if (!tool) return;
+  const draft = tool.getDrafts?.();
+  const entries: DraftPayload = [];
+  let bytes = 2;
+  const add = (entry: DraftEntry) => {
+    const size = encoder.encode(JSON.stringify(entry)).length + 1;
+    if (entries.length >= maxEntries || bytes + size > maxDraftBytes)
+      return false;
+    entries.push(entry);
+    bytes += size;
+    return true;
+  };
+  if (state.activeToolId === "select" && before) {
+    for (const move of captureMoves(before, state)) add(move);
+    return entries.length ? entries : undefined;
+  }
+  const coords = (point: Position) => [
+    Math.round(point.x * coordinateScale),
+    Math.round(point.y * coordinateScale),
+  ];
+  const addPath = ({ points, closed }: DraftPath) => {
+    const minimum = closed ? 3 : Math.min(2, points.length);
+    if (!minimum || points.length < minimum) return;
+    let count = Math.min(points.length, maxPathPoints);
+    while (count >= minimum) {
+      const sampled = Array.from({ length: count }, (_, index) => {
+        const source = closed
+          ? Math.floor((index * points.length) / count)
+          : count === 1
+            ? 0
+            : Math.round((index * (points.length - 1)) / (count - 1));
+        return coords(points[source]);
+      });
+      if (add([closed ? "c" : "l", ...sampled.flat()])) return;
+      if (count === minimum) return;
+      count = Math.max(minimum, Math.floor(count / 2));
+    }
+  };
+
+  if (draft?.start) add(["s", ...coords(draft.start)]);
+  for (const picture of draft?.pictures ?? []) {
+    if (
+      !add([
+        "p",
+        ...coords(picture.position),
+        picture.name,
+        picture.texture,
+        picture.mask,
+        picture.clip,
+        picture.distance,
+      ])
+    )
+      break;
+  }
+  for (const apple of draft?.apples ?? []) {
+    if (!add(["a", ...coords(apple.position), apple.animation, apple.gravity]))
+      break;
+  }
+  for (const killer of draft?.killers ?? []) {
+    if (!add(["k", ...coords(killer)])) break;
+  }
+  for (const flower of draft?.flowers ?? []) {
+    if (!add(["f", ...coords(flower)])) break;
+  }
+  const committed = draft?.replacementPolygons
+    ? new Set(state.polygons)
+    : undefined;
+  const polygons =
+    draft?.replacementPolygons?.filter((polygon) => !committed?.has(polygon)) ??
+    draft?.polygons ??
+    [];
+  for (const polygon of polygons) {
+    if (entries.length >= maxEntries || bytes + 16 > maxDraftBytes) break;
+    addPath({ points: polygon.vertices, closed: true });
+  }
+
+  // Some gestures, including the first vertex of a polygon, only draw guides.
+  // Selection outlines belong to the local editor except during a gesture.
+  if (
+    !polygons.length &&
+    (state.mouseOnCanvas || tool.isInteracting?.()) &&
+    (state.activeToolId !== "select" || tool.isInteracting?.())
+  ) {
+    const overlays = tool.getWorldOverlays?.({ viewportRect }) ?? [];
+    // Area-selection overlays are last in the editor's drawing order.
+    if (state.activeToolId === "select") overlays.reverse();
+    for (const overlay of overlays) {
+      if (entries.length >= maxEntries || bytes + 16 > maxDraftBytes) break;
+      const path = overlayPath(overlay);
+      if (path) addPath(path);
+    }
+  }
+
+  return entries.length ? entries : undefined;
+}
+
+function overlayPath(overlay: WorldRenderOverlayItem): DraftPath | undefined {
+  switch (overlay.type) {
+    case "line":
+      return { points: [overlay.from, overlay.to], closed: false };
+    case "polyline":
+      return { points: overlay.points, closed: !!overlay.closed };
+    case "rect": {
+      if (overlay.fillColor) return;
+      const { x, y } = overlay.position;
+      const right = x + overlay.width;
+      const bottom = y + overlay.height;
+      return {
+        points: [
+          { x, y },
+          { x: right, y },
+          { x: right, y: bottom },
+          { x, y: bottom },
+        ],
+        closed: true,
+      };
+    }
+  }
+}
+
+function decodePoint(x: unknown, y: unknown): Position | undefined {
+  if (
+    typeof x === "number" &&
+    typeof y === "number" &&
+    Number.isInteger(x) &&
+    Number.isInteger(y) &&
+    Math.abs(x) < 1e9 * coordinateScale &&
+    Math.abs(y) < 1e9 * coordinateScale
+  )
+    return { x: x / coordinateScale, y: y / coordinateScale };
+}
+
+function isAssetName(value: unknown): value is string {
+  return typeof value === "string" && value.length <= maxDraftBytes;
+}
+
+export function readDraft(value: unknown): RemoteDraft | undefined {
+  if (!Array.isArray(value) || value.length > maxEntries) return;
+  const draft: RemoteDraft = { paths: [], items: [], moves: [] };
+  for (const entry of value) {
+    if (
+      Array.isArray(entry) &&
+      (entry[0] === "m" || entry[0] === "g" || entry[0] === "v")
+    ) {
+      const move = readMove(entry);
+      if (move) draft.moves.push(move);
+      continue;
+    }
+    if (
+      !Array.isArray(entry) ||
+      entry.length < 3 ||
+      entry.length > maxPathPoints * 2 + 1
+    )
+      continue;
+    const [kind, x, y, ...options]: unknown[] = entry;
+    const position = decodePoint(x, y);
+    if (!position) continue;
+
+    if (kind === "l" || kind === "c") {
+      if (options.length % 2 || options.length > (maxPathPoints - 1) * 2)
+        continue;
+      const points = [position];
+      for (let i = 0; i < options.length; i += 2) {
+        const point = decodePoint(options[i], options[i + 1]);
+        if (!point) break;
+        points.push(point);
+      }
+      if (
+        points.length === 1 + options.length / 2 &&
+        (kind === "l" || points.length >= 3)
+      )
+        draft.paths.push({ points, closed: kind === "c" });
+      continue;
+    }
+
+    const appearance = {
+      position,
+      clip: Clip.Unclipped,
+      distance: DEFAULT_OBJECT_RENDER_DISTANCE,
+      opacity: DRAFT_PREVIEW_OPACITY,
+    };
+    if (kind === "s" && !options.length) {
+      draft.items.push({ ...appearance, type: "start" });
+    } else if ((kind === "k" || kind === "f") && !options.length) {
+      const objectKind = kind === "k" ? "killer" : "flower";
+      draft.items.push({ ...appearance, type: "object", objectKind });
+    } else if (kind === "a" && options.length === 2) {
+      const [animation, gravity] = options;
+      if (
+        typeof animation === "number" &&
+        Number.isInteger(animation) &&
+        animation >= 1 &&
+        animation <= 9 &&
+        typeof gravity === "number" &&
+        Number.isInteger(gravity) &&
+        gravity >= Gravity.None &&
+        gravity <= Gravity.Right
+      )
+        draft.items.push({
+          ...appearance,
+          type: "object",
+          objectKind: "apple",
+          animation,
+          gravity,
+        });
+    } else if (kind === "p" && options.length === 5) {
+      const [name, texture, mask, clip, distance] = options;
+      if (
+        isAssetName(name) &&
+        isAssetName(texture) &&
+        isAssetName(mask) &&
+        (clip === Clip.Unclipped ||
+          clip === Clip.Ground ||
+          clip === Clip.Sky) &&
+        typeof distance === "number" &&
+        Number.isFinite(distance)
+      )
+        draft.items.push({
+          ...appearance,
+          type: "picture",
+          name: name || undefined,
+          texture: texture || undefined,
+          mask: mask || undefined,
+          clip,
+          distance,
+          draft: true,
+        });
+    }
+  }
+  return draft.paths.length || draft.items.length || draft.moves.length
+    ? draft
+    : undefined;
+}
+
+export function addRemoteDrafts(scene: EditorWorldScene, state: EditorState) {
+  const room = state.collaboration;
+  if (room?.status !== "active" || state.isPlayMode) return;
+  const overlays = (scene.overlays ??= []);
+  let addedItems = false;
+  for (const { color, draft } of room.participants) {
+    if (!draft) continue;
+    for (const item of draft.items) {
+      scene.drawItems.push(item.type === "start" ? { ...item, color } : item);
+      addedItems = true;
+    }
+    for (const { points, closed } of draft.paths) {
+      overlays.push(
+        points.length === 1
+          ? {
+              type: "circle",
+              center: points[0],
+              radius: 3 / state.zoom,
+              fillColor: color,
+              opacity: 0.8,
+            }
+          : {
+              type: "polyline",
+              points,
+              closed,
+              color,
+              width: 2 / state.zoom,
+              opacity: 0.8,
+            },
+      );
+    }
+  }
+  if (addedItems) scene.drawItems.sort((a, b) => b.distance - a.distance);
+}

@@ -10,13 +10,31 @@ export const analyticsDomains =
 export const analyticsEnabled =
   import.meta.env.PROD && Boolean(analyticsWebsiteId);
 
+// Umami resolves the named hook before sending automatic pageviews and events.
+export const analyticsBeforeSendScript = `
+window.bearEditorAnalyticsBeforeSend = (_type, payload) => {
+  const redactInvite = (value) => {
+    if (!value) return value;
+    const match = value.match(/^(https?:\\/\\/(?:www\\.)?beareditor\\.com)?\\/room\\//i);
+    return match ? (match[1] || '') + '/room' : value;
+  };
+  return {
+    ...payload,
+    url: redactInvite(payload.url),
+    referrer: redactInvite(payload.referrer),
+  };
+};`;
+
 type AnalyticsEvent =
   | "first_edit"
   | "playtest_started"
   | "level_saved"
   | "level_opened"
   | "level_created"
-  | "level_folder_set";
+  | "level_folder_set"
+  | "collaboration_room_opened"
+  | "collaboration_room_shared"
+  | "collaboration_shared_edit";
 
 declare global {
   interface Window {

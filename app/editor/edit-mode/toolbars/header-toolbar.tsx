@@ -1,5 +1,8 @@
 import { trackEvent } from "~/analytics";
 import { DesktopDownloadDialog } from "./desktop-download-dialog";
+import { ShareButton } from "~/editor/collaboration/controls";
+import { canEditRoom } from "~/editor/collaboration/types";
+import { ParticipantStack } from "~/editor/collaboration/participant-controls";
 import { TestStartPicker } from "../test-start-controls";
 import { useLgrAssets } from "~/components/use-lgr-assets";
 import { getLevelTopology } from "~/editor/helpers/level-topology";
@@ -329,11 +332,13 @@ export function HeaderToolbar({
           <LevelPropertiesControl />
           <LevelNameControl isLoading={isLoading} />
           <TopologyCheck isLoading={isLoading} />
+          <ShareButton separator />
           <TestStartPicker mobile />
           <PlayModeControl />
         </Toolbar>
+        <ParticipantStack className="mt-2 ml-auto sm:hidden" />
 
-        <div className="hidden grid-cols-[120px_minmax(0,1fr)_120px] gap-4 sm:grid">
+        <div className="hidden grid-cols-[auto_minmax(0,1fr)_auto] gap-4 sm:grid">
           <Toolbar className="pointer-events-auto w-fit gap-2">
             <MainDropdownMenu
               onImportLevel={openLevelImportPicker}
@@ -359,10 +364,14 @@ export function HeaderToolbar({
             <TopologyCheck isLoading={isLoading} />
           </Toolbar>
 
-          <Toolbar className="pointer-events-auto w-fit gap-2 justify-self-end">
-            <TestStartPicker />
-            <PlayModeControl />
-          </Toolbar>
+          <div className="flex items-center gap-3">
+            <ParticipantStack />
+            <Toolbar className="pointer-events-auto w-fit gap-2">
+              <ShareButton separator />
+              <TestStartPicker />
+              <PlayModeControl />
+            </Toolbar>
+          </div>
         </div>
 
         <LevelFileName
@@ -458,6 +467,10 @@ function useMainMenuActions() {
   );
 
   const handleOpenFile = useCallback(async () => {
+    if (store.getState().collaboration) {
+      alert("Leave the session before opening another level.");
+      return;
+    }
     if (store.getState().documentSession.saveState === "saving") return;
     await runWithPickerGuard(async () => {
       const shouldContinue = await confirmDiscardChanges();
@@ -502,6 +515,10 @@ function useMainMenuActions() {
   ]);
 
   const handleNew = useCallback(async () => {
+    if (store.getState().collaboration) {
+      alert("Leave the session before creating another level.");
+      return;
+    }
     if (store.getState().documentSession.saveState === "saving") return;
     const shouldContinue = await confirmDiscardChanges();
     if (!shouldContinue) return;
@@ -796,49 +813,64 @@ function LevelTitleInput({
 }: React.ComponentProps<typeof Input> & { isLoading?: boolean }) {
   const { setLevelName } = useEditorActions();
   const levelName = useLevelName();
-  const [draft, setDraft] = useState({ source: levelName, value: levelName });
+  const roomEditingPaused = useEditor(
+    ({ collaboration }) =>
+      !!collaboration && !canEditRoom(collaboration.status),
+  );
+  const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
-  if (draft.source !== levelName)
-    setDraft({ source: levelName, value: levelName });
+  if (roomEditingPaused && draft !== null) setDraft(null);
   return (
     <Input
       type="text"
       name="level-name"
+      autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="none"
+      spellCheck={false}
       maxLength={LEVEL_TITLE_MAX_LENGTH}
-      value={isLoading ? "" : draft.value}
+      value={isLoading ? "" : (draft ?? levelName)}
       onFocus={() => {
         cancelled.current = false;
       }}
-      onBlur={(event) => {
-        if (!cancelled.current) setLevelName(event.currentTarget.value);
-        else setDraft({ source: levelName, value: levelName });
+      onBlur={() => {
+        if (draft !== null && !cancelled.current && !roomEditingPaused)
+          setLevelName(draft);
+        setDraft(null);
         cancelled.current = false;
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          cancelled.current = true;
-          event.currentTarget.blur();
-        } else if (event.key === "Enter") event.currentTarget.blur();
+        if (event.nativeEvent.isComposing) return;
+        if (event.key !== "Escape" && event.key !== "Enter") return;
+        event.preventDefault();
+        event.stopPropagation();
+        cancelled.current = event.key === "Escape";
+        event.currentTarget.blur();
       }}
-      onChange={(event) =>
-        setDraft({ source: levelName, value: event.target.value })
-      }
+      onChange={(event) => setDraft(event.target.value)}
       className={cn(
         "min-w-[12rem] flex-1 px-3",
         { "animate-pulse": isLoading },
         className,
       )}
       placeholder={isLoading ? "" : "Enter level name…"}
-      disabled={isLoading}
+      disabled={isLoading || roomEditingPaused}
       {...props}
     />
   );
 }
 
 function LevelNameControl({ isLoading }: { isLoading?: boolean }) {
+  const documentId = useEditor(
+    (state) => state.documentSession.clipboardSessionId,
+  );
   return (
     <div className="relative flex min-w-[12rem] flex-1">
-      <LevelTitleInput isLoading={isLoading} className="pr-5" />
+      <LevelTitleInput
+        key={documentId}
+        isLoading={isLoading}
+        className="pr-5"
+      />
       <LevelSaveStateIndicator className="top-0 right-0 translate-x-1/2 -translate-y-1/2" />
     </div>
   );
@@ -914,6 +946,10 @@ function LevelFileName({
     isLoading || isNavigating || documentSession.saveState === "saving";
 
   async function navigateToLevel(name: string) {
+    if (store.getState().collaboration) {
+      alert("Leave the session before opening another level.");
+      return;
+    }
     if (navigatingRef.current || navigationDisabled) return;
     navigatingRef.current = true;
     setIsNavigating(true);

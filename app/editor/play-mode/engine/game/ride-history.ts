@@ -29,6 +29,8 @@ export class RideMoment {
     readonly snapshot: RideSnapshot,
     private readonly previous: RideMoment | null,
     private readonly rewindOffset?: Vec2,
+    // Moving a test start changes its position without changing the captured frame.
+    readonly capturedSnapshot = snapshot,
   ) {}
 
   get canRewind(): boolean {
@@ -70,6 +72,7 @@ export class RideMoment {
       this.previous,
       // Share the saved path and translate each pose only when rewinding to it.
       this.rewindOffset?.add(offset) ?? offset,
+      this.capturedSnapshot,
     );
   }
 
