@@ -5,16 +5,8 @@ All notable changes to this project will be documented in this file.
 ## 2026-12-11
 
 - Add live multiplayer editing (beta).
-- See live cursors, selections and edits.
-- Share test starts and undo your own edits.
-- Follow other editors or watch their rides.
-- Share room links and add passwords.
-- Room owners can remove players or end rooms.
-- Keep empty rooms for 7 days.
 - Swap in-game objects for helmet avatars @Tarogato.
 - Show Join room on invites @Insguy.
-- Start as Player 1, Player 2, and so on.
-- Edit your nickname right in the people list.
 - Fix typing in the grid size field @Tarogato.
 - New pictures at the same depth go behind existing ones @Tarogato.
 
