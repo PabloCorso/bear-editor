@@ -34,6 +34,8 @@ Planned features and feedback for Bear Editor.
 
 ## Known issues
 
+- **Grid size input loses focus when clicked.** @Tarogato reports that clicking the field immediately leaves it unfocused, making it hard to type a value. Consider smaller steps for the `+` and `-` buttons so precise adjustments need less typing.
+
 - **Chrome button hover flicker — investigate later.** Reproduced on Chrome 155 / macOS 26.6.2 (Apple M2), including Incognito; not reproduced in Safari. Continuous canvas redraws trigger it even in a standalone WebGL/Canvas 2D page; pausing redraws or hiding the canvas stops it. Frozen sprite frames still flicker. Button primitives, transitions, toolbar opacity, paint containment, WebGL alpha and antialiasing changes did not resolve it. Disabling Skia Graphite left Chrome's GPU unavailable after crashes, so it is not a confirmed fix. All editor experiments reverted; cause unresolved.
 
 ## Other

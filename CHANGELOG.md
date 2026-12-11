@@ -7,7 +7,6 @@ All notable changes to this project will be documented in this file.
 - Add live multiplayer editing (beta).
 - Swap in-game objects for helmet avatars @Tarogato.
 - Show Join room on invites @Insguy.
-- Fix typing in the grid size field @Tarogato.
 - New pictures at the same depth go behind existing ones @Tarogato.
 
 ## 2026-11-12
