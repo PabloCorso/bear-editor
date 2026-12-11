@@ -365,8 +365,13 @@ it("reports health and rejects invalid room requests", async () => {
 it("atomically opens named rooms and prevents stale reconnects after expiration", async () => {
   const room = `https://example.com/parties/rooms/bear-editor-name-${crypto.randomUUID().slice(0, 8)}`;
   const stub = env.Rooms.getByName(room.split("/").at(-1)!);
-  const requestRoom = (token: string, password: string, doc?: Y.Doc) =>
-    SELF.fetch(room, {
+  const requestRoom = (
+    token: string,
+    password: string,
+    doc?: Y.Doc,
+    participant = crypto.randomUUID(),
+  ) =>
+    SELF.fetch(`${room}?participant=${participant}`, {
       method: "POST",
       headers: {
         Origin: "http://localhost:5173",
@@ -380,19 +385,22 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
     levelName,
     token = crypto.randomUUID(),
     password = "",
+    participant = crypto.randomUUID(),
   }: {
     levelName?: string;
     token?: string;
     password?: string;
+    participant?: string;
   } = {}) => {
     const doc = levelName ? new Y.Doc() : undefined;
     if (doc && levelName) seed(doc, levelName);
-    const response = await requestRoom(token, password, doc);
+    const response = await requestRoom(token, password, doc, participant);
     doc?.destroy();
     expect(response.status).toBe(200);
     return {
       ...((await response.json()) as {
         created: boolean;
+        playerNumber: number;
         generation: string;
         owner: boolean;
       }),
@@ -402,12 +410,15 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   const missing = await requestRoom(crypto.randomUUID(), "");
   expect(missing.status).toBe(404);
   await missing.text();
+  const participant = crypto.randomUUID();
   const [a, b] = await Promise.all([
-    prepare({ levelName: "A" }),
+    prepare({ levelName: "A", participant }),
     prepare({ levelName: "B" }),
   ]);
   expect(Number(a.created) + Number(b.created)).toBe(1);
   expect(a.generation).toBe(b.generation);
+  expect(a.playerNumber).toBe(a.created ? 1 : 2);
+  expect(b.playerNumber).toBe(b.created ? 1 : 2);
   const client = await connect(
     `${room}?generation=${a.generation}&token=${a.token}`,
   );
@@ -415,7 +426,14 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
     .poll(() => client.doc.getMap("level").get("levelName"))
     .toBe(a.created ? "A" : "B");
   await evictDurableObject(stub);
-  expect((await prepare()).generation).toBe(a.generation);
+  expect(await prepare({ token: a.token, participant })).toMatchObject({
+    generation: a.generation,
+    playerNumber: a.playerNumber,
+  });
+  expect(await prepare()).toMatchObject({
+    generation: a.generation,
+    playerNumber: 3,
+  });
   client.close();
   await expect
     .poll(() =>
@@ -425,6 +443,7 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   expect(await runDurableObjectAlarm(stub)).toBe(true);
   const next = await prepare({ levelName: "New" });
   expect(next.created).toBe(true);
+  expect(next.playerNumber).toBe(1);
   expect(next.generation).not.toBe(a.generation);
   expect(
     await runInDurableObject(stub, (instance) =>
@@ -472,6 +491,7 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   noGrant.doc.destroy();
   const guest = await prepare({ password: "secret" });
   expect(guest.owner).toBe(false);
+  expect(guest.playerNumber).toBe(2);
   expect((await manage(guest.token, "lock", "other")).status).toBe(403);
   expect((await manage(guest.token, "end")).status).toBe(403);
   expect((await prepare({ token: guest.token })).generation).toBe(
@@ -509,6 +529,7 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   await ended.text();
   const reopened = await prepare({ levelName: "After ending" });
   expect(reopened.created).toBe(true);
+  expect(reopened.playerNumber).toBe(1);
   expect(reopened.generation).not.toBe(next.generation);
   stale.presence.destroy();
   fresh.presence.destroy();

@@ -42,7 +42,7 @@ export function PeoplePanel({
     if (!session || !current) return;
     const next = { ...current, ...change };
     session.updateProfile(next);
-    rememberRoomProfile(next);
+    rememberRoomProfile(change);
   };
 
   const removeParticipant = async (id: number, name: string) => {

@@ -61,6 +61,7 @@ function roomKey(invite: string) {
 export class RoomPasswordRequired extends Error {}
 export class RoomNotFound extends Error {}
 export type RoomAccess = {
+  playerNumber?: number;
   generation: string;
   token: string;
   owner: boolean;
@@ -83,15 +84,18 @@ export async function prepareRoom(
   {
     password,
     signal,
+    participant,
     creation,
   }: {
     password: string;
     signal: AbortSignal;
+    participant: string;
     creation?: { document: RoomDocument; locked: boolean };
   },
 ) {
   const url = endpointUrl();
   url.pathname = `/parties/rooms/${roomKey(invite)}`;
+  url.searchParams.set("participant", participant);
   const token = roomToken(invite);
   const response = await fetch(url, {
     method: "POST",

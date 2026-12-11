@@ -13,7 +13,7 @@ All notable changes to this project will be documented in this file.
 - Keep empty rooms for 7 days.
 - Swap in-game objects for helmet avatars @Tarogato.
 - Show Join room on invites @Insguy.
-- Start with a random nickname.
+- Start as Player 1, Player 2, and so on.
 - Edit your nickname right in the people list.
 - Fix typing in the grid size field @Tarogato.
 

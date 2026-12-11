@@ -45,6 +45,7 @@ export default function RoomPanel({
   const { confirmDiscardChanges } = useEditorDocumentGuard();
   const returnUrl = useRef<string>();
   const opening = useRef<AbortController | null>(null);
+  const pendingParticipant = useRef<{ room: string; id: string }>();
   const [invite, setInvite] = useState<string | null>(null);
   const [roomInput, setRoomInput] = useState("");
   const [createLocked, setCreateLocked] = useState(false);
@@ -126,6 +127,15 @@ export default function RoomPanel({
             throw new Error("The open level changed. Open the room again.");
         };
         if (isNamedRoom(key)) {
+          // Reuse the participant ID until the join succeeds.
+          if (pendingParticipant.current?.room !== key) {
+            pendingParticipant.current = { room: key, id: crypto.randomUUID() };
+          }
+          const options = {
+            password,
+            signal,
+            participant: pendingParticipant.current.id,
+          };
           const candidate = create ? new RoomDocument() : undefined;
           try {
             candidate?.seed(structuredClone(snapshot), initial.testStarts);
@@ -136,11 +146,11 @@ export default function RoomPanel({
             // The server rejects create-locked for existing rooms, so try joining
             // first only when a password was supplied for a potentially new room.
             const result = creation?.locked
-              ? await prepareRoom(key, { password, signal }).catch((error) => {
+              ? await prepareRoom(key, options).catch((error) => {
                   if (!(error instanceof RoomNotFound)) throw error;
-                  return prepareRoom(key, { password, signal, creation });
+                  return prepareRoom(key, { ...options, creation });
                 })
-              : await prepareRoom(key, { password, signal, creation });
+              : await prepareRoom(key, { ...options, creation });
             created = result.created;
             access = result;
           } finally {
@@ -169,10 +179,11 @@ export default function RoomPanel({
             return;
           }
         }
-        const profile = initialRoomProfile();
+        const profile = initialRoomProfile(access?.playerNumber);
         const session = new RoomSession(store, key, profile, access, created);
         sessionRef.current = session;
-        rememberRoomProfile(profile);
+        pendingParticipant.current = undefined;
+        rememberRoomProfile({ avatar: profile.avatar });
         returnUrl.current = editorUrlWithoutInvite();
         history.replaceState(history.state, "", session.url);
         if (fromInvite) onOpenChange(false);
