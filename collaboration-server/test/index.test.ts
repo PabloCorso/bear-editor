@@ -393,6 +393,7 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
     return {
       ...((await response.json()) as {
         created: boolean;
+        playerNumber: number;
         generation: string;
         owner: boolean;
       }),
@@ -408,6 +409,8 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   ]);
   expect(Number(a.created) + Number(b.created)).toBe(1);
   expect(a.generation).toBe(b.generation);
+  expect(a.playerNumber).toBe(a.created ? 1 : 2);
+  expect(b.playerNumber).toBe(b.created ? 1 : 2);
   const client = await connect(
     `${room}?generation=${a.generation}&token=${a.token}`,
   );
@@ -415,7 +418,14 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
     .poll(() => client.doc.getMap("level").get("levelName"))
     .toBe(a.created ? "A" : "B");
   await evictDurableObject(stub);
-  expect((await prepare()).generation).toBe(a.generation);
+  expect(await prepare({ token: a.token })).toMatchObject({
+    generation: a.generation,
+    playerNumber: a.playerNumber,
+  });
+  expect(await prepare()).toMatchObject({
+    generation: a.generation,
+    playerNumber: 3,
+  });
   client.close();
   await expect
     .poll(() =>
@@ -425,6 +435,7 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   expect(await runDurableObjectAlarm(stub)).toBe(true);
   const next = await prepare({ levelName: "New" });
   expect(next.created).toBe(true);
+  expect(next.playerNumber).toBe(1);
   expect(next.generation).not.toBe(a.generation);
   expect(
     await runInDurableObject(stub, (instance) =>
@@ -472,11 +483,13 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   noGrant.doc.destroy();
   const guest = await prepare({ password: "secret" });
   expect(guest.owner).toBe(false);
+  expect(guest.playerNumber).toBe(2);
   expect((await manage(guest.token, "lock", "other")).status).toBe(403);
   expect((await manage(guest.token, "end")).status).toBe(403);
-  expect((await prepare({ token: guest.token })).generation).toBe(
-    next.generation,
-  );
+  expect(await prepare({ token: guest.token })).toMatchObject({
+    generation: next.generation,
+    playerNumber: guest.playerNumber,
+  });
   const peer = await connect(
     `${room}?generation=${next.generation}&token=${guest.token}`,
   );
@@ -509,6 +522,7 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   await ended.text();
   const reopened = await prepare({ levelName: "After ending" });
   expect(reopened.created).toBe(true);
+  expect(reopened.playerNumber).toBe(1);
   expect(reopened.generation).not.toBe(next.generation);
   stale.presence.destroy();
   fresh.presence.destroy();

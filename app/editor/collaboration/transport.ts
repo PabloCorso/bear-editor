@@ -61,6 +61,7 @@ function roomKey(invite: string) {
 export class RoomPasswordRequired extends Error {}
 export class RoomNotFound extends Error {}
 export type RoomAccess = {
+  playerNumber?: number;
   generation: string;
   token: string;
   owner: boolean;
@@ -92,7 +93,14 @@ export async function prepareRoom(
 ) {
   const url = endpointUrl();
   url.pathname = `/parties/rooms/${roomKey(invite)}`;
-  const token = roomToken(invite);
+  // Serialize the first credential write when several tabs open the invite.
+  const token = navigator.locks
+    ? await navigator.locks.request(
+        `bear-room-token:${invite}`,
+        { signal },
+        () => roomToken(invite),
+      )
+    : roomToken(invite);
   const response = await fetch(url, {
     method: "POST",
     signal,

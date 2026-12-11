@@ -25,7 +25,11 @@ import {
 import { RoomSession } from "./session";
 import { JoinedRoomPanel } from "./joined-room-panel";
 import { RoomPasswordField, RoomPasswordSwitch } from "./room-options";
-import { initialRoomProfile, rememberRoomProfile } from "./profile";
+import {
+  initialRoomProfile,
+  rememberRoomProfile,
+  watchRoomProfile,
+} from "./profile";
 
 export default function RoomPanel({
   open,
@@ -66,6 +70,18 @@ export default function RoomPanel({
       sessionRef.current = null;
       clearTimeout(copyTimer.current);
     },
+    [sessionRef],
+  );
+
+  useEffect(
+    () =>
+      watchRoomProfile(() => {
+        const session = sessionRef.current;
+        if (session)
+          session.updateProfile(
+            initialRoomProfile(session.access?.playerNumber),
+          );
+      }),
     [sessionRef],
   );
 
@@ -169,10 +185,10 @@ export default function RoomPanel({
             return;
           }
         }
-        const profile = initialRoomProfile();
+        const profile = initialRoomProfile(access?.playerNumber);
         const session = new RoomSession(store, key, profile, access, created);
         sessionRef.current = session;
-        rememberRoomProfile(profile);
+        rememberRoomProfile({ avatar: profile.avatar });
         returnUrl.current = editorUrlWithoutInvite();
         history.replaceState(history.state, "", session.url);
         if (fromInvite) onOpenChange(false);
