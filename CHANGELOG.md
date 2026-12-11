@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-12
+
+- Pan with right-drag and zoom with the mouse wheel. Switch the wheel back to pan in Preferences @Tarogato.
+- Zoom faster with the mouse wheel and adjust its speed in Preferences @Insguy.
+- Hold the arrow keys to pan continuously while no selection is active @Insguy.
+
 ## 2026-12-11
 
 - Add live multiplayer editing (beta).

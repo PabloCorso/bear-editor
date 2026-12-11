@@ -4,13 +4,8 @@ Planned features and feedback for Bear Editor.
 
 ## Feedback
 
-- @Tarogato prefers right-button drag to pan the camera and the mouse wheel to zoom. Explore adding right-drag panning while keeping a stationary right-click for the canvas context menu. Consider a preference for mouse-wheel zoom since the wheel currently pans, and preserve two-finger trackpad pan and pinch-to-zoom.
-
 - @Tarogato i concern that being able to move polys by edge without selection could interfere with grabbing pictures and masks
   - hotkeys to toggle select only poly / only pic / only mask / only fans / grass / object
-
-- @Insguy would like Ctrl + mouse wheel to zoom in and out at least twice as fast.
-- @Insguy would prefer continuous arrow-key panning like in SLE, or much faster steps. The arrow keys took time to get used to because they’re far from the other shortcuts. Middle-button drag also pans, but their middle mouse button is broken.
 
 - Continuable pipes: automatically join a new pipe when it starts close enough to an existing pipe. @iCS
 - When selecting overlapping polygons could have Merge option or polygon Boolean operations at selection menu with clear quick shortcuts for merging.
