@@ -73,15 +73,12 @@ export class WebGLWorldItemDrawer {
     this.lgrAssets = lgrAssets;
   }
 
-  drawQueuedItems(scene: WorldRenderScene, phase: "ground" | "rest") {
+  drawQueuedItems(
+    scene: WorldRenderScene,
+    shouldDraw?: (item: WorldRenderDrawItem) => boolean,
+  ) {
     for (const item of scene.drawItems) {
-      const isGroundClippedPicture =
-        item.type === "picture" && item.clip === Clip.Ground;
-      if (
-        phase === "ground" ? !isGroundClippedPicture : isGroundClippedPicture
-      ) {
-        continue;
-      }
+      if (shouldDraw && !shouldDraw(item)) continue;
 
       this.withItemClip(item, scene, () => {
         this.drawItem(item, scene, { drawBounds: false });

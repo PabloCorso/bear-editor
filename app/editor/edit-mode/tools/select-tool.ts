@@ -1,3 +1,4 @@
+import { resolvePictureAtPosition } from "~/editor/helpers/picture-selection";
 import { isPolygonClockwise } from "~/editor/helpers/polygon-helpers";
 import { getCompleteSelectedPolygons } from "~/editor/helpers/shapes";
 import type { TextureFillTool } from "./texture-fill-tool";
@@ -323,22 +324,13 @@ export class SelectTool extends Tool<SelectToolState> {
   ): Picture | null {
     if (!hoverState) return null;
 
-    const match = state.pictures.find(
-      (picture) =>
-        picture.position.x === hoverState.position.x &&
-        picture.position.y === hoverState.position.y &&
-        picture.distance === hoverState.distance,
+    return (
+      resolvePictureAtPosition(
+        state.pictures,
+        hoverState.position,
+        hoverState.distance,
+      ) ?? null
     );
-    if (match) return match;
-
-    const fallback = state.pictures.find(
-      (picture) =>
-        picture.position.x === hoverState.position.x &&
-        picture.position.y === hoverState.position.y,
-    );
-    if (fallback) return fallback;
-
-    return null;
   }
 
   private resolveContextMenuSelectionTarget(

@@ -1,6 +1,7 @@
 import { DEFAULT_REFERENCE_IMAGE_OPACITY } from "../reference-images";
 import { referenceImagePoint } from "../reference-images";
 import type { LgrAssets } from "~/components/lgr-assets";
+import { isBehindGrass } from "~/editor/render/picture-layering";
 import { colors } from "~/editor/constants";
 import { WebGLOverlayDrawer } from "~/editor/render/webgl-overlay-drawer";
 import { WebGLPolygonDrawer } from "~/editor/render/webgl-polygon-drawer";
@@ -63,8 +64,12 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
       colors.ground,
     );
     this.polygonDrawer.writeSkyStencil(scene);
-    this.worldItemDrawer.drawQueuedItems(scene, "ground");
 
+    const showGrass =
+      scene.visibility.showPolygons &&
+      scene.polygons.some(
+        (polygon) => polygon.isGrass && polygon.vertices.length >= 3,
+      );
     if (scene.visibility.showPolygons) {
       this.polygonDrawer.drawSkyFillFromStencil(
         scene,
@@ -80,6 +85,10 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
         colors.ground,
         colors.sky,
       );
+    }
+
+    if (showGrass) {
+      this.worldItemDrawer.drawQueuedItems(scene, isBehindGrass);
       this.polygonDrawer.drawGrassPolygons(scene);
     }
 
@@ -88,7 +97,10 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
       this.overlayDrawer.draw({ ...scene, overlays: scene.backgroundOverlays });
     }
     this.polygonDrawer.drawPolygonEdges(scene);
-    this.worldItemDrawer.drawQueuedItems(scene, "rest");
+    this.worldItemDrawer.drawQueuedItems(
+      scene,
+      showGrass ? (item) => !isBehindGrass(item) : undefined,
+    );
     this.worldItemDrawer.drawQueuedItemBounds(scene);
     this.overlayDrawer.draw(scene);
   }

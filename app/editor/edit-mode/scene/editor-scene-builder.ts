@@ -1,3 +1,4 @@
+import { compareEditorDrawItems } from "~/editor/render/picture-layering";
 import { buildGridOverlays } from "~/editor/grid";
 import {
   DRAFT_PREVIEW_OPACITY,
@@ -176,6 +177,8 @@ function getDrawItemQueue(
               !viewportRect ||
               isPictureVisible(picture, viewportRect, resolvePictureDimensions),
           )
+          // Draw earlier level entries last when their distances tie.
+          .reverse()
           .map((picture) => ({
             type: "picture" as const,
             name: picture.name || undefined,
@@ -347,7 +350,7 @@ function getDrawItemQueue(
               };
         })
       : []),
-  ].sort((a, b) => b.distance - a.distance);
+  ].sort(compareEditorDrawItems);
 }
 
 function getScenePolygons(
