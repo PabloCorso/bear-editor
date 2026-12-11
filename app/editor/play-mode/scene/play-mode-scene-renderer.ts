@@ -7,6 +7,7 @@ import {
   PLAY_MODE_PIXELS_PER_METER,
   type PlaySettings,
 } from "~/editor/play-mode/play-settings";
+import { isBehindGrass } from "~/editor/render/picture-layering";
 import { composePlayGrass } from "~/editor/render/grass-renderer";
 import { WebGLRenderContext } from "~/editor/render/webgl-render-context";
 import { WebGLShapeDrawer } from "~/editor/render/webgl-shape-drawer";
@@ -28,7 +29,6 @@ import { buildBikeSceneItem, buildRideMomentBikeSceneItem } from "./live-bike";
 import {
   getPlayfield,
   getPlayObjects,
-  GRASS_DISTANCE,
   snapCanvasOrigin,
 } from "./play-mode-scene";
 
@@ -239,12 +239,7 @@ export class PlayModeSceneRenderer {
       }
       let grassDrawn = false;
       for (const picture of this.pictureLayout.back) {
-        if (
-          !grassDrawn &&
-          (picture.item.distance < GRASS_DISTANCE ||
-            (picture.item.distance === GRASS_DISTANCE &&
-              picture.item.clip === Clip.Ground))
-        ) {
+        if (!grassDrawn && !isBehindGrass(picture.item)) {
           this.drawGrass(scene);
           grassDrawn = true;
         }

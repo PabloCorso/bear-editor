@@ -323,6 +323,11 @@ export class SelectTool extends Tool<SelectToolState> {
   ): Picture | null {
     if (!hoverState) return null;
 
+    const current = state.pictures.find(
+      (picture) => picture.position === hoverState.position,
+    );
+    if (current) return current;
+
     const match = state.pictures.find(
       (picture) =>
         picture.position.x === hoverState.position.x &&

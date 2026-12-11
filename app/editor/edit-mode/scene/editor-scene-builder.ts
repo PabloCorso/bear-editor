@@ -1,3 +1,4 @@
+import { compareEditorDrawItems } from "~/editor/render/picture-layering";
 import { buildGridOverlays } from "~/editor/grid";
 import {
   DRAFT_PREVIEW_OPACITY,
@@ -349,7 +350,7 @@ function getDrawItemQueue(
               };
         })
       : []),
-  ].sort((a, b) => b.distance - a.distance);
+  ].sort(compareEditorDrawItems);
 }
 
 function getScenePolygons(

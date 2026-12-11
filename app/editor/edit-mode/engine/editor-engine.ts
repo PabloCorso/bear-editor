@@ -105,6 +105,7 @@ import {
 } from "~/editor/helpers/selection-helpers";
 import { isWorldPointInGroundRegion } from "~/editor/helpers/polygon-helpers";
 import type { Polygon } from "~/editor/elma-types";
+import { comparePictureLayers } from "~/editor/render/picture-layering";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
 import { FIT_TO_VIEW_SHORTCUT } from "../toolbars/keyboard-shortcuts";
 
@@ -1803,7 +1804,9 @@ export class EditorEngine {
       });
     }
 
-    pictureCandidates.sort((a, b) => a.picture.distance - b.picture.distance);
+    pictureCandidates.sort((a, b) =>
+      comparePictureLayers(a.picture, b.picture),
+    );
 
     const frontmostVisiblePicture = pictureCandidates.find(
       (entry) => entry.isVisible,
@@ -2029,7 +2032,12 @@ export class EditorEngine {
     picture: Picture,
     point: Position,
   ): boolean {
-    if (picture.clip === Clip.Unclipped) return true;
+    if (
+      picture.clip === Clip.Unclipped ||
+      (picture.clip === Clip.Ground && !state.levelVisibility.showPolygons)
+    ) {
+      return true;
+    }
     const isInGround = isWorldPointInGroundRegion(point, state.polygons);
     return picture.clip === Clip.Ground ? isInGround : !isInGround;
   }
@@ -2095,6 +2103,9 @@ export class EditorEngine {
 
     if (hoveredPicture && !hoveredPictureIsSelected && state.mouseOnCanvas) {
       const picture =
+        state.pictures.find(
+          (entry) => entry.position === hoveredPicture.position,
+        ) ??
         state.pictures.find(
           (entry) =>
             entry.position.x === hoveredPicture.position.x &&

@@ -1,3 +1,4 @@
+import { compareEditorDrawItems } from "../render/picture-layering";
 import { DRAFT_PREVIEW_OPACITY } from "../constants";
 import type { EditorHistoryContent, EditorState } from "../editor-state";
 import { Clip, Gravity, type Position } from "../elma-types";
@@ -299,5 +300,5 @@ export function addRemoteDrafts(scene: EditorWorldScene, state: EditorState) {
       );
     }
   }
-  if (addedItems) scene.drawItems.sort((a, b) => b.distance - a.distance);
+  if (addedItems) scene.drawItems.sort(compareEditorDrawItems);
 }

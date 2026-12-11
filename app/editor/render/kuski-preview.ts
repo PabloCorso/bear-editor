@@ -59,7 +59,7 @@ export function getKuskiPreview(lgr: LgrAssets, color: string) {
         { type: "start", position: start, color, distance: 0, clip: 0 },
       ],
     };
-    new WebGLWorldItemDrawer(context, lgr).drawQueuedItems(scene, "rest");
+    new WebGLWorldItemDrawer(context, lgr).drawQueuedItems(scene);
     const src = canvas.toDataURL();
     const cache = previews.get(lgr) ?? new Map<string, string>();
     cache.set(color, src);

@@ -2,6 +2,7 @@ import type { LgrAssets } from "~/components/lgr-assets";
 import { Clip, Gravity } from "~/editor/elma-types";
 import type { LevelData, GameObject } from "~/editor/play-mode/engine/level";
 import { PLAY_MODE_PIXELS_PER_METER } from "~/editor/play-mode/play-settings";
+import { comparePictureLayers } from "~/editor/render/picture-layering";
 import { getPictureWorldDimensions } from "~/editor/render/picture-metrics";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
@@ -12,8 +13,6 @@ import type {
 } from "~/editor/render/world-scene";
 
 const PPM = PLAY_MODE_PIXELS_PER_METER;
-
-export const GRASS_DISTANCE = 600;
 
 const gravityByProperty = {
   none: Gravity.None,
@@ -78,12 +77,7 @@ export function getPlayfield(level: LevelData, assets: LgrAssets) {
   // The closest visible pixel wins. At equal distance Classic keeps the first
   // painted pixel, with ground/sky pictures painted before unclipped pictures.
   pictures.reverse();
-  pictures.sort(
-    (a, b) =>
-      b.item.distance - a.item.distance ||
-      Number(a.item.clip !== Clip.Unclipped) -
-        Number(b.item.clip !== Clip.Unclipped),
-  );
+  pictures.sort((a, b) => comparePictureLayers(b.item, a.item));
   const front = pictures.findIndex(
     ({ item }) => item.distance < DEFAULT_OBJECT_RENDER_DISTANCE,
   );
