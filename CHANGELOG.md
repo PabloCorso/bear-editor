@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 - Swap in-game objects for helmet avatars @Tarogato.
 - Show Join room on invites @Insguy.
 - New pictures at the same depth go behind existing ones @Tarogato.
+- Show all five bounds by default, including texture bounds suggested by @Tarogato.
+- Show grass textures by default @Tarogato.
 
 ## 2026-11-12
 
