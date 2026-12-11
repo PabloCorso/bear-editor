@@ -100,7 +100,7 @@ export function findAreaSelection({
     if (
       lassoPath
         ? pictureIntersectsLasso(picture, lassoPath, pictureDimensions)
-        : pictureIntersectsRect(state, picture, bounds, pictureDimensions)
+        : pictureIntersectsRect(picture, bounds, pictureDimensions)
     ) {
       selectedPictures.push(picture.position);
     }
@@ -164,14 +164,10 @@ function pictureIntersectsLasso(
 }
 
 function pictureIntersectsRect(
-  state: EditorState,
   picture: Picture,
   bounds: WorldRect,
   resolveDimensions: PictureDimensionsResolver,
 ): boolean {
-  if (state.pictureSelection.area === "anchor") {
-    return isPointInRect(picture.position, bounds);
-  }
   const dimensions = resolveDimensions({
     name: picture.name || undefined,
     texture: picture.texture || undefined,

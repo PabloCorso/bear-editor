@@ -18,8 +18,8 @@ import {
 import { getTopologyOverlays } from "../scene/topology-overlays";
 import {
   getPictureSelectionSegments,
-  isPictureSelectionHit,
   resolvePictureAtPosition,
+  usesRectangularPictureBounds,
 } from "~/editor/helpers/picture-selection";
 import { TextureFillTool } from "../tools/texture-fill-tool";
 import { SceneryFillTool } from "../tools/scenery-fill-tool";
@@ -103,6 +103,7 @@ import {
   findPolygonEdgeNearPosition,
   findVertexNearPosition,
   isStartObjectHit,
+  isPointInRect,
 } from "~/editor/helpers/selection-helpers";
 import { isWorldPointInGroundRegion } from "~/editor/helpers/polygon-helpers";
 import type { Polygon } from "~/editor/elma-types";
@@ -1756,7 +1757,6 @@ export class EditorEngine {
       width: number;
       height: number;
       isVisible: boolean;
-      fallbackToBounds: boolean;
     }> = [];
 
     for (let index = 0; index < state.pictures.length; index++) {
@@ -1773,40 +1773,28 @@ export class EditorEngine {
       if (!pictureDimensions) continue;
 
       const { width, height } = pictureDimensions;
-      const matchesSelection = isPictureSelectionHit(
-        worldPos,
-        picture,
-        this.lgrAssets,
-        state.pictureSelection,
-        selectionThresholds.vertex / state.zoom,
-      );
-      if (!matchesSelection) continue;
-      const isTexture = Boolean(picture.texture && picture.mask);
+      const { x, y } = picture.position;
+      if (
+        !isPointInRect(worldPos, {
+          minX: x,
+          minY: y,
+          maxX: x + width,
+          maxY: y + height,
+        })
+      ) {
+        continue;
+      }
 
-      const useVisiblePixels =
-        state.pictureSelection.boundary === "outline" &&
-        state.pictureSelection.click === "interior";
-      const isAnchorHit =
-        Math.hypot(
-          worldPos.x - picture.position.x,
-          worldPos.y - picture.position.y,
-        ) <=
-        selectionThresholds.vertex / state.zoom;
-      const isVisibleOnTopLayer =
-        !useVisiblePixels ||
-        (this.isPicturePixelVisibleInRegion(state, picture, worldPos) &&
-          (isAnchorHit ||
-            isWorldPointInPictureVisiblePixel(
-              worldPos,
-              picture,
-              this.lgrAssets,
-            )));
+      const isVisible =
+        isWorldPointInPictureVisiblePixel(worldPos, picture, this.lgrAssets) &&
+        this.isPicturePixelVisibleInRegion(state, picture, worldPos);
+      if (!isVisible && !usesRectangularPictureBounds(picture)) continue;
+
       pictureCandidates.push({
         picture,
         width,
         height,
-        isVisible: isVisibleOnTopLayer,
-        fallbackToBounds: isTexture || isAnchorHit,
+        isVisible,
       });
     }
 
@@ -1816,9 +1804,6 @@ export class EditorEngine {
 
     const frontmostVisiblePicture = pictureCandidates.find(
       (entry) => entry.isVisible,
-    );
-    const frontmostFallbackPicture = pictureCandidates.find(
-      (entry) => entry.fallbackToBounds,
     );
     const isObjectSelectionBlockedByPicture =
       frontmostVisiblePicture !== undefined &&
@@ -1935,8 +1920,7 @@ export class EditorEngine {
       }
     }
 
-    const hoveredPicture =
-      frontmostVisiblePicture ?? frontmostFallbackPicture ?? null;
+    const hoveredPicture = frontmostVisiblePicture ?? pictureCandidates[0];
     if (hoveredPicture) {
       return {
         hoveredObject: undefined,
@@ -2119,7 +2103,6 @@ export class EditorEngine {
             const outlineSegments = getPictureSelectionSegments(
               picture,
               this.lgrAssets,
-              state.pictureSelection.boundary,
             );
             if (outlineSegments && outlineSegments.length > 0) {
               overlays.push(
@@ -2160,7 +2143,6 @@ export class EditorEngine {
       const outlineSegments = getPictureSelectionSegments(
         picture,
         this.lgrAssets,
-        state.pictureSelection.boundary,
       );
       if (outlineSegments && outlineSegments.length > 0) {
         overlays.push(

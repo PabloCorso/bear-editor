@@ -1,5 +1,9 @@
 import { Clip, Mask } from "~/editor/elma-types";
 
+export function isColorSpriteName(name: string) {
+  return /^zz[0-9a-f]{6}$/i.test(name);
+}
+
 export const standardSprites = {
   apple: ["qfood1", "qfood2"],
   killer: "qkiller",

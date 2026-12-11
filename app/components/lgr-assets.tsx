@@ -1,7 +1,7 @@
 import defaultLgr from "../assets/lgr/Default.lgr?url";
 import { decodeLgrSpritePixels } from "~/editor/helpers/pcx-loader";
 import { Clip, ElmaLGR, Mask, type AppleAnimation } from "~/editor/elma-types";
-import { standardSprites } from "./standard-sprites";
+import { isColorSpriteName, standardSprites } from "./standard-sprites";
 import type { DecodedLgrSprite, WorkerResponse } from "./lgr-assets.worker";
 
 type LoadedSprite = {
@@ -213,7 +213,7 @@ export class LgrAssets {
 
   getPictureSprites() {
     return this.getPictures()
-      .filter((p) => !/^zz[0-9a-f]{6}$/i.test(p.name))
+      .filter((p) => !isColorSpriteName(p.name))
       .map((picture) => ({
         picture,
         sprite: this.getSprite(picture.name),
@@ -269,7 +269,7 @@ export class LgrAssets {
 
   getColorSprites() {
     return this.getPictures()
-      .filter((picture) => /^zz[0-9a-f]{6}$/i.test(picture.name))
+      .filter((picture) => isColorSpriteName(picture.name))
       .map((picture) => {
         const sprite = this.lgrSprites[picture.name];
         const pixels = sprite.pixels;

@@ -4,6 +4,7 @@ import {
   useEditorToolState,
   useEditorActiveTool,
 } from "~/editor/use-editor-store";
+import { isColorSpriteName } from "~/components/standard-sprites";
 import { PictureIcon } from "~/components/sprite-icon";
 import {
   ToolControlButton,
@@ -41,7 +42,7 @@ export function PictureToolControl(props: ToolControlButtonProps) {
   for (const picture of pictures) {
     if (
       !picture.name ||
-      /^zz[0-9a-f]{6}$/i.test(picture.name) ||
+      isColorSpriteName(picture.name) ||
       pictureSprites.some((s) => s.picture.name === picture.name)
     )
       continue;

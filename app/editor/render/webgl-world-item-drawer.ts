@@ -266,22 +266,7 @@ export class WebGLWorldItemDrawer {
     item: WorldRenderPictureItem,
     scene: WorldRenderScene,
   ) {
-    const outlineSegments = getPictureSelectionSegments(
-      item,
-      this.lgrAssets,
-      item.boundaryShape,
-    );
-    const anchorSize = 3 / scene.viewport.zoom;
-    this.shapes.drawRectOutline(
-      item.position.x - anchorSize,
-      item.position.y - anchorSize,
-      anchorSize * 2,
-      anchorSize * 2,
-      item.boundsLineWidth ?? 0.02,
-      item.boundsColor ?? colors.selection,
-      scene,
-      item.boundsOpacity ?? 1,
-    );
+    const outlineSegments = getPictureSelectionSegments(item, this.lgrAssets);
     if (!outlineSegments || outlineSegments.length === 0) return;
 
     const lineWidth = item.boundsLineWidth ?? 0.02;

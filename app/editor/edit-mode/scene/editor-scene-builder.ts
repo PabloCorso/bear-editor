@@ -188,7 +188,6 @@ function getDrawItemQueue(
             distance: picture.distance,
             clip: picture.clip,
             cacheKey: picture,
-            boundaryShape: state.pictureSelection.boundary,
             showBounds:
               picture.texture && picture.mask
                 ? showTextureBounds

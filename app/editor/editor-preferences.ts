@@ -1,9 +1,5 @@
 import { defaultGridSettings, normalizeGridSettings } from "./grid";
 import {
-  defaultPictureSelectionSettings,
-  normalizePictureSelectionSettings,
-} from "./helpers/picture-selection";
-import {
   DEFAULT_LEVEL_TITLE,
   normalizeLevelTitle,
 } from "./helpers/level-title";
@@ -83,7 +79,6 @@ const defaultEditorPreferences: EditorPreferences = {
   playModeZoom: DEFAULT_PLAY_MODE_ZOOM,
   playSettings: defaultPlaySettings,
   vertexEdgeClickBehavior: "default",
-  pictureSelection: defaultPictureSelectionSettings,
   autoGrassOptions: defaultAutoGrassOptions,
   grid: defaultGridSettings,
 };
@@ -138,9 +133,6 @@ export function loadEditorPreferences(): EditorPreferences {
       fpsLimit: hasValidFpsLimit ? fpsLimit : defaultPlaySettings.fpsLimit,
       keyBindings: loadPlayKeyBindings(savedPlaySettings?.keyBindings),
     },
-    pictureSelection: normalizePictureSelectionSettings(
-      preferences?.pictureSelection,
-    ),
     vertexEdgeClickBehavior: loadVertexEdgeClickBehavior(
       preferences?.vertexEdgeClickBehavior,
     ),
@@ -200,7 +192,6 @@ function getComparableEditorPreferences(state: EditorState): EditorPreferences {
     playModeZoom: state.playModeZoom,
     playSettings: state.playSettings,
     vertexEdgeClickBehavior: state.vertexEdgeClickBehavior,
-    pictureSelection: state.pictureSelection,
     autoGrassOptions: state.autoGrassOptions,
     grid: state.grid,
   };

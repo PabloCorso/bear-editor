@@ -1,6 +1,5 @@
 import { Switch } from "~/components/ui/switch";
 import { defaultGridSettings } from "~/editor/grid";
-import { defaultPictureSelectionSettings } from "~/editor/helpers/picture-selection";
 import {
   DEFAULT_LEVEL_TITLE,
   LEVEL_TITLE_MAX_LENGTH,
@@ -439,6 +438,7 @@ function PreferencesSettingsPanel() {
   const customDefaultLevelTemplate = useCustomDefaultLevelTemplate();
   const setCustomDefaultLevelTemplate = useSetCustomDefaultLevelTemplate();
   const vertexEdgeClickBehavior = useVertexEdgeClickPreference();
+  const checkTopologyOnSave = useEditor((state) => state.checkTopologyOnSave);
   const customTemplateInputRef = useRef<HTMLInputElement | null>(null);
   const [customTemplateError, setCustomTemplateError] = useState<string | null>(
     null,
@@ -505,9 +505,6 @@ function PreferencesSettingsPanel() {
               setCustomDefaultLevelTemplate(null);
               setCustomTemplateError(null);
               setEditorVertexEdgeClickBehavior("default");
-              store
-                .getState()
-                .actions.setPictureSelection(defaultPictureSelectionSettings);
             }}
             className="ml-auto h-6 px-2"
             size="sm"
@@ -658,80 +655,6 @@ function PreferencesSettingsPanel() {
           })}
         </div>
       </section>
-      <PictureSelectionPreferences />
-    </TabsContent>
-  );
-}
-
-function PictureSelectionPreferences() {
-  const settings = useEditor((state) => state.pictureSelection);
-  const checkTopologyOnSave = useEditor((state) => state.checkTopologyOnSave);
-  const store = useEditorStore();
-  const { setPictureSelection } = store.getState().actions;
-  const fields = [
-    {
-      key: "boundary",
-      label: "Boundary shape",
-      options: [
-        { value: "outline", label: "Visible outline" },
-        { value: "rectangle", label: "Image rectangle" },
-      ],
-    },
-    {
-      key: "click",
-      label: "Click to select",
-      options: [
-        { value: "interior", label: "Inside boundary" },
-        { value: "border", label: "Border only" },
-        { value: "anchor", label: "Top-left point only" },
-      ],
-    },
-    {
-      key: "area",
-      label: "Area selection",
-      options: [
-        { value: "bounds", label: "Touch bounds" },
-        { value: "anchor", label: "Enclose anchor" },
-      ],
-    },
-  ] as const;
-  return (
-    <div className="grid gap-6 sm:grid-cols-2">
-      <section className="flex flex-col gap-3">
-        <SettingsSectionHeading
-          title="Picture selection"
-          description="Choose how pictures and textures are selected."
-        />
-        <div className="flex flex-col gap-3">
-          {fields.map((field) => (
-            <label
-              key={field.key}
-              className="flex items-center justify-between gap-4 text-sm"
-            >
-              <span>{field.label}</span>
-              <Select
-                value={settings[field.key]}
-                items={[...field.options]}
-                onValueChange={(value) => {
-                  if (value) setPictureSelection({ [field.key]: value });
-                }}
-              >
-                <SelectTrigger className="h-9 w-48 px-3 font-normal">
-                  <SelectValue />
-                  <SelectTriggerIcon />
-                </SelectTrigger>
-                <SelectContent>
-                  {field.options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          ))}
-        </div>
-      </section>
       <section className="flex flex-col gap-3" aria-labelledby="saving-heading">
         <SettingsSectionHeading
           id="saving-heading"
@@ -748,7 +671,7 @@ function PictureSelectionPreferences() {
           />
         </label>
       </section>
-    </div>
+    </TabsContent>
   );
 }
 
@@ -1126,7 +1049,6 @@ function LevelPresetPreview({
               playModeZoom: DEFAULT_PLAY_MODE_ZOOM,
               playSettings: defaultPlaySettings,
               vertexEdgeClickBehavior: "default",
-              pictureSelection: defaultPictureSelectionSettings,
               autoGrassOptions: defaultAutoGrassOptions,
               grid: defaultGridSettings,
             },
