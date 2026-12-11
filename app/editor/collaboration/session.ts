@@ -41,9 +41,7 @@ const unsupported = new Set<EditorHistoryActionKind>([
 const roomCloseMessages: Partial<Record<number, string>> = {
   4000: "Room ended. Your local copy is safe.",
   4001: "Removed from room. Your local copy is safe.",
-  4002: "The room rejected an edit. Leave the room to keep editing your local copy.",
   4003: "This room is full. Try again when someone leaves.",
-  4005: "The room connection sent too much data. Leave the room to keep editing your local copy.",
 };
 type PendingRoomEdit = PreparedRoomEdit & {
   id: string;
@@ -244,27 +242,25 @@ export class RoomSession {
         this.provider.shouldConnect = false;
         this.patch({
           status: "paused",
-          message:
-            event.code === 4003
-              ? roomCloseMessages[4003]
-              : "Your last edit hasn’t been shared.",
+          message: roomCloseMessages[event.code],
           participants: [],
         });
         return;
       }
       const message = roomCloseMessages[event.code];
-      if (!message) return;
+      const rejected = event.code === 4002 || event.code === 4005;
+      if (!message && !rejected) return;
       this.provider.shouldConnect = false;
       this.store.getState().actions.getActiveTool()?.cancelInteraction();
       this.store.history.cancelActive();
-      if (event.code === 4002 || event.code === 4005) {
+      if (rejected) {
         this.pendingEdit = undefined;
         this.document.discardDraft();
         this.reconnectPaused = true;
         this.patch({
           status: "paused",
           hasUnsharedEdit: false,
-          message: "Your last edit couldn’t be shared.",
+          message: undefined,
           participants: [],
         });
       } else {

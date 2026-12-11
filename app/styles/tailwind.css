@@ -141,3 +141,15 @@
     }
   }
 }
+
+@keyframes room-follow-avatar {
+  from {
+    border-style: dashed;
+    transform: rotate(0deg);
+  }
+
+  to {
+    border-style: dashed;
+    transform: rotate(360deg);
+  }
+}

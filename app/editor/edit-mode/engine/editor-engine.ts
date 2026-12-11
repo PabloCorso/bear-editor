@@ -78,7 +78,8 @@ import {
 import type { EditorDocumentInput } from "~/editor/editor-state";
 import { buildEditorWorldScene } from "~/editor/edit-mode/scene/editor-scene-builder";
 import { getSpectatedRider } from "~/editor/collaboration/follow-camera";
-import { RemoteRideBikes } from "~/editor/collaboration/ride-view";
+import { RemoteRiders } from "~/editor/collaboration/ride-view";
+import { RiderNameTags } from "~/editor/collaboration/name-tag";
 import { addRemoteDrafts } from "~/editor/collaboration/drafts";
 import { withRemoteMoves } from "~/editor/collaboration/room-moves";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
@@ -201,7 +202,8 @@ function getLongestGrassEdgeIndex(polygon: Polygon): number {
 }
 
 export class EditorEngine {
-  private remoteRides = new RemoteRideBikes();
+  private remoteRiders = new RemoteRiders();
+  private riderNameTags: RiderNameTags;
   private canvas: HTMLCanvasElement;
   private worldRenderer: WorldSceneRenderer | undefined;
   private readonly rendererBackend: WorldSceneRendererBackend;
@@ -275,6 +277,7 @@ export class EditorEngine {
     });
 
     this.canvas = canvas;
+    this.riderNameTags = new RiderNameTags(canvas);
     this.worldRenderer = worldRenderer;
     this.rendererBackend = rendererBackend;
     canvas.addEventListener("webglcontextlost", this.handleContextLost);
@@ -1372,6 +1375,7 @@ export class EditorEngine {
   private handleContextLost = (event: Event) => {
     // Allow the browser to restore the context. Its GPU resources are invalid.
     event.preventDefault();
+    this.riderNameTags.destroy();
     this.worldRenderer?.destroy();
     this.worldRenderer = undefined;
     if (this.animationId !== null) {
@@ -1565,7 +1569,7 @@ export class EditorEngine {
   private shouldAnimate() {
     const state = this.store.getState();
     if (this.debugMode) return true;
-    if (this.remoteRides.animating) return true;
+    if (this.remoteRiders.animating) return true;
     if (!state.animateSprites) return false;
     if (!state.levelVisibility.showObjectAnimations) return false;
     return state.levelVisibility.showObjects;
@@ -1642,13 +1646,13 @@ export class EditorEngine {
     const state = this.store.getState();
     const scene = this.buildScene(withRemoteMoves(state));
     addRemoteDrafts(scene, state);
-    scene.drawItems.push(
-      ...this.remoteRides.sample(
-        state.collaboration?.participants,
-        performance.now(),
-      ),
+    const riders = this.remoteRiders.sample(
+      state.collaboration?.participants,
+      performance.now(),
     );
+    for (const { bike } of riders) scene.drawItems.push(bike);
     this.worldRenderer?.render(scene);
+    this.riderNameTags.render(riders, scene.viewport);
   }
 
   private refreshSelectionHoverForModifierKeys(
@@ -2225,6 +2229,7 @@ export class EditorEngine {
   }
 
   public destroy() {
+    this.riderNameTags.destroy();
     this.store.getState().actions.getActiveTool()?.cancelInteraction();
     this.store.history.cancelActive();
     if (this.animationId) {

@@ -11,18 +11,13 @@ import { useEditorStore } from "../use-editor-store";
 import type { RoomSession } from "./session";
 import type { Participant } from "./types";
 import { getViewportWorldRectFromOffset } from "../render/world-geometry";
-import { hexToRgb } from "../render/webgl-render-context";
 import { captureDraft } from "./drafts";
+import { nameTagClassName, nameTagForeground } from "./name-tag";
 
 type Cursor = { id: number; x: number; y: number; color: string; name: string };
 
 function CursorMarker({ cursor }: { cursor: Cursor }) {
-  const [red, green, blue] = hexToRgb(cursor.color).map((channel) =>
-    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
-  );
-  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-  const whiteContrast = 1.05 / (luminance + 0.05);
-  const foreground = whiteContrast >= 4.5 ? "#fff" : "#000";
+  const foreground = nameTagForeground(cursor.color);
 
   return (
     <div
@@ -40,7 +35,7 @@ function CursorMarker({ cursor }: { cursor: Cursor }) {
         paintOrder="stroke"
       />
       <span
-        className="absolute top-5 left-5 rounded border border-current px-1.5 py-0.5 text-xs font-medium whitespace-nowrap shadow"
+        className={`${nameTagClassName} top-5 left-5`}
         style={{ backgroundColor: cursor.color, color: foreground }}
       >
         {cursor.name}

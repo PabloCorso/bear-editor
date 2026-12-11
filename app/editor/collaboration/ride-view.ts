@@ -5,6 +5,7 @@ import { DEFAULT_OBJECT_RENDER_DISTANCE } from "../render/render-constants";
 import type { WorldRenderBikeItem } from "../render/world-scene";
 import type { Participant } from "./types";
 import type { RideApples } from "./ride-apples";
+import type { RiderMarker } from "./name-tag";
 
 export type RidePose = Pick<
   WorldRenderBikeItem["fallback"],
@@ -222,7 +223,7 @@ export class RideMotion {
   }
 }
 
-export class RemoteRideBikes {
+export class RemoteRiders {
   private motions = new Map<number, RideMotion>();
 
   get animating() {
@@ -231,7 +232,7 @@ export class RemoteRideBikes {
 
   sample(participants: Participant[] | undefined, now: number) {
     const active = new Map<number, RideMotion>();
-    const bikes: WorldRenderBikeItem[] = [];
+    const riders: RiderMarker[] = [];
     if (participants?.length) {
       const duration = window.matchMedia("(prefers-reduced-motion: reduce)")
         .matches
@@ -246,10 +247,15 @@ export class RemoteRideBikes {
           duration,
         );
         active.set(participant.id, motion);
-        bikes.push({ ...rideBikeItem(ride), outlineColor: participant.color });
+        riders.push({
+          id: participant.id,
+          name: participant.name,
+          color: participant.color,
+          bike: rideBikeItem(ride),
+        });
       }
     }
     this.motions = active;
-    return bikes;
+    return riders;
   }
 }

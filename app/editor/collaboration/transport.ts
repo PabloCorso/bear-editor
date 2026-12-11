@@ -7,14 +7,6 @@ export const ROOM_NAME_MAX_LENGTH = 32;
 export function roomName(value: string) {
   return value.trim().toLowerCase();
 }
-export function roomNameFromNickname(nickname: string) {
-  return roomName(nickname.normalize("NFKD"))
-    .replace(/\p{M}/gu, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-/, "")
-    .slice(0, ROOM_NAME_MAX_LENGTH)
-    .replace(/-$/, "");
-}
 export function isNamedRoom(value: string) {
   return (
     value.length <= ROOM_NAME_MAX_LENGTH && /^[a-z0-9][a-z0-9-]*$/.test(value)

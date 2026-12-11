@@ -3,7 +3,10 @@ import {
   getSpectatedRider,
   isFollowedRideOnDifferentLevel,
 } from "./collaboration/follow-camera";
-import { FollowCameraBorder } from "./collaboration/participant-controls";
+import {
+  FollowCameraBanner,
+  FollowCameraBorder,
+} from "./collaboration/participant-controls";
 import { TestStartContextMenu } from "~/editor/edit-mode/test-start-controls";
 import { lazy, Suspense } from "react";
 import { useHotkeys } from "@mantine/hooks";
@@ -105,6 +108,7 @@ export function EditorShell({
           isLoading={initialDocument.status === "loading"}
         />
       )}
+      <FollowCameraBanner />
       <EditorContextMenu />
       <PlacementPropertiesMenu />
       <TestStartContextMenu />

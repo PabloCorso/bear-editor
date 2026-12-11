@@ -51,13 +51,14 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
 
 ## Limits and privacy
 
-- Open `/room/pab` to join the room named `pab`, or open the collaboration
-  toolbar panel and enter a room name. If the room is unavailable, choose
-  **Create room** to share the current level under that name. Names are case-insensitive,
-  with 1–32 ASCII letters, numbers or hyphens (starting with a letter or number).
-  The nickname defaults to the room name if no profile is saved; duplicate
-  nicknames are allowed. The initial level is selected atomically by the room,
-  so simultaneous opens never merge two starting levels. If the current level
+- An invite such as `/room/pab` joins the room automatically, prompting when
+  it requires a password. To enter a name manually, choose **Collaborate**,
+  enter the room name, and choose **Open room**. This joins an existing room
+  or starts a new one with the current level. Names are case-insensitive, with
+  1–32 ASCII letters, numbers or hyphens (starting with a letter or number).
+  Bear assigns a nickname and avatar on the first visit. Use the avatar stack
+  to change either. The initial level is selected atomically by the room, so
+  simultaneous opens never merge two starting levels. If the current level
   has unsaved changes, joining an existing room asks before discarding them.
 - Named rooms are unlisted and public by default: anyone who knows or guesses
   the name can join and edit. The creator can lock or unlock the room, change

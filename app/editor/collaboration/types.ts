@@ -5,26 +5,21 @@ import type { EditorHistoryAction } from "../history/editor-history-actions";
 import type { RemoteDraft } from "./drafts";
 
 export const roomAvatars = {
-  apple: "Apple 1",
-  apple2: "Apple 2",
-  killer: "Killer",
-  flower: "Flower",
-  brick: "Brick",
-  ground: "Ground",
-  sky: "Sky",
-  stone1: "Stone 1",
-  stone2: "Stone 2",
-  stone3: "Stone 3",
-  qgrass: "Grass",
+  apple: "Bear",
+  killer: "Cat",
+  flower: "COV",
+  apple2: "Polar bear",
+  barrel: "Dogge",
+  bush2: "Frog",
 } as const;
-export type RoomAvatar = keyof typeof roomAvatars;
-export type Avatar =
-  | RoomAvatar
-  | "barrel"
-  | "bush2"
-  | "mushroom"
-  | "rider"
-  | "flag";
+export type Avatar = keyof typeof roomAvatars;
+
+export function readRoomAvatar(value: unknown): Avatar {
+  return typeof value === "string" && Object.hasOwn(roomAvatars, value)
+    ? (value as Avatar)
+    : "apple";
+}
+
 export type Participant = {
   id: number;
   name: string;

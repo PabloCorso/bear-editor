@@ -312,31 +312,33 @@ export function HeaderToolbar({
         />
       )}
       <div className={cn("relative z-10 col-span-full", className)} {...props}>
-        <Toolbar className="pointer-events-auto relative max-w-full gap-2 overflow-auto sm:hidden">
-          <MainDropdownMenu
-            onImportLevel={openLevelImportPicker}
-            onImportImage={() => imageInput.current?.click()}
-            onOpenProperties={() => setPropertiesOpen(true)}
-            actions={menuActions}
-            onDownloadDesktop={
-              isDesktop ? undefined : () => setDownloadOpen(true)
-            }
-            onExportImage={handleExportImage}
-            isLoading={isLoading}
-            onOpenSettings={() => {
-              setSettingsTab("general");
-              setSettingsOpen(true);
-            }}
-          />
-          <LevelVisibilityControl />
-          <LevelPropertiesControl />
-          <LevelNameControl isLoading={isLoading} />
-          <TopologyCheck isLoading={isLoading} />
+        <Toolbar className="pointer-events-auto relative max-w-full gap-2 sm:hidden">
+          <div className="flex min-w-0 items-center gap-2 overflow-x-auto [&>*]:shrink-0">
+            <MainDropdownMenu
+              onImportLevel={openLevelImportPicker}
+              onImportImage={() => imageInput.current?.click()}
+              onOpenProperties={() => setPropertiesOpen(true)}
+              actions={menuActions}
+              onDownloadDesktop={
+                isDesktop ? undefined : () => setDownloadOpen(true)
+              }
+              onExportImage={handleExportImage}
+              isLoading={isLoading}
+              onOpenSettings={() => {
+                setSettingsTab("general");
+                setSettingsOpen(true);
+              }}
+            />
+            <LevelVisibilityControl />
+            <LevelPropertiesControl />
+            <LevelNameControl isLoading={isLoading} />
+            <TopologyCheck isLoading={isLoading} />
+          </div>
+          <ParticipantStack />
           <ShareButton separator />
           <TestStartPicker mobile />
           <PlayModeControl />
         </Toolbar>
-        <ParticipantStack className="mt-2 ml-auto sm:hidden" />
 
         <div className="hidden grid-cols-[auto_minmax(0,1fr)_auto] gap-4 sm:grid">
           <Toolbar className="pointer-events-auto w-fit gap-2">
@@ -358,20 +360,18 @@ export function HeaderToolbar({
             <LevelVisibilityControl />
           </Toolbar>
 
-          <Toolbar className="pointer-events-auto relative w-fit gap-2 justify-self-center">
+          <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">
             <LevelPropertiesControl />
             <LevelNameControl isLoading={isLoading} />
             <TopologyCheck isLoading={isLoading} />
           </Toolbar>
 
-          <div className="flex items-center gap-3">
+          <Toolbar className="pointer-events-auto w-fit gap-2">
             <ParticipantStack />
-            <Toolbar className="pointer-events-auto w-fit gap-2">
-              <ShareButton separator />
-              <TestStartPicker />
-              <PlayModeControl />
-            </Toolbar>
-          </div>
+            <ShareButton separator />
+            <TestStartPicker />
+            <PlayModeControl />
+          </Toolbar>
         </div>
 
         <LevelFileName
@@ -849,7 +849,7 @@ function LevelTitleInput({
       }}
       onChange={(event) => setDraft(event.target.value)}
       className={cn(
-        "min-w-[12rem] flex-1 px-3",
+        "w-full min-w-0 flex-1 px-3",
         { "animate-pulse": isLoading },
         className,
       )}
@@ -865,7 +865,7 @@ function LevelNameControl({ isLoading }: { isLoading?: boolean }) {
     (state) => state.documentSession.clipboardSessionId,
   );
   return (
-    <div className="relative flex min-w-[12rem] flex-1">
+    <div className="relative flex w-48 min-w-0 flex-1 basis-auto">
       <LevelTitleInput
         key={documentId}
         isLoading={isLoading}

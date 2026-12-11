@@ -1,68 +1,38 @@
-import { useRef, useState, type ReactNode } from "react";
-import {
-  DotsThreeVerticalIcon,
-  LinkSimpleIcon,
-} from "@phosphor-icons/react/dist/ssr";
+import { LinkSimpleIcon } from "@phosphor-icons/react/dist/ssr";
 import { CopyButton } from "~/components/copy-button";
-import { InlineNameInput } from "~/components/inline-name-input";
-import { ToolButton } from "~/components/tool-button";
 import { Button } from "~/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu";
-import { ElmaAvatar } from "./avatar";
-import { canFollowCamera } from "./follow-camera";
-import {
-  RoomOptions,
-  RoomPasswordField,
-  RoomPasswordSwitch,
-} from "./room-options";
+import { RoomPasswordField, RoomPasswordSwitch } from "./room-options";
 import { RoomStatusDot, roomStatusLabels } from "./room-status";
 import { isNamedRoom } from "./transport";
 import type { CollaborationState } from "./types";
 
 export function JoinedRoomPanel({
   room,
-  name,
-  avatarPicker,
   inviteLink,
   copied,
   connectionMessage,
   error,
   options,
   managing,
-  onRename,
   onCopyLink,
-  onFollow,
-  onKick,
   onLock,
   onEnd,
   onLeave,
   onReconnect,
 }: {
   room: CollaborationState;
-  name: string;
-  avatarPicker: ReactNode;
   inviteLink?: string;
   copied: boolean;
-  connectionMessage: string;
+  connectionMessage?: string;
   error?: string;
   options: {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
     editingLock: boolean;
     onEditingLockChange: (editing: boolean) => void;
     password: string;
     onPasswordChange: (password: string) => void;
   };
   managing: boolean;
-  onRename: (name: string) => void;
   onCopyLink: (url: string) => Promise<void>;
-  onFollow: (id: number) => void;
-  onKick: (id: number) => Promise<void>;
   onLock: (password: string) => Promise<void>;
   onEnd: () => Promise<void>;
   onLeave: () => Promise<void>;
@@ -86,77 +56,8 @@ export function JoinedRoomPanel({
           <span>{roomStatusLabels[room.status]}</span>
         </p>
       </div>
-      {room.status === "offline" && !room.message && (
-        <p className="text-xs">{connectionMessage}</p>
-      )}
-      {room.status === "reconnecting" && room.hasUnsharedEdit && (
-        <p className="text-xs">{connectionMessage}</p>
-      )}
       {room.initialized && (
         <>
-          <ul
-            role="list"
-            aria-label="Participants"
-            className="flex flex-col gap-1"
-          >
-            <li className="flex items-center gap-2">
-              {avatarPicker}
-              <RoomNickname name={name} onRename={onRename} />
-            </li>
-            {room.participants.map((person) => {
-              const following = room.following === person.id;
-              return (
-                <li
-                  key={person.id}
-                  className="flex items-center gap-2 text-sm/5"
-                >
-                  <ElmaAvatar
-                    avatar={person.avatar}
-                    color={person.color}
-                    className="size-8"
-                  />
-                  <span className="min-w-0 flex-1 truncate">{person.name}</span>
-                  <span className="text-xs/5 text-secondary">
-                    {person.mode === "riding" ? "Riding" : "Editing"}
-                  </span>
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger>
-                      <ToolButton
-                        name={`Actions for ${person.name}`}
-                        size="sm"
-                        iconSize="sm"
-                      >
-                        <DotsThreeVerticalIcon />
-                      </ToolButton>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" sideOffset={4}>
-                      <DropdownMenuItem
-                        disabled={!following && !canFollowCamera(person)}
-                        onClick={() => onFollow(person.id)}
-                      >
-                        {following ? "Stop following" : "Follow"}
-                      </DropdownMenuItem>
-                      {room.owner && (
-                        <DropdownMenuItem
-                          disabled={!connected || managing}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Remove ${person.name} from the room?`,
-                              )
-                            )
-                              void onKick(person.id);
-                          }}
-                        >
-                          Remove from room
-                        </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </li>
-              );
-            })}
-          </ul>
           {inviteLink && (
             <div className="flex flex-col gap-1.5">
               <h3 className="text-xs font-medium">Invite link</h3>
@@ -183,17 +84,7 @@ export function JoinedRoomPanel({
             </div>
           )}
           {namedRoom && (
-            <RoomOptions
-              open={options.open}
-              onOpenChange={(nextOpen) => {
-                options.onOpenChange(nextOpen);
-                if (!nextOpen) {
-                  options.onEditingLockChange(false);
-                  options.onPasswordChange("");
-                }
-              }}
-              nameInput={{ value: room.invite, disabled: true }}
-            >
+            <div className="flex flex-col gap-2">
               <RoomPasswordSwitch
                 checked={Boolean(room.locked || editingLock)}
                 disabled={!room.owner || !connected || managing}
@@ -223,7 +114,7 @@ export function JoinedRoomPanel({
                       options.onPasswordChange(event.target.value)
                     }
                   />
-                  <div className="flex justify-end gap-1">
+                  <div className="flex flex-wrap justify-end gap-1">
                     {room.locked && (
                       <Button
                         type="button"
@@ -261,16 +152,16 @@ export function JoinedRoomPanel({
               <p className="text-xs text-secondary">
                 The room expires after 7 days with no one connected.
               </p>
-            </RoomOptions>
+            </div>
           )}
         </>
       )}
-      {(error || room.message) && (
+      {(error || connectionMessage) && (
         <p role="alert" className="text-xs text-amber-500">
-          {error ?? room.message}
+          {error ?? connectionMessage}
         </p>
       )}
-      <div className="flex justify-end gap-1">
+      <div className="flex flex-wrap justify-end gap-1">
         <Button size="sm" onClick={() => void onLeave()}>
           {room.initialized ? "Leave room" : "Cancel"}
         </Button>
@@ -298,82 +189,5 @@ export function JoinedRoomPanel({
         )}
       </div>
     </div>
-  );
-}
-
-function RoomNickname({
-  name,
-  onRename,
-}: {
-  name: string;
-  onRename: (name: string) => void;
-}) {
-  const [draft, setDraft] = useState<string>();
-  const menuTriggerRef = useRef<HTMLButtonElement>(null);
-  const nameInputRef = useRef<HTMLInputElement>(null);
-
-  const finish = () => {
-    const nextName = draft?.trim();
-    if (nextName && nextName !== name) onRename(nextName);
-    setDraft(undefined);
-  };
-  const focusMenuTrigger = () =>
-    requestAnimationFrame(() => menuTriggerRef.current?.focus());
-
-  if (draft !== undefined) {
-    return (
-      <form
-        className="flex h-8 min-w-0 flex-1 items-center text-sm/5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          finish();
-          focusMenuTrigger();
-        }}
-      >
-        <InlineNameInput
-          ref={nameInputRef}
-          aria-label="Nickname"
-          autoFocus
-          maxLength={24}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={finish}
-          onCancel={() => {
-            setDraft(undefined);
-            focusMenuTrigger();
-          }}
-        />
-      </form>
-    );
-  }
-
-  return (
-    <>
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm/5">
-        <span className="truncate">{name}</span>
-        <span className="text-xs/5 text-secondary">You</span>
-      </div>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger>
-          <ToolButton
-            ref={menuTriggerRef}
-            name={`Actions for ${name}`}
-            size="sm"
-            iconSize="sm"
-          >
-            <DotsThreeVerticalIcon />
-          </ToolButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          sideOffset={4}
-          finalFocus={() => nameInputRef.current ?? true}
-        >
-          <DropdownMenuItem onClick={() => setDraft(name)}>
-            Rename
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
   );
 }

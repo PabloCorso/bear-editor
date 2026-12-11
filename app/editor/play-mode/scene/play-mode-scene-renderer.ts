@@ -111,7 +111,7 @@ export class PlayModeSceneRenderer {
     starts: Pick<EditorState, "start" | "testStarts">,
     remoteBikes: WorldRenderBikeItem[],
   ) {
-    this.renderFrame(
+    return this.renderFrame(
       state,
       settings,
       {
@@ -315,6 +315,7 @@ export class PlayModeSceneRenderer {
       for (const picture of this.pictureLayout.front)
         this.drawPicture(picture, scene);
     }
+    return scene.viewport;
   }
 
   private drawFill(

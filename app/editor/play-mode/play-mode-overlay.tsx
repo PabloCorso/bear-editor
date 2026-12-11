@@ -2,11 +2,13 @@ import { ParticipantStack } from "~/editor/collaboration/participant-controls";
 import { buildBikeSceneItem } from "./scene/live-bike";
 import { ShareButton } from "~/editor/collaboration/controls";
 import {
-  RemoteRideBikes,
+  RemoteRiders,
   rideLevelRevision,
   setRideView,
 } from "~/editor/collaboration/ride-view";
+import { RiderNameTags } from "~/editor/collaboration/name-tag";
 import { RideApples } from "~/editor/collaboration/ride-apples";
+import type { Participant } from "~/editor/collaboration/types";
 import { activeTestStart, type TestStartSession } from "~/editor/test-starts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocalStorage } from "@mantine/hooks";
@@ -577,7 +579,9 @@ export function PlayModeOverlay() {
         if (fpsTextRef.current) fpsTextRef.current.textContent = "";
       };
 
-      const remoteRides = new RemoteRideBikes();
+      const remoteRiders = new RemoteRiders();
+      const riderNameTags = new RiderNameTags(canvas);
+      let lastRenderedParticipants: Participant[] | undefined;
       let lastRenderedTestStarts: TestStartSession | undefined;
       const render = (timestamp: number, paused: boolean) => {
         const { start, testStarts, playSettings, collaboration } =
@@ -586,9 +590,10 @@ export function PlayModeOverlay() {
           redraw ||
           playSettings !== lastRenderedSettings ||
           testStarts !== lastRenderedTestStarts ||
+          collaboration?.participants !== lastRenderedParticipants ||
           (paused && gameState.camera.zoom !== lastRenderedZoom);
 
-        if (paused && !viewChanged) return;
+        if (paused && !viewChanged && !remoteRiders.animating) return;
 
         if (viewChanged) nextRenderTime = timestamp;
         const interval = playSettings.limitFps
@@ -614,12 +619,18 @@ export function PlayModeOverlay() {
         ) {
           resetFpsSample();
         }
-        renderer.render(
+        const riders = remoteRiders.sample(
+          collaboration?.participants,
+          timestamp,
+        );
+        const viewport = renderer.render(
           gameState,
           playSettings,
           { start, testStarts },
-          remoteRides.sample(collaboration?.participants, timestamp),
+          riders.map(({ bike }) => bike),
         );
+        if (viewport) riderNameTags.render(riders, viewport);
+        lastRenderedParticipants = collaboration?.participants;
         lastRenderedSettings = playSettings;
         lastRenderedTestStarts = testStarts;
         lastRenderedZoom = gameState.camera.zoom;
@@ -761,6 +772,7 @@ export function PlayModeOverlay() {
         captureRequestedRef.current = false;
         canvas.removeEventListener("wheel", handleWheel);
         observer.disconnect();
+        riderNameTags.destroy();
         renderer.destroy();
         releaseMobileControls();
         lastCanvasTapRef.current = null;
@@ -779,7 +791,8 @@ export function PlayModeOverlay() {
       className="absolute inset-0 z-20 bg-black/60 backdrop-blur-[1px] select-none"
     >
       <div className="pointer-events-none absolute top-4 right-4 left-4 z-10 flex flex-col items-end gap-3 sm:flex-row sm:items-center sm:justify-end">
-        <Toolbar className="pointer-events-auto gap-2 sm:order-last">
+        <Toolbar className="pointer-events-auto max-w-full gap-2 overflow-x-auto sm:order-last">
+          <ParticipantStack />
           <ShareButton separator />
           <ToolButton
             name="Play settings"
@@ -872,7 +885,6 @@ export function PlayModeOverlay() {
               {lastPlayTimeRef.current}
             </span>
           </div>
-          <ParticipantStack />
         </div>
       </div>
       <div className="pointer-events-none absolute right-4 bottom-4 z-10 flex items-center gap-2">

@@ -76,7 +76,7 @@ export default function RideSpectator() {
             gameTime: ((rider.rideTime ?? 0) / 100) * GAME_TIME_PER_SECOND,
           },
           playSettings,
-          { ...rideBikeItem(ride), outlineColor: rider.color },
+          rideBikeItem(ride),
           { testStarts },
         );
         // Reveal the canvas in the same frame as its first draw.
@@ -105,8 +105,8 @@ export default function RideSpectator() {
       <FollowCameraBorder />
       <div className="pointer-events-none absolute top-4 right-4 left-4 z-10 flex flex-col items-end gap-3 sm:flex-row sm:items-center sm:justify-end">
         <Toolbar className="pointer-events-auto gap-2 sm:order-last">
-          <ShareButton separator />
-          <ParticipantStack className="pl-2" />
+          <ParticipantStack />
+          <ShareButton />
         </Toolbar>
         {rideTime !== undefined && (
           <span

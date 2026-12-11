@@ -39,12 +39,14 @@ export type PopoverContentProps = Omit<
     children?: React.ReactNode;
     className?: string;
     positionerClassName?: string;
+    backdrop?: boolean;
   };
 
 export function PopoverContent({
   "aria-label": ariaLabel,
   className,
   positionerClassName,
+  backdrop = false,
   align = "center",
   sideOffset = 12,
   initialFocus,
@@ -54,6 +56,9 @@ export function PopoverContent({
 }: PopoverContentProps) {
   return (
     <PopoverPrimitive.Portal>
+      {backdrop && (
+        <PopoverPrimitive.Backdrop className="fixed inset-0 z-30 bg-black/25" />
+      )}
       <PopoverPrimitive.Positioner
         align={align}
         className={cn("z-40", positionerClassName)}

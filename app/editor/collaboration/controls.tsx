@@ -2,9 +2,11 @@ import {
   createContext,
   lazy,
   Suspense,
+  useCallback,
   useContext,
   useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 import type { RefObject, ReactNode } from "react";
@@ -18,18 +20,26 @@ import { useEditor, useEditorIsPlayMode } from "../use-editor-store";
 import { ToolbarButton, ToolbarSeparator } from "~/components/ui/toolbar";
 import { RoomIcon } from "./room-icon";
 import { RoomStatusDot, roomStatusLabels } from "./room-status";
+import type { RoomSession } from "./session";
 
 const LazyRoomPanel = lazy(() => import("./room-panel"));
 const ControlsContext = createContext(false);
+const RoomSessionContext = createContext<RefObject<RoomSession | null> | null>(
+  null,
+);
 
-function visibleShareTrigger() {
+export function useRoomSession() {
+  return useContext(RoomSessionContext);
+}
+
+function visibleRoomTrigger() {
   return Array.from(
     document.querySelectorAll<HTMLElement>("[data-room-trigger]"),
   ).find((trigger) => trigger.getClientRects().length > 0);
 }
 
 function roomToolbarAnchor() {
-  return visibleShareTrigger()?.closest('[role="toolbar"]') ?? null;
+  return visibleRoomTrigger()?.closest('[role="toolbar"]') ?? null;
 }
 
 export function CollaborationControls({
@@ -42,6 +52,7 @@ export function CollaborationControls({
   ready: boolean;
 }) {
   const ready = editorReady && import.meta.env.VITE_BEAR_DESKTOP !== "1";
+  const sessionRef = useRef<RoomSession | null>(null);
   const isPlayMode = useEditorIsPlayMode();
   const [previousPlayMode, setPreviousPlayMode] = useState(isPlayMode);
   const [mounted, setMounted] = useState(false);
@@ -52,53 +63,55 @@ export function CollaborationControls({
     setOpen(false);
     setTriggerId(null);
   }
-  const changeOpen = (
-    nextOpen: boolean,
-    trigger: Element | undefined = visibleShareTrigger(),
-  ) => {
-    if (nextOpen) {
-      setMounted(true);
-      setTriggerId(trigger?.id ?? null);
-    }
-    setOpen(nextOpen);
-  };
+  const changeOpen = useCallback(
+    (
+      nextOpen: boolean,
+      trigger: Element | undefined = visibleRoomTrigger(),
+    ) => {
+      if (nextOpen) {
+        setMounted(true);
+        setTriggerId(trigger?.id ?? null);
+      }
+      setOpen(nextOpen);
+    },
+    [],
+  );
   useEffect(() => {
     if (!ready) return;
-    const openInvitation = () => {
+    const loadInvitation = () => {
       const invited =
         location.pathname.startsWith("/room/") ||
         new URLSearchParams(location.hash.slice(1)).has("room");
-      if (invited) {
-        setMounted(true);
-        setTriggerId(visibleShareTrigger()?.id ?? null);
-        setOpen(true);
-      }
+      if (invited) setMounted(true);
     };
-    openInvitation();
-    window.addEventListener("hashchange", openInvitation);
-    return () => window.removeEventListener("hashchange", openInvitation);
+    loadInvitation();
+    window.addEventListener("hashchange", loadInvitation);
+    return () => window.removeEventListener("hashchange", loadInvitation);
   }, [ready]);
   return (
     <ControlsContext.Provider value={ready}>
-      <Popover
-        open={open}
-        triggerId={triggerId}
-        onOpenChange={(nextOpen, details) =>
-          changeOpen(nextOpen, details.trigger)
-        }
-      >
-        {children}
-        {mounted && ready && (
-          <Suspense fallback={null}>
-            <LazyRoomPanel
-              open={open}
-              onOpenChange={changeOpen}
-              canvasRef={canvasRef}
-              anchor={roomToolbarAnchor}
-            />
-          </Suspense>
-        )}
-      </Popover>
+      <RoomSessionContext.Provider value={sessionRef}>
+        <Popover
+          open={open}
+          triggerId={triggerId}
+          onOpenChange={(nextOpen, details) =>
+            changeOpen(nextOpen, details.trigger)
+          }
+        >
+          {children}
+          {mounted && ready && (
+            <Suspense fallback={null}>
+              <LazyRoomPanel
+                open={open}
+                onOpenChange={changeOpen}
+                canvasRef={canvasRef}
+                anchor={roomToolbarAnchor}
+                sessionRef={sessionRef}
+              />
+            </Suspense>
+          )}
+        </Popover>
+      </RoomSessionContext.Provider>
     </ControlsContext.Provider>
   );
 }
@@ -110,43 +123,48 @@ export function ShareButton({ separator = false }: { separator?: boolean }) {
   if (!ready) return null;
   const label = room ? `Room (${room.participants.length + 1})` : "Collaborate";
   const statusLabel = room ? roomStatusLabels[room.status] : undefined;
+  const button = (
+    <Tooltip>
+      <PopoverTrigger id={id}>
+        <TooltipTrigger>
+          <ToolbarButton
+            data-room-trigger=""
+            aria-label={
+              statusLabel
+                ? `${label} (Beta), ${statusLabel}`
+                : `${label} (Beta)`
+            }
+            className="relative"
+          >
+            <span className="block">
+              <RoomIcon className="relative z-10 size-full" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-0.5 bottom-1 z-0 text-[9px] leading-none font-semibold tracking-tight text-secondary [text-shadow:0_1px_2px_#000,0_0_2px_#000]"
+              >
+                Beta
+              </span>
+              {room && (
+                <RoomStatusDot
+                  status={room.status}
+                  className="absolute top-1.5 right-1.5 z-20 size-1.5"
+                />
+              )}
+            </span>
+          </ToolbarButton>
+        </TooltipTrigger>
+      </PopoverTrigger>
+      <TooltipContent>
+        <div>{label}</div>
+        {statusLabel && (
+          <div className="text-xs text-secondary">{statusLabel}</div>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
   return (
     <>
-      <Tooltip>
-        <PopoverTrigger id={id}>
-          <TooltipTrigger>
-            <ToolbarButton
-              data-room-trigger=""
-              aria-label={
-                statusLabel ? `${label} (Beta), ${statusLabel}` : `${label} (Beta)`
-              }
-              className="relative"
-            >
-              <span className="block">
-                <RoomIcon className="relative z-10 size-full" />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-0.5 bottom-1 z-0 text-[9px] leading-none font-semibold tracking-tight text-secondary [text-shadow:0_1px_2px_#000,0_0_2px_#000]"
-                >
-                  Beta
-                </span>
-                {room && (
-                  <RoomStatusDot
-                    status={room.status}
-                    className="absolute top-1.5 right-1.5 z-20 size-1.5"
-                  />
-                )}
-              </span>
-            </ToolbarButton>
-          </TooltipTrigger>
-        </PopoverTrigger>
-        <TooltipContent>
-          <div>{label}</div>
-          {statusLabel && (
-            <div className="text-xs text-secondary">{statusLabel}</div>
-          )}
-        </TooltipContent>
-      </Tooltip>
+      {button}
       {separator && <ToolbarSeparator />}
     </>
   );

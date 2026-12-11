@@ -4,7 +4,7 @@ import { readCollectedApples } from "./ride-apples";
 import { readRidePose } from "./ride-view";
 import type { createTransport } from "./transport";
 import {
-  roomAvatars,
+  readRoomAvatar,
   type CollaborationState,
   type Participant,
 } from "./types";
@@ -12,15 +12,6 @@ import {
 type AwarenessStates = ReturnType<
   ReturnType<typeof createTransport>["awareness"]["getStates"]
 >;
-
-const avatars = new Set<string>([
-  ...Object.keys(roomAvatars),
-  "barrel",
-  "bush2",
-  "mushroom",
-  "rider",
-  "flag",
-]);
 
 function assignParticipantColors(ids: number[]) {
   const colors = new Map<number, string>();
@@ -60,7 +51,9 @@ export function readRoomParticipants(states: AwarenessStates, localId: number) {
   const entries = [...states]
     .filter(([, { person }]) => {
       return (
-        person && typeof person.name === "string" && avatars.has(person.avatar)
+        person &&
+        typeof person.name === "string" &&
+        typeof person.avatar === "string"
       );
     })
     .sort(([a], [b]) => a - b);
@@ -69,7 +62,7 @@ export function readRoomParticipants(states: AwarenessStates, localId: number) {
     const p = value.person;
     const profile = {
       name: p.name.slice(0, 24),
-      avatar: p.avatar,
+      avatar: readRoomAvatar(p.avatar),
       color: colors.get(id)!,
     };
     if (id === localId) {
