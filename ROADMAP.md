@@ -4,8 +4,6 @@ Planned features and feedback for Bear Editor.
 
 ## Feedback
 
-- @Tarogato I think the default picture layering might be reversed. When two pictures have the same depth, I’d expect the new one to go behind the existing one. We should check how Elma Classic does it.
-
 - Consider showing all bounds by default in the visibility options.
 - @Tarogato suggests showing grass textures by default.
 

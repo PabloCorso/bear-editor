@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - Start as Player 1, Player 2, and so on.
 - Edit your nickname right in the people list.
 - Fix typing in the grid size field @Tarogato.
+- New pictures at the same depth go behind existing ones @Tarogato.
 
 ## 2026-11-12
 
