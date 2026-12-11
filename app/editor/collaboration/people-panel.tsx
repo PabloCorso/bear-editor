@@ -1,6 +1,5 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { DotsThreeVerticalIcon } from "@phosphor-icons/react/dist/ssr";
-import { InlineNameInput } from "~/components/inline-name-input";
 import { ToolButton } from "~/components/tool-button";
 import {
   DropdownMenu,
@@ -8,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { Input } from "~/components/ui/input";
 import {
   Popover,
   PopoverClose,
@@ -19,7 +19,7 @@ import { AvatarButton, ElmaAvatar } from "./avatar";
 import { useRoomSession } from "./controls";
 import { canFollowCamera, toggleFollowingCamera } from "./follow-camera";
 import { avatarChoices, rememberRoomProfile } from "./profile";
-import { roomAvatars, type Avatar, type CollaborationState } from "./types";
+import { roomAvatars, type CollaborationState } from "./types";
 
 export function PeoplePanel({
   room,
@@ -36,10 +36,11 @@ export function PeoplePanel({
   const [error, setError] = useState<string>();
   const connected = room.status === "active" || room.status === "waiting";
 
-  const updateProfile = (name: string, avatar: Avatar) => {
+  const updateProfile = (change: Partial<typeof profile>) => {
     const session = sessionRef?.current;
-    if (!session) return;
-    const next = { name, avatar };
+    const current = store.getState().collaboration?.localProfile;
+    if (!session || !current) return;
+    const next = { ...current, ...change };
     session.updateProfile(next);
     rememberRoomProfile(next);
   };
@@ -88,7 +89,7 @@ export function PeoplePanel({
                       aria-label={roomAvatars[avatar]}
                       aria-pressed={profile.avatar === avatar}
                       variant={profile.avatar === avatar ? "accent" : "default"}
-                      onClick={() => updateProfile(profile.name, avatar)}
+                      onClick={() => updateProfile({ avatar })}
                     />
                   </PopoverClose>
                 ))}
@@ -97,7 +98,7 @@ export function PeoplePanel({
           </Popover>
           <RoomNickname
             name={profile.name}
-            onRename={(name) => updateProfile(name, profile.avatar)}
+            onRename={(name) => updateProfile({ name })}
           />
         </li>
         {room.participants.map((person) => {
@@ -162,71 +163,36 @@ function RoomNickname({
   onRename: (name: string) => void;
 }) {
   const [draft, setDraft] = useState<string>();
-  const menuTriggerRef = useRef<HTMLButtonElement>(null);
-  const nameInputRef = useRef<HTMLInputElement>(null);
-
   const finish = () => {
     const nextName = draft?.trim();
     if (nextName && nextName !== name) onRename(nextName);
     setDraft(undefined);
   };
-  const focusMenuTrigger = () =>
-    requestAnimationFrame(() => menuTriggerRef.current?.focus());
-
-  if (draft !== undefined) {
-    return (
-      <form
-        className="flex h-8 min-w-0 flex-1 items-center text-sm/5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          finish();
-          focusMenuTrigger();
-        }}
-      >
-        <InlineNameInput
-          ref={nameInputRef}
-          aria-label="Nickname"
-          autoFocus
-          maxLength={24}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={finish}
-          onCancel={() => {
-            setDraft(undefined);
-            focusMenuTrigger();
-          }}
-        />
-      </form>
-    );
-  }
 
   return (
-    <>
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm/5">
-        <span className="truncate">{name}</span>
-        <span className="text-xs/5 text-secondary">You</span>
-      </div>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger>
-          <ToolButton
-            ref={menuTriggerRef}
-            name={`Actions for ${name}`}
-            size="sm"
-            iconSize="sm"
-          >
-            <DotsThreeVerticalIcon />
-          </ToolButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          sideOffset={4}
-          finalFocus={() => nameInputRef.current ?? true}
-        >
-          <DropdownMenuItem onClick={() => setDraft(name)}>
-            Rename
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+    <form
+      className="flex min-w-0 flex-1 items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        finish();
+      }}
+    >
+      <Input
+        aria-label="Nickname"
+        className="w-full"
+        maxLength={24}
+        value={draft ?? name}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={finish}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && draft !== undefined) {
+            event.preventDefault();
+            event.stopPropagation();
+            setDraft(undefined);
+          }
+        }}
+      />
+      <span className="text-xs/5 text-secondary">You</span>
+    </form>
   );
 }
