@@ -13,7 +13,6 @@ import { WebGLRenderContext } from "~/editor/render/webgl-render-context";
 import { WebGLShapeDrawer } from "~/editor/render/webgl-shape-drawer";
 import { WebGLWorldItemDrawer } from "~/editor/render/webgl-world-item-drawer";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
-import { isPointVisible } from "~/editor/render/world-derived-data-cache";
 import { rectsIntersect, type WorldRect } from "~/editor/render/world-geometry";
 import type {
   WorldPoint,
@@ -443,8 +442,7 @@ export class PlayModeSceneRenderer {
     const half = (OBJECT_FRAME_PX * zoom) / 2;
     const frame = animatedObjects ? Math.floor(state.gameTime / 0.014) : 0;
     for (const { object, item } of this.objectItems) {
-      if (!object.active || !isPointVisible(item.position, scene.viewport.rect))
-        continue;
+      if (!object.active) continue;
       const bob =
         !animatedObjects || stillObjects || object.type === "killer"
           ? 0
@@ -454,13 +452,23 @@ export class PlayModeSceneRenderer {
       const left = Math.trunc((item.position.x - origin.x) * ppm - half);
       const bottom =
         Math.trunc((origin.y - item.position.y) * ppm - half) + bob;
+      const minX = origin.x + left / ppm;
+      const minY = origin.y - bottom / ppm - targetSize;
+      const bounds = {
+        minX,
+        minY,
+        maxX: minX + targetSize,
+        maxY: minY + targetSize,
+      };
+      if (!rectsIntersect(bounds, scene.viewport.rect)) continue;
+
       this.items.drawObject(
         {
           ...item,
           gravity: gravityArrows ? item.gravity : undefined,
           position: {
-            x: origin.x + left / ppm + targetSize / 2,
-            y: origin.y - bottom / ppm - targetSize / 2,
+            x: minX + targetSize / 2,
+            y: minY + targetSize / 2,
           },
         },
         scene,
