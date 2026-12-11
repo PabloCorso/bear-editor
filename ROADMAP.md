@@ -4,7 +4,6 @@ Planned features and feedback for Bear Editor.
 
 ## Feedback
 
-- @Tarogato Maybe we could use regular UI icons here? Seeing in-game objects at the top confused me at first.
 - @Tarogato I think the default picture layering might be reversed. When two pictures have the same depth, I’d expect the new one to go behind the existing one. We should check how Elma Classic does it.
 
 - Consider showing all bounds by default in the visibility options.
@@ -14,10 +13,6 @@ Planned features and feedback for Bear Editor.
 
 - @Tarogato i concern that being able to move polys by edge without selection could interfere with grabbing pictures and masks
   - hotkeys to toggle select only poly / only pic / only mask / only fans / grass / object
-
-- **Grid size input loses focus when clicked.** @Tarogato reports that clicking the field immediately leaves it unfocused, making it hard to type a value. Consider smaller steps for the `+` and `-` buttons so precise adjustments need less typing.
-
-- @Insguy found it confusing that the button says “Open room” when joining an existing room. Use “Join room” when joining and “Open room” when creating a room.
 
 - @Insguy would like Ctrl + mouse wheel to zoom in and out at least twice as fast.
 - @Insguy would prefer continuous arrow-key panning like in SLE, or much faster steps. The arrow keys took time to get used to because they’re far from the other shortcuts. Middle-button drag also pans, but their middle mouse button is broken.
