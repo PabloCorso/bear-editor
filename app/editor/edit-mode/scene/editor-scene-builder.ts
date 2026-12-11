@@ -176,6 +176,8 @@ function getDrawItemQueue(
               !viewportRect ||
               isPictureVisible(picture, viewportRect, resolvePictureDimensions),
           )
+          // Draw earlier level entries last when their distances tie.
+          .reverse()
           .map((picture) => ({
             type: "picture" as const,
             name: picture.name || undefined,
