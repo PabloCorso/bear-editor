@@ -31,6 +31,22 @@ export function normalizePictureSelectionSettings(
   };
 }
 
+export function resolvePictureAtPosition(
+  pictures: Picture[],
+  position: Position,
+  distance?: number,
+): Picture | undefined {
+  const atCoordinates = (picture: Picture) =>
+    picture.position.x === position.x && picture.position.y === position.y;
+  return (
+    pictures.find((picture) => picture.position === position) ??
+    pictures.find(
+      (picture) => picture.distance === distance && atCoordinates(picture),
+    ) ??
+    pictures.find(atCoordinates)
+  );
+}
+
 export function getPictureSelectionSegments(
   picture: {
     name?: string;

@@ -38,6 +38,7 @@ export function arrangeSelectedPictures(
     ...occupiedDistances,
   ];
   const delta = getDistanceDelta(direction, minimum, maximum, otherDistances);
+  if (isStep && delta === 0) return null;
   const moved = delta
     ? pictures.map((picture, index) =>
         selectedIndexes.has(index)
@@ -45,9 +46,10 @@ export function arrangeSelectedPictures(
           : picture,
       )
     : pictures;
-  const reordered = isStep
-    ? null
-    : reorderAtSameDepth(moved, selectedIndexes, direction);
+  // Crossing a depth can land on an occupied limit after clamping.
+  const boundary =
+    direction === "forward" || direction === "front" ? "front" : "back";
+  const reordered = reorderAtSameDepth(moved, selectedIndexes, boundary);
   return reordered ?? (delta ? moved : null);
 }
 

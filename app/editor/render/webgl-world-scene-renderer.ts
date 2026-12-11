@@ -65,6 +65,11 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
     );
     this.polygonDrawer.writeSkyStencil(scene);
 
+    const showGrass =
+      scene.visibility.showPolygons &&
+      scene.polygons.some(
+        (polygon) => polygon.isGrass && polygon.vertices.length >= 3,
+      );
     if (scene.visibility.showPolygons) {
       this.polygonDrawer.drawSkyFillFromStencil(
         scene,
@@ -80,6 +85,9 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
         colors.ground,
         colors.sky,
       );
+    }
+
+    if (showGrass) {
       this.worldItemDrawer.drawQueuedItems(scene, isBehindGrass);
       this.polygonDrawer.drawGrassPolygons(scene);
     }
@@ -91,9 +99,7 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
     this.polygonDrawer.drawPolygonEdges(scene);
     this.worldItemDrawer.drawQueuedItems(
       scene,
-      scene.visibility.showPolygons
-        ? (item) => !isBehindGrass(item)
-        : undefined,
+      showGrass ? (item) => !isBehindGrass(item) : undefined,
     );
     this.worldItemDrawer.drawQueuedItemBounds(scene);
     this.overlayDrawer.draw(scene);

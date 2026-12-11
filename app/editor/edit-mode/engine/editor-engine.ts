@@ -19,6 +19,7 @@ import { getTopologyOverlays } from "../scene/topology-overlays";
 import {
   getPictureSelectionSegments,
   isPictureSelectionHit,
+  resolvePictureAtPosition,
 } from "~/editor/helpers/picture-selection";
 import { TextureFillTool } from "../tools/texture-fill-tool";
 import { SceneryFillTool } from "../tools/scenery-fill-tool";
@@ -1793,14 +1794,19 @@ export class EditorEngine {
         selectionThresholds.vertex / state.zoom;
       const isVisibleOnTopLayer =
         !useVisiblePixels ||
-        isAnchorHit ||
-        this.isPictureCandidateSelectable(state, picture, worldPos);
+        (this.isPicturePixelVisibleInRegion(state, picture, worldPos) &&
+          (isAnchorHit ||
+            isWorldPointInPictureVisiblePixel(
+              worldPos,
+              picture,
+              this.lgrAssets,
+            )));
       pictureCandidates.push({
         picture,
         width,
         height,
         isVisible: isVisibleOnTopLayer,
-        fallbackToBounds: isTexture,
+        fallbackToBounds: isTexture || isAnchorHit,
       });
     }
 
@@ -1811,7 +1817,7 @@ export class EditorEngine {
     const frontmostVisiblePicture = pictureCandidates.find(
       (entry) => entry.isVisible,
     );
-    const frontmostTextureFallbackPicture = pictureCandidates.find(
+    const frontmostFallbackPicture = pictureCandidates.find(
       (entry) => entry.fallbackToBounds,
     );
     const isObjectSelectionBlockedByPicture =
@@ -1930,7 +1936,7 @@ export class EditorEngine {
     }
 
     const hoveredPicture =
-      frontmostVisiblePicture ?? frontmostTextureFallbackPicture ?? null;
+      frontmostVisiblePicture ?? frontmostFallbackPicture ?? null;
     if (hoveredPicture) {
       return {
         hoveredObject: undefined,
@@ -2027,7 +2033,7 @@ export class EditorEngine {
     return edgeIndex !== longestEdgeIndex;
   }
 
-  private isPicturePixelClippedByRegion(
+  private isPicturePixelVisibleInRegion(
     state: EditorState,
     picture: Picture,
     point: Position,
@@ -2040,20 +2046,6 @@ export class EditorEngine {
     }
     const isInGround = isWorldPointInGroundRegion(point, state.polygons);
     return picture.clip === Clip.Ground ? isInGround : !isInGround;
-  }
-
-  private isPictureCandidateSelectable(
-    state: EditorState,
-    picture: Picture,
-    worldPos: Position,
-  ): boolean {
-    const isWithinRegion = this.isPicturePixelClippedByRegion(
-      state,
-      picture,
-      worldPos,
-    );
-    if (!isWithinRegion) return false;
-    return isWorldPointInPictureVisiblePixel(worldPos, picture, this.lgrAssets);
   }
 
   private isObjectSelectable(state: EditorState) {
@@ -2102,21 +2094,11 @@ export class EditorEngine {
       selectState?.selectedPictures.includes(hoveredPicture.position);
 
     if (hoveredPicture && !hoveredPictureIsSelected && state.mouseOnCanvas) {
-      const picture =
-        state.pictures.find(
-          (entry) => entry.position === hoveredPicture.position,
-        ) ??
-        state.pictures.find(
-          (entry) =>
-            entry.position.x === hoveredPicture.position.x &&
-            entry.position.y === hoveredPicture.position.y &&
-            entry.distance === hoveredPicture.distance,
-        ) ??
-        state.pictures.find(
-          (entry) =>
-            entry.position.x === hoveredPicture.position.x &&
-            entry.position.y === hoveredPicture.position.y,
-        );
+      const picture = resolvePictureAtPosition(
+        state.pictures,
+        hoveredPicture.position,
+        hoveredPicture.distance,
+      );
       if (picture) {
         const hoveredDimensions = this.getPictureWorldDimensions(picture);
         if (hoveredDimensions) {
@@ -2155,10 +2137,7 @@ export class EditorEngine {
     }
 
     for (const position of selectState?.selectedPictures ?? []) {
-      const picture = state.pictures.find(
-        (entry) =>
-          entry.position.x === position.x && entry.position.y === position.y,
-      );
+      const picture = resolvePictureAtPosition(state.pictures, position);
       if (!picture) continue;
 
       const dimensions = this.getPictureWorldDimensions(picture);
