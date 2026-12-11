@@ -56,9 +56,9 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
   enter the room name, and choose **Open room**. This joins an existing room
   or starts a new one with the current level. Names are case-insensitive, with
   1–32 ASCII letters, numbers or hyphens (starting with a letter or number).
-  The room assigns player numbers in join order. Bear uses them as nicknames
-  (Player 1, Player 2, and so on) until you pick your own. Use the avatar stack
-  to change your nickname or avatar. The room selects the initial level
+  Bear assigns player numbers in join order (Player 1, Player 2, and so on).
+  Tabs in the same browser profile share a player number and nickname, with
+  separate cursors. Use the avatar stack to change your nickname or avatar. The room selects the initial level
   atomically, so simultaneous opens never merge two starting levels. If the
   current level has unsaved changes, joining a room asks before discarding them.
 - Named rooms are unlisted and public by default: anyone who knows or guesses

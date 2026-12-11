@@ -84,19 +84,23 @@ export async function prepareRoom(
   {
     password,
     signal,
-    participant,
     creation,
   }: {
     password: string;
     signal: AbortSignal;
-    participant: string;
     creation?: { document: RoomDocument; locked: boolean };
   },
 ) {
   const url = endpointUrl();
   url.pathname = `/parties/rooms/${roomKey(invite)}`;
-  url.searchParams.set("participant", participant);
-  const token = roomToken(invite);
+  // Serialize the first credential write when several tabs open the invite.
+  const token = navigator.locks
+    ? await navigator.locks.request(
+        `bear-room-token:${invite}`,
+        { signal },
+        () => roomToken(invite),
+      )
+    : roomToken(invite);
   const response = await fetch(url, {
     method: "POST",
     signal,

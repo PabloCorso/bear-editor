@@ -128,19 +128,19 @@ export class Rooms extends YServer {
   private persistUpdate(
     update: Uint8Array,
     candidate: Y.Doc,
-    room?: { generation: string; access: Access; playerKey?: string },
+    room?: { generation: string; access: Access },
   ) {
     const sql = this.ctx.storage.sql;
     const compact = this.writes + 1 >= 128 || room !== undefined;
     if (compact) update = Y.encodeStateAsUpdate(candidate);
     this.ctx.storage.transactionSync(() => {
       if (room) {
-        const { generation, access, playerKey } = room;
+        const { generation, access } = room;
         sql.exec("INSERT INTO room_generation (id) VALUES (?)", generation);
         this.ctx.storage.kv.put("access", access);
         this.ctx.storage.kv.put("grants", [access.owner]);
         this.ctx.storage.kv.put("lastPlayerNumber", 1);
-        if (playerKey) this.ctx.storage.kv.put(playerKey, 1);
+        this.ctx.storage.kv.put(`player:${access.owner}`, 1);
       }
       if (compact) sql.exec("DELETE FROM updates");
       for (let offset = 0; offset < update.length; offset += chunkSize) {
@@ -154,14 +154,15 @@ export class Rooms extends YServer {
     this.writes = compact ? 1 : this.writes + 1;
   }
 
-  private assignPlayerNumber(playerKey?: string) {
+  private assignPlayerNumber(token: string) {
+    const playerKey = `player:${token}`;
     const storage = this.ctx.storage.kv;
     return this.ctx.storage.transactionSync(() => {
-      const assigned = playerKey ? storage.get<number>(playerKey) : undefined;
+      const assigned = storage.get<number>(playerKey);
       if (assigned !== undefined) return assigned;
       const playerNumber = (storage.get<number>("lastPlayerNumber") ?? 0) + 1;
       storage.put("lastPlayerNumber", playerNumber);
-      if (playerKey) storage.put(playerKey, playerNumber);
+      storage.put(playerKey, playerNumber);
       return playerNumber;
     });
   }
@@ -238,10 +239,6 @@ export class Rooms extends YServer {
       return Response.json({ locked: Boolean(hash) });
     }
     const passwordHeader = request.headers.get("X-Room-Password") ?? "";
-    const participant = new URL(request.url).searchParams.get("participant");
-    if (participant !== null && !/^[a-f0-9-]{36}$/.test(participant))
-      return new Response("Invalid participant", { status: 400 });
-    const playerKey = participant ? `player:${participant}` : undefined;
     const authorize = async () => {
       if (createLocked)
         return new Response("Room already exists", { status: 409 });
@@ -277,7 +274,7 @@ export class Rooms extends YServer {
       this.saveAccess();
       return Response.json({
         created: false,
-        playerNumber: this.assignPlayerNumber(playerKey),
+        playerNumber: this.assignPlayerNumber(token),
         generation,
         owner: token === access?.owner,
         locked: Boolean(access?.password),
@@ -318,7 +315,7 @@ export class Rooms extends YServer {
       );
       const generation = crypto.randomUUID();
       try {
-        this.persistUpdate(bytes, candidate, { generation, access, playerKey });
+        this.persistUpdate(bytes, candidate, { generation, access });
       } catch (error) {
         console.error("Could not store a new room", error);
         return new Response("Could not save room", { status: 503 });

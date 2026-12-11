@@ -365,13 +365,8 @@ it("reports health and rejects invalid room requests", async () => {
 it("atomically opens named rooms and prevents stale reconnects after expiration", async () => {
   const room = `https://example.com/parties/rooms/bear-editor-name-${crypto.randomUUID().slice(0, 8)}`;
   const stub = env.Rooms.getByName(room.split("/").at(-1)!);
-  const requestRoom = (
-    token: string,
-    password: string,
-    doc?: Y.Doc,
-    participant = crypto.randomUUID(),
-  ) =>
-    SELF.fetch(`${room}?participant=${participant}`, {
+  const requestRoom = (token: string, password: string, doc?: Y.Doc) =>
+    SELF.fetch(room, {
       method: "POST",
       headers: {
         Origin: "http://localhost:5173",
@@ -385,16 +380,14 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
     levelName,
     token = crypto.randomUUID(),
     password = "",
-    participant = crypto.randomUUID(),
   }: {
     levelName?: string;
     token?: string;
     password?: string;
-    participant?: string;
   } = {}) => {
     const doc = levelName ? new Y.Doc() : undefined;
     if (doc && levelName) seed(doc, levelName);
-    const response = await requestRoom(token, password, doc, participant);
+    const response = await requestRoom(token, password, doc);
     doc?.destroy();
     expect(response.status).toBe(200);
     return {
@@ -410,9 +403,8 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   const missing = await requestRoom(crypto.randomUUID(), "");
   expect(missing.status).toBe(404);
   await missing.text();
-  const participant = crypto.randomUUID();
   const [a, b] = await Promise.all([
-    prepare({ levelName: "A", participant }),
+    prepare({ levelName: "A" }),
     prepare({ levelName: "B" }),
   ]);
   expect(Number(a.created) + Number(b.created)).toBe(1);
@@ -426,7 +418,7 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
     .poll(() => client.doc.getMap("level").get("levelName"))
     .toBe(a.created ? "A" : "B");
   await evictDurableObject(stub);
-  expect(await prepare({ token: a.token, participant })).toMatchObject({
+  expect(await prepare({ token: a.token })).toMatchObject({
     generation: a.generation,
     playerNumber: a.playerNumber,
   });
@@ -494,9 +486,10 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   expect(guest.playerNumber).toBe(2);
   expect((await manage(guest.token, "lock", "other")).status).toBe(403);
   expect((await manage(guest.token, "end")).status).toBe(403);
-  expect((await prepare({ token: guest.token })).generation).toBe(
-    next.generation,
-  );
+  expect(await prepare({ token: guest.token })).toMatchObject({
+    generation: next.generation,
+    playerNumber: guest.playerNumber,
+  });
   const peer = await connect(
     `${room}?generation=${next.generation}&token=${guest.token}`,
   );

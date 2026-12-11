@@ -25,7 +25,11 @@ import {
 import { RoomSession } from "./session";
 import { JoinedRoomPanel } from "./joined-room-panel";
 import { RoomPasswordField, RoomPasswordSwitch } from "./room-options";
-import { initialRoomProfile, rememberRoomProfile } from "./profile";
+import {
+  initialRoomProfile,
+  rememberRoomProfile,
+  watchRoomProfile,
+} from "./profile";
 
 export default function RoomPanel({
   open,
@@ -45,7 +49,6 @@ export default function RoomPanel({
   const { confirmDiscardChanges } = useEditorDocumentGuard();
   const returnUrl = useRef<string>();
   const opening = useRef<AbortController | null>(null);
-  const pendingParticipant = useRef<{ room: string; id: string }>();
   const [invite, setInvite] = useState<string | null>(null);
   const [roomInput, setRoomInput] = useState("");
   const [createLocked, setCreateLocked] = useState(false);
@@ -67,6 +70,18 @@ export default function RoomPanel({
       sessionRef.current = null;
       clearTimeout(copyTimer.current);
     },
+    [sessionRef],
+  );
+
+  useEffect(
+    () =>
+      watchRoomProfile(() => {
+        const session = sessionRef.current;
+        if (session)
+          session.updateProfile(
+            initialRoomProfile(session.access?.playerNumber),
+          );
+      }),
     [sessionRef],
   );
 
@@ -127,15 +142,6 @@ export default function RoomPanel({
             throw new Error("The open level changed. Open the room again.");
         };
         if (isNamedRoom(key)) {
-          // Reuse the participant ID until the join succeeds.
-          if (pendingParticipant.current?.room !== key) {
-            pendingParticipant.current = { room: key, id: crypto.randomUUID() };
-          }
-          const options = {
-            password,
-            signal,
-            participant: pendingParticipant.current.id,
-          };
           const candidate = create ? new RoomDocument() : undefined;
           try {
             candidate?.seed(structuredClone(snapshot), initial.testStarts);
@@ -146,11 +152,11 @@ export default function RoomPanel({
             // The server rejects create-locked for existing rooms, so try joining
             // first only when a password was supplied for a potentially new room.
             const result = creation?.locked
-              ? await prepareRoom(key, options).catch((error) => {
+              ? await prepareRoom(key, { password, signal }).catch((error) => {
                   if (!(error instanceof RoomNotFound)) throw error;
-                  return prepareRoom(key, { ...options, creation });
+                  return prepareRoom(key, { password, signal, creation });
                 })
-              : await prepareRoom(key, { ...options, creation });
+              : await prepareRoom(key, { password, signal, creation });
             created = result.created;
             access = result;
           } finally {
@@ -182,7 +188,6 @@ export default function RoomPanel({
         const profile = initialRoomProfile(access?.playerNumber);
         const session = new RoomSession(store, key, profile, access, created);
         sessionRef.current = session;
-        pendingParticipant.current = undefined;
         rememberRoomProfile({ avatar: profile.avatar });
         returnUrl.current = editorUrlWithoutInvite();
         history.replaceState(history.state, "", session.url);
