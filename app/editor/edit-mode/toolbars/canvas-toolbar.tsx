@@ -23,7 +23,7 @@ import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import { ToolButton, type ToolButtonProps } from "~/components/tool-button";
 import { cn, useModifier } from "~/utils/misc";
 import type { VertexToolState } from "~/editor/edit-mode/tools/vertex-tool";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import {
   DropdownMenu,
@@ -32,7 +32,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
+const KeyboardShortcutsDialog = lazy(() =>
+  import("./keyboard-shortcuts-dialog").then((module) => ({ default: module.KeyboardShortcutsDialog })),
+);
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import { OPEN_KEYBOARD_SHORTCUTS_SHORTCUT } from "./keyboard-shortcuts";
 
@@ -114,10 +116,11 @@ export function CanvasToolbar({
         </Toolbar>
       </div>
 
-      <KeyboardShortcutsDialog
-        open={shortcutsOpen}
-        onOpenChange={setShortcutsOpen}
-      />
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        </Suspense>
+      )}
     </>
   );
 }
