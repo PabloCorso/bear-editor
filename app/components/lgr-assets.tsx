@@ -15,6 +15,24 @@ type LoadedSprite = {
 
 const SPRITE_LOAD_FRAME_BUDGET_MS = 8;
 
+// Fetch bytes early without decoding or overriding a user's custom LGR.
+let defaultLgrRequest: Promise<ArrayBuffer> | undefined;
+
+export function prefetchDefaultLgr() {
+  if (!defaultLgrRequest) {
+    defaultLgrRequest = fetch(defaultLgr)
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not download default LGR");
+        return response.arrayBuffer();
+      })
+      .catch((error: unknown) => {
+        defaultLgrRequest = undefined;
+        throw error;
+      });
+  }
+  return defaultLgrRequest;
+}
+
 export class LgrAssets {
   private ready = false;
   private lgrSprites: Record<string, LoadedSprite> = {};
@@ -39,8 +57,7 @@ export class LgrAssets {
   }
 
   private async loadDefaultLgr() {
-    const response = await fetch(defaultLgr);
-    const buf = await response.arrayBuffer();
+    const buf = await prefetchDefaultLgr();
     await this.loadFromBytes(buf);
   }
 
