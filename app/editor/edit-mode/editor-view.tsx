@@ -143,6 +143,7 @@ export function useEditorView({
         ColorFillTool,
       ];
 
+      performance.mark("bear:engine-start");
       engineRef.current = new EditorEngine(canvas, {
         store,
         tools,
@@ -150,6 +151,9 @@ export function useEditorView({
         initialDocument: initialDocument?.document,
         rendererBackend,
       });
+
+      performance.mark("bear:engine-created");
+      performance.measure("bear:engine-init", "bear:engine-start", "bear:engine-created");
 
       // Add resize observer to handle parent size changes (batched to avoid flicker)
       const resizeObserver = new ResizeObserver(() => {
