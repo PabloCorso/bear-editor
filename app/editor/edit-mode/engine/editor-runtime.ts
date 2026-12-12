@@ -3,8 +3,8 @@ import {
   SubtractTool,
   IntersectTool,
   ExcludeTool,
-} from "./tools/polygon-boolean-tool";
-import { ShapeTool } from "./tools/shape-tool";
+} from "../tools/polygon-boolean-tool";
+import { ShapeTool } from "../tools/shape-tool";
 import { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import { VertexTool } from "~/editor/edit-mode/tools/vertex-tool";
 import { SelectTool } from "~/editor/edit-mode/tools/select-tool";
