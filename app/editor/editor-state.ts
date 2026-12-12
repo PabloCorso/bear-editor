@@ -13,7 +13,10 @@ import type {
 import { FileSession } from "./helpers/file-session";
 import { LevelFolder } from "./helpers/level-folder";
 import type { LevelVisibilitySettings } from "./level-visibility";
-import type { VertexEdgeClickBehavior } from "./editor-preference-types";
+import type {
+  CameraNavigation,
+  VertexEdgeClickBehavior,
+} from "./editor-preference-types";
 import type { AutoGrassOptions } from "./helpers/auto-grass";
 import type { PlayKeyBindings, PlaySettings } from "./play-mode/play-settings";
 
@@ -105,6 +108,7 @@ export type EditorState = EditorHistoryContent & {
   levelVisibility: LevelVisibilitySettings;
   playSettings: PlaySettings;
   vertexEdgeClickBehavior: VertexEdgeClickBehavior;
+  cameraNavigation: CameraNavigation;
   autoGrassOptions: AutoGrassOptions;
   isUIVisible: boolean;
   isPlayMode: boolean;
@@ -202,6 +206,7 @@ export type EditorState = EditorHistoryContent & {
       },
     ) => void;
     setVertexEdgeClickBehavior: (behavior: VertexEdgeClickBehavior) => void;
+    setCameraNavigation: (settings: Partial<CameraNavigation>) => void;
     setGrid: (settings: Partial<GridSettings>) => void;
     setGridSnapBypassed: (bypassed: boolean) => void;
     setAutoGrassOptions: (options: Partial<AutoGrassOptions>) => void;

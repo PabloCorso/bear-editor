@@ -63,7 +63,12 @@ import {
   TabsList,
   TabsTrigger,
 } from "../../components/ui/tabs";
-import type { VertexEdgeClickBehavior } from "~/editor/editor-preference-types";
+import {
+  defaultCameraNavigation,
+  MAX_WHEEL_ZOOM_SPEED,
+  MIN_WHEEL_ZOOM_SPEED,
+  type VertexEdgeClickBehavior,
+} from "~/editor/editor-preference-types";
 import { cn, useModifier } from "~/utils/misc";
 import { useForceUpdate } from "@mantine/hooks";
 import {
@@ -399,6 +404,97 @@ function GeneralSettingsPanel({
   );
 }
 
+const mouseWheelOptions = [
+  { value: "zoom", label: "Zoom" },
+  { value: "pan", label: "Pan" },
+] as const;
+
+function CameraNavigationSettings() {
+  const { mouseWheel, wheelZoomSpeed } = useEditor(
+    (state) => state.cameraNavigation,
+  );
+  const setCameraNavigation = useEditor(
+    (state) => state.actions.setCameraNavigation,
+  );
+
+  return (
+    <section className="flex flex-col gap-3">
+      <SettingsSectionHeading title="Canvas navigation" />
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <span id="mouse-wheel-label" className="text-sm">
+            Mouse wheel
+          </span>
+          <Select
+            value={mouseWheel}
+            items={mouseWheelOptions}
+            onValueChange={(value) => {
+              if (value) setCameraNavigation({ mouseWheel: value });
+            }}
+          >
+            <SelectTrigger
+              aria-labelledby="mouse-wheel-label"
+              className="h-9 w-32 min-w-0 px-3 font-normal"
+            >
+              <SelectValue />
+              <SelectTriggerIcon />
+            </SelectTrigger>
+            <SelectContent>
+              {mouseWheelOptions.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label htmlFor="wheel-zoom-speed" className="text-sm">
+            Mouse wheel zoom speed
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="wheel-zoom-speed"
+              type="range"
+              min={MIN_WHEEL_ZOOM_SPEED}
+              max={MAX_WHEEL_ZOOM_SPEED}
+              step={0.25}
+              value={wheelZoomSpeed}
+              aria-valuetext={`${wheelZoomSpeed} times the original speed`}
+              className="w-32 cursor-pointer accent-blue-500 focus-visible:focus-ring"
+              onChange={(event) =>
+                setCameraNavigation({
+                  wheelZoomSpeed: event.currentTarget.valueAsNumber,
+                })
+              }
+            />
+            <span className="w-10 text-right text-xs tabular-nums">
+              {wheelZoomSpeed}×
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              className="h-6 px-2"
+              aria-label="Reset mouse wheel zoom speed"
+              iconBefore={<ArrowCounterClockwiseIcon />}
+              disabled={
+                wheelZoomSpeed === defaultCameraNavigation.wheelZoomSpeed
+              }
+              onClick={() =>
+                setCameraNavigation({
+                  wheelZoomSpeed: defaultCameraNavigation.wheelZoomSpeed,
+                })
+              }
+            >
+              Reset
+            </Button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function PreferencesSettingsPanel() {
   const modifier = useModifier();
   const vertexEdgeClickBehaviors: Array<{
@@ -671,6 +767,7 @@ function PreferencesSettingsPanel() {
           />
         </label>
       </section>
+      <CameraNavigationSettings />
     </TabsContent>
   );
 }
@@ -1051,6 +1148,7 @@ function LevelPresetPreview({
               vertexEdgeClickBehavior: "default",
               autoGrassOptions: defaultAutoGrassOptions,
               grid: defaultGridSettings,
+              cameraNavigation: defaultCameraNavigation,
             },
           }),
           initialDocument: {

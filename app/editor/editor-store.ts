@@ -29,9 +29,10 @@ import {
 } from "./play-mode/play-settings";
 import { defaultAutoGrassOptions } from "./helpers/auto-grass";
 import type { SelectToolState } from "./edit-mode/tools/select-tool";
-import type {
-  EditorPreferences,
-  VertexEdgeClickBehavior,
+import {
+  defaultCameraNavigation,
+  type EditorPreferences,
+  type VertexEdgeClickBehavior,
 } from "./editor-preference-types";
 
 type CreateEditorStoreOptions = {
@@ -223,6 +224,8 @@ export function createEditorStore({
       levelVisibility:
         initialPreferences?.levelVisibility ?? defaultLevelVisibility,
       playSettings: initialPreferences?.playSettings ?? defaultPlaySettings,
+      cameraNavigation:
+        initialPreferences?.cameraNavigation ?? defaultCameraNavigation,
       vertexEdgeClickBehavior:
         initialPreferences?.vertexEdgeClickBehavior ??
         ("default" as VertexEdgeClickBehavior),
@@ -583,6 +586,10 @@ export function createEditorStore({
 
         setVertexEdgeClickBehavior: (vertexEdgeClickBehavior) =>
           set({ vertexEdgeClickBehavior }),
+        setCameraNavigation: (settings) =>
+          set((state) => ({
+            cameraNavigation: { ...state.cameraNavigation, ...settings },
+          })),
 
         setGrid: (settings) =>
           set((state) => ({

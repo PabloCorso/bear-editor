@@ -121,7 +121,6 @@ type EditorEngineOptions = {
   maxZoom?: number;
   panSpeed?: number;
   zoomStep?: number;
-  touchpadStep?: number;
   wheelStep?: number;
   pinchPower?: number;
   store?: EditorStore;
@@ -130,6 +129,15 @@ type EditorEngineOptions = {
 };
 
 const KEYBOARD_PAN_STEP = 50;
+const KEYBOARD_PAN_SPEED = 600;
+const KEYBOARD_PAN_DIRECTIONS = new Map([
+  ["ArrowLeft", { x: 1, y: 0 }],
+  ["ArrowRight", { x: -1, y: 0 }],
+  ["ArrowUp", { x: 0, y: 1 }],
+  ["ArrowDown", { x: 0, y: -1 }],
+]);
+const RIGHT_DRAG_THRESHOLD_PX = 4;
+const RIGHT_BUTTON_MASK = 2;
 const KEYBOARD_ZOOM_STEP_DIVISOR = 100;
 const WHEEL_PAN_MULTIPLIER = 0.5;
 const TOUCH_CONTEXT_MENU_DELAY_MS = 500;
@@ -223,14 +231,20 @@ export class EditorEngine {
   private maxZoom;
   private panSpeed;
   private zoomStep;
-  private touchpadStep;
   private wheelStep;
   private pinchPower;
 
   // Navigation state
-  private isPanning = false;
-  private lastPanX = 0;
-  private lastPanY = 0;
+  private rightDrag: {
+    pointerId: number;
+    x: number;
+    y: number;
+    panning: boolean;
+  } | null = null;
+  private rightGesturePointerId: number | null = null;
+  private keyboardPanKeys = new Set<string>();
+  private keyboardPanFrame: number | null = null;
+  private keyboardPanTime = 0;
   private pinchDistance: number | null = null;
   private pinchCenter: { x: number; y: number } | null = null;
   private activeTouchToolPointerId: number | null = null;
@@ -249,7 +263,9 @@ export class EditorEngine {
     tool?.cancelInteraction();
     if (this.store.history.state.getState().active?.toolId === tool?.meta.id)
       this.store.history.cancelActive();
-    this.isPanning = false;
+    this.cancelKeyboardPan();
+    this.rightDrag = null;
+    this.updateCanvasCursor();
   };
 
   constructor(
@@ -264,7 +280,6 @@ export class EditorEngine {
       maxZoom = 10000,
       panSpeed = 1.0,
       zoomStep = 20,
-      touchpadStep = 100,
       wheelStep = 420,
       pinchPower = 1,
       store,
@@ -290,7 +305,6 @@ export class EditorEngine {
     this.maxZoom = maxZoom;
     this.panSpeed = panSpeed;
     this.zoomStep = zoomStep;
-    this.touchpadStep = touchpadStep;
     this.wheelStep = wheelStep;
     this.pinchPower = pinchPower;
 
@@ -369,12 +383,6 @@ export class EditorEngine {
     window.addEventListener("resize", this.handleResize);
   }
 
-  private startPanning(clientX: number, clientY: number) {
-    this.isPanning = true;
-    this.lastPanX = clientX;
-    this.lastPanY = clientY;
-  }
-
   private trySetPointerCapture(pointerId: number) {
     if (this.canvas.hasPointerCapture(pointerId)) return;
     try {
@@ -450,6 +458,10 @@ export class EditorEngine {
   }
 
   private updateCanvasCursor(context?: EventContext): void {
+    if (this.rightDrag?.panning) {
+      this.setCanvasCursor("grabbing");
+      return;
+    }
     const state = this.store.getState();
     if (!state.mouseOnCanvas) {
       this.setCanvasCursor("");
@@ -590,6 +602,7 @@ export class EditorEngine {
   }
 
   private handlePointerDown = (event: PointerEvent) => {
+    this.rightGesturePointerId = null;
     this.store.setState({ testStartMenu: null, openToolMenuId: null });
     if (event.pointerType === "touch") {
       event.preventDefault();
@@ -615,12 +628,16 @@ export class EditorEngine {
       return;
     }
 
-    if (event.button === 1) {
-      event.preventDefault();
+    if (event.button === 2) {
+      this.rightDrag = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        panning: false,
+      };
+      this.rightGesturePointerId = event.pointerId;
       this.trySetPointerCapture(event.pointerId);
       this.store.getState().actions.setMouseOnCanvas(true);
-      this.startPanning(event.clientX, event.clientY);
-      this.updateCanvasCursor();
       return;
     }
 
@@ -678,25 +695,44 @@ export class EditorEngine {
       return;
     }
 
-    const state = this.store.getState();
-    if (this.isPanning) {
-      const deltaX = event.clientX - this.lastPanX;
-      const deltaY = event.clientY - this.lastPanY;
-      updateCamera({
-        deltaX,
-        deltaY,
-        currentOffset: state.viewPortOffset,
-        setCamera: state.actions.setCamera,
-        panSpeed: this.panSpeed,
-      });
-      this.lastPanX = event.clientX;
-      this.lastPanY = event.clientY;
-      this.updateCanvasCursor();
+    if (this.rightDrag?.pointerId === event.pointerId) {
+      if (event.buttons & RIGHT_BUTTON_MASK) {
+        this.updateRightDrag(event);
+      } else {
+        this.endRightDrag(event.pointerId);
+      }
       return;
     }
 
     this.dispatchToolPointerEvent("move", event);
   };
+
+  private updateRightDrag(event: PointerEvent) {
+    const drag = this.rightDrag;
+    if (!drag) return;
+
+    const deltaX = event.clientX - drag.x;
+    const deltaY = event.clientY - drag.y;
+    if (!drag.panning && Math.hypot(deltaX, deltaY) < RIGHT_DRAG_THRESHOLD_PX) {
+      return;
+    }
+
+    drag.panning = true;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    this.panCamera(
+      deltaX,
+      deltaY,
+      this.getCanvasPoint(event.clientX, event.clientY),
+    );
+    this.updateCanvasCursor();
+  }
+
+  private endRightDrag(pointerId: number) {
+    this.rightDrag = null;
+    this.tryReleasePointerCapture(pointerId);
+    this.updateCanvasCursor();
+  }
 
   private handlePointerUp = (event: PointerEvent) => {
     if (event.pointerType === "touch") {
@@ -721,10 +757,13 @@ export class EditorEngine {
       return;
     }
 
-    if (event.button === 1) {
-      this.isPanning = false;
-      this.tryReleasePointerCapture(event.pointerId);
-      this.updateCanvasCursor();
+    if (this.rightDrag?.pointerId === event.pointerId) {
+      const drag = this.rightDrag;
+      if (event.button === 2) this.updateRightDrag(event);
+      this.endRightDrag(event.pointerId);
+      if (event.button === 2 && !drag.panning) {
+        this.openActiveToolContextMenu(event);
+      }
       return;
     }
 
@@ -735,6 +774,13 @@ export class EditorEngine {
   };
 
   private handleLostPointerCapture = (event: PointerEvent) => {
+    if (this.rightDrag?.pointerId === event.pointerId) {
+      this.endRightDrag(event.pointerId);
+      return;
+    }
+    // Releasing a camera gesture does not finish a tool's edit.
+    if (this.rightGesturePointerId === event.pointerId) return;
+
     settleLostPointerCapture(event, {
       active: () => Boolean(this.store.history.state.getState().active),
       complete: () => this.dispatchToolPointerEvent("up", event),
@@ -746,6 +792,11 @@ export class EditorEngine {
   };
 
   private handlePointerCancel = (event: PointerEvent) => {
+    if (this.rightDrag?.pointerId === event.pointerId) {
+      this.endRightDrag(event.pointerId);
+      return;
+    }
+
     const activeTool = this.store.getState().actions.getActiveTool();
     if (
       activeTool instanceof VertexTool &&
@@ -778,7 +829,6 @@ export class EditorEngine {
       this.dispatchToolPointerEvent("up", event);
     }
 
-    this.isPanning = false;
     this.tryReleasePointerCapture(event.pointerId);
     this.updateCanvasCursor();
   };
@@ -793,6 +843,9 @@ export class EditorEngine {
 
   private handleRightClick = (event: MouseEvent) => {
     event.preventDefault();
+    // Native menus may fire on either pointer-down or pointer-up. The
+    // right-button gesture resolves click versus drag on pointer-up.
+    if (event.button === 2 && this.rightGesturePointerId !== null) return;
     this.openActiveToolContextMenu(event);
   };
 
@@ -908,63 +961,59 @@ export class EditorEngine {
     this.pinchCenter = null;
   }
 
-  private handleWheel = (event: WheelEvent) => {
-    event.preventDefault();
+  private panCamera(
+    deltaX: number,
+    deltaY: number,
+    screenPoint = this.getCurrentMouseScreenPoint(this.store.getState()),
+  ) {
     const state = this.store.getState();
-    const screenPoint = this.getCanvasPoint(event.clientX, event.clientY);
-    const { x: mouseX, y: mouseY } = screenPoint;
-
-    const modifier = checkModifierKey(event);
-    const isLikelyPinchWheel =
-      event.ctrlKey && event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
-    if (modifier || isLikelyPinchWheel) {
-      const zoomStepValue = isLikelyPinchWheel
-        ? this.touchpadStep
-        : this.wheelStep;
-      const zoomFactor = Math.pow(2, -event.deltaY / zoomStepValue);
-      this.zoomAtAnchor(state.zoom * zoomFactor, { x: mouseX, y: mouseY });
-      this.syncMousePositionFromScreenPoint(screenPoint);
-      return;
-    }
-
-    // Pixel-mode wheel deltas are typically trackpad two-finger gestures.
-    // Let those pan freely in both axes without requiring Shift.
-    const isTouchpadScroll = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
-    if (isTouchpadScroll) {
-      updateCamera({
-        deltaX: -event.deltaX * WHEEL_PAN_MULTIPLIER,
-        deltaY: -event.deltaY * WHEEL_PAN_MULTIPLIER,
-        currentOffset: state.viewPortOffset,
-        setCamera: state.actions.setCamera,
-        panSpeed: this.panSpeed,
-      });
-      this.syncMousePositionFromScreenPoint(screenPoint);
-      return;
-    }
-
-    if (event.shiftKey) {
-      const delta = event.deltaX !== 0 ? event.deltaX : event.deltaY;
-      const panAmount = -delta * WHEEL_PAN_MULTIPLIER;
-      updateCamera({
-        deltaX: panAmount,
-        deltaY: 0,
-        currentOffset: state.viewPortOffset,
-        setCamera: state.actions.setCamera,
-        panSpeed: this.panSpeed,
-      });
-      this.syncMousePositionFromScreenPoint(screenPoint);
-      return;
-    }
-
-    const panAmount = -event.deltaY * WHEEL_PAN_MULTIPLIER;
     updateCamera({
-      deltaX: 0,
-      deltaY: panAmount,
+      deltaX,
+      deltaY,
       currentOffset: state.viewPortOffset,
       setCamera: state.actions.setCamera,
       panSpeed: this.panSpeed,
     });
     this.syncMousePositionFromScreenPoint(screenPoint);
+  }
+
+  private handleWheel = (event: WheelEvent) => {
+    event.preventDefault();
+    const state = this.store.getState();
+    const screenPoint = this.getCanvasPoint(event.clientX, event.clientY);
+    const { mouseWheel, wheelZoomSpeed } = state.cameraNavigation;
+
+    // Mouse wheels and trackpad scrolling share the same preference.
+    // Browsers report trackpad pinch gestures as Ctrl + wheel.
+    const { deltaMode, deltaX, deltaY } = event;
+    const scale =
+      deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? 100 / 3
+        : deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? this.canvas.clientHeight
+          : 1;
+    const x = deltaX * scale;
+    const y = deltaY * scale;
+    const modifierZoom = event.ctrlKey || event.metaKey;
+    const scrollZoom = mouseWheel === "zoom" && !event.shiftKey;
+
+    if (modifierZoom || scrollZoom) {
+      const zoomDelta = (y * wheelZoomSpeed) / this.wheelStep;
+      this.zoomAtAnchor(state.zoom * Math.pow(2, -zoomDelta), screenPoint);
+      this.syncMousePositionFromScreenPoint(screenPoint);
+      return;
+    }
+
+    if (event.shiftKey) {
+      this.panCamera(-(x || y) * WHEEL_PAN_MULTIPLIER, 0, screenPoint);
+      return;
+    }
+
+    this.panCamera(
+      -x * WHEEL_PAN_MULTIPLIER,
+      -y * WHEEL_PAN_MULTIPLIER,
+      screenPoint,
+    );
   };
 
   private updateModifierPressed(pressed: boolean) {
@@ -1123,6 +1172,15 @@ export class EditorEngine {
       }
     }
 
+    const panDirection = KEYBOARD_PAN_DIRECTIONS.get(event.key);
+    if (
+      panDirection &&
+      event.target instanceof Element &&
+      event.target.closest('[role="dialog"]')
+    ) {
+      return;
+    }
+
     // Let active tool handle the key first
     const activeTool = state.actions.getActiveTool();
     if (activeTool?.onKeyDown) {
@@ -1202,25 +1260,19 @@ export class EditorEngine {
       }
     }
 
-    // Handle arrow keys
-    const panAmount = KEYBOARD_PAN_STEP;
-    const arrowDeltas: Record<string, { deltaX: number; deltaY: number }> = {
-      ArrowLeft: { deltaX: panAmount, deltaY: 0 },
-      ArrowRight: { deltaX: -panAmount, deltaY: 0 },
-      ArrowUp: { deltaX: 0, deltaY: panAmount },
-      ArrowDown: { deltaX: 0, deltaY: -panAmount },
-    };
-
-    if (event.key in arrowDeltas) {
-      const screenPoint = this.getCurrentMouseScreenPoint(state);
-      updateCamera({
-        ...arrowDeltas[event.key],
-        currentOffset: state.viewPortOffset,
-        setCamera: state.actions.setCamera,
-        panSpeed: this.panSpeed,
-      });
-      this.syncMousePositionFromScreenPoint(screenPoint);
+    if (panDirection) {
       event.preventDefault();
+      if (!event.repeat) {
+        this.panCamera(
+          panDirection.x * KEYBOARD_PAN_STEP,
+          panDirection.y * KEYBOARD_PAN_STEP,
+        );
+        this.keyboardPanKeys.add(event.key);
+        if (this.keyboardPanFrame === null) {
+          this.keyboardPanTime = performance.now();
+          this.keyboardPanFrame = requestAnimationFrame(this.stepKeyboardPan);
+        }
+      }
       return;
     }
 
@@ -1291,7 +1343,52 @@ export class EditorEngine {
     shortcuts[event.key]?.();
   };
 
+  private stepKeyboardPan = (time: number) => {
+    const state = this.store.getState();
+    if (
+      state.isPlayMode ||
+      getSpectatedRider(state.collaboration) ||
+      (state.activeToolId === "select" &&
+        state.actions.getTool<SelectTool>("select")?.hasSelection()) ||
+      isUserTyping() ||
+      document.activeElement?.closest('[role="dialog"], [role="menu"]')
+    ) {
+      this.cancelKeyboardPan();
+      return;
+    }
+
+    let x = 0;
+    let y = 0;
+    for (const [key, direction] of KEYBOARD_PAN_DIRECTIONS) {
+      if (!this.keyboardPanKeys.has(key)) continue;
+      x += direction.x;
+      y += direction.y;
+    }
+
+    const elapsed = Math.min(Math.max(0, time - this.keyboardPanTime), 32);
+    if (x || y) {
+      const distance =
+        (KEYBOARD_PAN_SPEED * elapsed) / (1000 * Math.hypot(x, y));
+      this.panCamera(x * distance, y * distance);
+    }
+    this.keyboardPanTime = time;
+    this.keyboardPanFrame = requestAnimationFrame(this.stepKeyboardPan);
+  };
+
+  private cancelKeyboardPan() {
+    if (this.keyboardPanFrame !== null)
+      cancelAnimationFrame(this.keyboardPanFrame);
+    this.keyboardPanFrame = null;
+    this.keyboardPanKeys.clear();
+  }
+
   private handleKeyUp = (event: KeyboardEvent) => {
+    if (
+      this.keyboardPanKeys.delete(event.key) &&
+      this.keyboardPanKeys.size === 0
+    ) {
+      this.cancelKeyboardPan();
+    }
     this.store.getState().actions.setGridSnapBypassed(event.altKey);
     this.updateModifierPressed(checkModifierKey(event));
     this.pressedKeys.delete(event.code);
@@ -2201,6 +2298,7 @@ export class EditorEngine {
   }
 
   public destroy() {
+    this.cancelKeyboardPan();
     this.riderNameTags.destroy();
     this.store.getState().actions.getActiveTool()?.cancelInteraction();
     this.store.history.cancelActive();

@@ -16,9 +16,12 @@ import {
   MIN_PLAY_FPS_LIMIT,
 } from "./play-mode/play-settings";
 import type { EditorStore } from "./editor-store";
-import type {
-  EditorPreferences,
-  VertexEdgeClickBehavior,
+import {
+  defaultCameraNavigation,
+  MAX_WHEEL_ZOOM_SPEED,
+  MIN_WHEEL_ZOOM_SPEED,
+  type EditorPreferences,
+  type VertexEdgeClickBehavior,
 } from "./editor-preference-types";
 import {
   defaultAutoGrassOptions,
@@ -81,6 +84,7 @@ const defaultEditorPreferences: EditorPreferences = {
   vertexEdgeClickBehavior: "default",
   autoGrassOptions: defaultAutoGrassOptions,
   grid: defaultGridSettings,
+  cameraNavigation: defaultCameraNavigation,
 };
 
 function loadVertexEdgeClickBehavior(
@@ -96,6 +100,8 @@ export function loadEditorPreferences(): EditorPreferences {
   );
   const preferences = persistedPreferences?.preferences;
   const savedPlaySettings = preferences?.playSettings;
+  const savedNavigation = preferences?.cameraNavigation;
+  const wheelZoomSpeed = savedNavigation?.wheelZoomSpeed;
   const savedFpsLimit = savedPlaySettings?.fpsLimit;
   const fpsLimit = Number(savedFpsLimit);
   const hasValidFpsLimit =
@@ -138,6 +144,15 @@ export function loadEditorPreferences(): EditorPreferences {
     ),
     autoGrassOptions: loadAutoGrassOptions(preferences?.autoGrassOptions),
     grid: normalizeGridSettings(preferences?.grid),
+    cameraNavigation: {
+      mouseWheel: savedNavigation?.mouseWheel === "pan" ? "pan" : "zoom",
+      wheelZoomSpeed:
+        typeof wheelZoomSpeed === "number" &&
+        wheelZoomSpeed >= MIN_WHEEL_ZOOM_SPEED &&
+        wheelZoomSpeed <= MAX_WHEEL_ZOOM_SPEED
+          ? wheelZoomSpeed
+          : defaultCameraNavigation.wheelZoomSpeed,
+    },
   };
 }
 
@@ -194,6 +209,7 @@ function getComparableEditorPreferences(state: EditorState): EditorPreferences {
     vertexEdgeClickBehavior: state.vertexEdgeClickBehavior,
     autoGrassOptions: state.autoGrassOptions,
     grid: state.grid,
+    cameraNavigation: state.cameraNavigation,
   };
 }
 

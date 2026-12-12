@@ -725,8 +725,20 @@ function getShortcutGroups(
           label: "Fit to view",
         },
         {
+          shortcut: "Right-drag",
+          label: "Pan canvas",
+        },
+        {
+          shortcut: "Mouse wheel",
+          label: "Zoom or pan, depending on Preferences",
+        },
+        {
+          shortcut: `${modifier} + Mouse wheel`,
+          label: "Zoom around the pointer",
+        },
+        {
           shortcut: ["←", "↑", "→", "↓"],
-          label: "Pan canvas when nothing is selected",
+          label: "Hold to pan when nothing is selected",
         },
         {
           shortcut: GO_TO_PLAY_START_SHORTCUT,
