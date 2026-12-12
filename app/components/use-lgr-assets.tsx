@@ -392,9 +392,10 @@ export function useAppleSprites() {
   }, [lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
-export function usePictureSprites() {
+export function usePictureSprites(enabled = true) {
   const lgrAssets = useLgrAssets();
   return useMemo(() => {
+    if (!enabled) return [];
     const pictureSprites = lgrAssets.lgr?.getPictureSprites() ?? [];
     return pictureSprites.map(({ picture, sprite, src }) => ({
       picture,
@@ -403,7 +404,7 @@ export function usePictureSprites() {
       height: sprite?.height,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lgrAssets.lgr, lgrAssets.isLoaded]);
+  }, [enabled, lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
 export function useTextureSprites() {
@@ -426,9 +427,10 @@ export function useTextureSprites() {
   }, [lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
-export function useTextureMaskSprites() {
+export function useTextureMaskSprites(enabled = true) {
   const lgrAssets = useLgrAssets();
   return useMemo(() => {
+    if (!enabled) return [];
     const textureSprites = lgrAssets.lgr?.getTextureMaskSprites() ?? [];
     return textureSprites.map(
       ({ texture, mask, maskSprite, src, maskedSrc }) => ({
@@ -441,5 +443,5 @@ export function useTextureMaskSprites() {
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lgrAssets.lgr, lgrAssets.isLoaded]);
+  }, [enabled, lgrAssets.lgr, lgrAssets.isLoaded]);
 }
