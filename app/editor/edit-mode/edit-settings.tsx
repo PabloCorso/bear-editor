@@ -420,7 +420,7 @@ function CameraNavigationSettings() {
   return (
     <section className="flex flex-col gap-3">
       <SettingsSectionHeading title="Canvas navigation" />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <span id="mouse-wheel-label" className="text-sm">
             Mouse wheel
@@ -448,12 +448,29 @@ function CameraNavigationSettings() {
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="wheel-zoom-speed" className="text-sm">
-              Mouse wheel zoom speed
-            </label>
-            <span className="text-xs tabular-nums">{wheelZoomSpeed}×</span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label htmlFor="wheel-zoom-speed" className="text-sm">
+            Mouse wheel zoom speed
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="wheel-zoom-speed"
+              type="range"
+              min={MIN_WHEEL_ZOOM_SPEED}
+              max={MAX_WHEEL_ZOOM_SPEED}
+              step={0.25}
+              value={wheelZoomSpeed}
+              aria-valuetext={`${wheelZoomSpeed} times the original speed`}
+              className="w-32 cursor-pointer accent-blue-500 focus-visible:focus-ring"
+              onChange={(event) =>
+                setCameraNavigation({
+                  wheelZoomSpeed: event.currentTarget.valueAsNumber,
+                })
+              }
+            />
+            <span className="w-10 text-right text-xs tabular-nums">
+              {wheelZoomSpeed}×
+            </span>
             <Button
               type="button"
               size="sm"
@@ -472,21 +489,6 @@ function CameraNavigationSettings() {
               Reset
             </Button>
           </div>
-          <input
-            id="wheel-zoom-speed"
-            type="range"
-            min={MIN_WHEEL_ZOOM_SPEED}
-            max={MAX_WHEEL_ZOOM_SPEED}
-            step={0.25}
-            value={wheelZoomSpeed}
-            aria-valuetext={`${wheelZoomSpeed} times the original speed`}
-            className="w-full cursor-pointer accent-blue-500 focus-visible:focus-ring"
-            onChange={(event) =>
-              setCameraNavigation({
-                wheelZoomSpeed: event.currentTarget.valueAsNumber,
-              })
-            }
-          />
         </div>
       </div>
     </section>
