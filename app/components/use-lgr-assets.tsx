@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { LgrAssets } from "./lgr-assets";
+import { LgrAssets, prefetchDefaultLgr } from "./lgr-assets";
 import { loadStoredLgr, loadStoredLgrs, saveStoredLgr } from "./lgr-storage";
 import { listLgrFiles, loadLgrFolder, saveLgrFolder } from "./lgr-folder";
 import type { AppleAnimation } from "~/editor/elma-types";
@@ -69,6 +69,8 @@ export function LgrAssetsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(function restoreLgrSources() {
     let cancelled = false;
+    // Overlap the bundled download with local graphics discovery.
+    void prefetchDefaultLgr().catch(() => {});
     async function restore() {
       // Storage failure must not prevent the bundled default from working.
       const [stored, savedFolder] = await Promise.allSettled([
@@ -200,6 +202,7 @@ export function LgrAssetsProvider({ children }: { children: React.ReactNode }) {
         setStatus(message);
         setError(undefined);
         setIsLoaded(true);
+        performance.mark("bear:lgr-ready");
         return !message;
       })();
       lastRequest.current = { key, promise };
