@@ -144,7 +144,12 @@ export function useEditorView({
         rendererBackend,
       });
 
-      setEngineReady(true);
+      // The engine is an external imperative system. Publish readiness after
+      // construction, without synchronously updating React during the effect.
+      const engine = engineRef.current;
+      queueMicrotask(() => {
+        if (engineRef.current === engine) setEngineReady(true);
+      });
       performance.mark("bear:engine-created");
       performance.measure("bear:engine-init", "bear:engine-start", "bear:engine-created");
 
