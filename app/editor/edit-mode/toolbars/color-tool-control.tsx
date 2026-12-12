@@ -7,6 +7,7 @@ import type { LgrAssets } from "~/components/lgr-assets";
 import { useLgrAssets } from "~/components/use-lgr-assets";
 import { ColorPaletteSwitch } from "./color-palette-switch";
 import {
+  useEditor,
   useEditorActions,
   useEditorToolState,
   useEditorActiveTool,
@@ -111,7 +112,8 @@ function ColorListControl({
     updateColor({ name: color.picture.name, distance, clip });
   }
 
-  const items = visibleColors.map((color) => {
+  const menuOpen = useEditor((state) => state.openToolMenuId === defaultTools.color.id);
+  const items = (menuOpen ? visibleColors : []).map((color) => {
     const { picture } = color;
     return {
       key: picture.name,
