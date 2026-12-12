@@ -12,8 +12,6 @@ import { SpriteIcon } from "~/components/sprite-icon";
 import {
   useLgrSprite,
   useLgrAssets,
-  usePictureSprites,
-  useTextureSprites,
 } from "~/components/use-lgr-assets";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import {
@@ -339,12 +337,8 @@ function PicturesIcon({
   className,
   ...props
 }: React.ComponentPropsWithRef<"span">) {
-  const pictureSprites = usePictureSprites();
-  const barrel = pictureSprites.find(
-    ({ picture }) => picture.name === "barrel",
-  );
-  const fallbackPicture = pictureSprites.find(({ src }) => Boolean(src));
-  const src = barrel?.src ?? fallbackPicture?.src;
+  const { lgr } = useLgrAssets();
+  const src = lgr.getSpritePreview("barrel");
 
   return (
     <span
@@ -363,13 +357,8 @@ function BrickTextureIcon({
   className,
   ...props
 }: React.ComponentPropsWithRef<"span">) {
-  const textureSprites = useTextureSprites();
-  const brickTexture = textureSprites.find(
-    ({ texture }) => texture.texture === "brick",
-  );
-  const fallbackTexture = textureSprites.find(({ src }) => Boolean(src));
-  const fallbackSprite = useLgrSprite("brick");
-  const src = brickTexture?.src ?? fallbackTexture?.src ?? fallbackSprite.src;
+  const brick = useLgrSprite("brick");
+  const src = brick.src;
 
   return (
     <span
