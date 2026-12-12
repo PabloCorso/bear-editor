@@ -128,7 +128,7 @@ type EditorEngineOptions = {
   rendererBackend?: WorldSceneRendererBackend;
 };
 
-const KEYBOARD_PAN_SPEED = 600;
+const KEYBOARD_PAN_VIEWPORTS_PER_SECOND = 1.5;
 const KEYBOARD_PAN_DIRECTIONS = new Map([
   ["ArrowLeft", { x: 1, y: 0 }],
   ["ArrowRight", { x: -1, y: 0 }],
@@ -1363,7 +1363,10 @@ export class EditorEngine {
     const elapsed = Math.min(Math.max(0, time - this.keyboardPanTime), 32);
     if (x || y) {
       const distance =
-        (KEYBOARD_PAN_SPEED * elapsed) / (1000 * Math.hypot(x, y));
+        (KEYBOARD_PAN_VIEWPORTS_PER_SECOND *
+          this.canvas.clientHeight *
+          elapsed) /
+        (1000 * Math.hypot(x, y));
       this.panCamera(x * distance, y * distance);
     }
     this.keyboardPanTime = time;
