@@ -59,7 +59,7 @@ export function EditorShell({
       performance.mark("bear:document-settled");
     }
   }, [initialDocument.status]);
-  const { canvasRef, engineRef } = useEditorView({
+  const { canvasRef, engineRef, engineReady } = useEditorView({
     initialDocument,
     rendererBackend,
   });
@@ -76,10 +76,15 @@ export function EditorShell({
   return (
     <CollaborationControls
       canvasRef={canvasRef}
-      ready={initialDocument.status !== "loading"}
+      ready={engineReady}
     >
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
+        {!engineReady && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span role="status" className="text-sm text-secondary">Loading level…</span>
+          </div>
+        )}
         {rider === undefined && <FollowCameraBorder />}
         {rider === undefined && <TextEditorOverlay />}
         {!isPlayMode && rideVersionMismatch && (
@@ -113,7 +118,7 @@ export function EditorShell({
       {rider === undefined && (
         <EditorToolbars
           engineRef={engineRef}
-          isLoading={initialDocument.status === "loading"}
+          isLoading={!engineReady}
         />
       )}
       <FollowCameraBanner />
