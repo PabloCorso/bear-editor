@@ -121,7 +121,6 @@ type EditorEngineOptions = {
   maxZoom?: number;
   panSpeed?: number;
   zoomStep?: number;
-  touchpadStep?: number;
   wheelStep?: number;
   pinchPower?: number;
   store?: EditorStore;
@@ -232,7 +231,6 @@ export class EditorEngine {
   private maxZoom;
   private panSpeed;
   private zoomStep;
-  private touchpadStep;
   private wheelStep;
   private pinchPower;
 
@@ -282,7 +280,6 @@ export class EditorEngine {
       maxZoom = 10000,
       panSpeed = 1.0,
       zoomStep = 20,
-      touchpadStep = 100,
       wheelStep = 420,
       pinchPower = 1,
       store,
@@ -308,7 +305,6 @@ export class EditorEngine {
     this.maxZoom = maxZoom;
     this.panSpeed = panSpeed;
     this.zoomStep = zoomStep;
-    this.touchpadStep = touchpadStep;
     this.wheelStep = wheelStep;
     this.pinchPower = pinchPower;
 
@@ -987,50 +983,35 @@ export class EditorEngine {
     const screenPoint = this.getCanvasPoint(event.clientX, event.clientY);
     const { mouseWheel, wheelZoomSpeed } = state.cameraNavigation;
 
-    // Browsers expose both mouse wheels and trackpads as WheelEvents.
-    // Firefox commonly uses line deltas for wheel notches, while Chromium
-    // reports pixel deltas and supplies wheelDeltaY in 120-unit notches.
-    const deltaMode = event.deltaMode;
-    const { deltaX, deltaY } = event;
-    const { wheelDeltaY } = event as WheelEvent & { wheelDeltaY?: number };
-    const isMouseWheel =
-      deltaMode !== WheelEvent.DOM_DELTA_PIXEL ||
-      (deltaY !== 0 &&
-        deltaX === 0 &&
-        (wheelDeltaY === undefined
-          ? deltaY % 100 === 0 || deltaY % 120 === 0
-          : wheelDeltaY !== 0 && wheelDeltaY % 120 === 0));
-    const isPinch = event.ctrlKey && !isMouseWheel;
-    const modifierZoom = checkModifierKey(event);
-    const wheelZoom = isMouseWheel && mouseWheel === "zoom" && !event.shiftKey;
+    // Mouse wheels and trackpad scrolling share the same preference.
+    // Browsers report trackpad pinch gestures as Ctrl + wheel.
+    const { deltaMode, deltaX, deltaY } = event;
+    const scale =
+      deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? 100 / 3
+        : deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? this.canvas.clientHeight
+          : 1;
+    const x = deltaX * scale;
+    const y = deltaY * scale;
+    const modifierZoom = event.ctrlKey || event.metaKey;
+    const scrollZoom = mouseWheel === "zoom" && !event.shiftKey;
 
-    if (isPinch || modifierZoom || wheelZoom) {
-      const wheelDelta =
-        deltaMode === WheelEvent.DOM_DELTA_LINE
-          ? (deltaY * 100) / 3
-          : deltaMode === WheelEvent.DOM_DELTA_PAGE
-            ? deltaY * this.canvas.clientHeight
-            : deltaY;
-      const zoomDelta = isPinch
-        ? deltaY / this.touchpadStep
-        : (wheelDelta * wheelZoomSpeed) / this.wheelStep;
+    if (modifierZoom || scrollZoom) {
+      const zoomDelta = (y * wheelZoomSpeed) / this.wheelStep;
       this.zoomAtAnchor(state.zoom * Math.pow(2, -zoomDelta), screenPoint);
       this.syncMousePositionFromScreenPoint(screenPoint);
       return;
     }
 
-    if (isMouseWheel && event.shiftKey) {
-      this.panCamera(
-        -(deltaX || deltaY) * WHEEL_PAN_MULTIPLIER,
-        0,
-        screenPoint,
-      );
+    if (event.shiftKey) {
+      this.panCamera(-(x || y) * WHEEL_PAN_MULTIPLIER, 0, screenPoint);
       return;
     }
 
     this.panCamera(
-      -deltaX * WHEEL_PAN_MULTIPLIER,
-      -deltaY * WHEEL_PAN_MULTIPLIER,
+      -x * WHEEL_PAN_MULTIPLIER,
+      -y * WHEEL_PAN_MULTIPLIER,
       screenPoint,
     );
   };
