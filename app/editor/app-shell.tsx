@@ -8,7 +8,7 @@ import {
   FollowCameraBorder,
 } from "./collaboration/participant-controls";
 import { TestStartContextMenu } from "~/editor/edit-mode/test-start-controls";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useHotkeys } from "@mantine/hooks";
 import { ControlToolbar } from "~/editor/edit-mode/toolbars/control-toolbar";
 import {
@@ -16,7 +16,6 @@ import {
   useLevelFileNameEntrance,
 } from "~/editor/edit-mode/toolbars/header-toolbar";
 import { CanvasToolbar } from "~/editor/edit-mode/toolbars/canvas-toolbar";
-import { EditorContextMenu } from "~/editor/edit-mode/context-menu";
 import { PlacementPropertiesMenu } from "~/editor/edit-mode/placement-properties-menu";
 import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import {
@@ -24,6 +23,7 @@ import {
   useEditorActions,
   useEditorIsPlayMode,
   useEditorIsUIVisible,
+  useEditorToolState,
 } from "~/editor/use-editor-store";
 import {
   EditorView,
@@ -32,7 +32,19 @@ import {
   useInitialLevel,
 } from "~/editor/edit-mode/editor-view";
 import type { WorldSceneRendererBackend } from "~/editor/render/world-scene-renderer";
-import { TextEditorOverlay } from "~/editor/edit-mode/text-editor-overlay";
+import type { TextToolState } from "~/editor/edit-mode/tools/text-tool";
+import type { SelectToolState } from "~/editor/edit-mode/tools/select-tool";
+
+const LazyTextEditorOverlay = lazy(() =>
+  import("~/editor/edit-mode/text-editor-overlay").then((module) => ({
+    default: module.TextEditorOverlay,
+  })),
+);
+const LazyEditorContextMenu = lazy(() =>
+  import("~/editor/edit-mode/context-menu").then((module) => ({
+    default: module.EditorContextMenu,
+  })),
+);
 
 const LazyPlayModeOverlay = lazy(async () => {
   const module = await import("~/editor/play-mode/play-mode-overlay");
@@ -64,6 +76,14 @@ export function EditorShell({
     rendererBackend,
   });
   const isPlayMode = useEditorIsPlayMode();
+  const activeToolId = useEditor((state) => state.activeToolId);
+  const select = useEditorToolState<SelectToolState>("select");
+  const text = useEditorToolState<TextToolState>("text");
+  const [contextLoaded, setContextLoaded] = useState(false);
+  useEffect(() => {
+    if (!select?.contextMenuType) return;
+    void import("~/editor/edit-mode/context-menu").then(() => setContextLoaded(true));
+  }, [select?.contextMenuType]);
 
   const rider = useEditor((state) => {
     const rider = getSpectatedRider(state.collaboration);
@@ -86,7 +106,9 @@ export function EditorShell({
           </div>
         )}
         {rider === undefined && <FollowCameraBorder />}
-        {rider === undefined && <TextEditorOverlay />}
+        {rider === undefined && activeToolId === "text" && text?.draft && (
+          <Suspense fallback={null}><LazyTextEditorOverlay /></Suspense>
+        )}
         {!isPlayMode && rideVersionMismatch && (
           <div className="pointer-events-none absolute inset-x-4 bottom-20 z-20 flex justify-center">
             <p
@@ -122,7 +144,9 @@ export function EditorShell({
         />
       )}
       <FollowCameraBanner />
-      <EditorContextMenu />
+      {(contextLoaded || select?.contextMenuType) && (
+        <Suspense fallback={null}><LazyEditorContextMenu /></Suspense>
+      )}
       <PlacementPropertiesMenu />
       <TestStartContextMenu />
     </CollaborationControls>
