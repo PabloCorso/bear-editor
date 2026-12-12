@@ -584,7 +584,6 @@ function PreferencesSettingsPanel() {
   };
   return (
     <TabsContent value="default-level" className="flex flex-col gap-6">
-      <CameraNavigationSettings />
       <section className="flex flex-col gap-3">
         <SettingsSectionHeading
           title="Starter template"
@@ -766,6 +765,7 @@ function PreferencesSettingsPanel() {
           />
         </label>
       </section>
+      <CameraNavigationSettings />
     </TabsContent>
   );
 }
