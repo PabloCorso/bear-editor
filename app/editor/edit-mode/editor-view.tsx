@@ -72,9 +72,10 @@ export function useEditorView({
         if (!cancelled) setRuntimeError({ error });
       },
     );
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
-  if (runtimeError) throw runtimeError.error;
   const resizeFrameRef = useRef<number | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const lastSizeRef = useRef<{ width: number; height: number }>({
@@ -187,6 +188,7 @@ export function useEditorView({
     [editorLgrAssets],
   );
 
+  if (runtimeError) throw runtimeError.error;
   return { canvasRef, engineRef, engineReady };
 }
 
