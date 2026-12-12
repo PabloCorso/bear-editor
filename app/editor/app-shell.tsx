@@ -8,7 +8,7 @@ import {
   FollowCameraBorder,
 } from "./collaboration/participant-controls";
 import { TestStartContextMenu } from "~/editor/edit-mode/test-start-controls";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useHotkeys } from "@mantine/hooks";
 import { ControlToolbar } from "~/editor/edit-mode/toolbars/control-toolbar";
 import {
@@ -51,6 +51,14 @@ export function EditorShell({
   rendererBackend = "webgl",
 }: EditorShellProps) {
   const initialDocument = useInitialLevel(initialLevel);
+  useEffect(() => {
+    performance.mark("bear:ui-mounted");
+  }, []);
+  useEffect(() => {
+    if (initialDocument.status !== "loading") {
+      performance.mark("bear:document-settled");
+    }
+  }, [initialDocument.status]);
   const { canvasRef, engineRef } = useEditorView({
     initialDocument,
     rendererBackend,
