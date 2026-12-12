@@ -128,7 +128,6 @@ type EditorEngineOptions = {
   rendererBackend?: WorldSceneRendererBackend;
 };
 
-const KEYBOARD_PAN_STEP = 50;
 const KEYBOARD_PAN_SPEED = 600;
 const KEYBOARD_PAN_DIRECTIONS = new Map([
   ["ArrowLeft", { x: 1, y: 0 }],
@@ -1263,10 +1262,6 @@ export class EditorEngine {
     if (panDirection) {
       event.preventDefault();
       if (!event.repeat) {
-        this.panCamera(
-          panDirection.x * KEYBOARD_PAN_STEP,
-          panDirection.y * KEYBOARD_PAN_STEP,
-        );
         this.keyboardPanKeys.add(event.key);
         if (this.keyboardPanFrame === null) {
           this.keyboardPanTime = performance.now();
