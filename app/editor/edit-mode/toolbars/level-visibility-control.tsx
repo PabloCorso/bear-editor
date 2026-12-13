@@ -338,7 +338,7 @@ function PicturesIcon({
   ...props
 }: React.ComponentPropsWithRef<"span">) {
   const { lgr } = useLgrAssets();
-  const src = lgr.getSpritePreview("barrel");
+  const src = lgr.getPicturePreview("barrel");
 
   return (
     <span
@@ -357,8 +357,8 @@ function BrickTextureIcon({
   className,
   ...props
 }: React.ComponentPropsWithRef<"span">) {
-  const brick = useLgrSprite("brick");
-  const src = brick.src;
+  const { lgr } = useLgrAssets();
+  const src = lgr.getTexturePreview("brick");
 
   return (
     <span
