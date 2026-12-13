@@ -100,11 +100,7 @@ export function EditorShell({
     >
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
-        {!engineReady && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <span role="status" className="text-sm text-secondary">Loading level…</span>
-          </div>
-        )}
+        {!engineReady && <CanvasLoadingIndicator />}
         {rider === undefined && <FollowCameraBorder />}
         {rider === undefined && activeToolId === "text" && text?.draft && (
           <Suspense fallback={null}><LazyTextEditorOverlay /></Suspense>
@@ -150,6 +146,25 @@ export function EditorShell({
       <PlacementPropertiesMenu />
       <TestStartContextMenu />
     </CollaborationControls>
+  );
+}
+
+function CanvasLoadingIndicator() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setVisible(true), 500);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <span role="status" className="text-sm text-white/75 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+        Warming up…
+      </span>
+    </div>
   );
 }
 
