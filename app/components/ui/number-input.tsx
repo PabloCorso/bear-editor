@@ -84,7 +84,7 @@ export function NumberInput({
           <Input
             size={size}
             className={cn(
-              "h-full w-12 px-1 text-center text-inherit tabular-nums",
+              "h-full w-12 px-1 text-center text-base tabular-nums md:text-inherit",
               inputClassName,
             )}
           />
