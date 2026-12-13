@@ -25,6 +25,7 @@ export const links: Route.LinksFunction = () => [
     href: "/fonts/inter-latin.woff2",
     as: "font",
     type: "font/woff2",
+    crossOrigin: "anonymous",
   },
   { rel: "icon", href: "/favicon.ico", sizes: "any" },
   { rel: "manifest", href: "/site.webmanifest" },
