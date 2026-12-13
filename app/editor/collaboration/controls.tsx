@@ -47,7 +47,7 @@ export function CollaborationControls({
   canvasRef,
   ready: editorReady,
 }: {
-  children: ReactNode;
+  children: (connecting: boolean) => ReactNode;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   ready: boolean;
 }) {
@@ -56,6 +56,10 @@ export function CollaborationControls({
   const isPlayMode = useEditorIsPlayMode();
   const [previousPlayMode, setPreviousPlayMode] = useState(isPlayMode);
   const [mounted, setMounted] = useState(false);
+  const [connectionPending, setConnectionPending] = useState(false);
+  const room = useEditor((state) => state.collaboration);
+  const connecting = connectionPending ||
+    (room?.status === "connecting" && !room.initialized);
   const [open, setOpen] = useState(false);
   const [triggerId, setTriggerId] = useState<string | null>(null);
   if (previousPlayMode !== isPlayMode) {
@@ -77,17 +81,20 @@ export function CollaborationControls({
     [],
   );
   useEffect(() => {
-    if (!ready) return;
+    if (import.meta.env.VITE_BEAR_DESKTOP === "1") return;
     const loadInvitation = () => {
       const invited =
-        location.pathname.startsWith("/room/") ||
+        /^\/room\/[^/]+\/?$/.test(location.pathname) ||
         new URLSearchParams(location.hash.slice(1)).has("room");
-      if (invited) setMounted(true);
+      if (invited && !sessionRef.current) {
+        setConnectionPending(true);
+        setMounted(true);
+      }
     };
     loadInvitation();
     window.addEventListener("hashchange", loadInvitation);
     return () => window.removeEventListener("hashchange", loadInvitation);
-  }, [ready]);
+  }, []);
   return (
     <ControlsContext.Provider value={ready}>
       <RoomSessionContext.Provider value={sessionRef}>
@@ -98,7 +105,7 @@ export function CollaborationControls({
             changeOpen(nextOpen, details.trigger)
           }
         >
-          {children}
+          {children(connecting)}
           {mounted && ready && (
             <Suspense fallback={null}>
               <LazyRoomPanel
@@ -107,6 +114,7 @@ export function CollaborationControls({
                 canvasRef={canvasRef}
                 anchor={roomToolbarAnchor}
                 sessionRef={sessionRef}
+                onConnectionPendingChange={setConnectionPending}
               />
             </Suspense>
           )}
