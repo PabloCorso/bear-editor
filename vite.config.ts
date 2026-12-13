@@ -92,10 +92,6 @@ export default defineConfig(async ({ mode }) => {
   if (!isStorybook && mode !== "test") {
     const { reactRouter } = await import("@react-router/dev/vite");
     plugins.push(reactRouter());
-    if (process.env.BEAR_DESKTOP !== "1") {
-      const netlify = await import("@netlify/vite-plugin-react-router");
-      plugins.push(netlify.default());
-    }
   }
 
   return {
