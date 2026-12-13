@@ -22,15 +22,6 @@ import { getElmaOnlineLevelDownloadUrl } from "~/levels/elma-online-levels";
 
 type EditorRuntime = typeof import("./engine/editor-runtime");
 
-let runtimePromise: Promise<EditorRuntime> | undefined;
-function loadEditorRuntime() {
-  return (runtimePromise ??= import("./engine/editor-runtime").catch(
-    (error: unknown) => {
-      runtimePromise = undefined;
-      throw error;
-    },
-  ));
-}
 
 type EditorViewProps = React.ComponentPropsWithRef<"canvas"> & {};
 
@@ -62,7 +53,7 @@ export function useEditorView({
   useEffect(() => {
     let cancelled = false;
     performance.mark("bear:runtime-requested");
-    void loadEditorRuntime().then(
+    void import("./engine/editor-runtime").then(
       (module) => {
         if (cancelled) return;
         performance.mark("bear:runtime-loaded");
@@ -132,8 +123,6 @@ export function useEditorView({
       };
 
       applyResize();
-
-
 
       performance.mark("bear:engine-start");
       engineRef.current = new runtime.EditorEngine(canvas, {
