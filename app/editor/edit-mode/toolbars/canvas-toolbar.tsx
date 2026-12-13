@@ -62,6 +62,8 @@ export function CanvasToolbar({
         vertex?.variant === "brush" ||
         vertex?.previewAutoGrassAll));
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shortcutsRequested, setShortcutsRequested] = useState(false);
+  if (shortcutsOpen && !shortcutsRequested) setShortcutsRequested(true);
 
   useEffect(function handleKeyboardShortcutsListener() {
     const controller = new AbortController();
@@ -116,7 +118,7 @@ export function CanvasToolbar({
         </Toolbar>
       </div>
 
-      {shortcutsOpen && (
+      {(shortcutsRequested || shortcutsOpen) && (
         <Suspense fallback={null}>
           <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
         </Suspense>
