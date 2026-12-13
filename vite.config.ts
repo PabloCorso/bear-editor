@@ -24,7 +24,6 @@ const chromeDevtoolsProbe: Plugin = {
   },
 };
 
-
 function bundleReport(): Plugin {
   let clientBuild = false;
   return {
@@ -88,7 +87,7 @@ export default defineConfig(async ({ mode }) => {
 
   if (process.env.BEAR_BUNDLE_REPORT === "1") plugins.push(bundleReport());
 
-  // Only load React Router + Netlify when actually needed
+  // Only load React Router when actually needed
   if (!isStorybook && mode !== "test") {
     const { reactRouter } = await import("@react-router/dev/vite");
     plugins.push(reactRouter());
