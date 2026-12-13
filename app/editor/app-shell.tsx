@@ -97,13 +97,11 @@ export function EditorShell({
       {(connecting) => (
         <>
           <div className="relative flex-1">
-            <EditorView
-              ref={canvasRef}
-              className={connecting ? "invisible" : undefined}
+            <LoadingCanvas
+              canvasRef={canvasRef}
+              loading={!engineReady || connecting}
+              connecting={connecting}
             />
-            {(!engineReady || connecting) && (
-              <CanvasLoadingIndicator connecting={connecting} />
-            )}
             {rider === undefined && <FollowCameraBorder />}
             {rider === undefined && activeToolId === "text" && (
               <Suspense fallback={null}>
@@ -158,22 +156,57 @@ export function EditorShell({
   );
 }
 
-function CanvasLoadingIndicator({ connecting }: { connecting: boolean }) {
-  const [visible, setVisible] = useState(false);
+const LOADING_DELAY_MS = 300;
+const MIN_LOADING_VISIBLE_MS = 300;
+
+function LoadingCanvas({
+  canvasRef,
+  loading,
+  connecting,
+}: {
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  loading: boolean;
+  connecting: boolean;
+}) {
+  const [indicator, setIndicator] = useState<{
+    shownAt: number;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setVisible(true), 300);
-    return () => window.clearTimeout(timeout);
-  }, []);
-
-  if (!visible) return null;
+    if (loading && !indicator) {
+      const timeout = window.setTimeout(() => {
+        setIndicator({
+          shownAt: performance.now(),
+          message: connecting ? "Connecting to room…" : "Hoyling…",
+        });
+      }, LOADING_DELAY_MS);
+      return () => window.clearTimeout(timeout);
+    }
+    if (!loading && indicator) {
+      const remaining = Math.max(
+        0,
+        MIN_LOADING_VISIBLE_MS - (performance.now() - indicator.shownAt),
+      );
+      const timeout = window.setTimeout(() => setIndicator(null), remaining);
+      return () => window.clearTimeout(timeout);
+    }
+  }, [loading, connecting, indicator]);
 
   return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <span role="status" className="text-sm text-white/75 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-        {connecting ? "Connecting to room…" : "Hoyling…"}
-      </span>
-    </div>
+    <>
+      <EditorView
+        ref={canvasRef}
+        className={loading || indicator ? "invisible" : undefined}
+      />
+      {indicator && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span role="status" className="text-sm text-white/75">
+            {loading && connecting ? "Connecting to room…" : indicator.message}
+          </span>
+        </div>
+      )}
+    </>
   );
 }
 
