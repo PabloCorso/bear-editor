@@ -109,14 +109,19 @@ export class LgrAssets {
     );
   }
 
+  private resolveSprite(name: string) {
+    return this.lgrSprites[name] ??
+      (name === "grass" ? this.lgrSprites.qgrass : undefined);
+  }
+
   getSprite(name: string) {
     const normName = this.normalizeName(name);
-    return this.lgrSprites[normName]?.bitmap || null;
+    return this.resolveSprite(normName)?.bitmap || null;
   }
 
   getSpritePixels(name: string) {
     const normName = this.normalizeName(name);
-    const sprite = this.lgrSprites[normName];
+    const sprite = this.resolveSprite(normName);
     if (!sprite) return null;
 
     return {
@@ -235,6 +240,14 @@ export class LgrAssets {
         clip: declaration.clipping as Clip,
       });
     }
+    if (!textures.has("grass") && this.getSprite("grass")) {
+      textures.set("grass", {
+        texture: "grass",
+        mask: Mask.Big,
+        distance: 750,
+        clip: Clip.Ground,
+      });
+    }
     return [...textures.values()].map((texture) => ({
       texture,
       sprite: this.getSprite(texture.texture),
@@ -326,7 +339,7 @@ export class LgrAssets {
     const cached = this.maskedPreviewUrls.get(cacheKey);
     if (cached) return cached;
 
-    const texture = this.lgrSprites[textureKey];
+    const texture = this.resolveSprite(textureKey);
     const mask = this.lgrSprites[maskKey];
     if (!texture || !mask) return undefined;
 
