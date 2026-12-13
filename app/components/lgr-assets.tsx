@@ -228,6 +228,15 @@ export class LgrAssets {
     return [...pictures.values()];
   }
 
+  getPicturePreview(preferred: string) {
+    const name = this.getPictures().find(
+      (picture) => picture.name === preferred && this.getSprite(picture.name),
+    )?.name ?? this.getPictures().find(
+      (picture) => !isColorSpriteName(picture.name) && this.getSprite(picture.name),
+    )?.name;
+    return name ? this.getSpritePreview(name) : undefined;
+  }
+
   getPictureSprites() {
     return this.getPictures()
       .filter((p) => !isColorSpriteName(p.name))
@@ -238,7 +247,7 @@ export class LgrAssets {
       }));
   }
 
-  getTextureSprites() {
+  private getTextures() {
     const textures = new Map(
       standardSprites.textures.map((t) => [t.texture, t]),
     );
@@ -252,7 +261,20 @@ export class LgrAssets {
         clip: declaration.clipping as Clip,
       });
     }
-    return [...textures.values()].map((texture) => ({
+    return [...textures.values()];
+  }
+
+  getTexturePreview(preferred: string) {
+    const name = this.getTextures().find(
+      (texture) => texture.texture === preferred && this.getSprite(texture.texture),
+    )?.texture ?? this.getTextures().find(
+      (texture) => this.getSprite(texture.texture),
+    )?.texture;
+    return name ? this.getSpritePreview(name) : this.getSpritePreview(preferred);
+  }
+
+  getTextureSprites() {
+    return this.getTextures().map((texture) => ({
       texture,
       sprite: this.getSprite(texture.texture),
       src: this.getSpritePreview(texture.texture),
