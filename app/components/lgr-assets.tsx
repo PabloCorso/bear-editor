@@ -133,7 +133,7 @@ export class LgrAssets {
 
   getSpritePreview(name: string) {
     const normName = this.normalizeName(name);
-    const sprite = this.lgrSprites[normName];
+    const sprite = this.resolveSprite(normName);
     if (!sprite) return undefined;
     if (sprite.src) return sprite.src;
 
