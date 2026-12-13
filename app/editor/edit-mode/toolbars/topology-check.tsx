@@ -19,7 +19,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "~/components/ui/popover";
-import { ToolbarButton } from "~/components/ui/toolbar";
 import {
   Tooltip,
   TooltipContent,
@@ -37,32 +36,6 @@ import { focusPositionsInView } from "~/editor/helpers/camera-helpers";
 import type { SelectToolState } from "~/editor/edit-mode/tools/select-tool";
 import { cn } from "~/utils/misc";
 import { Switch } from "~/components/ui/switch";
-
-export function TopologyCheck({ isLoading }: { isLoading?: boolean }) {
-  const store = useEditorStore();
-  const isPlayMode = useEditor((s) => s.isPlayMode);
-  return (
-    <Tooltip>
-      <TooltipTrigger>
-        <ToolbarButton
-          aria-label="Topology check"
-          disabled={isLoading || isPlayMode}
-          onClick={() =>
-            store.getState().actions.setTopologyInspection({
-              activeIssueId: null,
-              activeCheckId: null,
-              previewIssueId: null,
-              showBounds: false,
-            })
-          }
-        >
-          <CheckIcon />
-        </ToolbarButton>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">Topology check</TooltipContent>
-    </Tooltip>
-  );
-}
 
 export function TopologyResultPanel() {
   const store = useEditorStore();
