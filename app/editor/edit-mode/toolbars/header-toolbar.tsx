@@ -162,11 +162,17 @@ export function HeaderToolbar({
   ...props
 }: HeaderToolbarProps) {
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloadRequested, setDownloadRequested] = useState(false);
+  if (downloadOpen && !downloadRequested) setDownloadRequested(true);
   const [isDesktop, setIsDesktop] = useState(true);
   useEffect(() => setIsDesktop(Boolean(window.bearDesktop)), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsRequested, setSettingsRequested] = useState(false);
+  if (settingsOpen && !settingsRequested) setSettingsRequested(true);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [propertiesRequested, setPropertiesRequested] = useState(false);
+  if (propertiesOpen && !propertiesRequested) setPropertiesRequested(true);
   const [highlightLevelFolder, setHighlightLevelFolder] = useState(false);
   const topologyOpen = useEditor((state) => state.topologyInspection !== null);
   const { setTopologyInspection } = useEditorActions();
@@ -415,7 +421,7 @@ export function HeaderToolbar({
         </CanvasTipSections>
         <ToolInfo />
       </CanvasTips>
-      {downloadOpen && (
+      {(downloadRequested || downloadOpen) && (
         <Suspense fallback={null}>
           <DesktopDownloadDialog
             open={downloadOpen}
@@ -423,7 +429,7 @@ export function HeaderToolbar({
           />
         </Suspense>
       )}
-      {propertiesOpen && (
+      {(propertiesRequested || propertiesOpen) && (
         <Suspense fallback={null}>
           <LevelPropertiesDialog
             open={propertiesOpen}
@@ -431,7 +437,7 @@ export function HeaderToolbar({
           />
         </Suspense>
       )}
-      {settingsOpen && (
+      {(settingsRequested || settingsOpen) && (
         <Suspense fallback={null}>
           <SettingsDialog
             open={settingsOpen}
