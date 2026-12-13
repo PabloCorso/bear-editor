@@ -94,62 +94,71 @@ export function EditorShell({
       canvasRef={canvasRef}
       ready={engineReady}
     >
-      <div className="relative flex-1">
-        <EditorView ref={canvasRef} />
-        {!engineReady && <CanvasLoadingIndicator />}
-        {rider === undefined && <FollowCameraBorder />}
-        {rider === undefined && activeToolId === "text" && (
-          <Suspense fallback={null}>
-            <LazyTextEditorOverlay />
-          </Suspense>
-        )}
-        {!isPlayMode && rideVersionMismatch && (
-          <div className="pointer-events-none absolute inset-x-4 bottom-20 z-20 flex justify-center">
-            <p
-              role="status"
-              className="rounded-lg border border-default bg-screen px-3 py-2 text-center text-sm shadow-lg"
-            >
-              Spectating paused. The rider is on a different version of the
-              level.
-            </p>
-          </div>
-        )}
-        {!isPlayMode && rider !== undefined && (
-          <Suspense
-            fallback={
-              <div className="absolute inset-0 z-20">
-                <FollowCameraBorder />
+      {(connecting) => (
+        <>
+          <div className="relative flex-1">
+            <EditorView
+              ref={canvasRef}
+              className={connecting ? "invisible" : undefined}
+            />
+            {(!engineReady || connecting) && (
+              <CanvasLoadingIndicator connecting={connecting} />
+            )}
+            {rider === undefined && <FollowCameraBorder />}
+            {rider === undefined && activeToolId === "text" && (
+              <Suspense fallback={null}>
+                <LazyTextEditorOverlay />
+              </Suspense>
+            )}
+            {!isPlayMode && rideVersionMismatch && (
+              <div className="pointer-events-none absolute inset-x-4 bottom-20 z-20 flex justify-center">
+                <p
+                  role="status"
+                  className="rounded-lg border border-default bg-screen px-3 py-2 text-center text-sm shadow-lg"
+                >
+                  Spectating paused. The rider is on a different version of the
+                  level.
+                </p>
               </div>
-            }
-          >
-            <LazyRideSpectator key={rider} />
-          </Suspense>
-        )}
-        {isPlayMode ? (
-          <Suspense fallback={<PlayModeOverlayFallback />}>
-            <LazyPlayModeOverlay />
-          </Suspense>
-        ) : null}
-      </div>
-      {rider === undefined && (
-        <EditorToolbars
-          engineRef={engineRef}
-          isLoading={!engineReady}
-        />
+            )}
+            {!isPlayMode && rider !== undefined && (
+              <Suspense
+                fallback={
+                  <div className="absolute inset-0 z-20">
+                    <FollowCameraBorder />
+                  </div>
+                }
+              >
+                <LazyRideSpectator key={rider} />
+              </Suspense>
+            )}
+            {isPlayMode ? (
+              <Suspense fallback={<PlayModeOverlayFallback />}>
+                <LazyPlayModeOverlay />
+              </Suspense>
+            ) : null}
+          </div>
+          {rider === undefined && (
+            <EditorToolbars
+              engineRef={engineRef}
+              isLoading={!engineReady || connecting}
+            />
+          )}
+          <FollowCameraBanner />
+          {(contextRequested || contextMenuOpen) && (
+            <Suspense fallback={null}>
+              <LazyEditorContextMenu />
+            </Suspense>
+          )}
+          <PlacementPropertiesMenu />
+          <TestStartContextMenu />
+        </>
       )}
-      <FollowCameraBanner />
-      {(contextRequested || contextMenuOpen) && (
-        <Suspense fallback={null}>
-          <LazyEditorContextMenu />
-        </Suspense>
-      )}
-      <PlacementPropertiesMenu />
-      <TestStartContextMenu />
     </CollaborationControls>
   );
 }
 
-function CanvasLoadingIndicator() {
+function CanvasLoadingIndicator({ connecting }: { connecting: boolean }) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -162,7 +171,7 @@ function CanvasLoadingIndicator() {
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
       <span role="status" className="text-sm text-white/75 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
-        Warming up…
+        {connecting ? "Connecting to room…" : "Warming up…"}
       </span>
     </div>
   );
