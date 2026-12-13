@@ -60,6 +60,26 @@ to = "/internal/1"
 status = 302
 
 [[redirects]]
-from = "/*"
+from = "/room/:id"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/internal/:id"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/int/:id"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/level/:id"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/lev/:id"
 to = "/__spa-fallback.html"
 status = 200
