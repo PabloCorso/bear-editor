@@ -168,41 +168,37 @@ function LoadingCanvas({
   loading: boolean;
   connecting: boolean;
 }) {
-  const [indicator, setIndicator] = useState<{
-    shownAt: number;
-    message: string;
-  } | null>(null);
+  const [shownAt, setShownAt] = useState<number | null>(null);
+  const [roomMessage, setRoomMessage] = useState(connecting);
+  if (loading && roomMessage !== connecting) setRoomMessage(connecting);
 
   useEffect(() => {
-    if (loading && !indicator) {
+    if (loading && shownAt === null) {
       const timeout = window.setTimeout(() => {
-        setIndicator({
-          shownAt: performance.now(),
-          message: connecting ? "Connecting to room…" : "Hoyling…",
-        });
+        setShownAt(performance.now());
       }, LOADING_DELAY_MS);
       return () => window.clearTimeout(timeout);
     }
-    if (!loading && indicator) {
+    if (!loading && shownAt !== null) {
       const remaining = Math.max(
         0,
-        MIN_LOADING_VISIBLE_MS - (performance.now() - indicator.shownAt),
+        MIN_LOADING_VISIBLE_MS - (performance.now() - shownAt),
       );
-      const timeout = window.setTimeout(() => setIndicator(null), remaining);
+      const timeout = window.setTimeout(() => setShownAt(null), remaining);
       return () => window.clearTimeout(timeout);
     }
-  }, [loading, connecting, indicator]);
+  }, [loading, shownAt]);
 
   return (
     <>
       <EditorView
         ref={canvasRef}
-        className={loading || indicator ? "invisible" : undefined}
+        className={loading || shownAt !== null ? "invisible" : undefined}
       />
-      {indicator && (
+      {shownAt !== null && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <span role="status" className="text-sm text-white/75">
-            {loading && connecting ? "Connecting to room…" : indicator.message}
+            {roomMessage ? "Connecting to room…" : "Hoyling…"}
           </span>
         </div>
       )}
