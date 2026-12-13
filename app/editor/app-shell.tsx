@@ -156,7 +156,7 @@ export function EditorShell({
   );
 }
 
-const LOADING_DELAY_MS = 300;
+const LOADING_DELAY_MS = 500;
 const MIN_LOADING_VISIBLE_MS = 300;
 
 function LoadingCanvas({
