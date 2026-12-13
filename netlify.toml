@@ -39,6 +39,11 @@ for = "/assets/*.lgr"
   [headers.values]
   Cache-Control = "public, max-age=31536000, immutable"
 
+[[headers]]
+for = "/assets/*.gz"
+  [headers.values]
+  Cache-Control = "public, max-age=31536000, immutable"
+
 # Canonical AI guide.
 [[headers]]
 for = "/llms.txt"
