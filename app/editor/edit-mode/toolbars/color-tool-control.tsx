@@ -162,7 +162,7 @@ function ColorListControl({
         </ToolControlButton>
       }
     >
-      <div className="flex max-h-full flex-col gap-1">
+      <div className="flex min-h-0 max-h-full flex-col gap-1">
         {colors.length ? (
           <PictureTexturePicker
             items={items}
