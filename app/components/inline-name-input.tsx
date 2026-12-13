@@ -8,8 +8,7 @@ export function InlineNameInput({
 }) {
   return (
     <input
-      className="min-w-0 flex-1 rounded-xs border-0 bg-transparent p-0 text-left text-inherit outline-hidden focus-visible:focus-ring"
-      style={{ font: "inherit" }}
+      className="min-w-0 flex-1 rounded-xs border-0 bg-transparent p-0 text-left text-base md:text-inherit outline-hidden focus-visible:focus-ring"
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={(event) => {
         event.stopPropagation();
