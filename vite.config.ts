@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
@@ -23,6 +25,28 @@ const chromeDevtoolsProbe: Plugin = {
     });
   },
 };
+
+function compressedDefaultLgr(enabled: boolean): Plugin {
+  const virtualModule = "virtual:bear-compressed-default-lgr";
+  return {
+    name: "bear-compressed-default-lgr",
+    resolveId(id) {
+      if (id === virtualModule) return "\0" + id;
+    },
+    load(id) {
+      if (id !== "\0" + virtualModule) return;
+      if (!enabled) return 'export default "";';
+      const sourcePath = "app/assets/lgr/Default.lgr";
+      this.addWatchFile(sourcePath);
+      const reference = this.emitFile({
+        type: "asset",
+        name: "Default.lgr.gz",
+        source: gzipSync(readFileSync(sourcePath), { level: 9 }),
+      });
+      return `export default import.meta.ROLLUP_FILE_URL_${reference};`;
+    },
+  };
+}
 
 function bundleReport(): Plugin {
   let clientBuild = false;
@@ -82,8 +106,13 @@ function bundleReport(): Plugin {
   };
 }
 
-export default defineConfig(async ({ mode }) => {
-  const plugins = [chromeDevtoolsProbe, tailwindcss(), tsconfigPaths()];
+export default defineConfig(async ({ command, mode }) => {
+  const plugins = [
+    compressedDefaultLgr(command === "build" && process.env.BEAR_DESKTOP !== "1"),
+    chromeDevtoolsProbe,
+    tailwindcss(),
+    tsconfigPaths(),
+  ];
 
   if (process.env.BEAR_BUNDLE_REPORT === "1") plugins.push(bundleReport());
 
