@@ -8,7 +8,7 @@ import {
   FollowCameraBorder,
 } from "./collaboration/participant-controls";
 import { TestStartContextMenu } from "~/editor/edit-mode/test-start-controls";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useHotkeys } from "@mantine/hooks";
 import { ControlToolbar } from "~/editor/edit-mode/toolbars/control-toolbar";
 import {
@@ -16,7 +16,6 @@ import {
   useLevelFileNameEntrance,
 } from "~/editor/edit-mode/toolbars/header-toolbar";
 import { CanvasToolbar } from "~/editor/edit-mode/toolbars/canvas-toolbar";
-import { EditorContextMenu } from "~/editor/edit-mode/context-menu";
 import { PlacementPropertiesMenu } from "~/editor/edit-mode/placement-properties-menu";
 import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import {
@@ -32,7 +31,18 @@ import {
   useInitialLevel,
 } from "~/editor/edit-mode/editor-view";
 import type { WorldSceneRendererBackend } from "~/editor/render/world-scene-renderer";
-import { TextEditorOverlay } from "~/editor/edit-mode/text-editor-overlay";
+import type { SelectToolState } from "~/editor/edit-mode/tools/select-tool";
+
+const LazyTextEditorOverlay = lazy(() =>
+  import("~/editor/edit-mode/text-editor-overlay").then((module) => ({
+    default: module.TextEditorOverlay,
+  })),
+);
+const LazyEditorContextMenu = lazy(() =>
+  import("~/editor/edit-mode/context-menu").then((module) => ({
+    default: module.EditorContextMenu,
+  })),
+);
 
 const LazyPlayModeOverlay = lazy(async () => {
   const module = await import("~/editor/play-mode/play-mode-overlay");
@@ -51,11 +61,25 @@ export function EditorShell({
   rendererBackend = "webgl",
 }: EditorShellProps) {
   const initialDocument = useInitialLevel(initialLevel);
-  const { canvasRef, engineRef } = useEditorView({
+  useEffect(() => {
+    performance.mark("bear:ui-mounted");
+  }, []);
+  useEffect(() => {
+    if (initialDocument.status !== "loading") {
+      performance.mark("bear:document-settled");
+    }
+  }, [initialDocument.status]);
+  const { canvasRef, engineRef, engineReady } = useEditorView({
     initialDocument,
     rendererBackend,
   });
   const isPlayMode = useEditorIsPlayMode();
+  const activeToolId = useEditor((state) => state.activeToolId);
+  const contextMenuOpen = useEditor((state) =>
+    Boolean(state.actions.getToolState<SelectToolState>("select")?.contextMenuType),
+  );
+  const [contextRequested, setContextRequested] = useState(false);
+  if (contextMenuOpen && !contextRequested) setContextRequested(true);
 
   const rider = useEditor((state) => {
     const rider = getSpectatedRider(state.collaboration);
@@ -68,12 +92,17 @@ export function EditorShell({
   return (
     <CollaborationControls
       canvasRef={canvasRef}
-      ready={initialDocument.status !== "loading"}
+      ready={engineReady}
     >
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
+        {!engineReady && <CanvasLoadingIndicator />}
         {rider === undefined && <FollowCameraBorder />}
-        {rider === undefined && <TextEditorOverlay />}
+        {rider === undefined && activeToolId === "text" && (
+          <Suspense fallback={null}>
+            <LazyTextEditorOverlay />
+          </Suspense>
+        )}
         {!isPlayMode && rideVersionMismatch && (
           <div className="pointer-events-none absolute inset-x-4 bottom-20 z-20 flex justify-center">
             <p
@@ -105,14 +134,37 @@ export function EditorShell({
       {rider === undefined && (
         <EditorToolbars
           engineRef={engineRef}
-          isLoading={initialDocument.status === "loading"}
+          isLoading={!engineReady}
         />
       )}
       <FollowCameraBanner />
-      <EditorContextMenu />
+      {(contextRequested || contextMenuOpen) && (
+        <Suspense fallback={null}>
+          <LazyEditorContextMenu />
+        </Suspense>
+      )}
       <PlacementPropertiesMenu />
       <TestStartContextMenu />
     </CollaborationControls>
+  );
+}
+
+function CanvasLoadingIndicator() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setVisible(true), 500);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <span role="status" className="text-sm text-white/75 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+        Warming up…
+      </span>
+    </div>
   );
 }
 

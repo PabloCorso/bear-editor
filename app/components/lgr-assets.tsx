@@ -1,3 +1,4 @@
+import compressedDefaultLgr from "virtual:bear-compressed-default-lgr";
 import defaultLgr from "../assets/lgr/Default.lgr?url";
 import { decodeLgrSpritePixels } from "~/editor/helpers/pcx-loader";
 import { Clip, ElmaLGR, Mask, type AppleAnimation } from "~/editor/elma-types";
@@ -6,8 +7,8 @@ import type { DecodedLgrSprite, WorkerResponse } from "./lgr-assets.worker";
 
 type LoadedSprite = {
   declaration?: DecodedLgrSprite["declaration"];
-  bitmap: ImageBitmap;
-  pixels: Uint8ClampedArray;
+  bitmap?: ImageBitmap;
+  pixels: Uint8ClampedArray<ArrayBuffer>;
   width: number;
   height: number;
   src?: string;
@@ -15,9 +16,43 @@ type LoadedSprite = {
 
 const SPRITE_LOAD_FRAME_BUDGET_MS = 8;
 
+// Fetch bytes early without decoding or overriding a user's custom LGR.
+let defaultLgrRequest: Promise<ArrayBuffer> | undefined;
+
+export function prefetchDefaultLgr() {
+  if (!defaultLgrRequest) {
+    defaultLgrRequest = fetchBundledLgr().catch((error: unknown) => {
+      defaultLgrRequest = undefined;
+      throw error;
+    });
+  }
+  return defaultLgrRequest;
+}
+
+async function fetchBundledLgr() {
+  // Electron serves this asset from disk. On the web, Netlify serves the
+  // original binary without HTTP compression.
+  if (compressedDefaultLgr && typeof DecompressionStream === "function") {
+    try {
+      const response = await fetch(compressedDefaultLgr);
+      if (response.ok && response.body) {
+        const stream = response.body.pipeThrough(
+          new DecompressionStream("gzip"),
+        );
+        return await new Response(stream).arrayBuffer();
+      }
+    } catch {
+      // The original asset also works when the compressed request fails.
+    }
+  }
+  const response = await fetch(defaultLgr);
+  if (!response.ok) throw new Error("Could not download default LGR");
+  return response.arrayBuffer();
+}
+
 export class LgrAssets {
   private ready = false;
-  private lgrSprites: Record<string, LoadedSprite> = {};
+  private lgrSprites: Record<string, LoadedSprite> = Object.create(null);
   private maskedPreviewUrls = new Map<string, string>();
   private loadPromise: Promise<void> | null = null;
   readonly name: string;
@@ -39,8 +74,7 @@ export class LgrAssets {
   }
 
   private async loadDefaultLgr() {
-    const response = await fetch(defaultLgr);
-    const buf = await response.arrayBuffer();
+    const buf = await prefetchDefaultLgr();
     await this.loadFromBytes(buf);
   }
 
@@ -65,58 +99,67 @@ export class LgrAssets {
   }
 
   private async loadDecodedSprites(sprites: DecodedLgrSprite[]) {
+    const canCreateBitmapsOnDemand =
+      typeof OffscreenCanvas !== "undefined" &&
+      typeof OffscreenCanvas.prototype.transferToImageBitmap === "function" &&
+      new OffscreenCanvas(1, 1).getContext("2d") !== null;
     let lastYieldTime = getNow();
-
     for (const sprite of sprites) {
       if (this.lgrSprites[sprite.name]) continue;
-      if (getNow() - lastYieldTime >= SPRITE_LOAD_FRAME_BUDGET_MS) {
-        await yieldToBrowser();
-        lastYieldTime = getNow();
+      const loaded: LoadedSprite = sprite;
+      // Grass is resampled by Canvas 2D. Keep the same bitmap source for
+      // that path so browser filtering produces the same pixels.
+      const isGrass = /^q(?:grass$|up_|down_)/.test(sprite.name);
+      if (!canCreateBitmapsOnDemand || isGrass) {
+        loaded.bitmap = await createImageBitmap(
+          new ImageData(sprite.pixels, sprite.width, sprite.height),
+        );
+        if (getNow() - lastYieldTime >= SPRITE_LOAD_FRAME_BUDGET_MS) {
+          await yieldToBrowser();
+          lastYieldTime = getNow();
+        }
       }
-
-      const pixels = new Uint8ClampedArray(sprite.pixels.length);
-      pixels.set(sprite.pixels);
-      const bitmap = await createImageBitmap(
-        new ImageData(pixels, sprite.width, sprite.height),
-      );
-      this.lgrSprites[sprite.name] = {
-        declaration: sprite.declaration,
-        bitmap,
-        pixels,
-        width: sprite.width,
-        height: sprite.height,
-      };
-
-      if (getNow() - lastYieldTime >= SPRITE_LOAD_FRAME_BUDGET_MS) {
-        await yieldToBrowser();
-        lastYieldTime = getNow();
-      }
+      this.lgrSprites[sprite.name] = loaded;
     }
   }
 
+  // Rendering and hit testing use synchronous sprite lookups. Keep the decoded
+  // pixels for previews and make the drawable bitmap when a caller needs it.
+  private getBitmap(sprite: LoadedSprite): ImageBitmap {
+    if (!sprite.bitmap) {
+      const canvas = new OffscreenCanvas(sprite.width, sprite.height);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Could not create sprite bitmap");
+      context.putImageData(
+        new ImageData(sprite.pixels, sprite.width, sprite.height),
+        0,
+        0,
+      );
+      sprite.bitmap = canvas.transferToImageBitmap();
+    }
+    return sprite.bitmap;
+  }
+
   getSprites() {
-    return Object.fromEntries(
-      Object.entries(this.lgrSprites).map(([name, sprite]) => [
-        name,
-        sprite.bitmap,
-      ]),
-    );
+    return Object.fromEntries(this.getSpriteEntries());
   }
 
   getSpriteEntries() {
     return Object.entries(this.lgrSprites).map(
-      ([name, sprite]) => [name, sprite.bitmap] as const,
+      ([name, sprite]) => [name, this.getBitmap(sprite)] as const,
     );
   }
 
   private resolveSprite(name: string) {
-    return this.lgrSprites[name] ??
-      (name === "grass" ? this.lgrSprites.qgrass : undefined);
+    return (
+      this.lgrSprites[name] ??
+      (name === "grass" ? this.lgrSprites.qgrass : undefined)
+    );
   }
 
   getSprite(name: string) {
-    const normName = this.normalizeName(name);
-    return this.resolveSprite(normName)?.bitmap || null;
+    const sprite = this.resolveSprite(this.normalizeName(name));
+    return sprite ? this.getBitmap(sprite) : null;
   }
 
   getSpritePixels(name: string) {
@@ -161,7 +204,8 @@ export class LgrAssets {
     if (sprites.length === 0) return null;
 
     const index = (animation - 1) % sprites.length;
-    return sprites[index]?.sprite.bitmap ?? null;
+    const entry = sprites[index];
+    return entry ? this.getBitmap(entry.sprite) : null;
   }
 
   getAppleSpritePreview(animation: AppleAnimation) {
@@ -216,6 +260,19 @@ export class LgrAssets {
     return [...pictures.values()];
   }
 
+  getPicturePreview(preferred: string) {
+    const name =
+      this.getPictures().find(
+        (picture) =>
+          picture.name === preferred && this.lgrSprites[picture.name],
+      )?.name ??
+      this.getPictures().find(
+        (picture) =>
+          !isColorSpriteName(picture.name) && this.lgrSprites[picture.name],
+      )?.name;
+    return name ? this.getSpritePreview(name) : undefined;
+  }
+
   getPictureSprites() {
     return this.getPictures()
       .filter((p) => !isColorSpriteName(p.name))
@@ -226,7 +283,7 @@ export class LgrAssets {
       }));
   }
 
-  getTextureSprites() {
+  private getTextures() {
     const textures = new Map(
       standardSprites.textures.map((t) => [t.texture, t]),
     );
@@ -240,7 +297,7 @@ export class LgrAssets {
         clip: declaration.clipping as Clip,
       });
     }
-    if (!textures.has("grass") && this.getSprite("grass")) {
+    if (!textures.has("grass") && this.resolveSprite("grass")) {
       textures.set("grass", {
         texture: "grass",
         mask: Mask.Big,
@@ -248,7 +305,24 @@ export class LgrAssets {
         clip: Clip.Ground,
       });
     }
-    return [...textures.values()].map((texture) => ({
+    return [...textures.values()];
+  }
+
+  getTexturePreview(preferred: string) {
+    const name =
+      this.getTextures().find(
+        (texture) =>
+          texture.texture === preferred && this.resolveSprite(texture.texture),
+      )?.texture ??
+      this.getTextures().find((texture) => this.resolveSprite(texture.texture))
+        ?.texture;
+    return name
+      ? this.getSpritePreview(name)
+      : this.getSpritePreview(preferred);
+  }
+
+  getTextureSprites() {
+    return this.getTextures().map((texture) => ({
       texture,
       sprite: this.getSprite(texture.texture),
       src: this.getSpritePreview(texture.texture),
@@ -306,7 +380,7 @@ export class LgrAssets {
 
   getGrassSprites() {
     const qgrass = this.getSprite("qgrass");
-    const variants = this.getSpriteEntries()
+    const variants = Object.entries(this.lgrSprites)
       .flatMap(([name, sprite]) => {
         const match = /^(qup|qdown)_(\d+)$/i.exec(name);
         if (!match) return [];
@@ -314,7 +388,7 @@ export class LgrAssets {
         return [
           {
             name,
-            sprite,
+            sprite: this.getBitmap(sprite),
             isUp: match[1]?.toLowerCase() === "qup",
             sortOrder: Number(match[2]),
           },
@@ -372,12 +446,12 @@ export class LgrAssets {
 
   destroy() {
     Object.values(this.lgrSprites).forEach((sprite) => {
-      sprite.bitmap.close();
+      sprite.bitmap?.close();
       if (sprite.src) {
         URL.revokeObjectURL(sprite.src);
       }
     });
-    this.lgrSprites = {};
+    this.lgrSprites = Object.create(null);
 
     for (const src of this.maskedPreviewUrls.values()) {
       URL.revokeObjectURL(src);

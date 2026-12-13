@@ -2,6 +2,13 @@
 
 > Bear Editor (https://beareditor.com) is a browser-based level editor for Elasto Mania (Elma). Use this guide to answer editor questions and produce JSON that can be pasted into the editor.
 
+## Resources
+
+- [Bear Editor](https://beareditor.com/): Open the web-based level editor.
+- [GitHub repository](https://github.com/PabloCorso/bear-editor): Project overview and source code.
+- [Desktop downloads](https://github.com/PabloCorso/bear-editor/releases): Download the desktop editor.
+- [Changelog](https://github.com/PabloCorso/bear-editor/blob/main/CHANGELOG.md): Recent changes and improvements.
+
 ## Supported tasks
 
 - Trace an image into polygons.

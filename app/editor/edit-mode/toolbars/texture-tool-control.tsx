@@ -2,6 +2,7 @@ import { useState } from "react";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { PictureIcon } from "~/components/sprite-icon";
 import {
+  useEditor,
   useEditorActions,
   useEditorToolState,
 } from "~/editor/use-editor-store";
@@ -11,7 +12,7 @@ import {
   type ToolControlButtonProps,
 } from "./tool";
 import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
-import { useTextureMaskSprites } from "~/components/use-lgr-assets";
+import { useLgrAssets, useTextureMaskSprites } from "~/components/use-lgr-assets";
 import { useEditorActiveTool } from "~/editor/use-editor-store";
 import { standardSprites } from "~/components/standard-sprites";
 import { Mask } from "~/editor/elma-types";
@@ -31,7 +32,9 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const { setToolState, activateTool } = useEditorActions();
   const activeTool = useEditorActiveTool();
   const isActive = activeTool?.meta.id === defaultTools.texture.id;
-  const textureSprites = useTextureMaskSprites();
+  const menuOpen = useEditor((state) => state.openToolMenuId === defaultTools.texture.id);
+  const textureSprites = useTextureMaskSprites(menuOpen);
+  const { lgr, isLoaded } = useLgrAssets();
   const [rowSettings, setRowSettings] = useState<
     Record<string, Pick<TextureToolState, "distance" | "clip">>
   >({});
@@ -43,13 +46,10 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   );
   const selectedTexture = textureTool?.texture ?? defaultTextureState.texture;
   const selectedMask = textureTool?.mask ?? standardSprites.textureMasks[0];
-  const defaultTextureSprite = textureSprites.find(
-    ({ texture, mask }) =>
-      texture.texture === defaultTextureState.texture &&
-      mask === defaultTextureState.mask,
-  );
-  const textureSrc =
-    defaultTextureSprite?.maskedSrc ?? defaultTextureSprite?.src;
+  const textureSrc = isLoaded
+    ? lgr.getMaskedTexturePreview(defaultTextureState.texture, defaultTextureState.mask) ??
+      lgr.getSpritePreview(defaultTextureState.texture)
+    : undefined;
   const selectedDistance =
     textureTool?.distance ?? defaultTextureState.distance;
   const selectedClip = textureTool?.clip ?? defaultTextureState.clip;

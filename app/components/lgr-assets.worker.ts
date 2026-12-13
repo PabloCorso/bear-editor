@@ -8,7 +8,7 @@ type WorkerRequest = {
 export type DecodedLgrSprite = {
   name: string;
   declaration?: { pictureType: number; distance: number; clipping: number };
-  pixels: Uint8ClampedArray;
+  pixels: Uint8ClampedArray<ArrayBuffer>;
   width: number;
   height: number;
 };

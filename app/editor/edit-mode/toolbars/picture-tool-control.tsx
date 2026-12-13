@@ -38,8 +38,9 @@ export function PictureToolControl(props: ToolControlButtonProps) {
 
   const selectedPictureName = pictureTool?.name ?? defaultPictureState.name;
   const defaultSprite = useLgrSprite(defaultPictureState.name);
-  const pictureSprites = [...usePictureSprites()];
-  for (const picture of pictures) {
+  const menuOpen = useEditor((state) => state.openToolMenuId === defaultTools.picture.id);
+  const pictureSprites = [...usePictureSprites(menuOpen)];
+  for (const picture of menuOpen ? pictures : []) {
     if (
       !picture.name ||
       isColorSpriteName(picture.name) ||

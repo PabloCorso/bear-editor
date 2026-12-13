@@ -4,9 +4,7 @@ import {
   CheckIcon,
   CopyIcon,
   OpenAiLogoIcon,
-  SparkleIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { ToolButton } from "~/components/tool-button";
 import { IconButton } from "~/components/ui/button";
 import {
   Dialog,
@@ -28,8 +26,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { isUserTyping } from "~/editor/helpers/event-handler";
-import { isAiGuideShortcut, AI_GUIDE_SHORTCUT } from "./keyboard-shortcuts";
 
 const AI_DOCUMENTATION_URL = "https://beareditor.com/llms.txt";
 const LINKED_AI_CONTEXT = `Context: ${AI_DOCUMENTATION_URL}`;
@@ -41,46 +37,7 @@ const EXAMPLE_REQUESTS = [
   "Create a quick level with few apples.",
 ];
 
-export function AiGuideControl() {
-  const [open, setOpen] = useState(false);
-
-  useEffect(function registerAiGuideShortcut() {
-    const controller = new AbortController();
-
-    window.addEventListener(
-      "keydown",
-      (event: KeyboardEvent) => {
-        if (!isAiGuideShortcut(event)) return;
-        if (isUserTyping() || event.repeat) return;
-
-        event.preventDefault();
-        setOpen(true);
-      },
-      { signal: controller.signal },
-    );
-
-    return function cleanupAiGuideShortcut() {
-      controller.abort();
-    };
-  }, []);
-
-  return (
-    <>
-      <ToolButton
-        name="Create with AI"
-        shortcut={AI_GUIDE_SHORTCUT}
-        tooltipSide="right"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-      >
-        <SparkleIcon />
-      </ToolButton>
-      <AiGuideDialog open={open} onOpenChange={setOpen} />
-    </>
-  );
-}
-
-function AiGuideDialog(props: DialogProps) {
+export function AiGuideDialog(props: DialogProps) {
   return (
     <Dialog {...props}>
       <DialogContent>

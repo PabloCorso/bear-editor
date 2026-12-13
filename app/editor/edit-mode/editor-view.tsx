@@ -1,20 +1,8 @@
-import {
-  UnionTool,
-  SubtractTool,
-  IntersectTool,
-  ExcludeTool,
-} from "./tools/polygon-boolean-tool";
-import { ShapeTool } from "./tools/shape-tool";
+import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import { DEFAULT_LEVEL_TITLE } from "~/editor/helpers/level-title";
 import React from "react";
 import { useEffect, useRef, useState } from "react";
-import { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import { useEditorStore } from "~/editor/use-editor-store";
-import { VertexTool } from "~/editor/edit-mode/tools/vertex-tool";
-import { SelectTool } from "~/editor/edit-mode/tools/select-tool";
-import { AppleTool } from "~/editor/edit-mode/tools/apple-tools";
-import { KillerTool } from "~/editor/edit-mode/tools/killer-tool";
-import { FlowerTool } from "~/editor/edit-mode/tools/flower-tool";
 import { useLgrAssets } from "~/components/use-lgr-assets";
 import {
   editorLevelFromBuffer,
@@ -22,15 +10,6 @@ import {
   getBuiltinLevel,
   getDefaultLevel,
 } from "~/editor/helpers/level-parser";
-import { ColorTool } from "~/editor/edit-mode/tools/color-tool";
-import { PictureTool } from "~/editor/edit-mode/tools/picture-tool";
-import { HandTool } from "~/editor/edit-mode/tools/hand-tool";
-import { TextureTool } from "~/editor/edit-mode/tools/texture-tool";
-import { TextureFillTool } from "~/editor/edit-mode/tools/texture-fill-tool";
-import {
-  PictureFillTool,
-  ColorFillTool,
-} from "~/editor/edit-mode/tools/scenery-fill-tool";
 import { cn } from "~/utils/misc";
 import type { EditorLevel } from "~/editor/elma-types";
 import type { EditorDocumentInput } from "~/editor/editor-state";
@@ -39,8 +18,10 @@ import {
   useCustomDefaultLevelTemplate,
   useDefaultLevelPreset,
 } from "~/editor/edit-mode/default-level-preset";
-import { TextTool } from "~/editor/edit-mode/tools/text-tool.js";
 import { getElmaOnlineLevelDownloadUrl } from "~/levels/elma-online-levels";
+
+type EditorRuntime = typeof import("./engine/editor-runtime");
+
 
 type EditorViewProps = React.ComponentPropsWithRef<"canvas"> & {};
 
@@ -66,6 +47,26 @@ export function useEditorView({
 }: UseEditorViewOptions) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<EditorEngine | null>(null);
+  const [runtime, setRuntime] = useState<EditorRuntime>();
+  const [runtimeError, setRuntimeError] = useState<{ error: unknown }>();
+  const [engineReady, setEngineReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    performance.mark("bear:runtime-requested");
+    void import("./engine/editor-runtime").then(
+      (module) => {
+        if (cancelled) return;
+        performance.mark("bear:runtime-loaded");
+        setRuntime(module);
+      },
+      (error: unknown) => {
+        if (!cancelled) setRuntimeError({ error });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const resizeFrameRef = useRef<number | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const lastSizeRef = useRef<{ width: number; height: number }>({
@@ -80,6 +81,7 @@ export function useEditorView({
     function initializeEditorEngine() {
       const canvas = canvasRef.current;
       if (
+        !runtime ||
         !canvas ||
         engineRef.current ||
         initialDocument?.status === "loading"
@@ -122,34 +124,23 @@ export function useEditorView({
 
       applyResize();
 
-      const tools = [
-        SelectTool,
-        HandTool,
-        VertexTool,
-        UnionTool,
-        SubtractTool,
-        IntersectTool,
-        ExcludeTool,
-        TextTool,
-        ShapeTool,
-        AppleTool,
-        KillerTool,
-        FlowerTool,
-        PictureTool,
-        ColorTool,
-        TextureTool,
-        TextureFillTool,
-        PictureFillTool,
-        ColorFillTool,
-      ];
-
-      engineRef.current = new EditorEngine(canvas, {
+      performance.mark("bear:engine-start");
+      engineRef.current = new runtime.EditorEngine(canvas, {
         store,
-        tools,
+        tools: runtime.editorTools,
         lgrAssets: editorLgrAssets ?? undefined,
         initialDocument: initialDocument?.document,
         rendererBackend,
       });
+
+      // The engine is an external imperative system. Publish readiness after
+      // construction, without synchronously updating React during the effect.
+      const engine = engineRef.current;
+      queueMicrotask(() => {
+        if (engineRef.current === engine) setEngineReady(true);
+      });
+      performance.mark("bear:engine-created");
+      performance.measure("bear:engine-init", "bear:engine-start", "bear:engine-created");
 
       // Add resize observer to handle parent size changes (batched to avoid flicker)
       const resizeObserver = new ResizeObserver(() => {
@@ -159,6 +150,7 @@ export function useEditorView({
       resizeObserverRef.current = resizeObserver;
     },
     [
+      runtime,
       store,
       initialDocument?.document,
       initialDocument?.status,
@@ -190,7 +182,8 @@ export function useEditorView({
     [editorLgrAssets],
   );
 
-  return { canvasRef, engineRef };
+  if (runtimeError) throw runtimeError.error;
+  return { canvasRef, engineRef, engineReady };
 }
 
 type InitialDocument = {

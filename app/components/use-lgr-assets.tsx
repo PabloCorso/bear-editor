@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { LgrAssets } from "./lgr-assets";
+import { LgrAssets, prefetchDefaultLgr } from "./lgr-assets";
 import { loadStoredLgr, loadStoredLgrs, saveStoredLgr } from "./lgr-storage";
 import { listLgrFiles, loadLgrFolder, saveLgrFolder } from "./lgr-folder";
 import type { AppleAnimation } from "~/editor/elma-types";
@@ -69,6 +69,8 @@ export function LgrAssetsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(function restoreLgrSources() {
     let cancelled = false;
+    // Overlap the bundled download with local graphics discovery.
+    void prefetchDefaultLgr().catch(() => {});
     async function restore() {
       // Storage failure must not prevent the bundled default from working.
       const [stored, savedFolder] = await Promise.allSettled([
@@ -200,6 +202,7 @@ export function LgrAssetsProvider({ children }: { children: React.ReactNode }) {
         setStatus(message);
         setError(undefined);
         setIsLoaded(true);
+        performance.mark("bear:lgr-ready");
         return !message;
       })();
       lastRequest.current = { key, promise };
@@ -389,9 +392,10 @@ export function useAppleSprites() {
   }, [lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
-export function usePictureSprites() {
+export function usePictureSprites(enabled = true) {
   const lgrAssets = useLgrAssets();
   return useMemo(() => {
+    if (!enabled) return [];
     const pictureSprites = lgrAssets.lgr?.getPictureSprites() ?? [];
     return pictureSprites.map(({ picture, sprite, src }) => ({
       picture,
@@ -400,7 +404,7 @@ export function usePictureSprites() {
       height: sprite?.height,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lgrAssets.lgr, lgrAssets.isLoaded]);
+  }, [enabled, lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
 export function useTextureSprites() {
@@ -423,9 +427,10 @@ export function useTextureSprites() {
   }, [lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
-export function useTextureMaskSprites() {
+export function useTextureMaskSprites(enabled = true) {
   const lgrAssets = useLgrAssets();
   return useMemo(() => {
+    if (!enabled) return [];
     const textureSprites = lgrAssets.lgr?.getTextureMaskSprites() ?? [];
     return textureSprites.map(
       ({ texture, mask, maskSprite, src, maskedSrc }) => ({
@@ -438,5 +443,5 @@ export function useTextureMaskSprites() {
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lgrAssets.lgr, lgrAssets.isLoaded]);
+  }, [enabled, lgrAssets.lgr, lgrAssets.isLoaded]);
 }

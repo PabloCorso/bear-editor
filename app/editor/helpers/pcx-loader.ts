@@ -3,7 +3,7 @@ import type { PictureData } from "elmajs";
 type DecodedPcx = {
   width: number;
   height: number;
-  pixels: Uint8ClampedArray;
+  pixels: Uint8ClampedArray<ArrayBuffer>;
 };
 
 export type DecodedSprite = DecodedPcx;
@@ -11,7 +11,10 @@ export type DecodedSprite = DecodedPcx;
 const PCX_HEADER_SIZE = 128;
 const VGA_PALETTE_SIZE = 769; // 0x0C marker + 256 * 3 bytes
 
-function decodePcx(pcx: Uint8Array): DecodedPcx {
+function decodePcx(
+  pcx: Uint8Array,
+  transparencyMode?: TransparencyMode,
+): DecodedPcx {
   if (pcx.length < PCX_HEADER_SIZE + VGA_PALETTE_SIZE) {
     throw new Error("PCX buffer too small");
   }
@@ -34,6 +37,9 @@ function decodePcx(pcx: Uint8Array): DecodedPcx {
   const height = yMax - yMin + 1;
   const bytesPerLine = dataView.getUint16(66, true);
   const planes = dataView.getUint8(65);
+  if (width <= 0 || height <= 0 || bytesPerLine < width) {
+    throw new Error("Invalid PCX dimensions");
+  }
 
   if (planes !== 1) {
     throw new Error("Unsupported PCX planes (expected 1)");
@@ -65,120 +71,63 @@ function decodePcx(pcx: Uint8Array): DecodedPcx {
     throw new Error("PCX RLE decode ended early");
   }
 
-  // Build RGBA buffer from palette + indices
   const palette = pcx.subarray(
     paletteMarkerIndex + 1,
     paletteMarkerIndex + VGA_PALETTE_SIZE,
   );
-  const pixels = new Uint8ClampedArray(width * height * 4);
-
-  for (let y = 0; y < height; y++) {
-    const lineOffset = y * bytesPerLine;
-    for (let x = 0; x < width; x++) {
-      const idx = decoded[lineOffset + x];
-      const palOffset = idx * 3;
-      const outOffset = (y * width + x) * 4;
-      const r = palette[palOffset];
-      const g = palette[palOffset + 1];
-      const b = palette[palOffset + 2];
-      pixels[outOffset] = r;
-      pixels[outOffset + 1] = g;
-      pixels[outOffset + 2] = b;
-      pixels[outOffset + 3] = 255;
-    }
-  }
-
-  return { width, height, pixels };
-}
-
-type TransparencyMode = 10 | 11 | 12 | 13 | 14 | 15;
-
-type DecodePcxOptions = {
-  forceOpaque?: boolean;
-  transparencyMode?: TransparencyMode;
-};
-
-function applyTransparency(
-  pixels: Uint8ClampedArray,
-  paletteIndices: Uint8Array,
-  width: number,
-  height: number,
-  bytesPerLine: number,
-  mode: TransparencyMode,
-) {
-  if (mode === 10) {
-    return;
-  }
-
-  let transparentIndex = 0;
-  if (mode === 11) {
-    transparentIndex = 0;
-  } else if (mode === 12) {
-    transparentIndex = paletteIndices[0];
-  } else if (mode === 13) {
-    transparentIndex = paletteIndices[width - 1];
-  } else if (mode === 14) {
-    transparentIndex = paletteIndices[(height - 1) * bytesPerLine];
-  } else if (mode === 15) {
-    transparentIndex =
-      paletteIndices[(height - 1) * bytesPerLine + (width - 1)];
-  }
-
-  for (let y = 0; y < height; y++) {
-    const lineOffset = y * bytesPerLine;
-    for (let x = 0; x < width; x++) {
-      const idx = paletteIndices[lineOffset + x];
-      if (idx === transparentIndex) {
-        const outOffset = (y * width + x) * 4;
-        pixels[outOffset + 3] = 0;
-      }
-    }
-  }
-}
-
-function decodePcxWithOptions(pcx: Uint8Array, options: DecodePcxOptions = {}) {
-  const decoded = decodePcx(pcx);
-  const { forceOpaque, transparencyMode } = options;
-
-  if (forceOpaque || transparencyMode === undefined) {
-    return decoded;
-  }
-
-  // Re-decode palette indices needed for transparency mode handling.
-  const dataView = new DataView(pcx.buffer, pcx.byteOffset, pcx.byteLength);
-  const xMin = dataView.getUint16(4, true);
-  const yMin = dataView.getUint16(6, true);
-  const xMax = dataView.getUint16(8, true);
-  const yMax = dataView.getUint16(10, true);
-  const width = xMax - xMin + 1;
-  const height = yMax - yMin + 1;
-  const bytesPerLine = dataView.getUint16(66, true);
-  const paletteMarkerIndex = pcx.length - VGA_PALETTE_SIZE;
-
-  const indices = new Uint8Array(bytesPerLine * height);
-  let src = PCX_HEADER_SIZE;
-  let dst = 0;
-  while (dst < indices.length && src < paletteMarkerIndex) {
-    const value = pcx[src++];
-    if ((value & 0xc0) === 0xc0) {
-      const runLength = value & 0x3f;
-      const data = pcx[src++];
-      indices.fill(data, dst, dst + runLength);
-      dst += runLength;
-    } else {
-      indices[dst++] = value;
-    }
-  }
-
-  applyTransparency(
-    decoded.pixels,
-    indices,
+  const transparentIndex = getTransparentIndex(
+    decoded,
     width,
     height,
     bytesPerLine,
     transparencyMode,
   );
-  return decoded;
+  const rgbaPalette = new Uint8Array(256 * 4);
+  for (let index = 0; index < 256; index++) {
+    const offset = index * 4;
+    rgbaPalette[offset] = palette[index * 3];
+    rgbaPalette[offset + 1] = palette[index * 3 + 1];
+    rgbaPalette[offset + 2] = palette[index * 3 + 2];
+    rgbaPalette[offset + 3] = index === transparentIndex ? 0 : 255;
+  }
+
+  // Read and write the same native word layout, preserving RGBA byte order.
+  const packedPalette = new Uint32Array(rgbaPalette.buffer);
+  const packedPixels = new Uint32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const lineOffset = y * bytesPerLine;
+    const outOffset = y * width;
+    for (let x = 0; x < width; x++) {
+      packedPixels[outOffset + x] = packedPalette[decoded[lineOffset + x]];
+    }
+  }
+  return { width, height, pixels: new Uint8ClampedArray(packedPixels.buffer) };
+}
+
+type TransparencyMode = 10 | 11 | 12 | 13 | 14 | 15;
+
+function getTransparentIndex(
+  indices: Uint8Array,
+  width: number,
+  height: number,
+  bytesPerLine: number,
+  mode?: TransparencyMode,
+) {
+  switch (mode) {
+    case undefined:
+    case 10:
+      return undefined;
+    case 12:
+      return indices[0];
+    case 13:
+      return indices[width - 1];
+    case 14:
+      return indices[(height - 1) * bytesPerLine];
+    case 15:
+      return indices[(height - 1) * bytesPerLine + width - 1];
+    default:
+      return 0;
+  }
 }
 
 function pcxToImageBitmap(decodedPcx: DecodedPcx) {
@@ -212,10 +161,7 @@ export function decodeLgrSpritePixels(
         ? 12
         : (declaration?.transparency ?? 12)) as TransparencyMode);
 
-  return decodePcxWithOptions(bytes, {
-    forceOpaque: isTexture,
-    transparencyMode,
-  });
+  return decodePcx(bytes, transparencyMode);
 }
 
 export async function decodeLgrSprite(picture: PictureData) {

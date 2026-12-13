@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## 2026-12-12
 
 - Improve canvas navigation with right-drag panning, configurable scroll behavior and zoom speed, and continuous arrow-key panning @Tarogato @Insguy.
+- Load level graphics up to 53% sooner on cold starts in benchmarks.
 
 ## 2026-12-11
 
