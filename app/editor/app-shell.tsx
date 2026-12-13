@@ -162,7 +162,7 @@ function CanvasLoadingIndicator({ connecting }: { connecting: boolean }) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setVisible(true), 500);
+    const timeout = window.setTimeout(() => setVisible(true), 300);
     return () => window.clearTimeout(timeout);
   }, []);
 
@@ -170,7 +170,7 @@ function CanvasLoadingIndicator({ connecting }: { connecting: boolean }) {
 
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <span role="status" className="text-sm text-white/75 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+      <span role="status" className="text-sm text-white/75 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
         {connecting ? "Connecting to room…" : "Hoyling…"}
       </span>
     </div>
