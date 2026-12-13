@@ -59,7 +59,8 @@ export function CollaborationControls({
   const [connectionPending, setConnectionPending] = useState(false);
   const room = useEditor((state) => state.collaboration);
   const connecting = connectionPending ||
-    (room?.status === "connecting" && !room.initialized);
+    (room != null && !room.initialized &&
+      (room.status === "connecting" || room.status === "reconnecting"));
   const [open, setOpen] = useState(false);
   const [triggerId, setTriggerId] = useState<string | null>(null);
   if (previousPlayMode !== isPlayMode) {
