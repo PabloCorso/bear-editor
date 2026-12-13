@@ -2,7 +2,7 @@ import type { Route } from "./+types/elma-level";
 import { parseElmaOnlineLevelId } from "~/levels/elma-online-levels";
 import { EditorPage } from "~/routes/home";
 
-export function loader({ params }: Route.LoaderArgs) {
+export function clientLoader({ params }: Route.ClientLoaderArgs) {
   const levelIndex = parseElmaOnlineLevelId(params.id);
   if (levelIndex === null) {
     throw routeError(404, "Invalid level ID.");
