@@ -71,7 +71,7 @@ export function ToolMenu({
     <div className="pointer-events-none absolute inset-y-0 right-0 left-16 z-40 flex items-center">
       <div
         className={cn(
-          "pointer-events-auto max-h-full overflow-auto",
+          "pointer-events-auto flex max-h-full min-h-0 flex-col overflow-auto",
           className,
         )}
         {...props}
