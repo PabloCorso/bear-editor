@@ -1,7 +1,7 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/elma-level-alias";
 
-export function loader({ params }: Route.LoaderArgs) {
+export function clientLoader({ params }: Route.ClientLoaderArgs) {
   const id = Number(params.id);
   if (!/^\d+$/.test(params.id) || !Number.isSafeInteger(id) || id <= 0) {
     throw new Response("Invalid level ID.", {
@@ -10,4 +10,8 @@ export function loader({ params }: Route.LoaderArgs) {
     });
   }
   return redirect(`/level/${id}`, 301);
+}
+
+export default function AliasRoute() {
+  return null;
 }
