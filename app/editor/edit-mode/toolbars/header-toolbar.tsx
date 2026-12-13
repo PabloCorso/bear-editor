@@ -75,7 +75,7 @@ import { checkModifierKey, cn, getModifier, useModifier } from "~/utils/misc";
 import { LevelVisibilityControl } from "./level-visibility-control";
 import { LevelPropertiesControl } from "./level-properties-control";
 import type { EditorDocumentOrigin } from "~/editor/editor-state";
-import { TopologyCheck, TopologyResultPanel } from "./topology-check";
+import { TopologyCheck } from "./topology-check-button";
 import { Logo } from "~/components/logo";
 import { ToolButton } from "~/components/tool-button";
 import {
@@ -105,6 +105,10 @@ const SettingsDialog = lazy(() =>
 );
 const ExportImageDialog = lazy(() =>
   import("./export-image-dialog").then((module) => ({ default: module.ExportImageDialog })),
+);
+
+const TopologyResultPanel = lazy(() =>
+  import("./topology-check").then((module) => ({ default: module.TopologyResultPanel })),
 );
 
 const HEADER_DROPDOWN_COLLISION_PADDING = 16;
@@ -393,7 +397,9 @@ export function HeaderToolbar({
         />
 
         <div className="absolute inset-x-0 top-full mt-2 flex justify-center">
-          <TopologyResultPanel />
+          {topologyOpen && (
+            <Suspense fallback={null}><TopologyResultPanel /></Suspense>
+          )}
         </div>
       </div>
       <CanvasTips className="row-start-3 self-end">
