@@ -10,6 +10,8 @@ const AiGuideDialog = lazy(() =>
 
 export function AiGuideControl() {
   const [open, setOpen] = useState(false);
+  const [requested, setRequested] = useState(false);
+  if (open && !requested) setRequested(true);
 
   useEffect(function registerAiGuideShortcut() {
     const controller = new AbortController();
@@ -42,7 +44,7 @@ export function AiGuideControl() {
       >
         <SparkleIcon />
       </ToolButton>
-      {open && (
+      {(requested || open) && (
         <Suspense fallback={null}>
           <AiGuideDialog open={open} onOpenChange={setOpen} />
         </Suspense>
