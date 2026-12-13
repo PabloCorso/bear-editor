@@ -23,7 +23,6 @@ import {
   useEditorActions,
   useEditorIsPlayMode,
   useEditorIsUIVisible,
-  useEditorToolState,
 } from "~/editor/use-editor-store";
 import {
   EditorView,
@@ -32,7 +31,6 @@ import {
   useInitialLevel,
 } from "~/editor/edit-mode/editor-view";
 import type { WorldSceneRendererBackend } from "~/editor/render/world-scene-renderer";
-import type { TextToolState } from "~/editor/edit-mode/tools/text-tool";
 import type { SelectToolState } from "~/editor/edit-mode/tools/select-tool";
 
 const LazyTextEditorOverlay = lazy(() =>
@@ -77,13 +75,11 @@ export function EditorShell({
   });
   const isPlayMode = useEditorIsPlayMode();
   const activeToolId = useEditor((state) => state.activeToolId);
-  const select = useEditorToolState<SelectToolState>("select");
-  const text = useEditorToolState<TextToolState>("text");
-  const [contextLoaded, setContextLoaded] = useState(false);
-  useEffect(() => {
-    if (!select?.contextMenuType) return;
-    void import("~/editor/edit-mode/context-menu").then(() => setContextLoaded(true));
-  }, [select?.contextMenuType]);
+  const contextMenuOpen = useEditor((state) =>
+    Boolean(state.actions.getToolState<SelectToolState>("select")?.contextMenuType),
+  );
+  const [contextRequested, setContextRequested] = useState(false);
+  if (contextMenuOpen && !contextRequested) setContextRequested(true);
 
   const rider = useEditor((state) => {
     const rider = getSpectatedRider(state.collaboration);
@@ -102,8 +98,10 @@ export function EditorShell({
         <EditorView ref={canvasRef} />
         {!engineReady && <CanvasLoadingIndicator />}
         {rider === undefined && <FollowCameraBorder />}
-        {rider === undefined && activeToolId === "text" && text?.draft && (
-          <Suspense fallback={null}><LazyTextEditorOverlay /></Suspense>
+        {rider === undefined && activeToolId === "text" && (
+          <Suspense fallback={null}>
+            <LazyTextEditorOverlay />
+          </Suspense>
         )}
         {!isPlayMode && rideVersionMismatch && (
           <div className="pointer-events-none absolute inset-x-4 bottom-20 z-20 flex justify-center">
@@ -140,8 +138,10 @@ export function EditorShell({
         />
       )}
       <FollowCameraBanner />
-      {(contextLoaded || select?.contextMenuType) && (
-        <Suspense fallback={null}><LazyEditorContextMenu /></Suspense>
+      {(contextRequested || contextMenuOpen) && (
+        <Suspense fallback={null}>
+          <LazyEditorContextMenu />
+        </Suspense>
       )}
       <PlacementPropertiesMenu />
       <TestStartContextMenu />
