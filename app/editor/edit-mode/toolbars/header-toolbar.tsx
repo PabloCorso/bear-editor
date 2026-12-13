@@ -763,9 +763,6 @@ function MainDropdownMenu({
           >
             Open…
           </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
           <DropdownMenuItem
             iconBefore={<FloppyDiskIcon />}
             shortcut={`${modifier} + S`}
@@ -785,15 +782,6 @@ function MainDropdownMenu({
               Save as…
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            iconBefore={<ImageIcon />}
-            disabled={isLoading}
-            onClick={() => {
-              void onExportImage();
-            }}
-          >
-            Export image…
-          </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
@@ -812,22 +800,36 @@ function MainDropdownMenu({
             Import image…
           </DropdownMenuItem>
           <DropdownMenuItem
+            iconBefore={<ImageIcon />}
+            disabled={isLoading}
+            onClick={() => {
+              void onExportImage();
+            }}
+          >
+            Export image…
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        {onDownloadDesktop && (
+          <>
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                iconBefore={<LaptopIcon />}
+                onClick={onDownloadDesktop}
+              >
+                Get desktop app
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuGroup>
+          <DropdownMenuItem
             iconBefore={<InfoIcon />}
             onClick={onOpenProperties}
           >
             Level properties
           </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          {onDownloadDesktop && (
-            <DropdownMenuItem
-              iconBefore={<LaptopIcon />}
-              onClick={onDownloadDesktop}
-            >
-              Get desktop app
-            </DropdownMenuItem>
-          )}
           <DropdownMenuItem
             iconBefore={<GearIcon />}
             shortcut={`${modifier} + ,`}
