@@ -37,12 +37,14 @@ export default function RoomPanel({
   canvasRef,
   anchor,
   sessionRef,
+  onConnectionPendingChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   anchor: PopoverContentProps["anchor"];
   sessionRef: MutableRefObject<RoomSession | null>;
+  onConnectionPendingChange: (pending: boolean) => void;
 }) {
   const store = useEditorStore();
   const room = useEditor((state) => state.collaboration);
@@ -121,6 +123,7 @@ export default function RoomPanel({
       }
       setError(undefined);
       setStarting(true);
+      onConnectionPendingChange(true);
       const controller = new AbortController();
       opening.current = controller;
       const { signal } = controller;
@@ -214,10 +217,11 @@ export default function RoomPanel({
         if (opening.current === controller) {
           opening.current = null;
           setStarting(false);
+          onConnectionPendingChange(false);
         }
       }
     },
-    [confirmDiscardChanges, onOpenChange, sessionRef, store],
+    [confirmDiscardChanges, onConnectionPendingChange, onOpenChange, sessionRef, store],
   );
 
   useEffect(() => {
@@ -231,11 +235,12 @@ export default function RoomPanel({
       setPassword("");
       setError(undefined);
       if (key) void start({ key, fromInvite: true });
+      else onConnectionPendingChange(false);
     };
     joinInvitation();
     window.addEventListener("hashchange", joinInvitation);
     return () => window.removeEventListener("hashchange", joinInvitation);
-  }, [sessionRef, start]);
+  }, [onConnectionPendingChange, sessionRef, start]);
 
   useEffect(() => {
     if (open && passwordRequired && !starting) passwordRef.current?.focus();
