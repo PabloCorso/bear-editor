@@ -205,7 +205,7 @@ function TexturePickerRow({
   return (
     <div className="flex min-w-max items-start gap-3">
       <div className="w-12 self-center text-xs font-semibold">{label}</div>
-      <div className="flex max-h-48 max-w-80 flex-wrap gap-2 overflow-y-auto">
+      <div className="flex max-h-48 max-w-[min(24rem,calc(100vw-7rem))] flex-wrap gap-2 overflow-y-auto">
         {textures.map((textureName) => {
           const textureSprite = textureSprites.find(
             ({ texture }) => texture.texture === textureName,
