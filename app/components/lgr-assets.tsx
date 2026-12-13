@@ -52,7 +52,7 @@ async function fetchBundledLgr() {
 
 export class LgrAssets {
   private ready = false;
-  private lgrSprites: Record<string, LoadedSprite> = {};
+  private lgrSprites: Record<string, LoadedSprite> = Object.create(null);
   private maskedPreviewUrls = new Map<string, string>();
   private loadPromise: Promise<void> | null = null;
   readonly name: string;
@@ -436,7 +436,7 @@ export class LgrAssets {
         URL.revokeObjectURL(sprite.src);
       }
     });
-    this.lgrSprites = {};
+    this.lgrSprites = Object.create(null);
 
     for (const src of this.maskedPreviewUrls.values()) {
       URL.revokeObjectURL(src);
