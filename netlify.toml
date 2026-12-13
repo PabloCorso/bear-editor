@@ -47,3 +47,39 @@ for = "/llms.txt"
   Cache-Control = "no-cache, max-age=0, must-revalidate"
   Netlify-CDN-Cache-Control = "no-store"
 
+
+# Serve the build-time editor HTML at / and use the SPA shell for other routes.
+[[redirects]]
+from = "/internal"
+to = "/internal/1"
+status = 302
+
+[[redirects]]
+from = "/int"
+to = "/internal/1"
+status = 302
+
+[[redirects]]
+from = "/room/:id"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/internal/:id"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/int/:id"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/level/:id"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/lev/:id"
+to = "/__spa-fallback.html"
+status = 200

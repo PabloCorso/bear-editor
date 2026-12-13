@@ -7,7 +7,7 @@ import {
 } from "~/levels/internal-levels";
 import { EditorPage } from "~/routes/home";
 
-export function loader({ params }: Route.LoaderArgs) {
+export function clientLoader({ params }: Route.ClientLoaderArgs) {
   const rawNumber = params.number;
   const number = parseInternalLevelNumber(rawNumber);
   if (number === null) {

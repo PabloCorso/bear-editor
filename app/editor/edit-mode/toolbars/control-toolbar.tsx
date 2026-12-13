@@ -1,4 +1,4 @@
-import { AiGuideControl } from "./ai-guide-dialog";
+import { AiGuideControl } from "./ai-guide-control";
 import { isPolygonBooleanTool } from "../tools/polygon-boolean-tool";
 import { HandIcon } from "@phosphor-icons/react/dist/ssr";
 import { ShapeToolControl } from "./shape-tool-control";

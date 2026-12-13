@@ -1,5 +1,4 @@
 import { trackEvent } from "~/analytics";
-import { DesktopDownloadDialog } from "./desktop-download-dialog";
 import { ShareButton } from "~/editor/collaboration/controls";
 import { canEditRoom } from "~/editor/collaboration/types";
 import { ParticipantStack } from "~/editor/collaboration/participant-controls";
@@ -60,6 +59,8 @@ import {
   useDefaultLevelPreset,
 } from "~/editor/edit-mode/default-level-preset";
 import React, {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -67,17 +68,14 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { supportsFilePickers } from "~/editor/helpers/file-session";
-import {
-  SettingsDialog,
-  type SettingsTab,
-} from "~/editor/edit-mode/edit-settings";
+import type { SettingsTab } from "~/editor/edit-mode/edit-settings";
 import { IconButton } from "~/components/ui/button";
 import { Icon } from "~/components/ui/icon";
 import { checkModifierKey, cn, getModifier, useModifier } from "~/utils/misc";
 import { LevelVisibilityControl } from "./level-visibility-control";
 import { LevelPropertiesControl } from "./level-properties-control";
 import type { EditorDocumentOrigin } from "~/editor/editor-state";
-import { TopologyCheck, TopologyResultPanel } from "./topology-check";
+import { TopologyCheck } from "./topology-check-button";
 import { Logo } from "~/components/logo";
 import { ToolButton } from "~/components/tool-button";
 import {
@@ -87,16 +85,31 @@ import {
 } from "~/components/ui/tooltip.js";
 
 import { getNewLevelShortcut, isNewLevelShortcut } from "./keyboard-shortcuts";
-import { LevelPropertiesDialog } from "./level-properties-dialog";
 import { LevelFolderTip } from "./level-folder-tip";
 import { ToolInfo } from "./tool-info";
 import { CanvasTipSections, CanvasTips } from "./canvas-tip";
 import "./level-file-name.css";
 import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
-import { ExportImageDialog } from "./export-image-dialog";
 import type { ImageExport } from "~/editor/helpers/image-export";
 
 import { DesktopUpdate } from "~/editor/desktop-update";
+
+const DesktopDownloadDialog = lazy(() =>
+  import("./desktop-download-dialog").then((module) => ({ default: module.DesktopDownloadDialog })),
+);
+const LevelPropertiesDialog = lazy(() =>
+  import("./level-properties-dialog").then((module) => ({ default: module.LevelPropertiesDialog })),
+);
+const SettingsDialog = lazy(() =>
+  import("~/editor/edit-mode/edit-settings").then((module) => ({ default: module.SettingsDialog })),
+);
+const ExportImageDialog = lazy(() =>
+  import("./export-image-dialog").then((module) => ({ default: module.ExportImageDialog })),
+);
+
+const TopologyResultPanel = lazy(() =>
+  import("./topology-check").then((module) => ({ default: module.TopologyResultPanel })),
+);
 
 const HEADER_DROPDOWN_COLLISION_PADDING = 16;
 
@@ -149,11 +162,17 @@ export function HeaderToolbar({
   ...props
 }: HeaderToolbarProps) {
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloadRequested, setDownloadRequested] = useState(false);
+  if (downloadOpen && !downloadRequested) setDownloadRequested(true);
   const [isDesktop, setIsDesktop] = useState(true);
   useEffect(() => setIsDesktop(Boolean(window.bearDesktop)), []);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsRequested, setSettingsRequested] = useState(false);
+  if (settingsOpen && !settingsRequested) setSettingsRequested(true);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [propertiesRequested, setPropertiesRequested] = useState(false);
+  if (propertiesOpen && !propertiesRequested) setPropertiesRequested(true);
   const [highlightLevelFolder, setHighlightLevelFolder] = useState(false);
   const topologyOpen = useEditor((state) => state.topologyInspection !== null);
   const { setTopologyInspection } = useEditorActions();
@@ -305,11 +324,13 @@ export function HeaderToolbar({
         }}
       />
       {imageExport && (
-        <ExportImageDialog
-          snapshot={imageExport.snapshot}
-          initialFileName={imageExport.fileName}
-          onClose={() => setImageExport(null)}
-        />
+        <Suspense fallback={null}>
+          <ExportImageDialog
+            snapshot={imageExport.snapshot}
+            initialFileName={imageExport.fileName}
+            onClose={() => setImageExport(null)}
+          />
+        </Suspense>
       )}
       <div className={cn("relative z-10 col-span-full", className)} {...props}>
         <Toolbar className="pointer-events-auto relative max-w-full gap-2 sm:hidden">
@@ -382,7 +403,9 @@ export function HeaderToolbar({
         />
 
         <div className="absolute inset-x-0 top-full mt-2 flex justify-center">
-          <TopologyResultPanel />
+          {topologyOpen && (
+            <Suspense fallback={null}><TopologyResultPanel /></Suspense>
+          )}
         </div>
       </div>
       <CanvasTips className="row-start-3 self-end">
@@ -398,23 +421,35 @@ export function HeaderToolbar({
         </CanvasTipSections>
         <ToolInfo />
       </CanvasTips>
-      <DesktopDownloadDialog
-        open={downloadOpen}
-        onOpenChange={setDownloadOpen}
-      />
-      <LevelPropertiesDialog
-        open={propertiesOpen}
-        onOpenChange={setPropertiesOpen}
-      />
-      <SettingsDialog
-        open={settingsOpen}
-        initialTab={settingsTab}
-        highlightLevelFolder={highlightLevelFolder}
-        onOpenChange={(open) => {
-          setSettingsOpen(open);
-          if (!open) setHighlightLevelFolder(false);
-        }}
-      />
+      {(downloadRequested || downloadOpen) && (
+        <Suspense fallback={null}>
+          <DesktopDownloadDialog
+            open={downloadOpen}
+            onOpenChange={setDownloadOpen}
+          />
+        </Suspense>
+      )}
+      {(propertiesRequested || propertiesOpen) && (
+        <Suspense fallback={null}>
+          <LevelPropertiesDialog
+            open={propertiesOpen}
+            onOpenChange={setPropertiesOpen}
+          />
+        </Suspense>
+      )}
+      {(settingsRequested || settingsOpen) && (
+        <Suspense fallback={null}>
+          <SettingsDialog
+            open={settingsOpen}
+            initialTab={settingsTab}
+            highlightLevelFolder={highlightLevelFolder}
+            onOpenChange={(open) => {
+              setSettingsOpen(open);
+              if (!open) setHighlightLevelFolder(false);
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
