@@ -205,7 +205,7 @@ function TexturePickerRow({
   return (
     <div className="flex min-w-max items-start gap-3">
       <div className="w-12 self-center text-xs font-semibold">{label}</div>
-      <div className="flex max-h-48 max-w-80 flex-wrap gap-2 overflow-y-auto">
+      <div className="flex max-h-48 max-w-[min(24rem,calc(100vw-7rem))] flex-wrap gap-2 overflow-y-auto p-1">
         {textures.map((textureName) => {
           const textureSprite = textureSprites.find(
             ({ texture }) => texture.texture === textureName,
@@ -217,9 +217,10 @@ function TexturePickerRow({
                 <IconButton
                   type="button"
                   aria-label={`${label}: ${textureName}`}
+                  aria-pressed={selected}
                   onClick={() => onSelect(textureName)}
                   className={cn("overflow-clip p-0 hover:opacity-90", {
-                    "border border-accent": selected,
+                    "outline-2 outline-offset-2 outline-blue-400": selected,
                   })}
                 >
                   <PictureIcon

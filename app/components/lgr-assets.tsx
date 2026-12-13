@@ -150,14 +150,21 @@ export class LgrAssets {
     );
   }
 
+  private resolveSprite(name: string) {
+    return (
+      this.lgrSprites[name] ??
+      (name === "grass" ? this.lgrSprites.qgrass : undefined)
+    );
+  }
+
   getSprite(name: string) {
-    const sprite = this.lgrSprites[this.normalizeName(name)];
+    const sprite = this.resolveSprite(this.normalizeName(name));
     return sprite ? this.getBitmap(sprite) : null;
   }
 
   getSpritePixels(name: string) {
     const normName = this.normalizeName(name);
-    const sprite = this.lgrSprites[normName];
+    const sprite = this.resolveSprite(normName);
     if (!sprite) return null;
 
     return {
@@ -169,7 +176,7 @@ export class LgrAssets {
 
   getSpritePreview(name: string) {
     const normName = this.normalizeName(name);
-    const sprite = this.lgrSprites[normName];
+    const sprite = this.resolveSprite(normName);
     if (!sprite) return undefined;
     if (sprite.src) return sprite.src;
 
@@ -290,6 +297,14 @@ export class LgrAssets {
         clip: declaration.clipping as Clip,
       });
     }
+    if (!textures.has("grass") && this.resolveSprite("grass")) {
+      textures.set("grass", {
+        texture: "grass",
+        mask: Mask.Big,
+        distance: 750,
+        clip: Clip.Ground,
+      });
+    }
     return [...textures.values()];
   }
 
@@ -297,9 +312,9 @@ export class LgrAssets {
     const name =
       this.getTextures().find(
         (texture) =>
-          texture.texture === preferred && this.lgrSprites[texture.texture],
+          texture.texture === preferred && this.resolveSprite(texture.texture),
       )?.texture ??
-      this.getTextures().find((texture) => this.lgrSprites[texture.texture])
+      this.getTextures().find((texture) => this.resolveSprite(texture.texture))
         ?.texture;
     return name
       ? this.getSpritePreview(name)
@@ -398,7 +413,7 @@ export class LgrAssets {
     const cached = this.maskedPreviewUrls.get(cacheKey);
     if (cached) return cached;
 
-    const texture = this.lgrSprites[textureKey];
+    const texture = this.resolveSprite(textureKey);
     const mask = this.lgrSprites[maskKey];
     if (!texture || !mask) return undefined;
 
