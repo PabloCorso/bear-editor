@@ -220,7 +220,7 @@ function TexturePickerRow({
                   aria-pressed={selected}
                   onClick={() => onSelect(textureName)}
                   className={cn("overflow-clip p-0 hover:opacity-90", {
-                    "outline-2 outline-offset-2 outline-accent": selected,
+                    "outline-2 outline-offset-2 outline-blue-400": selected,
                   })}
                 >
                   <PictureIcon
