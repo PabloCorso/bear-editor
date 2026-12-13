@@ -164,7 +164,7 @@ function LoadingCanvas({
   loading,
   connecting,
 }: {
-  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  canvasRef: React.RefObject<HTMLCanvasElement>;
   loading: boolean;
   connecting: boolean;
 }) {
