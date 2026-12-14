@@ -29,7 +29,7 @@ export function LevelPropertiesControl() {
   const { setGround, setLgr, setSky } = useEditorActions();
   const lgrAssets = useLgrAssets();
 
-  const textureSprites = useTextureSprites();
+  const textureSprites = useTextureSprites(false);
   const groundTexture = useEditor((state) => state.ground);
   const levelLgrName = useEditor((state) => state.lgr);
   const skyTexture = useEditor((state) => state.sky);
