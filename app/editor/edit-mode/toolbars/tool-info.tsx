@@ -90,20 +90,20 @@ export function ToolInfo() {
   const points = vertex?.drawingPolygon.vertices;
   const variant = vertex?.variant;
   const contextual = active === "vertex" && !!points?.length &&
-    (vertex?.previewAutoGrassAll || ["pipe", "brush", "draw", "cutConnect", "autoGrass", "frame", "smooth"].includes(variant ?? ""));
+    (vertex?.previewAutoGrassAll || ["pipe", "brush", "draw", "cutConnect", "autoGrass"].includes(variant ?? ""));
   if (!contextual || !points) return <ToolInfoContent />;
   const title = vertex?.previewAutoGrassAll ? "AutoGrass" : ({ pipe: "Pipe", brush: "Brush", draw: "Draw", cutConnect: "Cut & Connect", autoGrass: "AutoGrass", frame: "Frame", smooth: "Smooth" } as Record<string, string>)[variant ?? ""] ?? "Vertex";
   return (
     <>
       <CanvasTipGroup title={title} aria-label="Active tool info" />
       <ContextualToolToolbar points={points}>
-        <ToolInfoContent />
+        <ToolInfoContent contextual />
       </ContextualToolToolbar>
     </>
   );
 }
 
-function ToolInfoContent() {
+function ToolInfoContent({ contextual = false }: { contextual?: boolean }) {
   const polygonStatus = useEditor((state) => {
     if (!isPolygonBooleanTool(state.activeToolId)) return null;
     const interaction = state.actions
@@ -458,7 +458,23 @@ function ToolInfoContent() {
         )}
         <CanvasTipSection aria-label={`${pipeName} apples`}>
           <CanvasTipSegment>
-            <span className="mr-1">Apples: {pipeAppleMode === "none" ? "None" : pipeAppleMode === "distance" ? "By spacing" : "By count"}</span>
+            {contextual ? (
+              <select
+                aria-label="Apple placement"
+                className="rounded border border-default bg-screen px-1.5 py-0.5 text-primary text-base sm:text-xs"
+                value={pipeAppleMode}
+                onChange={(event) => {
+                  const mode = event.currentTarget.value as "none" | "distance" | "count";
+                  setToolState<VertexToolState>("vertex", isBrush ? { brushAppleMode: mode } : { pipeAppleMode: mode });
+                  event.currentTarget.blur();
+                }}
+              >
+                <option value="none">No apples</option>
+                <option value="count">Apples by count</option>
+                <option value="distance">Apples by spacing</option>
+              </select>
+            ) : <>
+            <span className="mr-1">Mode</span>
             <CanvasTipKeyButton
               aria-label="Change pipe apple mode"
               title="Mode (Space)"
@@ -466,9 +482,10 @@ function ToolInfoContent() {
             >
               space
             </CanvasTipKeyButton>
+            </>}
           </CanvasTipSegment>
           {pipeAppleMode === "none" ? (
-            <CanvasTipSegment>No apples</CanvasTipSegment>
+            contextual ? null : <CanvasTipSegment>No apples</CanvasTipSegment>
           ) : (
             <CanvasTipNumberControl
               label={pipeAppleMode === "distance" ? "Apple distance" : "Apples"}
