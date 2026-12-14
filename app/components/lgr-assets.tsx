@@ -317,7 +317,10 @@ export class LgrAssets {
   getTextureMasks(): string[] {
     return [
       ...new Set<string>([
-        ...standardSprites.textureMasks,
+        // The classic default has no top mask. Offer it when the LGR includes it.
+        ...standardSprites.textureMasks.filter(
+          (mask) => mask !== Mask.Top || this.lgrSprites[mask],
+        ),
         ...Object.entries(this.lgrSprites)
           .filter(([, sprite]) => sprite.declaration?.pictureType === 102)
           .map(([name]) => name),
