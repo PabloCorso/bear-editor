@@ -9,6 +9,7 @@ import {
   type EditorLevel,
   type Position,
 } from "../elma-types";
+import { scanlineDemoLevel } from "../scanline-demo";
 import type { EditorState } from "../editor-state";
 import {
   correctPolygonWinding,
@@ -24,50 +25,7 @@ export type ImportResult = {
 
 export type DefaultLevelPreset = "default" | "custom";
 
-const baseDefaultLevel: EditorLevel = {
-  levelName: "",
-  lgr: "default",
-  ground: Texture.Ground,
-  sky: Texture.Sky,
-  polygons: [
-    {
-      vertices: [
-        { x: 2.5, y: 2.5 },
-        { x: 47.5, y: 2.5 },
-        { x: 47.5, y: 27.5 },
-        { x: 2.5, y: 27.5 },
-      ],
-      grass: false,
-    },
-  ],
-  apples: [{ position: { x: 25, y: 25 }, animation: 1, gravity: Gravity.None }],
-  killers: [],
-  flowers: [{ x: 45, y: 25 }],
-  start: { x: 5, y: 25 },
-  pictures: [],
-};
-
-const internalEditorLevelTemplate: Partial<EditorLevel> = {
-  polygons: [
-    {
-      vertices: [
-        { x: -24, y: -8 },
-        { x: 24, y: -8 },
-        { x: 24, y: 2 },
-        { x: -24, y: 2 },
-      ],
-      grass: false,
-    },
-  ],
-  apples: [],
-  flowers: [{ x: -2, y: 0.5 }],
-  start: { x: 2, y: 0.5 },
-};
-
-export const defaultLevel: EditorLevel = {
-  ...baseDefaultLevel,
-  ...internalEditorLevelTemplate,
-};
+export const defaultLevel = scanlineDemoLevel;
 
 export function getDefaultLevel(
   preset: DefaultLevelPreset = "default",
