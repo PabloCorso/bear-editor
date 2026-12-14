@@ -230,6 +230,7 @@ function TexturePickerRow({
           const textureSprite = textureSprites.find(
             ({ texture }) => texture.texture === textureName,
           );
+          const textureLabel = textureName === "qgrass" ? "Grass" : textureName;
           const selected =
             selectedTexture.toLowerCase() === textureName.toLowerCase();
           return (
@@ -237,7 +238,7 @@ function TexturePickerRow({
               <TooltipTrigger>
                 <IconButton
                   type="button"
-                  aria-label={`${label}: ${textureName}`}
+                  aria-label={`${label}: ${textureLabel}`}
                   aria-pressed={selected}
                   onClick={() => onSelect(textureName)}
                   className={cn("overflow-clip p-0 hover:opacity-90", {
@@ -254,7 +255,7 @@ function TexturePickerRow({
                   />
                 </IconButton>
               </TooltipTrigger>
-              <TooltipContent side={tooltipSide}>{textureName}</TooltipContent>
+              <TooltipContent side={tooltipSide}>{textureLabel}</TooltipContent>
             </Tooltip>
           );
         })}
