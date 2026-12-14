@@ -1,5 +1,4 @@
 import { compareEditorDrawItems } from "~/editor/render/picture-layering";
-import { getScanlineDemoSky } from "~/editor/scanline-demo";
 import { buildGridOverlays } from "~/editor/grid";
 import {
   DRAFT_PREVIEW_OPACITY,
@@ -86,7 +85,6 @@ export function buildEditorWorldScene({
       rect: viewportRect,
       zoom: state.zoom,
     },
-    skyStencilRects: getScanlineDemoSky(scenePolygons),
     polygons: scenePolygons
       .filter((polygon) => isPolygonVisible(polygon, viewportRect))
       .map((polygon) => {

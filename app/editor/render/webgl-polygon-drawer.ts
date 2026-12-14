@@ -119,27 +119,14 @@ export class WebGLPolygonDrawer {
     gl.stencilFunc(gl.ALWAYS, 1, 0xff);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
 
-    if (scene.skyStencilRects) {
-      for (const rect of scene.skyStencilRects) {
-        this.shapes.drawRect(
-          rect.minX,
-          rect.minY,
-          rect.maxX - rect.minX,
-          rect.maxY - rect.minY,
-          "#ffffff",
-          scene,
-        );
-      }
-    } else {
-      for (const polygon of scene.polygons) {
-        if (
-          polygon.vertices.length < 3 ||
-          polygon.isGrass ||
-          (polygon.opacity ?? 1) < 1
-        )
-          continue;
-        this.shapes.drawPolygon(polygon.vertices, "#ffffff", scene);
-      }
+    for (const polygon of scene.polygons) {
+      if (
+        polygon.vertices.length < 3 ||
+        polygon.isGrass ||
+        (polygon.opacity ?? 1) < 1
+      )
+        continue;
+      this.shapes.drawPolygon(polygon.vertices, "#ffffff", scene);
     }
 
     gl.colorMask(true, true, true, true);
