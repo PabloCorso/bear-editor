@@ -276,7 +276,7 @@ export class LgrAssets {
       }));
   }
 
-  private getTextures() {
+  private getTextures(includeHiddenGrass = true) {
     const textures = new Map(
       standardSprites.textures.map((t) => [t.texture, t]),
     );
@@ -288,6 +288,19 @@ export class LgrAssets {
         mask: Mask.Big,
         distance: declaration.distance,
         clip: declaration.clipping as Clip,
+      });
+    }
+    // QGrass is a built-in sprite that need not be declared in the texture list.
+    if (
+      includeHiddenGrass &&
+      this.lgrSprites.qgrass &&
+      !textures.has("qgrass")
+    ) {
+      textures.set("qgrass", {
+        texture: "qgrass",
+        mask: Mask.Big,
+        distance: 750,
+        clip: Clip.Ground,
       });
     }
     return [...textures.values()];
@@ -306,8 +319,8 @@ export class LgrAssets {
       : this.getSpritePreview(preferred);
   }
 
-  getTextureSprites() {
-    return this.getTextures().map((texture) => ({
+  getTextureSprites(includeHiddenGrass = true) {
+    return this.getTextures(includeHiddenGrass).map((texture) => ({
       texture,
       sprite: this.getSprite(texture.texture),
       src: this.getSpritePreview(texture.texture),
