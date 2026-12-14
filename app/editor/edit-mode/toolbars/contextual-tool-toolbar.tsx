@@ -49,19 +49,19 @@ export function ContextualToolToolbar({
         minY = Math.min(minY, point.y);
         maxY = Math.max(maxY, point.y);
       }
-      if (maxX < 0 || minX > rect.width || maxY < 0 || minY > rect.height) {
-        element.style.visibility = "hidden";
-        return;
-      }
+      const outside = maxX < 0 || minX > rect.width || maxY < 0 || minY > rect.height;
       const margin = 12;
       const safeLeft = rect.left + 72;
       const safeRight = rect.right - margin;
       const safeTop = rect.top + 76;
       const safeBottom = rect.bottom - 100;
+      element.style.position = "fixed";
       element.style.maxWidth = Math.max(0, safeRight - safeLeft) + "px";
       const { width, height } = element.getBoundingClientRect();
-      if (safeRight - safeLeft < 100 || safeBottom - safeTop < height) {
-        element.style.visibility = "hidden";
+      if (outside || safeRight - safeLeft < 100 || safeBottom - safeTop < height) {
+        element.style.position = "static";
+        element.style.maxWidth = "100%";
+        element.style.visibility = "visible";
         return;
       }
       const left = rect.left + (Math.max(0, minX) + Math.min(rect.width, maxX)) / 2 - width / 2;
