@@ -1,3 +1,4 @@
+import { ContextualToolToolbar } from "./contextual-tool-toolbar";
 import { TextureFillTool } from "../tools/texture-fill-tool";
 import { SceneryFillTool } from "../tools/scenery-fill-tool";
 import type { PictureToolState } from "../tools/picture-tool";
@@ -84,6 +85,25 @@ import {
 } from "~/editor/helpers/smooth";
 
 export function ToolInfo() {
+  const active = useEditor((state) => state.activeToolId);
+  const vertex = useEditorToolState<VertexToolState>("vertex");
+  const points = vertex?.drawingPolygon.vertices;
+  const variant = vertex?.variant;
+  const contextual = active === "vertex" && !!points?.length &&
+    (vertex?.previewAutoGrassAll || ["pipe", "brush", "draw", "cutConnect", "autoGrass", "frame", "smooth"].includes(variant ?? ""));
+  if (!contextual || !points) return <ToolInfoContent />;
+  const title = vertex?.previewAutoGrassAll ? "AutoGrass" : ({ pipe: "Pipe", brush: "Brush", draw: "Draw", cutConnect: "Cut & Connect", autoGrass: "AutoGrass", frame: "Frame", smooth: "Smooth" } as Record<string, string>)[variant ?? ""] ?? "Vertex";
+  return (
+    <>
+      <CanvasTipGroup title={title} aria-label="Active tool info" />
+      <ContextualToolToolbar points={points}>
+        <ToolInfoContent />
+      </ContextualToolToolbar>
+    </>
+  );
+}
+
+function ToolInfoContent() {
   const polygonStatus = useEditor((state) => {
     if (!isPolygonBooleanTool(state.activeToolId)) return null;
     const interaction = state.actions
@@ -438,7 +458,7 @@ export function ToolInfo() {
         )}
         <CanvasTipSection aria-label={`${pipeName} apples`}>
           <CanvasTipSegment>
-            <span className="mr-1">Mode</span>
+            <span className="mr-1">Apples: {pipeAppleMode === "none" ? "None" : pipeAppleMode === "distance" ? "By spacing" : "By count"}</span>
             <CanvasTipKeyButton
               aria-label="Change pipe apple mode"
               title="Mode (Space)"
