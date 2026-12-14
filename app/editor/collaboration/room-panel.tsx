@@ -145,8 +145,7 @@ export default function RoomPanel({
             throw new Error("The open level changed. Open the room again.");
         };
         if (isNamedRoom(key)) {
-          const createFromInvite = fromInvite && !password;
-          const candidate = create || createFromInvite ? new RoomDocument() : undefined;
+          const candidate = create ? new RoomDocument() : undefined;
           try {
             candidate?.seed(structuredClone(snapshot), initial.testStarts);
             const creation = candidate
@@ -155,10 +154,9 @@ export default function RoomPanel({
             // A password can authorize an existing room or protect a new one.
             // The server rejects create-locked for existing rooms, so try joining
             // first only when a password was supplied for a potentially new room.
-            const result = creation?.locked || createFromInvite
+            const result = creation?.locked
               ? await prepareRoom(key, { password, signal }).catch((error) => {
                   if (!(error instanceof RoomNotFound)) throw error;
-                  checkDocument();
                   return prepareRoom(key, { password, signal, creation });
                 })
               : await prepareRoom(key, { password, signal, creation });

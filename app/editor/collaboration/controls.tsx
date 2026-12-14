@@ -21,6 +21,7 @@ import { ToolbarButton, ToolbarSeparator } from "~/components/ui/toolbar";
 import { RoomIcon } from "./room-icon";
 import { RoomStatusDot, roomStatusLabels } from "./room-status";
 import type { RoomSession } from "./session";
+import { inviteFromLocation } from "./transport";
 
 const LazyRoomPanel = lazy(() => import("./room-panel"));
 const ControlsContext = createContext(false);
@@ -58,9 +59,9 @@ export function CollaborationControls({
   const [mounted, setMounted] = useState(false);
   const [connectionPending, setConnectionPending] = useState(false);
   const room = useEditor((state) => state.collaboration);
-  const connecting = connectionPending ||
-    (room != null && !room.initialized &&
-      (room.status === "connecting" || room.status === "reconnecting"));
+  const connecting =
+    connectionPending ||
+    (room != null && !room.initialized && room.status === "connecting");
   const [open, setOpen] = useState(false);
   const [triggerId, setTriggerId] = useState<string | null>(null);
   if (previousPlayMode !== isPlayMode) {
@@ -84,10 +85,7 @@ export function CollaborationControls({
   useEffect(() => {
     if (import.meta.env.VITE_BEAR_DESKTOP === "1") return;
     const loadInvitation = () => {
-      const invited =
-        /^\/room\/[^/]+\/?$/.test(location.pathname) ||
-        new URLSearchParams(location.hash.slice(1)).has("room");
-      if (invited && !sessionRef.current) {
+      if (inviteFromLocation() && !sessionRef.current) {
         setConnectionPending(true);
         setMounted(true);
       }

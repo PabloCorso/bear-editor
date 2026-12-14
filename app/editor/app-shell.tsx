@@ -97,11 +97,13 @@ export function EditorShell({
       {(connecting) => (
         <>
           <div className="relative flex-1">
-            <LoadingCanvas
-              canvasRef={canvasRef}
-              loading={!engineReady || connecting}
-              connecting={connecting}
+            <EditorView
+              ref={canvasRef}
+              className={connecting ? "invisible" : undefined}
             />
+            {(!engineReady || connecting) && (
+              <CanvasLoadingIndicator connecting={connecting} />
+            )}
             {rider === undefined && <FollowCameraBorder />}
             {rider === undefined && activeToolId === "text" && (
               <Suspense fallback={null}>
@@ -139,7 +141,7 @@ export function EditorShell({
           {rider === undefined && (
             <EditorToolbars
               engineRef={engineRef}
-              isLoading={!engineReady || connecting}
+              isLoading={!engineReady}
             />
           )}
           <FollowCameraBanner />
@@ -156,53 +158,22 @@ export function EditorShell({
   );
 }
 
-const LOADING_DELAY_MS = 500;
-const MIN_LOADING_VISIBLE_MS = 300;
-
-function LoadingCanvas({
-  canvasRef,
-  loading,
-  connecting,
-}: {
-  canvasRef: React.RefObject<HTMLCanvasElement>;
-  loading: boolean;
-  connecting: boolean;
-}) {
-  const [shownAt, setShownAt] = useState<number | null>(null);
-  const [roomMessage, setRoomMessage] = useState(connecting);
-  if (loading && roomMessage !== connecting) setRoomMessage(connecting);
+function CanvasLoadingIndicator({ connecting }: { connecting: boolean }) {
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (loading && shownAt === null) {
-      const timeout = window.setTimeout(() => {
-        setShownAt(performance.now());
-      }, LOADING_DELAY_MS);
-      return () => window.clearTimeout(timeout);
-    }
-    if (!loading && shownAt !== null) {
-      const remaining = Math.max(
-        0,
-        MIN_LOADING_VISIBLE_MS - (performance.now() - shownAt),
-      );
-      const timeout = window.setTimeout(() => setShownAt(null), remaining);
-      return () => window.clearTimeout(timeout);
-    }
-  }, [loading, shownAt]);
+    const timeout = window.setTimeout(() => setVisible(true), 500);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  if (!visible) return null;
 
   return (
-    <>
-      <EditorView
-        ref={canvasRef}
-        className={loading || shownAt !== null ? "invisible" : undefined}
-      />
-      {shownAt !== null && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span role="status" className="text-sm text-white/75">
-            {roomMessage ? "Connecting to room…" : "Hoyling…"}
-          </span>
-        </div>
-      )}
-    </>
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <span role="status" className="text-sm text-white/75 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+        {connecting ? "Connecting to room…" : "Warming up…"}
+      </span>
+    </div>
   );
 }
 
