@@ -41,13 +41,10 @@ export function correctPolygonWinding(
   const isClockwise = isPolygonClockwise(polygon.vertices);
   const shouldBeGround = shouldPolygonBeGround(polygon, allPolygons);
 
-  // Canvas API fills based on winding direction using "non-zero winding rule":
-  // - CW polygons add to the fill count
-  // - CCW polygons subtract from the fill count
-  // For correct rendering: ground polygons need CW, sky polygons need CCW
-  // So we reverse vertices when shouldBeGround doesn't match isClockwise
+  // LEV winding follows Classic: outer air rings and nested ground rings
+  // alternate orientation. The original internal levels establish the file convention.
   const vertices =
-    shouldBeGround !== isClockwise
+    shouldBeGround === isClockwise
       ? [...polygon.vertices].reverse()
       : [...polygon.vertices];
   return { ...polygon, vertices };
