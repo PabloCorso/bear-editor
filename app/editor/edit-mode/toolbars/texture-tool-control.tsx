@@ -120,7 +120,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       return {
         key: `${textureMask}-${texture.texture}`,
         label: formatMaskTitle(textureMask),
-        title: `${texture.texture} ${textureMask}`,
+        title: `${texture.texture === "qgrass" ? textureLabel : texture.texture} ${textureMask}`,
         previewSrc: sprite.maskedSrc ?? sprite.src,
         previewClassName: getTexturePreviewClassName(textureMask),
         width: sprite.width,

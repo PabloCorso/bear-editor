@@ -12,6 +12,7 @@ const PICKER_PREVIEW_MAX_HEIGHT_PX = 86;
 const PICKER_PREVIEW_MIN_SIZE_PX = 34;
 const TRUE_SIZE_PREVIEW_WEIGHT = 0.3;
 const spriteTitles: Record<string, string> = {
+  qgrass: "Grass",
   st3top: "Stone 3 top",
   supphred: "Support horizontal",
   suppvred: "Support vertical",

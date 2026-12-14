@@ -407,10 +407,11 @@ export function usePictureSprites(enabled = true) {
   }, [enabled, lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
-export function useTextureSprites() {
+export function useTextureSprites(includeHiddenGrass = true) {
   const lgrAssets = useLgrAssets();
   return useMemo(() => {
-    const textureSprites = lgrAssets.lgr?.getTextureSprites() ?? [];
+    const textureSprites =
+      lgrAssets.lgr?.getTextureSprites(includeHiddenGrass) ?? [];
     return textureSprites.map(({ texture, sprite }) => {
       return {
         texture,
@@ -424,7 +425,7 @@ export function useTextureSprites() {
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lgrAssets.lgr, lgrAssets.isLoaded]);
+  }, [includeHiddenGrass, lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
 export function useTextureMaskSprites(enabled = true) {
