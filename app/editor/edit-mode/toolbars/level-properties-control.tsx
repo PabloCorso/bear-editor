@@ -34,12 +34,15 @@ export function LevelPropertiesControl() {
   const levelLgrName = useEditor((state) => state.lgr);
   const skyTexture = useEditor((state) => state.sky);
   const pictures = useEditor((state) => state.pictures);
-  const allTextures = [
-    ...new Set([
-      ...textureSprites.map(({ texture }) => texture.texture),
-      groundTexture,
-      skyTexture,
+  const texturePreviews = new Map(
+    textureSprites.map(({ texture, maskedSrc, src }) => [
+      texture.texture,
+      maskedSrc ?? src,
     ]),
+  );
+  texturePreviews.set("qgrass", lgrAssets.lgr.getSpritePreview("qgrass"));
+  const allTextures = [
+    ...new Set([...texturePreviews.keys(), groundTexture, skyTexture]),
   ];
   const missingAssets = lgrAssets.isLoaded
     ? [
@@ -52,13 +55,6 @@ export function LevelPropertiesControl() {
         ),
       ]
     : [];
-  const groundTextureSprite = textureSprites.find(
-    ({ texture }) => texture.texture === groundTexture,
-  );
-  const skyTextureSprite = textureSprites.find(
-    ({ texture }) => texture.texture === skyTexture,
-  );
-
   const handleSkyTextureSelect = (nextSky: string) => {
     const previousSky = skyTexture;
     const previousGround = groundTexture;
@@ -81,8 +77,8 @@ export function LevelPropertiesControl() {
     });
   };
 
-  const skySrc = skyTextureSprite?.maskedSrc ?? skyTextureSprite?.src;
-  const groundSrc = groundTextureSprite?.maskedSrc ?? groundTextureSprite?.src;
+  const skySrc = texturePreviews.get(skyTexture);
+  const groundSrc = texturePreviews.get(groundTexture);
   const isLoading = !lgrAssets.isLoaded;
   return (
     <FloatingToolbar open={open} onOpenChange={setOpen}>
@@ -106,13 +102,13 @@ export function LevelPropertiesControl() {
       <FloatingToolbarContent side="bottom" align="center">
         <FloatingToolbarPanel
           orientation="vertical"
-          className="min-w-max flex-col items-stretch gap-2 pl-4"
+          className="w-max max-w-[calc(100vw-2rem)] flex-col items-stretch gap-2 pl-4"
         >
           <TexturePickerRow
             label="Sky"
             selectedTexture={skyTexture}
             textures={allTextures}
-            textureSprites={textureSprites}
+            texturePreviews={texturePreviews}
             onSelect={handleSkyTextureSelect}
             tooltipSide="top"
           />
@@ -120,10 +116,10 @@ export function LevelPropertiesControl() {
             label="Ground"
             selectedTexture={groundTexture}
             textures={allTextures}
-            textureSprites={textureSprites}
+            texturePreviews={texturePreviews}
             onSelect={handleGroundTextureSelect}
           />
-          <div className="flex min-w-max items-center justify-between gap-3 border-t border-separator pt-2">
+          <div className="flex min-w-0 items-center justify-between gap-3 border-t border-separator pt-2">
             <div className="w-12 text-xs font-semibold">LGR</div>
             <LgrSelect
               value={levelLgrName}
@@ -189,7 +185,7 @@ type TexturePickerRowProps = {
   label: string;
   selectedTexture: string;
   textures: string[];
-  textureSprites: ReturnType<typeof useTextureSprites>;
+  texturePreviews: Map<string, string | undefined>;
   onSelect: (texture: string) => void;
   tooltipSide?: "top" | "bottom";
 };
@@ -198,25 +194,23 @@ function TexturePickerRow({
   label,
   selectedTexture,
   textures,
-  textureSprites,
+  texturePreviews,
   onSelect,
   tooltipSide = "bottom",
 }: TexturePickerRowProps) {
   return (
-    <div className="flex min-w-max items-start gap-3">
-      <div className="w-12 self-center text-xs font-semibold">{label}</div>
-      <div className="flex max-h-48 max-w-[min(24rem,calc(100vw-7rem))] flex-wrap gap-2 overflow-y-auto p-1">
+    <div className="flex min-w-0 items-start gap-3">
+      <div className="w-12 shrink-0 self-center text-xs font-semibold">{label}</div>
+      <div className="flex min-w-0 gap-2 overflow-x-auto p-1">
         {textures.map((textureName) => {
-          const textureSprite = textureSprites.find(
-            ({ texture }) => texture.texture === textureName,
-          );
+          const textureLabel = textureName === "qgrass" ? "Grass" : textureName;
           const selected = selectedTexture === textureName;
           return (
             <Tooltip key={textureName}>
               <TooltipTrigger>
                 <IconButton
                   type="button"
-                  aria-label={`${label}: ${textureName}`}
+                  aria-label={`${label}: ${textureLabel}`}
                   aria-pressed={selected}
                   onClick={() => onSelect(textureName)}
                   className={cn("overflow-clip p-0 hover:opacity-90", {
@@ -225,11 +219,11 @@ function TexturePickerRow({
                 >
                   <PictureIcon
                     className="h-full w-full bg-cover bg-center"
-                    src={textureSprite?.maskedSrc ?? textureSprite?.src}
+                    src={texturePreviews.get(textureName)}
                   />
                 </IconButton>
               </TooltipTrigger>
-              <TooltipContent side={tooltipSide}>{textureName}</TooltipContent>
+              <TooltipContent side={tooltipSide}>{textureLabel}</TooltipContent>
             </Tooltip>
           );
         })}
