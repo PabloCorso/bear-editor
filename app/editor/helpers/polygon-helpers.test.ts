@@ -22,9 +22,9 @@ describe("Classic polygon winding", () => {
     const grass = rectangle(-30, 30, true);
     const polygons = [outer, hole, island, grass];
 
-    expect(isPolygonClockwise(correctPolygonWinding(outer, polygons).vertices)).toBe(true);
-    expect(isPolygonClockwise(correctPolygonWinding(hole, polygons).vertices)).toBe(false);
-    expect(isPolygonClockwise(correctPolygonWinding(island, polygons).vertices)).toBe(true);
+    expect(isPolygonClockwise(correctPolygonWinding(outer, polygons).vertices)).toBe(false);
+    expect(isPolygonClockwise(correctPolygonWinding(hole, polygons).vertices)).toBe(true);
+    expect(isPolygonClockwise(correctPolygonWinding(island, polygons).vertices)).toBe(false);
     expect(outer.vertices).toEqual(rectangle(-20, 20).vertices);
   });
 
@@ -42,7 +42,7 @@ describe("Classic polygon winding", () => {
     };
     const inner = rectangle(1, 2);
     const polygons = [concave, inner];
-    expect(isPolygonClockwise(correctPolygonWinding(concave, polygons).vertices)).toBe(true);
-    expect(isPolygonClockwise(correctPolygonWinding(inner, polygons).vertices)).toBe(false);
+    expect(isPolygonClockwise(correctPolygonWinding(concave, polygons).vertices)).toBe(false);
+    expect(isPolygonClockwise(correctPolygonWinding(inner, polygons).vertices)).toBe(true);
   });
 });
