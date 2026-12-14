@@ -34,21 +34,16 @@ export function LevelPropertiesControl() {
   const levelLgrName = useEditor((state) => state.lgr);
   const skyTexture = useEditor((state) => state.sky);
   const pictures = useEditor((state) => state.pictures);
-  const grassSrc = lgrAssets.lgr.getSpritePreview("qgrass");
-  const allTextures = [
-    ...new Set([
-      ...textureSprites.map(({ texture }) => texture.texture),
-      groundTexture,
-      skyTexture,
+  const texturePreviews = new Map(
+    textureSprites.map(({ texture, maskedSrc, src }) => [
+      texture.texture,
+      maskedSrc ?? src,
     ]),
-  ].filter((name) => name.toLowerCase() !== "qgrass");
-  if (
-    grassSrc ||
-    groundTexture.toLowerCase() === "qgrass" ||
-    skyTexture.toLowerCase() === "qgrass"
-  ) {
-    allTextures.push("qgrass");
-  }
+  );
+  texturePreviews.set("qgrass", lgrAssets.lgr.getSpritePreview("qgrass"));
+  const allTextures = [
+    ...new Set([...texturePreviews.keys(), groundTexture, skyTexture]),
+  ];
   const missingAssets = lgrAssets.isLoaded
     ? [
         ...new Set(
@@ -60,21 +55,13 @@ export function LevelPropertiesControl() {
         ),
       ]
     : [];
-  const groundTextureSprite = textureSprites.find(
-    ({ texture }) => texture.texture === groundTexture,
-  );
-  const skyTextureSprite = textureSprites.find(
-    ({ texture }) => texture.texture === skyTexture,
-  );
-
   const handleSkyTextureSelect = (nextSky: string) => {
     const previousSky = skyTexture;
     const previousGround = groundTexture;
-    if (nextSky.toLowerCase() === previousSky.toLowerCase()) return;
+    if (nextSky === previousSky) return;
 
     history.execute({ kind: "texture.change-sky" }, () => {
-      if (nextSky.toLowerCase() === previousGround.toLowerCase())
-        setGround(previousSky);
+      if (nextSky === previousGround) setGround(previousSky);
       setSky(nextSky);
     });
   };
@@ -82,23 +69,16 @@ export function LevelPropertiesControl() {
   const handleGroundTextureSelect = (nextGround: string) => {
     const previousSky = skyTexture;
     const previousGround = groundTexture;
-    if (nextGround.toLowerCase() === previousGround.toLowerCase()) return;
+    if (nextGround === previousGround) return;
 
     history.execute({ kind: "texture.change-ground" }, () => {
-      if (nextGround.toLowerCase() === previousSky.toLowerCase())
-        setSky(previousGround);
+      if (nextGround === previousSky) setSky(previousGround);
       setGround(nextGround);
     });
   };
 
-  const skySrc =
-    skyTexture.toLowerCase() === "qgrass"
-      ? grassSrc
-      : (skyTextureSprite?.maskedSrc ?? skyTextureSprite?.src);
-  const groundSrc =
-    groundTexture.toLowerCase() === "qgrass"
-      ? grassSrc
-      : (groundTextureSprite?.maskedSrc ?? groundTextureSprite?.src);
+  const skySrc = texturePreviews.get(skyTexture);
+  const groundSrc = texturePreviews.get(groundTexture);
   const isLoading = !lgrAssets.isLoaded;
   return (
     <FloatingToolbar open={open} onOpenChange={setOpen}>
@@ -128,8 +108,7 @@ export function LevelPropertiesControl() {
             label="Sky"
             selectedTexture={skyTexture}
             textures={allTextures}
-            textureSprites={textureSprites}
-            grassSrc={grassSrc}
+            texturePreviews={texturePreviews}
             onSelect={handleSkyTextureSelect}
             tooltipSide="top"
           />
@@ -137,8 +116,7 @@ export function LevelPropertiesControl() {
             label="Ground"
             selectedTexture={groundTexture}
             textures={allTextures}
-            textureSprites={textureSprites}
-            grassSrc={grassSrc}
+            texturePreviews={texturePreviews}
             onSelect={handleGroundTextureSelect}
           />
           <div className="flex min-w-0 items-center justify-between gap-3 border-t border-separator pt-2">
@@ -207,8 +185,7 @@ type TexturePickerRowProps = {
   label: string;
   selectedTexture: string;
   textures: string[];
-  textureSprites: ReturnType<typeof useTextureSprites>;
-  grassSrc?: string;
+  texturePreviews: Map<string, string | undefined>;
   onSelect: (texture: string) => void;
   tooltipSide?: "top" | "bottom";
 };
@@ -217,8 +194,7 @@ function TexturePickerRow({
   label,
   selectedTexture,
   textures,
-  textureSprites,
-  grassSrc,
+  texturePreviews,
   onSelect,
   tooltipSide = "bottom",
 }: TexturePickerRowProps) {
@@ -227,12 +203,8 @@ function TexturePickerRow({
       <div className="w-12 shrink-0 self-center text-xs font-semibold">{label}</div>
       <div className="flex min-w-0 gap-2 overflow-x-auto p-1">
         {textures.map((textureName) => {
-          const textureSprite = textureSprites.find(
-            ({ texture }) => texture.texture === textureName,
-          );
           const textureLabel = textureName === "qgrass" ? "Grass" : textureName;
-          const selected =
-            selectedTexture.toLowerCase() === textureName.toLowerCase();
+          const selected = selectedTexture === textureName;
           return (
             <Tooltip key={textureName}>
               <TooltipTrigger>
@@ -247,11 +219,7 @@ function TexturePickerRow({
                 >
                   <PictureIcon
                     className="h-full w-full bg-cover bg-center"
-                    src={
-                      textureName === "qgrass"
-                        ? grassSrc
-                        : (textureSprite?.maskedSrc ?? textureSprite?.src)
-                    }
+                    src={texturePreviews.get(textureName)}
                   />
                 </IconButton>
               </TooltipTrigger>
