@@ -1,3 +1,4 @@
+import { POLYGON_ORDER_SHORTCUT } from "../tools/polygon-order";
 import {
   nextPictureClip,
   normalizeDistance,
@@ -1391,7 +1392,10 @@ export class EditorEngine {
     this.updateModifierPressed(checkModifierKey(event));
     this.pressedKeys.delete(event.code);
     const state = this.store.getState();
-    if (!state.isPlayMode && !isUserTyping())
+    if (
+      !state.isPlayMode &&
+      (!isUserTyping() || event.key.toUpperCase() === POLYGON_ORDER_SHORTCUT)
+    )
       state.actions
         .getActiveTool()
         ?.onKeyUp?.(event, this.getKeyboardEventContext(state));
