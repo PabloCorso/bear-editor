@@ -1,3 +1,4 @@
+import { PolygonOrderOverlay } from "~/editor/edit-mode/polygon-order-overlay";
 import { CollaborationControls } from "./collaboration/controls";
 import {
   getSpectatedRider,
@@ -96,6 +97,7 @@ export function EditorShell({
     >
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
+        <PolygonOrderOverlay />
         {!engineReady && <CanvasLoadingIndicator />}
         {rider === undefined && <FollowCameraBorder />}
         {rider === undefined && activeToolId === "text" && (
