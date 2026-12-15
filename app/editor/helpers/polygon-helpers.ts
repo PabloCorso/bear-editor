@@ -29,12 +29,30 @@ export function shouldPolygonBeGround(
   let containmentCount = 0;
   for (const other of allPolygons) {
     if (other === polygon || other.grass) continue;
-    // A shared boundary does not establish nesting. Keep the authored
-    // traversal when the probe cannot distinguish the two sides.
-    if (isPointOnPolygonBoundary(point, other.vertices)) return undefined;
-    if (isPointInPolygon(point, other.vertices)) containmentCount++;
+    const inside = isPointOnPolygonBoundary(point, other.vertices)
+      ? resolveBoundaryContainment(polygon.vertices, other.vertices)
+      : isPointInPolygon(point, other.vertices);
+    if (inside === undefined) return undefined;
+    if (inside) containmentCount++;
   }
   return containmentCount % 2 === 0;
+}
+
+function resolveBoundaryContainment(
+  vertices: Position[],
+  boundary: Position[],
+): boolean | undefined {
+  // The first vertex is on the boundary. The remaining vertices can resolve
+  // nesting if at least one is off the boundary and they agree on the side.
+  let inside: boolean | undefined;
+  for (let index = 1; index < vertices.length; index++) {
+    const point = vertices[index];
+    if (isPointOnPolygonBoundary(point, boundary)) continue;
+    const pointInside = isPointInPolygon(point, boundary);
+    if (inside !== undefined && inside !== pointInside) return undefined;
+    inside = pointInside;
+  }
+  return inside;
 }
 
 function isPointOnPolygonBoundary(point: Position, vertices: Position[]) {
