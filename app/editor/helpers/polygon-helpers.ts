@@ -1,6 +1,8 @@
 import type { Polygon, Position } from "../elma-types";
 import { buildPolygonPath } from "../render/world-geometry";
+import { getClosestPointOnLineSegment } from "./coordinate-helpers";
 
+const POSITION_EPSILON = 1e-10;
 let cachedGroundRegionPath: Path2D | null = null;
 let cachedGroundRegionPathPolygons: Polygon[] | null = null;
 let groundRegionPathContext: CanvasRenderingContext2D | null | undefined;
@@ -19,18 +21,38 @@ export function isPolygonClockwise(vertices: Position[]): boolean {
 export function shouldPolygonBeGround(
   polygon: Polygon,
   allPolygons: Polygon[],
-): boolean {
+): boolean | undefined {
   // Classic determines nesting using the first vertex of the polygon,
   // excluding the polygon itself and decorative grass.
   const point = polygon.vertices[0];
   if (!point) return true;
-  const containmentCount = allPolygons.filter(
-    (other) =>
-      other !== polygon &&
-      !other.grass &&
-      isPointInPolygon(point, other.vertices),
-  ).length;
+  let containmentCount = 0;
+  for (const other of allPolygons) {
+    if (other === polygon || other.grass) continue;
+    // A shared boundary does not establish nesting. Keep the authored
+    // traversal when the probe cannot distinguish the two sides.
+    if (isPointOnPolygonBoundary(point, other.vertices)) return undefined;
+    if (isPointInPolygon(point, other.vertices)) containmentCount++;
+  }
   return containmentCount % 2 === 0;
+}
+
+function isPointOnPolygonBoundary(point: Position, vertices: Position[]) {
+  return vertices.some((start, index) => {
+    const end = vertices[(index + 1) % vertices.length];
+    if (
+      point.x < Math.min(start.x, end.x) - POSITION_EPSILON ||
+      point.x > Math.max(start.x, end.x) + POSITION_EPSILON ||
+      point.y < Math.min(start.y, end.y) - POSITION_EPSILON ||
+      point.y > Math.max(start.y, end.y) + POSITION_EPSILON
+    ) {
+      return false;
+    }
+    const closest = getClosestPointOnLineSegment(point, start, end);
+    return (
+      Math.hypot(point.x - closest.x, point.y - closest.y) < POSITION_EPSILON
+    );
+  });
 }
 
 export function correctPolygonWinding(
@@ -190,7 +212,7 @@ export function isPointInPolygon(
   if (vertices.length < 3) return false;
 
   let inside = false;
-  const epsilon = 1e-10; // Small epsilon for floating-point comparisons
+  const epsilon = POSITION_EPSILON;
 
   for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
     const xi = vertices[i].x;
@@ -235,7 +257,7 @@ export function debugPolygonOrientation(
   allPolygons: Polygon[],
 ): {
   isClockwise: boolean;
-  shouldBeGround: boolean;
+  shouldBeGround: boolean | undefined;
   samplePoints: Position[];
   containmentResults: Array<{
     point: Position;
