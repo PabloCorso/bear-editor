@@ -22,6 +22,7 @@ import {
   FloatingToolbarTrigger,
 } from "./floating-toolbar";
 import { LgrSelect } from "~/components/lgr-select";
+import { formatSpriteTitle } from "./picture-texture-picker";
 
 export function LevelPropertiesControl() {
   const [open, setOpen] = useState(false);
@@ -203,7 +204,7 @@ function TexturePickerRow({
       <div className="w-12 shrink-0 self-center text-xs font-semibold">{label}</div>
       <div className="flex min-w-0 gap-2 overflow-x-auto p-1">
         {textures.map((textureName) => {
-          const textureLabel = textureName === "qgrass" ? "Grass" : textureName;
+          const textureLabel = formatSpriteTitle(textureName);
           const selected = selectedTexture === textureName;
           return (
             <Tooltip key={textureName}>

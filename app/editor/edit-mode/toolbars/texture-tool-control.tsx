@@ -21,6 +21,7 @@ import {
   type TextureToolState,
 } from "~/editor/edit-mode/tools/texture-tool";
 import {
+  formatMaskTitle,
   formatSpriteTitle,
   PictureTexturePicker,
 } from "./picture-texture-picker";
@@ -161,19 +162,4 @@ export function TextureToolControl(props: ToolControlButtonProps) {
 
 function getTexturePreviewClassName(mask: string) {
   return mask === Mask.Litt ? "h-3 w-3" : "h-full w-full";
-}
-
-function formatMaskTitle(mask: string) {
-  switch (mask) {
-    case Mask.Big:
-      return "big";
-    case Mask.Horizontal:
-      return "hor";
-    case Mask.Litt:
-      return "litt";
-    case Mask.Top:
-      return "top";
-    default:
-      return mask;
-  }
 }
