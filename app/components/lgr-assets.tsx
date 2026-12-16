@@ -239,11 +239,9 @@ export class LgrAssets {
       const declaration = sprite.declaration;
       if (
         declaration?.pictureType !== 100 ||
-        standardSprites.kuski.includes(name) ||
-        standardSprites.misc.includes(name) ||
-        name === standardSprites.killer ||
-        name === standardSprites.flower ||
-        /^(qfood[1-9]|q(?:up|down)_\d+|qgrass)$/.test(name)
+        /^(q[12]|qfood|qup_|qdown_|qgrass$|qkiller$|qexit$|qflag$|qframe$|qcolors$)/i.test(
+          name,
+        )
       )
         continue;
       pictures.set(name, {
