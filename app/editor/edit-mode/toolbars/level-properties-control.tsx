@@ -1,3 +1,4 @@
+import { WarningIcon } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import { cn } from "~/utils/misc";
@@ -135,7 +136,11 @@ export function LevelPropertiesControl() {
             </p>
           ) : null}
           {lgrAssets.status && (
-            <p role="status" className="max-w-72 text-xs text-secondary">
+            <p
+              role="status"
+              className="flex max-w-72 items-start gap-1.5 text-xs text-amber-400"
+            >
+              <WarningIcon aria-hidden="true" className="size-4 shrink-0" />
               {lgrAssets.status}
             </p>
           )}
