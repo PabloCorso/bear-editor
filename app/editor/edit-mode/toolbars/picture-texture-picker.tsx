@@ -293,3 +293,7 @@ export function formatSpriteTitle(name: string) {
 
   return capitalizedName.replace(/^([^0-9]+?)([0-9]+)$/, "$1 $2");
 }
+
+export function formatMaskTitle(mask: string) {
+  return mask.replace(/^mask(?=.)/i, "");
+}

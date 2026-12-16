@@ -32,6 +32,7 @@ import { Clip, type Picture } from "~/editor/elma-types";
 import type { SelectTool } from "../tools/select-tool";
 import {
   PictureTexturePicker,
+  formatMaskTitle,
   formatSpriteTitle,
 } from "./picture-texture-picker";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
@@ -143,7 +144,7 @@ export function ReplaceSelectionDialog({
           }))
         : textureSprites.map(({ texture, mask, ...sprite }) => ({
             key: `${texture.texture}-${mask}`,
-            label: `${formatSpriteTitle(texture.texture)} ${mask.replace("mask", "")}`,
+            label: `${formatSpriteTitle(texture.texture)} ${formatMaskTitle(mask)}`,
             previewSrc: sprite.maskedSrc ?? sprite.src,
             width: sprite.width,
             height: sprite.height,
