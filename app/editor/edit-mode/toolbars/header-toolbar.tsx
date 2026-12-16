@@ -333,28 +333,26 @@ export function HeaderToolbar({
         </Suspense>
       )}
       <div className={cn("relative z-10 col-span-full", className)} {...props}>
-        <Toolbar className="pointer-events-auto relative max-w-full gap-2 sm:hidden">
-          <div className="flex min-w-0 items-center gap-2 overflow-x-auto [&>*]:shrink-0">
-            <MainDropdownMenu
-              onImportLevel={openLevelImportPicker}
-              onImportImage={() => imageInput.current?.click()}
-              onOpenProperties={() => setPropertiesOpen(true)}
-              actions={menuActions}
-              onDownloadDesktop={
-                isDesktop ? undefined : () => setDownloadOpen(true)
-              }
-              onExportImage={handleExportImage}
-              isLoading={isLoading}
-              onOpenSettings={() => {
-                setSettingsTab("general");
-                setSettingsOpen(true);
-              }}
-            />
-            <LevelVisibilityControl />
-            <LevelPropertiesControl />
-            <LevelNameControl isLoading={isLoading} />
-            <TopologyCheck isLoading={isLoading} />
-          </div>
+        <Toolbar className="pointer-events-auto relative max-w-full min-w-0 gap-2 overflow-x-auto sm:hidden [&>*]:shrink-0">
+          <MainDropdownMenu
+            onImportLevel={openLevelImportPicker}
+            onImportImage={() => imageInput.current?.click()}
+            onOpenProperties={() => setPropertiesOpen(true)}
+            actions={menuActions}
+            onDownloadDesktop={
+              isDesktop ? undefined : () => setDownloadOpen(true)
+            }
+            onExportImage={handleExportImage}
+            isLoading={isLoading}
+            onOpenSettings={() => {
+              setSettingsTab("general");
+              setSettingsOpen(true);
+            }}
+          />
+          <LevelVisibilityControl />
+          <LevelPropertiesControl />
+          <LevelNameControl isLoading={isLoading} />
+          <TopologyCheck isLoading={isLoading} />
           <ParticipantStack />
           <ShareButton separator />
           <TestStartPicker mobile />
