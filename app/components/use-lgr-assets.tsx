@@ -159,7 +159,7 @@ export function LgrAssetsProvider({ children }: { children: React.ReactNode }) {
 
           if (!next) {
             if (!isSameLevelLgrName(name, "default")) {
-              message = `${name}.lgr unavailable. Preview uses bundled Default.lgr.`;
+              message = "LGR missing. Add the matching LGR file.";
             }
             next =
               activeLgr.current.levelName === "default" && !activeData.current
@@ -177,7 +177,7 @@ export function LgrAssetsProvider({ children }: { children: React.ReactNode }) {
             setFolderNeedsAccess(true);
           }
           if (next && next !== activeLgr.current) next.destroy();
-          message = `Could not load ${name}.lgr. Preview uses bundled Default.lgr.`;
+          message = `Could not load ${name}.lgr.`;
           data = null;
           next = new LgrAssets();
           try {
