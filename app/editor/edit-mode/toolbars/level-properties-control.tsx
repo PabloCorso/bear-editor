@@ -169,7 +169,7 @@ export function LevelPropertiesControl({
                 onOpenDetails();
               }}
             >
-              Level details…
+              Level details
             </Button>
           </div>
         </FloatingToolbarPanel>
