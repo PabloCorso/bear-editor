@@ -391,9 +391,7 @@ export function HeaderToolbar({
           <MainDropdownMenu
             onImportLevel={openLevelImportPicker}
             onImportInternalLevel={handleImportInternalLevel}
-            onImportElmaOnline={
-              isDesktop ? undefined : () => setOnlineImportOpen(true)
-            }
+            onImportElmaOnline={() => setOnlineImportOpen(true)}
             onImportImage={() => imageInput.current?.click()}
             onOpenProperties={() => setPropertiesOpen(true)}
             actions={menuActions}
@@ -422,9 +420,7 @@ export function HeaderToolbar({
             <MainDropdownMenu
               onImportLevel={openLevelImportPicker}
               onImportInternalLevel={handleImportInternalLevel}
-              onImportElmaOnline={
-                isDesktop ? undefined : () => setOnlineImportOpen(true)
-              }
+              onImportElmaOnline={() => setOnlineImportOpen(true)}
               onImportImage={() => imageInput.current?.click()}
               onOpenProperties={() => setPropertiesOpen(true)}
               actions={menuActions}
@@ -777,7 +773,7 @@ function MainDropdownMenu({
 }: {
   onImportLevel: () => void;
   onImportInternalLevel: (assetName: string) => void;
-  onImportElmaOnline?: () => void;
+  onImportElmaOnline: () => void;
   onImportImage: () => void;
   onOpenProperties: () => void;
   onDownloadDesktop?: () => void;
@@ -877,11 +873,9 @@ function MainDropdownMenu({
                   ))}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-              {onImportElmaOnline && (
-                <DropdownMenuItem onClick={onImportElmaOnline}>
-                  Elma Online
-                </DropdownMenuItem>
-              )}
+              <DropdownMenuItem onClick={onImportElmaOnline}>
+                Elma Online
+              </DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuItem
