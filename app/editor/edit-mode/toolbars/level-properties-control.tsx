@@ -1,4 +1,4 @@
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr";
+import { InfoIcon, WarningIcon } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import { cn } from "~/utils/misc";
@@ -9,7 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { IconButton } from "~/components/ui/button";
+import { Button, IconButton } from "~/components/ui/button";
 import {
   useEditor,
   useEditorActions,
@@ -25,7 +25,11 @@ import {
 import { LgrSelect } from "~/components/lgr-select";
 import { formatSpriteTitle } from "./picture-texture-picker";
 
-export function LevelPropertiesControl() {
+export function LevelPropertiesControl({
+  onOpenDetails,
+}: {
+  onOpenDetails: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const history = useEditorHistory();
   const { setGround, setLgr, setSky } = useEditorActions();
@@ -154,6 +158,20 @@ export function LevelPropertiesControl() {
               References are kept.
             </p>
           )}
+          <div className="border-t border-separator pt-2">
+            <Button
+              type="button"
+              size="sm"
+              iconBefore={<InfoIcon />}
+              className="w-full justify-start px-0"
+              onClick={() => {
+                setOpen(false);
+                onOpenDetails();
+              }}
+            >
+              Level details…
+            </Button>
+          </div>
         </FloatingToolbarPanel>
       </FloatingToolbarContent>
     </FloatingToolbar>
