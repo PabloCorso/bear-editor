@@ -23,6 +23,7 @@ import {
   FloatingToolbarTrigger,
 } from "./floating-toolbar";
 import { LgrSelect } from "~/components/lgr-select";
+import { GroundSkyTexturesIcon } from "./ground-sky-textures-icon";
 import { formatSpriteTitle } from "./picture-texture-picker";
 
 export function LevelPropertiesControl({
@@ -85,8 +86,8 @@ export function LevelPropertiesControl({
     });
   };
 
-  const skySrc = texturePreviews.get(skyTexture);
-  const groundSrc = texturePreviews.get(groundTexture);
+  const skySrc = lgrAssets.lgr.getSpritePreview(skyTexture);
+  const groundSrc = lgrAssets.lgr.getSpritePreview(groundTexture);
   const isLoading = !lgrAssets.isLoaded;
   return (
     <FloatingToolbar
@@ -109,7 +110,7 @@ export function LevelPropertiesControl({
                 isLoading={isLoading}
                 disabled={isLoading}
               >
-                <LevelTextureIcon skySrc={skySrc} groundSrc={groundSrc} />
+                <GroundSkyTexturesIcon skySrc={skySrc} groundSrc={groundSrc} />
               </ToolbarButton>
             </FloatingToolbarTrigger>
           </TooltipTrigger>
@@ -186,33 +187,6 @@ export function LevelPropertiesControl({
   );
 }
 
-function LevelTextureIcon({
-  skySrc,
-  groundSrc,
-}: {
-  skySrc?: string;
-  groundSrc?: string;
-}) {
-  if (!skySrc || !groundSrc) {
-    return <span aria-hidden="true" className="h-6 w-6" />;
-  }
-
-  return (
-    <span className="relative h-6 w-6 overflow-hidden rounded-sm bg-screen">
-      <PictureIcon
-        className="absolute inset-0 h-full w-full bg-cover bg-center bg-no-repeat"
-        src={skySrc}
-        style={{ clipPath: "polygon(0 0, 100% 0, 0 100%)" }}
-      />
-      <PictureIcon
-        className="absolute inset-0 h-full w-full bg-cover bg-center bg-no-repeat"
-        src={groundSrc}
-        style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }}
-      />
-    </span>
-  );
-}
-
 type TexturePickerRowProps = {
   label: string;
   selectedTexture: string;
@@ -232,7 +206,9 @@ function TexturePickerRow({
 }: TexturePickerRowProps) {
   return (
     <div className="flex min-w-0 items-start gap-3">
-      <div className="w-12 shrink-0 self-center text-xs font-semibold">{label}</div>
+      <div className="w-12 shrink-0 self-center text-xs font-semibold">
+        {label}
+      </div>
       <div className="flex min-w-0 gap-2 overflow-x-auto p-1">
         {textures.map((textureName) => {
           const textureLabel = formatSpriteTitle(textureName);

@@ -1,3 +1,5 @@
+import { useId } from "react";
+import skyTexture from "~/assets/elma/sky.png";
 import {
   isDefaultLevelVisibility,
   type LevelVisibilitySettings,
@@ -9,10 +11,7 @@ import {
   CheckIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { SpriteIcon } from "~/components/sprite-icon";
-import {
-  useLgrSprite,
-  useLgrAssets,
-} from "~/components/use-lgr-assets";
+import { useLgrSprite, useLgrAssets } from "~/components/use-lgr-assets";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import {
   DropdownMenu,
@@ -29,7 +28,8 @@ import {
 } from "~/components/ui/tooltip";
 import { Icon } from "~/components/ui/icon";
 import { cn } from "~/utils/misc";
-import { colors, OBJECT_FRAME_PX } from "~/editor/constants";
+import { colors, OBJECT_FRAME_PX, uiColors } from "~/editor/constants";
+import { GroundSkyTexturesIcon } from "./ground-sky-textures-icon";
 import { VertexIcon } from "./vertex-tool-control";
 
 const HEADER_DROPDOWN_COLLISION_PADDING = 16;
@@ -50,7 +50,7 @@ export function LevelVisibilityControl() {
               isLoading={!areSpritesReady}
               disabled={!areSpritesReady}
               iconOnly={false}
-              iconBefore={<GroundSkyTexturesIcon />}
+              iconBefore={<VisibilityLayersIcon />}
               iconAfter={
                 <Icon size="xs">
                   <CaretDownIcon />
@@ -87,12 +87,20 @@ export function LevelVisibilityControls({
   onReset?: () => void;
 }) {
   const canReset = !isDefaultLevelVisibility(levelVisibility);
+  const ground = useLgrSprite("ground");
+  const sky = useLgrSprite("sky");
   return (
     <>
       <DropdownMenuGroup>
         <VisibilityToggleButton
           label="Ground/Sky textures"
-          icon={<GroundSkyTexturesIcon />}
+          icon={
+            <GroundSkyTexturesIcon
+              groundSrc={ground.src}
+              skySrc={sky.src}
+              tileGround
+            />
+          }
           active={levelVisibility.useGroundSkyTextures}
           onClick={() => onToggle("useGroundSkyTextures")}
         />
@@ -223,39 +231,42 @@ function VisibilityToggleButton({
   );
 }
 
-function GroundSkyTexturesIcon({
-  className,
-  ...props
-}: React.ComponentPropsWithRef<"span">) {
-  const ground = useLgrSprite("ground");
-  const sky = useLgrSprite("sky");
+function VisibilityLayersIcon({
+  className = "size-6 shrink-0",
+}: {
+  className?: string;
+}) {
+  const topLayerClip = useId();
 
   return (
-    <span
+    <svg
       aria-hidden="true"
-      className={cn(
-        "relative inline-block h-full w-full overflow-hidden rounded-[4px]",
-        className,
-      )}
-      {...props}
+      className={className}
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
     >
-      <span
-        className="absolute inset-0 bg-repeat"
-        style={{
-          backgroundImage: ground.src ? `url(${ground.src})` : undefined,
-          backgroundSize: "8px 8px",
-        }}
+      <defs>
+        <clipPath id={topLayerClip}>
+          <path d="M12 2 23.5 7.75 12 13.5 .5 7.75Z" />
+        </clipPath>
+      </defs>
+      <path
+        fill={uiColors.boundsIdle}
+        fillRule="evenodd"
+        d="M12 10.5 23.5 16.25 12 22 .5 16.25Z M12 11.618 21.264 16.25 12 20.882 2.736 16.25Z"
       />
-      <span
-        className="absolute inset-0"
-        style={{
-          backgroundImage: sky.src ? `url(${sky.src})` : undefined,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          clipPath: "polygon(0 0, 100% 0, 0 100%)",
-        }}
-      />
-    </span>
+      <path fill={colors.sky} d="M12 6.25 23.5 12 12 17.75 .5 12Z" />
+      <g clipPath={`url(#${topLayerClip})`}>
+        <image
+          href={skyTexture}
+          width="23"
+          height="23"
+          preserveAspectRatio="xMidYMid slice"
+          transform="matrix(.5 .25 -.5 .25 12 2)"
+        />
+      </g>
+    </svg>
   );
 }
 
