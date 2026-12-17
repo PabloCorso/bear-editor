@@ -95,7 +95,11 @@ export function LevelVisibilityControls({
         <VisibilityToggleButton
           label="Ground/Sky textures"
           icon={
-            <GroundSkyTexturesIcon groundSrc={ground.src} skySrc={sky.src} />
+            <GroundSkyTexturesIcon
+              groundSrc={ground.src}
+              skySrc={sky.src}
+              tileGround
+            />
           }
           active={levelVisibility.useGroundSkyTextures}
           onClick={() => onToggle("useGroundSkyTextures")}
