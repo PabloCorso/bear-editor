@@ -46,6 +46,9 @@ unavailable.
 - Use the shortest specific label that distinguishes the behavior.
 - Prefer established product terms from the domain docs.
 - Keep labels parallel within the same menu or control group.
+- Use an ellipsis (`…`) on action labels only when they open native browser or
+  system UI, such as a file picker. Omit it for editor dialogs, menus, and
+  popovers. This does not apply to progress messages.
 - Avoid tutorials in persistent chrome. Put genuinely multi-step or conceptual
   guidance in documentation instead.
 

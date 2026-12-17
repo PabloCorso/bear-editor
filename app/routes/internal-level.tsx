@@ -1,11 +1,9 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/internal-level";
 import {
-  getInternalLevelAssetName,
   getInternalLevelName,
   parseInternalLevelNumber,
 } from "~/levels/internal-levels";
-import { EditorPage } from "~/routes/home";
 
 export function clientLoader({ params }: Route.ClientLoaderArgs) {
   const rawNumber = params.number;
@@ -30,15 +28,6 @@ export function meta({ data }: Route.MetaArgs) {
   ];
 }
 
-export default function InternalLevel({ loaderData }: Route.ComponentProps) {
-  return (
-    <EditorPage
-      key={loaderData.number}
-      initialLevel={{
-        kind: "builtin",
-        name: getInternalLevelAssetName(loaderData.number),
-        displayName: getInternalLevelName(loaderData.number),
-      }}
-    />
-  );
+export default function InternalLevel() {
+  return null;
 }

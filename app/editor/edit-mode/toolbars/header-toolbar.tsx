@@ -33,6 +33,9 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import {
@@ -50,6 +53,8 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import {
   getDefaultLevel,
+  getBuiltinLevel,
+  getElmaOnlineLevel,
   editorLevelFromFile,
   elmaLevelFromEditorState,
 } from "~/editor/helpers/level-parser";
@@ -92,6 +97,8 @@ import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import type { ImageExport } from "~/editor/helpers/image-export";
 
 import { DesktopUpdate } from "~/editor/desktop-update";
+import type { EditorLevel } from "~/editor/elma-types";
+import { internalLevels } from "~/levels/internal-levels";
 
 const DesktopDownloadDialog = lazy(() =>
   import("./desktop-download-dialog").then((module) => ({ default: module.DesktopDownloadDialog })),
@@ -101,6 +108,11 @@ const LevelPropertiesDialog = lazy(() =>
 );
 const SettingsDialog = lazy(() =>
   import("~/editor/edit-mode/edit-settings").then((module) => ({ default: module.SettingsDialog })),
+);
+const ElmaOnlineImportDialog = lazy(() =>
+  import("./elma-online-import-dialog").then((module) => ({
+    default: module.ElmaOnlineImportDialog,
+  })),
 );
 const ExportImageDialog = lazy(() =>
   import("./export-image-dialog").then((module) => ({ default: module.ExportImageDialog })),
@@ -177,6 +189,8 @@ export function HeaderToolbar({
   const { setTopologyInspection } = useEditorActions();
   const levelImportInput = useRef<HTMLInputElement>(null);
   const importSessionId = useRef<string | null>(null);
+  const importRequestId = useRef(0);
+  const [onlineImportOpen, setOnlineImportOpen] = useState(false);
   const imageInput = useRef<HTMLInputElement>(null);
   const menuActions = useMainMenuActions();
   const { handleNew, handleOpenFile, handleSave } = menuActions;
@@ -185,6 +199,37 @@ export function HeaderToolbar({
     importSessionId.current =
       store.getState().documentSession.clipboardSessionId;
     levelImportInput.current?.click();
+  };
+
+  const importLevelContent = async (
+    load: () => Promise<EditorLevel>,
+    sessionId: string | null = store.getState().documentSession.clipboardSessionId,
+    signal?: AbortSignal,
+  ) => {
+    const requestId = ++importRequestId.current;
+    const engine = engineRef.current;
+    if (!engine) return false;
+    const level = await load();
+    if (
+      signal?.aborted ||
+      requestId !== importRequestId.current ||
+      engineRef.current !== engine ||
+      store.getState().documentSession.clipboardSessionId !== sessionId ||
+      store.getState().isPlayMode
+    )
+      return false;
+    engine.importLevel(level);
+    return true;
+  };
+
+  const handleImportInternalLevel = (assetName: string) => {
+    void importLevelContent(() => getBuiltinLevel(`${assetName}.lev`)).catch(
+      (error: unknown) => {
+        alert(
+          error instanceof Error ? error.message : "Could not import this level.",
+        );
+      },
+    );
   };
 
   const [imageExport, setImageExport] = useState<{
@@ -282,12 +327,7 @@ export function HeaderToolbar({
           if (!file) return;
           const sessionId = importSessionId.current;
           try {
-            const level = await editorLevelFromFile(file);
-            if (
-              store.getState().documentSession.clipboardSessionId !== sessionId
-            )
-              return;
-            engineRef.current?.importLevel(level);
+            await importLevelContent(() => editorLevelFromFile(file), sessionId);
           } catch (error) {
             alert(
               error instanceof Error
@@ -322,6 +362,20 @@ export function HeaderToolbar({
           }
         }}
       />
+      {onlineImportOpen && (
+        <Suspense fallback={null}>
+          <ElmaOnlineImportDialog
+            onClose={() => setOnlineImportOpen(false)}
+            onImport={(id, signal) =>
+              importLevelContent(
+                () => getElmaOnlineLevel(id, signal),
+                undefined,
+                signal,
+              )
+            }
+          />
+        </Suspense>
+      )}
       {imageExport && (
         <Suspense fallback={null}>
           <ExportImageDialog
@@ -335,6 +389,8 @@ export function HeaderToolbar({
         <Toolbar className="pointer-events-auto relative max-w-full min-w-0 gap-2 overflow-x-auto sm:hidden [&>*]:shrink-0">
           <MainDropdownMenu
             onImportLevel={openLevelImportPicker}
+            onImportInternalLevel={handleImportInternalLevel}
+            onImportElmaOnline={() => setOnlineImportOpen(true)}
             onImportImage={() => imageInput.current?.click()}
             actions={menuActions}
             onDownloadDesktop={
@@ -364,6 +420,8 @@ export function HeaderToolbar({
           <Toolbar className="pointer-events-auto w-fit gap-2">
             <MainDropdownMenu
               onImportLevel={openLevelImportPicker}
+              onImportInternalLevel={handleImportInternalLevel}
+              onImportElmaOnline={() => setOnlineImportOpen(true)}
               onImportImage={() => imageInput.current?.click()}
               actions={menuActions}
               onDownloadDesktop={
@@ -706,6 +764,8 @@ function useMainMenuActions() {
 
 function MainDropdownMenu({
   onImportLevel,
+  onImportInternalLevel,
+  onImportElmaOnline,
   onImportImage,
   onDownloadDesktop,
   onOpenSettings,
@@ -714,6 +774,8 @@ function MainDropdownMenu({
   isLoading,
 }: {
   onImportLevel: () => void;
+  onImportInternalLevel: (assetName: string) => void;
+  onImportElmaOnline: () => void;
   onImportImage: () => void;
   onDownloadDesktop?: () => void;
   onOpenSettings: () => void;
@@ -784,13 +846,40 @@ function MainDropdownMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem
-            iconBefore={<FileArrowDownIcon />}
-            disabled={isLoading}
-            onClick={onImportLevel}
-          >
-            Import level…
-          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger
+              iconBefore={<FileArrowDownIcon />}
+              disabled={isLoading}
+            >
+              Import level
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent
+              collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
+            >
+              <DropdownMenuItem onClick={onImportLevel}>
+                From file…
+              </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>Internal levels</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent
+                  className="max-h-[min(20rem,var(--available-height))]"
+                  collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
+                >
+                  {internalLevels.map(({ number, title, assetName }) => (
+                    <DropdownMenuItem
+                      key={number}
+                      onClick={() => onImportInternalLevel(assetName)}
+                    >
+                      {number}. {title}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuItem onClick={onImportElmaOnline}>
+                Elma Online
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
           <DropdownMenuItem
             iconBefore={<ImageIcon />}
             disabled={isLoading}
@@ -805,7 +894,7 @@ function MainDropdownMenu({
               void onExportImage();
             }}
           >
-            Export image…
+            Export image
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

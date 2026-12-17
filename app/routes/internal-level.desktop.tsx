@@ -1,11 +1,6 @@
 import { Navigate, useParams } from "react-router";
 import { ErrorPage } from "~/components/error-page";
-import {
-  getInternalLevelAssetName,
-  getInternalLevelName,
-  parseInternalLevelNumber,
-} from "~/levels/internal-levels";
-import { EditorPage } from "~/routes/home";
+import { parseInternalLevelNumber } from "~/levels/internal-levels";
 
 export default function DesktopInternalLevel() {
   const { number: rawNumber } = useParams();
@@ -17,14 +12,5 @@ export default function DesktopInternalLevel() {
   if (rawNumber !== String(number)) {
     return <Navigate replace to={`/internal/${number}`} />;
   }
-  return (
-    <EditorPage
-      key={number}
-      initialLevel={{
-        kind: "builtin",
-        name: getInternalLevelAssetName(number),
-        displayName: getInternalLevelName(number),
-      }}
-    />
-  );
+  return null;
 }

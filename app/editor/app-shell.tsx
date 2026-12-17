@@ -54,11 +54,13 @@ const LazyRideSpectator = lazy(() => import("./collaboration/ride-spectator"));
 
 type EditorShellProps = {
   initialLevel?: InitialLevelSource;
+  onInitialLevelLoaded?: () => void;
   rendererBackend?: WorldSceneRendererBackend;
 };
 
 export function EditorShell({
   initialLevel,
+  onInitialLevelLoaded,
   rendererBackend = "webgl",
 }: EditorShellProps) {
   const initialDocument = useInitialLevel(initialLevel);
@@ -74,6 +76,10 @@ export function EditorShell({
     initialDocument,
     rendererBackend,
   });
+  useEffect(function finishDeepLink() {
+    if (engineReady && initialDocument.status === "done")
+      onInitialLevelLoaded?.();
+  }, [engineReady, initialDocument.status, onInitialLevelLoaded]);
   const isPlayMode = useEditorIsPlayMode();
   const activeToolId = useEditor((state) => state.activeToolId);
   const contextMenuOpen = useEditor((state) =>

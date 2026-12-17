@@ -146,12 +146,18 @@ async function start() {
     editorSession.protocol.handle("https", async (request) => {
       const url = new URL(request.url);
       // The local HTTPS handler also sees outbound requests. Allow only
-      // Umami Cloud's tracker and collection endpoint through to the network.
+      // Umami analytics and read-only Elma Online level downloads.
       if (
         (url.href === "https://cloud.umami.is/script.js" &&
           request.method === "GET") ||
         (url.href === "https://gateway.umami.is/api/send" &&
-          ["OPTIONS", "POST"].includes(request.method))
+          ["OPTIONS", "POST"].includes(request.method)) ||
+        (url.origin === "https://api.elma.online" &&
+          /^\/dl\/level\/[1-9]\d*$/.test(url.pathname) &&
+          !url.search &&
+          !url.username &&
+          !url.password &&
+          request.method === "GET")
       ) {
         return net.fetch(request, {
           bypassCustomProtocolHandlers: true,
