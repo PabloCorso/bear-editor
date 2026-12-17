@@ -110,6 +110,20 @@ export function LevelPropertiesControl({
           orientation="vertical"
           className="w-max max-w-[calc(100vw-2rem)] flex-col items-stretch gap-2 pl-4"
         >
+          <div className="flex items-center justify-between gap-3 pb-1">
+            <h2 className="text-sm font-semibold">Level properties</h2>
+            <Button
+              type="button"
+              size="sm"
+              iconBefore={<InfoIcon />}
+              onClick={() => {
+                setOpen(false);
+                onOpenDetails();
+              }}
+            >
+              Details
+            </Button>
+          </div>
           <TexturePickerRow
             label="Sky"
             selectedTexture={skyTexture}
@@ -125,7 +139,7 @@ export function LevelPropertiesControl({
             texturePreviews={texturePreviews}
             onSelect={handleGroundTextureSelect}
           />
-          <div className="flex min-w-0 items-center justify-between gap-3 border-t border-separator pt-2">
+          <div className="flex min-w-0 items-center justify-between gap-3 pt-2">
             <div className="w-12 text-xs font-semibold">LGR</div>
             <LgrSelect
               value={levelLgrName}
@@ -158,20 +172,6 @@ export function LevelPropertiesControl({
               References are kept.
             </p>
           )}
-          <div className="border-t border-separator pt-2">
-            <Button
-              type="button"
-              size="sm"
-              iconBefore={<InfoIcon />}
-              className="w-full justify-start px-0"
-              onClick={() => {
-                setOpen(false);
-                onOpenDetails();
-              }}
-            >
-              Level details
-            </Button>
-          </div>
         </FloatingToolbarPanel>
       </FloatingToolbarContent>
     </FloatingToolbar>
