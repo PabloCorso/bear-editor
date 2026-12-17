@@ -21,7 +21,6 @@ import {
 
 type EditorRuntime = typeof import("./engine/editor-runtime");
 
-
 type EditorViewProps = React.ComponentPropsWithRef<"canvas"> & {};
 
 export function EditorView({ className, ...props }: EditorViewProps) {
@@ -83,7 +82,8 @@ export function useEditorView({
         !runtime ||
         !canvas ||
         engineRef.current ||
-        initialDocument?.status === "loading"
+        initialDocument?.status === "loading" ||
+        initialDocument?.status === "error"
       ) {
         return;
       }
@@ -139,7 +139,11 @@ export function useEditorView({
         if (engineRef.current === engine) setEngineReady(true);
       });
       performance.mark("bear:engine-created");
-      performance.measure("bear:engine-init", "bear:engine-start", "bear:engine-created");
+      performance.measure(
+        "bear:engine-init",
+        "bear:engine-start",
+        "bear:engine-created",
+      );
 
       // Add resize observer to handle parent size changes (batched to avoid flicker)
       const resizeObserver = new ResizeObserver(() => {
@@ -202,7 +206,7 @@ export type InitialLevelSource =
     };
 
 // TODO: should this move to FileSession or EditorStore?
-export function useInitialLevel(source?: InitialLevelSource): InitialDocument {
+export function useInitialLevel(source?: InitialLevelSource) {
   const sourceKind = source?.kind;
   const sourceId = source?.kind === "elma-online" ? source.id : undefined;
   const sourceName = source?.kind === "builtin" ? source.name : undefined;
@@ -211,6 +215,7 @@ export function useInitialLevel(source?: InitialLevelSource): InitialDocument {
   const [data, setData] = useState<EditorLevel | undefined>(undefined);
   const [fileName, setFileName] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<"loading" | "done" | "error">("loading");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const store = useEditorStore();
   const defaultLevelPreset = useDefaultLevelPreset();
   const customDefaultLevelTemplate = useCustomDefaultLevelTemplate();
@@ -294,11 +299,11 @@ export function useInitialLevel(source?: InitialLevelSource): InitialDocument {
         isCanceled = true;
       };
     },
-    [sourceDisplayName, sourceId, sourceKind, sourceName, store],
+    [loadAttempt, sourceDisplayName, sourceId, sourceKind, sourceName, store],
   );
 
   const document = React.useMemo<EditorDocumentInput | undefined>(() => {
-    if (status === "loading") return undefined;
+    if (status !== "done") return undefined;
 
     if (!sourceKind && data && fileName) {
       return {
@@ -353,5 +358,10 @@ export function useInitialLevel(source?: InitialLevelSource): InitialDocument {
     status,
   ]);
 
-  return React.useMemo(() => ({ document, status }), [document, status]);
+  function retry() {
+    setStatus("loading");
+    setLoadAttempt((attempt) => attempt + 1);
+  }
+
+  return { document, status, retry };
 }

@@ -88,3 +88,9 @@ status = 200
 from = "/lev/:id"
 to = "/__spa-fallback.html"
 status = 200
+
+# Let React Router render the error page while preserving the HTTP 404.
+[[redirects]]
+from = "/*"
+to = "/__spa-fallback.html"
+status = 404

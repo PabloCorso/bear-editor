@@ -8,9 +8,9 @@ contextBridge.exposeInMainWorld("bearDesktop", {
   appVersion: () => ipcRenderer.invoke("app-version"),
   updateReady: () => ipcRenderer.invoke("update-ready"),
   onUpdateReady(callback) {
-    const listener = (_event, version) => callback(version);
-    ipcRenderer.on("update-downloaded", listener);
-    return () => ipcRenderer.removeListener("update-downloaded", listener);
+    const listener = (_event, update) => callback(update);
+    ipcRenderer.on("update-ready", listener);
+    return () => ipcRenderer.removeListener("update-ready", listener);
   },
-  restartToUpdate: () => ipcRenderer.send("restart-to-update"),
+  applyUpdate: () => ipcRenderer.send("apply-update"),
 });
