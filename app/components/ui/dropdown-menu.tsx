@@ -97,7 +97,7 @@ export function DropdownMenuSubTrigger({
       {shortcut ? (
         <span className="ml-auto pl-2 text-xs text-white/45">{shortcut}</span>
       ) : null}
-      {iconAfter ? <Icon className="ml-auto">{iconAfter}</Icon> : null}
+      {iconAfter ? <Icon size="xs" className="ml-auto">{iconAfter}</Icon> : null}
     </DropdownMenuPrimitive.SubmenuTrigger>
   );
 }
