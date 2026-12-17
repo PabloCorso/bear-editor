@@ -129,7 +129,26 @@ async function start() {
         const relative = path.relative(clientRoot, asset);
         if (relative.startsWith("..") || path.isAbsolute(relative))
           return new Response(null, { status: 403 });
-        return await net.fetch(pathToFileURL(asset).href);
+        try {
+          return await net.fetch(pathToFileURL(asset).href);
+        } catch (error) {
+          if (
+            routePath === "/index.html" ||
+            !request.headers.get("accept")?.includes("text/html")
+          ) {
+            throw error;
+          }
+          const fallback = await net.fetch(
+            pathToFileURL(path.join(clientRoot, "index.html")).href,
+          );
+          return new Response(fallback.body, {
+            status: 404,
+            headers: {
+              "Content-Type": "text/html; charset=utf-8",
+              Vary: "Accept",
+            },
+          });
+        }
       } catch {
         return new Response(null, { status: 404 });
       }
