@@ -349,6 +349,7 @@ export function HeaderToolbar({
           />
           <LevelVisibilityControl />
           <LevelPropertiesControl
+            detailsOpen={propertiesOpen}
             onOpenDetails={() => setPropertiesOpen(true)}
           />
           <LevelNameControl isLoading={isLoading} />
@@ -380,6 +381,7 @@ export function HeaderToolbar({
 
           <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">
             <LevelPropertiesControl
+              detailsOpen={propertiesOpen}
               onOpenDetails={() => setPropertiesOpen(true)}
             />
             <LevelNameControl isLoading={isLoading} />
