@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { matchPath, Outlet, useLocation, useNavigate } from "react-router";
+import { Outlet, useLocation, useMatch, useNavigate } from "react-router";
 import type { InitialLevelSource } from "~/editor/edit-mode/editor-view";
 import {
   getInternalLevelAssetName,
@@ -9,8 +9,10 @@ import {
 import { parseElmaOnlineLevelId } from "~/levels/elma-online-levels";
 import { EditorPage } from "./home";
 
-function getInitialLevelSource(pathname: string): InitialLevelSource | undefined {
-  const internal = matchPath("/internal/:number", pathname)?.params.number;
+function getInitialLevelSource(
+  internal: string | undefined,
+  online: string | undefined,
+): InitialLevelSource | undefined {
   if (internal !== undefined) {
     const number = parseInternalLevelNumber(internal);
     if (number !== null && internal === String(number)) {
@@ -22,7 +24,6 @@ function getInitialLevelSource(pathname: string): InitialLevelSource | undefined
     }
   }
 
-  const online = matchPath("/level/:id", pathname)?.params.id;
   if (online !== undefined) {
     const id = parseElmaOnlineLevelId(online);
     if (id !== null) return { kind: "elma-online", id };
@@ -38,7 +39,9 @@ type EditorEntry = {
 export default function EditorLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const source = getInitialLevelSource(location.pathname);
+  const internal = useMatch("/internal/:number")?.params.number;
+  const online = useMatch("/level/:id")?.params.id;
+  const source = getInitialLevelSource(internal, online);
   const isHome = location.pathname === "/";
   const [entry, setEntry] = useState<EditorEntry>(() => ({
     pathname: location.pathname,
