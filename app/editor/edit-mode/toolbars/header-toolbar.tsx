@@ -46,7 +46,6 @@ import {
   FolderOpenIcon,
   ImageIcon,
   GearIcon,
-  InfoIcon,
   XIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import {
@@ -337,7 +336,6 @@ export function HeaderToolbar({
           <MainDropdownMenu
             onImportLevel={openLevelImportPicker}
             onImportImage={() => imageInput.current?.click()}
-            onOpenProperties={() => setPropertiesOpen(true)}
             actions={menuActions}
             onDownloadDesktop={
               isDesktop ? undefined : () => setDownloadOpen(true)
@@ -350,7 +348,9 @@ export function HeaderToolbar({
             }}
           />
           <LevelVisibilityControl />
-          <LevelPropertiesControl />
+          <LevelPropertiesControl
+            onOpenDetails={() => setPropertiesOpen(true)}
+          />
           <LevelNameControl isLoading={isLoading} />
           <TopologyCheck isLoading={isLoading} />
           <ParticipantStack />
@@ -364,7 +364,6 @@ export function HeaderToolbar({
             <MainDropdownMenu
               onImportLevel={openLevelImportPicker}
               onImportImage={() => imageInput.current?.click()}
-              onOpenProperties={() => setPropertiesOpen(true)}
               actions={menuActions}
               onDownloadDesktop={
                 isDesktop ? undefined : () => setDownloadOpen(true)
@@ -380,7 +379,9 @@ export function HeaderToolbar({
           </Toolbar>
 
           <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">
-            <LevelPropertiesControl />
+            <LevelPropertiesControl
+              onOpenDetails={() => setPropertiesOpen(true)}
+            />
             <LevelNameControl isLoading={isLoading} />
             <TopologyCheck isLoading={isLoading} />
           </Toolbar>
@@ -704,7 +705,6 @@ function useMainMenuActions() {
 function MainDropdownMenu({
   onImportLevel,
   onImportImage,
-  onOpenProperties,
   onDownloadDesktop,
   onOpenSettings,
   actions,
@@ -713,7 +713,6 @@ function MainDropdownMenu({
 }: {
   onImportLevel: () => void;
   onImportImage: () => void;
-  onOpenProperties: () => void;
   onDownloadDesktop?: () => void;
   onOpenSettings: () => void;
   actions: ReturnType<typeof useMainMenuActions>;
@@ -822,12 +821,6 @@ function MainDropdownMenu({
           </>
         )}
         <DropdownMenuGroup>
-          <DropdownMenuItem
-            iconBefore={<InfoIcon />}
-            onClick={onOpenProperties}
-          >
-            Level properties
-          </DropdownMenuItem>
           <DropdownMenuItem
             iconBefore={<GearIcon />}
             shortcut={`${modifier} + ,`}
