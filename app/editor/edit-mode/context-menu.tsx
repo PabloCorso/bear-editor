@@ -53,7 +53,6 @@ import {
   type Position,
 } from "~/editor/elma-types";
 import { Button } from "~/components/ui/button";
-import { Checkbox } from "~/components/ui/checkbox";
 import { Icon } from "~/components/ui/icon";
 import {
   appendAutoGrassForPolygons,
@@ -81,10 +80,12 @@ import {
   DotsThreeVerticalIcon,
   ArrowRightIcon,
   CaretRightIcon,
+  CheckIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { Fragment, useState } from "react";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -626,7 +627,9 @@ function SelectionGroupsMenu({
   );
   const icons = useSelectionGroupIcons();
   const { lgr, isLoaded } = useLgrAssets();
-  const [openSubtype, setOpenSubtype] = useState<SelectSelectionKind | null>(null);
+  const [openSubtype, setOpenSubtype] = useState<SelectSelectionKind | null>(
+    null,
+  );
   const [onlyPreviewKind, setOnlyPreviewKind] =
     useState<SelectSelectionKind | null>(null);
   const onlyGroup = sourceGroups.length === 1 ? sourceGroups[0] : null;
@@ -643,7 +646,12 @@ function SelectionGroupsMenu({
   }
 
   return (
-    <DropdownMenu modal={false} onOpenChange={(open) => { if (!open) setOpenSubtype(null); }}>
+    <DropdownMenu
+      modal={false}
+      onOpenChange={(open) => {
+        if (!open) setOpenSubtype(null);
+      }}
+    >
       <DropdownMenuTrigger>
         <Button
           type="button"
@@ -684,14 +692,13 @@ function SelectionGroupsMenu({
                 key={group.kind}
                 className="flex items-center gap-0.5 rounded-xs p-0.5"
               >
-                <Checkbox
+                <DropdownMenuCheckboxItem
                   checked={isActive}
-                  accentColor={colors.sky}
-                  visualChecked={showCheck}
+                  indicator={<SelectionFilterCheck checked={showCheck} />}
                   disabled={!canToggle}
                   onCheckedChange={() => onToggle(group.kind)}
                   className={cn(
-                    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 text-left text-sm leading-none transition-colors hover:bg-primary-hover active:bg-primary-active data-disabled:pointer-events-none data-disabled:opacity-55",
+                    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none transition-colors active:bg-primary-active data-disabled:pointer-events-none data-disabled:opacity-55 data-highlighted:bg-primary-hover",
                     isActive && "text-primary",
                   )}
                   aria-label={checkboxLabel}
@@ -708,25 +715,29 @@ function SelectionGroupsMenu({
                   <span className="pl-1.5 text-xs leading-4 font-medium text-secondary">
                     {group.count}
                   </span>
-                </Checkbox>
+                </DropdownMenuCheckboxItem>
                 {children.length > 1 ? (
                   <DropdownMenuSub
                     open={openSubtype === group.kind}
-                    onOpenChange={(open) => setOpenSubtype((current) => open ? group.kind : current === group.kind ? null : current)}
+                    onOpenChange={(open) =>
+                      setOpenSubtype((current) =>
+                        open
+                          ? group.kind
+                          : current === group.kind
+                            ? null
+                            : current,
+                      )
+                    }
                   >
                     <DropdownMenuSubTrigger
                       openOnHover={false}
-                      onClick={(event) => {
-                        if (openSubtype === group.kind) {
-                          event.preventBaseUIHandler();
-                          setOpenSubtype(null);
-                        }
-                      }}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center px-0 text-secondary"
+                      className="h-8 w-8 shrink-0 justify-center p-0 text-secondary data-highlighted:bg-primary-hover"
                       iconAfter={null}
                       aria-label={`Filter ${group.label.toLowerCase()}`}
                     >
-                      <Icon size="sm"><CaretRightIcon weight="bold" /></Icon>
+                      <Icon size="sm">
+                        <CaretRightIcon weight="bold" />
+                      </Icon>
                     </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent className="w-56" sideOffset={4}>
                       <DropdownMenuItem onClick={() => onSelect(group.kind)}>
@@ -737,41 +748,74 @@ function SelectionGroupsMenu({
                         {children.map((subtype) => {
                           const active = isSubtypeActive(subtype, selection);
                           const count = selectionSize(subtype.selection);
-                          const selectedCount = subtypeSelectedCount(subtype, selection);
+                          const selectedCount = subtypeSelectedCount(
+                            subtype,
+                            selection,
+                          );
                           const label = `Select only ${subtype.label}`;
                           return (
-                            <div key={subtype.key} className="flex items-center gap-0.5 rounded-xs p-0.5">
-                              <Checkbox
+                            <div
+                              key={subtype.key}
+                              className="flex items-center gap-0.5 rounded-xs p-0.5"
+                            >
+                              <DropdownMenuCheckboxItem
                                 checked={active}
-                                accentColor={colors.sky}
-                                visualChecked={active}
-                                disabled={active && selectedCount === currentCount}
-                                onCheckedChange={() => onSubtypeSelect(subtype, false)}
-                                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 text-left text-sm leading-none hover:bg-primary-hover active:bg-primary-active data-disabled:opacity-55"
+                                indicator={
+                                  <SelectionFilterCheck checked={active} />
+                                }
+                                disabled={
+                                  active && selectedCount === currentCount
+                                }
+                                onCheckedChange={() =>
+                                  onSubtypeSelect(subtype, false)
+                                }
+                                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none active:bg-primary-active data-disabled:opacity-55 data-highlighted:bg-primary-hover"
                                 aria-label={`${active ? "Exclude" : "Include"} ${subtype.label}`}
                               >
                                 {subtype.picture && (
                                   <PictureIcon
                                     className="h-5 w-5 shrink-0"
-                                    src={isLoaded ? (
-                                      subtype.picture.texture
-                                        ? lgr.getMaskedTexturePreview(subtype.picture.texture, subtype.picture.mask) ?? lgr.getSpritePreview(subtype.picture.texture)
-                                        : lgr.getSpritePreview(subtype.picture.name)
-                                    ) : undefined}
+                                    src={
+                                      isLoaded
+                                        ? subtype.picture.texture
+                                          ? (lgr.getMaskedTexturePreview(
+                                              subtype.picture.texture,
+                                              subtype.picture.mask,
+                                            ) ??
+                                            lgr.getSpritePreview(
+                                              subtype.picture.texture,
+                                            ))
+                                          : lgr.getSpritePreview(
+                                              subtype.picture.name,
+                                            )
+                                        : undefined
+                                    }
                                   />
                                 )}
-                                <span className="min-w-0 flex-1 truncate">{subtype.label}</span>
-                                <span className="text-xs text-secondary">{count}</span>
-                              </Checkbox>
+                                <span className="min-w-0 flex-1 truncate">
+                                  {subtype.label}
+                                </span>
+                                <span className="text-xs text-secondary">
+                                  {count}
+                                </span>
+                              </DropdownMenuCheckboxItem>
                               <Tooltip>
                                 <TooltipTrigger>
-                                  <button type="button" onClick={() => onSubtypeSelect(subtype, true)}
-                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs text-secondary hover:bg-primary-hover hover:text-primary focus-visible:focus-ring"
-                                    aria-label={label}>
-                                    <Icon size="sm"><ArrowRightIcon weight="bold" /></Icon>
-                                  </button>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      onSubtypeSelect(subtype, true)
+                                    }
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs p-0 text-secondary data-highlighted:bg-primary-hover data-highlighted:text-primary"
+                                    aria-label={label}
+                                  >
+                                    <Icon size="sm">
+                                      <ArrowRightIcon weight="bold" />
+                                    </Icon>
+                                  </DropdownMenuItem>
                                 </TooltipTrigger>
-                                <TooltipContent side="right">{label}</TooltipContent>
+                                <TooltipContent side="right">
+                                  {label}
+                                </TooltipContent>
                               </Tooltip>
                             </div>
                           );
@@ -780,27 +824,26 @@ function SelectionGroupsMenu({
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
                 ) : (
-                <Tooltip>
-                  <TooltipTrigger>
-                    <button
-                      type="button"
-                      onPointerEnter={() => setOnlyPreviewKind(group.kind)}
-                      onFocus={() => setOnlyPreviewKind(group.kind)}
-                      onPointerLeave={() => setOnlyPreviewKind(null)}
-                      onBlur={() => setOnlyPreviewKind(null)}
-                      onClick={() => onSelect(group.kind)}
-                      className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs text-secondary transition-colors hover:bg-primary-hover hover:text-primary focus-visible:focus-ring active:bg-primary-active"
-                      aria-label={quickFilterLabel}
-                    >
-                      <Icon size="sm">
-                        <ArrowRightIcon weight="bold" />
-                      </Icon>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">
-                    {quickFilterLabel}
-                  </TooltipContent>
-                </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <DropdownMenuItem
+                        onPointerEnter={() => setOnlyPreviewKind(group.kind)}
+                        onFocus={() => setOnlyPreviewKind(group.kind)}
+                        onPointerLeave={() => setOnlyPreviewKind(null)}
+                        onBlur={() => setOnlyPreviewKind(null)}
+                        onClick={() => onSelect(group.kind)}
+                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs p-0 text-secondary transition-colors active:bg-primary-active data-highlighted:bg-primary-hover data-highlighted:text-primary"
+                        aria-label={quickFilterLabel}
+                      >
+                        <Icon size="sm">
+                          <ArrowRightIcon weight="bold" />
+                        </Icon>
+                      </DropdownMenuItem>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">
+                      {quickFilterLabel}
+                    </TooltipContent>
+                  </Tooltip>
                 )}
               </div>
             );
@@ -808,6 +851,21 @@ function SelectionGroupsMenu({
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function SelectionFilterCheck({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-white",
+        checked ? "border-transparent" : "border-slate-500",
+      )}
+      style={checked ? { backgroundColor: colors.sky } : undefined}
+    >
+      {checked && <CheckIcon weight="bold" className="h-3 w-3" />}
+    </span>
   );
 }
 

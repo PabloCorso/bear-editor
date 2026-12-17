@@ -55,19 +55,24 @@ export function DropdownMenuItem({
 export function DropdownMenuCheckboxItem({
   children,
   className,
+  indicator,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & {
+  indicator?: React.ReactNode;
+}) {
   return (
     <DropdownMenuPrimitive.CheckboxItem
       className={cn(itemClassName, className)}
       closeOnClick={false}
       {...props}
     >
-      <Icon className="w-4">
-        <DropdownMenuPrimitive.CheckboxItemIndicator>
-          <CheckIcon />
-        </DropdownMenuPrimitive.CheckboxItemIndicator>
-      </Icon>
+      {indicator ?? (
+        <Icon className="w-4">
+          <DropdownMenuPrimitive.CheckboxItemIndicator>
+            <CheckIcon />
+          </DropdownMenuPrimitive.CheckboxItemIndicator>
+        </Icon>
+      )}
       {children}
     </DropdownMenuPrimitive.CheckboxItem>
   );
