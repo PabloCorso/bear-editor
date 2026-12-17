@@ -134,7 +134,7 @@ async function start() {
         } catch (error) {
           if (
             routePath === "/index.html" ||
-            request.headers.get("sec-fetch-dest") !== "document"
+            !request.headers.get("accept")?.includes("text/html")
           ) {
             throw error;
           }
@@ -143,7 +143,10 @@ async function start() {
           );
           return new Response(fallback.body, {
             status: 404,
-            headers: fallback.headers,
+            headers: {
+              "Content-Type": "text/html; charset=utf-8",
+              Vary: "Accept",
+            },
           });
         }
       } catch {
