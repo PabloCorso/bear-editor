@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Logo } from "~/components/logo";
 import { Button } from "~/components/ui/button";
@@ -18,11 +18,21 @@ export function ErrorPage({
   openEditor,
   diagnostics,
 }: ErrorPageProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
   return (
     <main className="grid min-h-dvh w-full place-items-center px-6 py-10">
       <div className="w-full max-w-lg text-center">
         <Logo className="mx-auto mb-5 h-12 w-12" />
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
+        >
           {heading}
         </h1>
         {description && (

@@ -88,7 +88,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     ? import.meta.env.VITE_BEAR_DESKTOP === "1"
       ? "Bear Editor requires WebGL 2. Try updating your graphics driver, then restart the app."
       : "Bear Editor requires WebGL 2. Try enabling hardware acceleration or updating your browser."
-    : undefined;
+    : "Trying again reloads the editor. Unsaved changes may be lost.";
 
   const diagnostics = import.meta.env.DEV
     ? error instanceof Error
