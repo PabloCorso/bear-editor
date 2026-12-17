@@ -131,7 +131,7 @@ export function LevelPropertiesControl({
               value={levelLgrName}
               onValueChange={setLgr}
               aria-label="Level LGR"
-              className="ml-auto h-8 w-fit min-w-0 text-xs"
+              className="ml-auto h-8 w-44 min-w-0 shrink text-xs"
             />
           </div>
           {lgrAssets.error ? (
