@@ -1,3 +1,4 @@
+import { ErrorPage } from "~/components/error-page";
 import { CollaborationControls } from "./collaboration/controls";
 import {
   getSpectatedRider,
@@ -76,7 +77,9 @@ export function EditorShell({
   const isPlayMode = useEditorIsPlayMode();
   const activeToolId = useEditor((state) => state.activeToolId);
   const contextMenuOpen = useEditor((state) =>
-    Boolean(state.actions.getToolState<SelectToolState>("select")?.contextMenuType),
+    Boolean(
+      state.actions.getToolState<SelectToolState>("select")?.contextMenuType,
+    ),
   );
   const [contextRequested, setContextRequested] = useState(false);
   if (contextMenuOpen && !contextRequested) setContextRequested(true);
@@ -89,11 +92,18 @@ export function EditorShell({
     isFollowedRideOnDifferentLevel(state.collaboration),
   );
 
+  if (initialDocument.status === "error") {
+    return (
+      <ErrorPage
+        heading="Couldn’t load level"
+        onRetry={initialDocument.retry}
+        openEditor
+      />
+    );
+  }
+
   return (
-    <CollaborationControls
-      canvasRef={canvasRef}
-      ready={engineReady}
-    >
+    <CollaborationControls canvasRef={canvasRef} ready={engineReady}>
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
         {!engineReady && <CanvasLoadingIndicator />}
@@ -132,10 +142,7 @@ export function EditorShell({
         ) : null}
       </div>
       {rider === undefined && (
-        <EditorToolbars
-          engineRef={engineRef}
-          isLoading={!engineReady}
-        />
+        <EditorToolbars engineRef={engineRef} isLoading={!engineReady} />
       )}
       <FollowCameraBanner />
       {(contextRequested || contextMenuOpen) && (
@@ -161,7 +168,10 @@ function CanvasLoadingIndicator() {
 
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <span role="status" className="text-sm text-white/75 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+      <span
+        role="status"
+        className="text-sm text-white/75 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in"
+      >
         Warming up…
       </span>
     </div>

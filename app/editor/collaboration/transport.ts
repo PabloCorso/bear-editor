@@ -115,6 +115,9 @@ export async function prepareRoom(
         "X-Room-Action": creation.locked ? "create-locked" : "create",
       }),
     },
+  }).catch((cause: unknown) => {
+    signal.throwIfAborted();
+    throw new Error("Couldn’t connect to room.", { cause });
   });
   if (response.status === 404 && !creation)
     throw new RoomNotFound("This room is unavailable. It may have expired.");

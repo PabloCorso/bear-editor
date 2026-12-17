@@ -8,6 +8,7 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { ErrorPage } from "~/components/error-page";
 import { WebGLInitializationError } from "~/editor/render/webgl-render-context";
 import stylesheet from "./styles/tailwind.css?url";
 import {
@@ -74,33 +75,49 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
-  } else if (error instanceof WebGLInitializationError) {
-    message = "Could not start the renderer";
-    details = error.message;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
+  const routeError = isRouteErrorResponse(error) ? error : undefined;
+  if (routeError?.status === 404) {
+    return <ErrorPage heading="Page not found" openEditor />;
   }
 
+  const rendererError = error instanceof WebGLInitializationError;
+  const heading = rendererError
+    ? "Couldn’t start the renderer"
+    : "Something went wrong";
+  const description = rendererError
+    ? import.meta.env.VITE_BEAR_DESKTOP === "1"
+      ? "Bear Editor requires WebGL 2. Try updating your graphics driver, then restart the app."
+      : "Bear Editor requires WebGL 2. Try enabling hardware acceleration or updating your browser."
+    : undefined;
+
+  const diagnostics = import.meta.env.DEV
+    ? error instanceof Error
+      ? [
+          error.stack ?? error.message,
+          error.cause instanceof Error ? error.cause.stack : undefined,
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+      : routeError
+        ? `${routeError.status} ${routeError.statusText}`
+        : undefined
+    : undefined;
+
   return (
-    <main className="container mx-auto p-4 pt-16">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full overflow-x-auto p-4">
-          <code>{stack}</code>
-        </pre>
-      )}
-    </main>
+    <ErrorPage
+      heading={heading}
+      description={description}
+      onRetry={() => window.location.reload()}
+      diagnostics={
+        diagnostics && (
+          <details className="mt-6 min-w-0 text-left text-xs text-secondary">
+            <summary className="cursor-pointer">Error details</summary>
+            <pre className="mt-2 max-h-48 overflow-auto">
+              <code>{diagnostics}</code>
+            </pre>
+          </details>
+        )
+      }
+    />
   );
 }
