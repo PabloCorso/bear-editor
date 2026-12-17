@@ -4,8 +4,7 @@ Document new or changed keyboard shortcuts in the keyboard shortcuts dialog.
 
 When writing UI copy, follow [the copy guide](docs/writing-ui-copy.md).
 
-For verification, see [development](docs/development.md). For desktop builds
-and releases, see [desktop](docs/desktop.md).
+For desktop builds and releases, see [desktop](docs/desktop.md).
 
 Project terminology lives in [GLOSSARY.md](GLOSSARY.md). Other documentation
 is in [docs/](docs/).
