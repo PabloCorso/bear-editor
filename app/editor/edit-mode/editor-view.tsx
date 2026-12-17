@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { useEditorStore } from "~/editor/use-editor-store";
 import { useLgrAssets } from "~/components/use-lgr-assets";
 import {
-  editorLevelFromBuffer,
   editorLevelFromFile,
   getBuiltinLevel,
   getDefaultLevel,
+  getElmaOnlineLevel,
 } from "~/editor/helpers/level-parser";
 import { cn } from "~/utils/misc";
 import type { EditorLevel } from "~/editor/elma-types";
@@ -18,7 +18,6 @@ import {
   useCustomDefaultLevelTemplate,
   useDefaultLevelPreset,
 } from "~/editor/edit-mode/default-level-preset";
-import { getElmaOnlineLevelDownloadUrl } from "~/levels/elma-online-levels";
 
 type EditorRuntime = typeof import("./engine/editor-runtime");
 
@@ -233,21 +232,20 @@ export function useInitialLevel(source?: InitialLevelSource): InitialDocument {
             const level = await getBuiltinLevel(`${sourceName}.lev`);
             if (isCanceled) return;
 
-            setData(level ?? undefined);
+            await store.getState().fileSession.clear();
+            if (isCanceled) return;
+
+            setData(level);
             setFileName(sourceDisplayName);
-            setStatus(level ? "done" : "error");
+            setStatus("done");
             return;
           }
 
           if (sourceKind === "elma-online" && sourceId !== undefined) {
-            const response = await fetch(
-              getElmaOnlineLevelDownloadUrl(sourceId),
-            );
-            if (!response.ok)
-              throw new Error("Unable to load Elma Online level.");
-            const level = await editorLevelFromBuffer(
-              await response.arrayBuffer(),
-            );
+            const level = await getElmaOnlineLevel(sourceId);
+            if (isCanceled) return;
+
+            await store.getState().fileSession.clear();
             if (isCanceled) return;
 
             setData(level);

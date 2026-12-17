@@ -53,11 +53,13 @@ const LazyRideSpectator = lazy(() => import("./collaboration/ride-spectator"));
 
 type EditorShellProps = {
   initialLevel?: InitialLevelSource;
+  onInitialLevelLoaded?: () => void;
   rendererBackend?: WorldSceneRendererBackend;
 };
 
 export function EditorShell({
   initialLevel,
+  onInitialLevelLoaded,
   rendererBackend = "webgl",
 }: EditorShellProps) {
   const initialDocument = useInitialLevel(initialLevel);
@@ -73,6 +75,10 @@ export function EditorShell({
     initialDocument,
     rendererBackend,
   });
+  useEffect(function finishDeepLink() {
+    if (engineReady && initialDocument.status === "done")
+      onInitialLevelLoaded?.();
+  }, [engineReady, initialDocument.status, onInitialLevelLoaded]);
   const isPlayMode = useEditorIsPlayMode();
   const activeToolId = useEditor((state) => state.activeToolId);
   const contextMenuOpen = useEditor((state) =>
@@ -97,6 +103,16 @@ export function EditorShell({
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
         {!engineReady && <CanvasLoadingIndicator />}
+        {initialDocument.status === "error" && (
+          <div className="pointer-events-none absolute inset-x-4 bottom-20 z-20 flex justify-center">
+            <p
+              role="alert"
+              className="rounded-lg border border-default bg-screen px-3 py-2 text-sm text-red-400 shadow-sm"
+            >
+              Could not load the level. Reload to try again.
+            </p>
+          </div>
+        )}
         {rider === undefined && <FollowCameraBorder />}
         {rider === undefined && activeToolId === "text" && (
           <Suspense fallback={null}>

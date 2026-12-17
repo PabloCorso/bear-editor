@@ -20,8 +20,10 @@ export default function Home() {
 
 export function EditorPage({
   initialLevel,
+  onInitialLevelLoaded,
 }: {
   initialLevel?: InitialLevelSource;
+  onInitialLevelLoaded?: () => void;
 }) {
   return (
     <TooltipProvider>
@@ -31,7 +33,10 @@ export function EditorPage({
             <LevelLgrSync />
             <EditorDocumentGuardProvider>
               <div className="flex h-[100dvh]">
-                <EditorShell initialLevel={initialLevel} />
+                <EditorShell
+                  initialLevel={initialLevel}
+                  onInitialLevelLoaded={onInitialLevelLoaded}
+                />
               </div>
             </EditorDocumentGuardProvider>
           </EditorProvider>

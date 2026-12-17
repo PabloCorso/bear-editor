@@ -1,6 +1,5 @@
 import type { Route } from "./+types/elma-level";
 import { parseElmaOnlineLevelId } from "~/levels/elma-online-levels";
-import { EditorPage } from "~/routes/home";
 
 export function clientLoader({ params }: Route.ClientLoaderArgs) {
   const levelIndex = parseElmaOnlineLevelId(params.id);
@@ -14,13 +13,8 @@ export function meta() {
   return [{ title: "Elma Online level · Bear Level Editor" }];
 }
 
-export default function ElmaLevel({ loaderData }: Route.ComponentProps) {
-  return (
-    <EditorPage
-      key={loaderData.levelIndex}
-      initialLevel={{ kind: "elma-online", id: loaderData.levelIndex }}
-    />
-  );
+export default function ElmaLevel() {
+  return null;
 }
 
 function routeError(status: number, message: string) {

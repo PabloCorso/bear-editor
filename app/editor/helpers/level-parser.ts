@@ -10,6 +10,7 @@ import {
   type Position,
 } from "../elma-types";
 import type { EditorState } from "../editor-state";
+import { getElmaOnlineLevelDownloadUrl } from "~/levels/elma-online-levels";
 import {
   correctPolygonWinding,
   correctPolygonPrecision,
@@ -103,6 +104,7 @@ export async function editorLevelFromFile(file: File) {
 
 export async function getBuiltinLevel(filename: string) {
   const response = await fetch(`/assets/lev/${filename}`);
+  if (!response.ok) throw new Error("Could not load the internal level.");
   const file = await response.arrayBuffer();
   const level = await editorLevelFromBuffer(file);
   if (!level.levelName) {
@@ -110,6 +112,12 @@ export async function getBuiltinLevel(filename: string) {
   }
 
   return level;
+}
+
+export async function getElmaOnlineLevel(id: number, signal?: AbortSignal) {
+  const response = await fetch(getElmaOnlineLevelDownloadUrl(id), { signal });
+  if (!response.ok) throw new Error("Could not load the Elma Online level.");
+  return editorLevelFromBuffer(await response.arrayBuffer());
 }
 
 export async function editorLevelFromBuffer(data: ArrayBuffer) {
