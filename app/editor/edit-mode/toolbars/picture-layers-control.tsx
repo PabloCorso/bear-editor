@@ -10,7 +10,6 @@ import {
   PopoverTrigger,
   ToolbarPopoverContent,
 } from "~/components/ui/popover";
-import { ToolbarButton } from "~/components/ui/toolbar";
 import {
   Tooltip,
   TooltipContent,
@@ -62,15 +61,18 @@ export function PictureLayersControl() {
       <Tooltip>
         <TooltipTrigger>
           <PopoverTrigger>
-            <ToolbarButton
+            <Button
+              type="button"
               aria-label={
                 hiddenDistances.size ? "Layers, some hidden" : "Layers"
               }
               iconBefore={<StackIcon />}
-              className={cn(hiddenDistances.size > 0 && "bg-primary")}
+              iconSize="md"
+              className="gap-1.5 px-2"
+              variant={hiddenDistances.size ? "accent" : "default"}
             >
               Layers
-            </ToolbarButton>
+            </Button>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom">Layers</TooltipContent>

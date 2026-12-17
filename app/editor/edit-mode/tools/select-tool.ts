@@ -324,13 +324,12 @@ export class SelectTool extends Tool<SelectToolState> {
   ): Picture | null {
     if (!hoverState) return null;
 
-    return (
-      resolvePictureAtPosition(
-        state.pictures,
-        hoverState.position,
-        hoverState.distance,
-      ) ?? null
+    const picture = resolvePictureAtPosition(
+      state.pictures,
+      hoverState.position,
+      hoverState.distance,
     );
+    return picture && this.isPictureSelectable(picture) ? picture : null;
   }
 
   private resolveContextMenuSelectionTarget(
