@@ -27,7 +27,7 @@ export function DesktopUpdate() {
   return (
     <CanvasTip role="status">
       <span className="pr-2 pl-2.5">
-        {download ? "Update available" : "Update ready"}
+        {download ? "Update available" : `Update: ${version} is ready`}
       </span>
       <Button
         type="button"
@@ -42,7 +42,7 @@ export function DesktopUpdate() {
         type="button"
         size="sm"
         iconOnly
-        aria-label="Dismiss update"
+        aria-label={download ? "Dismiss update" : `Dismiss update ${version}`}
         title="Dismiss update"
         className="-mr-1 h-6 w-6 rounded-full bg-transparent hover:text-primary"
         onClick={() => {
