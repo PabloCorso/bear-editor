@@ -1,4 +1,4 @@
-import { WarningIcon } from "@phosphor-icons/react/dist/ssr";
+import { InfoIcon, WarningIcon } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import { cn } from "~/utils/misc";
@@ -9,7 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { IconButton } from "~/components/ui/button";
+import { Button, IconButton } from "~/components/ui/button";
 import {
   useEditor,
   useEditorActions,
@@ -25,7 +25,13 @@ import {
 import { LgrSelect } from "~/components/lgr-select";
 import { formatSpriteTitle } from "./picture-texture-picker";
 
-export function LevelPropertiesControl() {
+export function LevelPropertiesControl({
+  detailsOpen,
+  onOpenDetails,
+}: {
+  detailsOpen: boolean;
+  onOpenDetails: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const history = useEditorHistory();
   const { setGround, setLgr, setSky } = useEditorActions();
@@ -83,7 +89,16 @@ export function LevelPropertiesControl() {
   const groundSrc = texturePreviews.get(groundTexture);
   const isLoading = !lgrAssets.isLoaded;
   return (
-    <FloatingToolbar open={open} onOpenChange={setOpen}>
+    <FloatingToolbar
+      open={open}
+      onOpenChange={(nextOpen, eventDetails) => {
+        if (!nextOpen && detailsOpen) {
+          eventDetails.cancel();
+          return;
+        }
+        setOpen(nextOpen);
+      }}
+    >
       <FloatingToolbarAnchor>
         <Tooltip>
           <TooltipTrigger>
@@ -106,6 +121,17 @@ export function LevelPropertiesControl() {
           orientation="vertical"
           className="w-max max-w-[calc(100vw-2rem)] flex-col items-stretch gap-2 pl-4"
         >
+          <div className="flex items-center justify-between gap-3 pb-1">
+            <h2 className="text-sm font-semibold">Level properties</h2>
+            <Button
+              type="button"
+              size="sm"
+              iconBefore={<InfoIcon />}
+              onClick={onOpenDetails}
+            >
+              Details
+            </Button>
+          </div>
           <TexturePickerRow
             label="Sky"
             selectedTexture={skyTexture}
@@ -121,13 +147,13 @@ export function LevelPropertiesControl() {
             texturePreviews={texturePreviews}
             onSelect={handleGroundTextureSelect}
           />
-          <div className="flex min-w-0 items-center justify-between gap-3 border-t border-separator pt-2">
+          <div className="flex min-w-0 items-center justify-between gap-3 pt-2">
             <div className="w-12 text-xs font-semibold">LGR</div>
             <LgrSelect
               value={levelLgrName}
               onValueChange={setLgr}
               aria-label="Level LGR"
-              className="ml-auto h-8 w-fit min-w-0 text-xs"
+              className="ml-auto h-8 w-44 min-w-0 shrink text-xs"
             />
           </div>
           {lgrAssets.error ? (

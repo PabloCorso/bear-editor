@@ -17,7 +17,7 @@ export function LevelPropertiesDialog(props: DialogProps) {
     <Dialog {...props}>
       <DialogContent className="grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-lg">
         <DialogHeader showCloseButton>
-          <DialogTitle>Level properties</DialogTitle>
+          <DialogTitle>Level details</DialogTitle>
         </DialogHeader>
         <DialogBody className="min-h-0 gap-0 overflow-y-auto pb-5">
           <LevelProperties />
