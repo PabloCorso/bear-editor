@@ -308,7 +308,7 @@ export function VertexIcon({
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
-      className={cn("overflow-visible rounded", className)}
+      className={cn("overflow-visible", className)}
       {...props}
     >
       <defs>
