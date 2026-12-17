@@ -17,9 +17,13 @@ const { autoUpdater } = updater;
 const devUrl = process.env.BEAR_DESKTOP_DEV_URL;
 const testUpdate = process.env.BEAR_DESKTOP_TEST_UPDATE === "1";
 const origin = devUrl ? new URL(devUrl).origin : "https://bear-editor.invalid";
+const releasesUrl = "https://github.com/PabloCorso/bear-editor/releases";
+const latestReleaseUrl =
+  "https://api.github.com/repos/PabloCorso/bear-editor/releases/latest";
 let editor;
-let updateReady = testUpdate;
-let updateVersion = testUpdate ? app.getVersion() : null;
+let pendingUpdate = testUpdate
+  ? { version: app.getVersion(), action: "restart" }
+  : null;
 let installOnClose = false;
 
 function trusted(event) {
@@ -35,10 +39,16 @@ ipcMain.handle("app-version", (event) =>
   trusted(event) ? app.getVersion() : null,
 );
 ipcMain.handle("update-ready", (event) =>
-  trusted(event) && updateReady ? updateVersion : null,
+  trusted(event) && pendingUpdate
+    ? { version: pendingUpdate.version, action: pendingUpdate.action }
+    : null,
 );
-ipcMain.on("restart-to-update", (event) => {
-  if (!trusted(event) || !updateReady || installOnClose) return;
+ipcMain.on("apply-update", (event) => {
+  if (!trusted(event) || !pendingUpdate || installOnClose) return;
+  if (pendingUpdate.action === "download") {
+    void shell.openExternal(pendingUpdate.url).catch(console.warn);
+    return;
+  }
   installOnClose = !testUpdate;
   editor.close();
 });
@@ -66,25 +76,62 @@ ipcMain.on("confirm-close", (event, saving) => {
     }) === 1;
 });
 
-function setupUpdates() {
-  if (testUpdate) return;
+async function checkForMacUpdate() {
+  const response = await net.fetch(latestReleaseUrl, {
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) return;
+  const release = await response.json();
+  const version = /^v(\d+\.\d+\.\d+)$/.exec(release?.tag_name)?.[1];
   if (
-    process.platform === "darwin" ||
+    !version ||
+    version.localeCompare(app.getVersion(), "en", { numeric: true }) <= 0
+  )
+    return;
+
+  const filename = `Bear-Editor-${version}-universal.dmg`;
+  const url = `${releasesUrl}/download/v${version}/${filename}`;
+  if (
+    !Array.isArray(release.assets) ||
+    !release.assets.some(
+      (asset) =>
+        asset?.state === "uploaded" && asset.browser_download_url === url,
+    )
+  )
+    return;
+
+  pendingUpdate = { version, action: "download", url };
+  editor?.webContents.send("update-ready", { version, action: "download" });
+}
+
+function setupUpdates() {
+  if (
+    testUpdate ||
     !app.isPackaged ||
     (process.platform === "linux" && !process.env.APPIMAGE)
   )
     return;
+
+  if (process.platform === "darwin") {
+    const check = () => {
+      if (!pendingUpdate) void checkForMacUpdate().catch(() => {});
+    };
+    check();
+    setInterval(check, 6 * 60 * 60 * 1000).unref();
+    return;
+  }
+
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.on("error", (error) =>
     console.warn("Desktop update:", error.message),
   );
   autoUpdater.on("update-downloaded", (info) => {
-    updateReady = true;
-    updateVersion = info.version;
-    editor?.webContents.send("update-downloaded", info.version);
+    pendingUpdate = { version: info.version, action: "restart" };
+    editor?.webContents.send("update-ready", pendingUpdate);
   });
   const check = () => {
-    if (!updateReady) void autoUpdater.checkForUpdates().catch(() => {});
+    if (!pendingUpdate) void autoUpdater.checkForUpdates().catch(() => {});
   };
   check();
   setInterval(check, 6 * 60 * 60 * 1000).unref();
