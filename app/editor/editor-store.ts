@@ -223,6 +223,7 @@ export function createEditorStore({
       showSprites: true,
       levelVisibility:
         initialPreferences?.levelVisibility ?? defaultLevelVisibility,
+      hiddenPictureDistances: new Set(),
       playSettings: initialPreferences?.playSettings ?? defaultPlaySettings,
       cameraNavigation:
         initialPreferences?.cameraNavigation ?? defaultCameraNavigation,
@@ -616,6 +617,17 @@ export function createEditorStore({
         resetLevelVisibility: () =>
           set({ levelVisibility: defaultLevelVisibility }),
 
+        togglePictureLayer: (distance) =>
+          set((state) => {
+            const hiddenPictureDistances = new Set(state.hiddenPictureDistances);
+            if (!hiddenPictureDistances.delete(distance)) {
+              hiddenPictureDistances.add(distance);
+            }
+            return { hiddenPictureDistances };
+          }),
+
+        showAllPictureLayers: () => set({ hiddenPictureDistances: new Set() }),
+
         setUIVisible: (isUIVisible) => set({ isUIVisible }),
 
         toggleUIVisibility: () =>
@@ -649,6 +661,7 @@ export function createEditorStore({
           );
           set({
             referenceImages: [],
+            hiddenPictureDistances: new Set(),
             ...normalizedLevel,
             testStarts: emptyTestStarts(),
             testStartRename: null,

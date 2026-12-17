@@ -48,13 +48,8 @@ export class SelectionVisibility {
     return showObjects || showObjectBounds;
   }
 
-  pictureSelectable(picture: { texture?: string; mask?: string }): boolean {
-    const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
-      this.state.levelVisibility;
-    const hasTexture = Boolean(picture.texture && picture.mask);
-    return hasTexture
-      ? showTextures || showTextureBounds
-      : showPictures || showPictureBounds;
+  pictureSelectable(picture: Picture): boolean {
+    return isPictureSelectable(this.state, picture);
   }
 
   objectPresent(object: Position): boolean {
@@ -199,4 +194,19 @@ function selectionChanged(
       (position, index) => position !== before.selectedPictures[index],
     )
   );
+}
+
+export function isPictureSelectable(
+  { levelVisibility, hiddenPictureDistances }: Pick<
+    EditorState,
+    "levelVisibility" | "hiddenPictureDistances"
+  >,
+  picture: Picture,
+): boolean {
+  if (hiddenPictureDistances.has(picture.distance)) return false;
+  const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
+    levelVisibility;
+  return picture.texture && picture.mask
+    ? showTextures || showTextureBounds
+    : showPictures || showPictureBounds;
 }

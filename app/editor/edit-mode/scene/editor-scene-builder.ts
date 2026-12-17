@@ -174,8 +174,13 @@ function getDrawItemQueue(
       ? state.pictures
           .filter(
             (picture) =>
-              !viewportRect ||
-              isPictureVisible(picture, viewportRect, resolvePictureDimensions),
+              !state.hiddenPictureDistances.has(picture.distance) &&
+              (!viewportRect ||
+                isPictureVisible(
+                  picture,
+                  viewportRect,
+                  resolvePictureDimensions,
+                )),
           )
           // Draw earlier level entries last when their distances tie.
           .reverse()

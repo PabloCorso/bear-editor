@@ -106,6 +106,7 @@ export type EditorState = EditorHistoryContent & {
   animateSprites: boolean;
   showSprites: boolean;
   levelVisibility: LevelVisibilitySettings;
+  hiddenPictureDistances: ReadonlySet<number>;
   playSettings: PlaySettings;
   vertexEdgeClickBehavior: VertexEdgeClickBehavior;
   cameraNavigation: CameraNavigation;
@@ -212,6 +213,8 @@ export type EditorState = EditorHistoryContent & {
     setAutoGrassOptions: (options: Partial<AutoGrassOptions>) => void;
     toggleLevelVisibility: (key: keyof LevelVisibilitySettings) => void;
     resetLevelVisibility: () => void;
+    togglePictureLayer: (distance: number) => void;
+    showAllPictureLayers: () => void;
     setUIVisible: (visible: boolean) => void;
     toggleUIVisibility: () => void;
     startPlayMode: (seedKeys?: string[]) => void;

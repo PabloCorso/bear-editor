@@ -77,6 +77,7 @@ import { IconButton } from "~/components/ui/button";
 import { Icon } from "~/components/ui/icon";
 import { checkModifierKey, cn, getModifier, useModifier } from "~/utils/misc";
 import { LevelVisibilityControl } from "./level-visibility-control";
+import { PictureLayersControl } from "./picture-layers-control";
 import { LevelPropertiesControl } from "./level-properties-control";
 import type { EditorDocumentOrigin } from "~/editor/editor-state";
 import { TopologyCheck } from "./topology-check-button";
@@ -404,6 +405,7 @@ export function HeaderToolbar({
             }}
           />
           <LevelVisibilityControl />
+          <PictureLayersControl />
           <LevelPropertiesControl
             detailsOpen={propertiesOpen}
             onOpenDetails={() => setPropertiesOpen(true)}
@@ -435,6 +437,7 @@ export function HeaderToolbar({
               }}
             />
             <LevelVisibilityControl />
+            <PictureLayersControl />
           </Toolbar>
 
           <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">
