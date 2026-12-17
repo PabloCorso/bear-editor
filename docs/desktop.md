@@ -26,26 +26,19 @@ npm --prefix desktop run package
 The first command builds the desktop renderer; the second packages it for the
 current platform without publishing. Install dependencies first as above.
 
-The [Desktop builds workflow](../.github/workflows/desktop.yml) packages macOS
-(DMG), Windows (NSIS) and Linux (AppImage) builds. It runs on relevant pull
-requests and can also be dispatched manually with `build-only` to produce
-artifacts without publishing a release.
+The [Desktop release workflow](../.github/workflows/desktop.yml) packages macOS
+(DMG), Windows (NSIS) and Linux (AppImage) builds.
 
 ## Release
 
-Desktop releases are intentional; publish only when the user requests a release.
+Changes to `main` automatically publish a patch release, except documentation-only
+changes. Pull requests do not run CI validation or desktop packaging.
 
-Run the Desktop builds workflow on `main` with `patch`, `minor` or `major`.
-It packages and verifies the artifacts before committing and tagging the version
-and publishing the GitHub release.
+For a minor or major release, manually run the Desktop release workflow on
+`main` and select the desired bump. Patch releases can also be triggered manually.
 
-Alternatively, from a clean, up-to-date `main` branch:
-
-```sh
-npm run desktop:release -- patch
-git push --follow-tags
-```
-
-Use `minor` or `major` as appropriate. The version command updates the desktop
-package and lockfile, commits the version and creates the matching tag. Pushing
-the tag triggers the public release workflow.
+The workflow serializes releases and builds the latest main commit when it starts.
+It derives the next version from Git tags, applies that version to the packaged
+app, and creates the release tag on the source commit without committing version
+bumps back to main. It publishes only after all three packages pass artifact
+verification. If a build fails, the previous release stays available.
