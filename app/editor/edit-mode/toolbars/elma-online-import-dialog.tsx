@@ -81,6 +81,7 @@ export function ElmaOnlineImportDialog({
               Level ID or URL
               <Input
                 value={reference}
+                placeholder="1234 or https://elma.online/levels/1234"
                 onChange={(event) => {
                   setReference(event.target.value);
                   setError(null);
