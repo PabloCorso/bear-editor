@@ -29,6 +29,10 @@ current platform without publishing. Install dependencies first as above.
 The [Desktop release workflow](../.github/workflows/desktop.yml) packages macOS
 (DMG), Windows (NSIS) and Linux (AppImage) builds.
 
+On macOS, Bear Editor links to the latest DMG when a new version is available.
+Quit the editor and replace the app in Applications to install it. On Windows
+and Linux AppImage, Bear Editor downloads the update and offers to restart.
+
 ## Release
 
 Changes to `main` automatically publish a patch release, except documentation-only
