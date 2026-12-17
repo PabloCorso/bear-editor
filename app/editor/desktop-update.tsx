@@ -7,6 +7,9 @@ const DISMISSED_UPDATE_KEY = "bear-editor-dismissed-update";
 
 export function DesktopUpdate() {
   const [update, setUpdate] = useState<DesktopUpdateNotice | null>(null);
+  const [downloadRequestedFor, setDownloadRequestedFor] = useState<
+    string | null
+  >(null);
   useEffect(() => {
     const desktop = window.bearDesktop;
     if (!desktop) return;
@@ -25,19 +28,25 @@ export function DesktopUpdate() {
   const { version, action } = update;
   const download = action === "download";
   return (
-    <CanvasTip role="status">
-      <span className="pr-2 pl-2.5">
-        {download ? "Update available" : `Update: ${version} is ready`}
-      </span>
+    <CanvasTip role="status" className="h-auto min-h-7">
       <Button
         type="button"
         size="sm"
         variant="accent"
         className="m-0.5 h-6 rounded-full px-2.5"
-        onClick={() => window.bearDesktop?.applyUpdate()}
+        onClick={() => {
+          window.bearDesktop?.applyUpdate();
+          if (download) setDownloadRequestedFor(version);
+        }}
       >
-        {download ? "Download DMG" : "Restart to update"}
+        {download ? "Download update" : "Restart to update"}
       </Button>
+      {download && downloadRequestedFor === version && (
+        <span className="px-2 py-1">
+          When the download finishes, quit Bear Editor and replace it in
+          Applications.
+        </span>
+      )}
       <Button
         type="button"
         size="sm"
