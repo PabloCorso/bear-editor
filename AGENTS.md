@@ -1,27 +1,11 @@
-# Bear Editor
+Do not create new test files unless explicitly requested by the user.
 
-Use the relevant documentation below when working on a task. There is no need to
-read every guide upfront.
+Document new or changed keyboard shortcuts in the keyboard shortcuts dialog.
 
-## Always
+When writing UI copy, follow [the copy guide](docs/writing-ui-copy.md).
 
-- Do not create new test files unless explicitly requested by the user.
-- Document new or changed keyboard shortcuts in the keyboard shortcuts dialog.
+For verification, see [development](docs/development.md). For desktop builds
+and releases, see [desktop](docs/desktop.md).
 
-## Documentation
-
-- [README](README.md) — product overview and local development entry point.
-- [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md) — planned and shipped changes.
-- [Glossary](GLOSSARY.md) — shared domain terminology.
-- [Writing UI copy](docs/writing-ui-copy.md) — labels, tooltips, messages and instructions.
-- [Development and verification](docs/development.md) — choosing and running checks.
-- [Desktop](docs/desktop.md) — local development, packaging and releases.
-- [Collaboration server](docs/collaboration-server.md) — local setup, deployment and verification.
-- [Material workflows](docs/material-workflows.md) — pictures, textures and colors.
-- [Replace selection](docs/replace-selection.md) — replacing selected content.
-- [Texture fill](docs/texture-fill.md) — placement and limits.
-- [Level design](docs/level-design/README.md) — internal level research and reference fixtures.
-  See also [creative diversity](docs/level-design/creative-diversity.md),
-  [geometry references](docs/level-design/geometry-reference-library.md),
-  [local scale](docs/level-design/local-scale.md) and
-  [ride design](docs/level-design/ride-design-analysis.md).
+Project terminology lives in [GLOSSARY.md](GLOSSARY.md). Other documentation
+is in [docs/](docs/).
