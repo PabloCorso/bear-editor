@@ -1,3 +1,6 @@
+import { isColorSpriteName } from "~/components/standard-sprites";
+import { formatSpriteTitle, formatMaskTitle } from "./toolbars/picture-texture-picker";
+import { ColorToolIcon } from "./toolbars/color-tool-control";
 import { ReplaceSelectionDialog } from "./toolbars/replace-selection-dialog";
 import { PictureConversionDialog } from "./toolbars/picture-conversion-dialog";
 import { ImageOpacityControl } from "./toolbars/image-opacity-control";
@@ -60,6 +63,7 @@ import {
 import { PictureIcon, SpriteIcon } from "~/components/sprite-icon";
 import {
   useAppleSprites,
+  useLgrAssets,
   useLgrSprite,
   useTextureMaskSprites,
 } from "~/components/use-lgr-assets";
@@ -589,7 +593,9 @@ type SelectionFilterSource = Pick<
 >;
 
 type SelectionSubtype = {
+  key: string;
   label: string;
+  picture?: Picture;
   selection: SelectionFilterSource;
 };
 
@@ -619,6 +625,8 @@ function SelectionGroupsMenu({
     0,
   );
   const icons = useSelectionGroupIcons();
+  const { lgr, isLoaded } = useLgrAssets();
+  const [openSubtype, setOpenSubtype] = useState<SelectSelectionKind | null>(null);
   const [onlyPreviewKind, setOnlyPreviewKind] =
     useState<SelectSelectionKind | null>(null);
   const onlyGroup = sourceGroups.length === 1 ? sourceGroups[0] : null;
@@ -635,7 +643,7 @@ function SelectionGroupsMenu({
   }
 
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} onOpenChange={(open) => { if (!open) setOpenSubtype(null); }}>
       <DropdownMenuTrigger>
         <Button
           type="button"
@@ -702,8 +710,18 @@ function SelectionGroupsMenu({
                   </span>
                 </Checkbox>
                 {children.length > 1 ? (
-                  <DropdownMenuSub>
+                  <DropdownMenuSub
+                    open={openSubtype === group.kind}
+                    onOpenChange={(open) => setOpenSubtype((current) => open ? group.kind : current === group.kind ? null : current)}
+                  >
                     <DropdownMenuSubTrigger
+                      openOnHover={false}
+                      onClick={(event) => {
+                        if (openSubtype === group.kind) {
+                          event.preventBaseUIHandler();
+                          setOpenSubtype(null);
+                        }
+                      }}
                       className="flex h-8 w-8 shrink-0 items-center justify-center px-0 text-secondary"
                       iconAfter={null}
                       aria-label={`Filter ${group.label.toLowerCase()}`}
@@ -722,7 +740,7 @@ function SelectionGroupsMenu({
                           const selectedCount = subtypeSelectedCount(subtype, selection);
                           const label = `Select only ${subtype.label}`;
                           return (
-                            <div key={subtype.label} className="flex items-center gap-0.5 rounded-xs p-0.5">
+                            <div key={subtype.key} className="flex items-center gap-0.5 rounded-xs p-0.5">
                               <Checkbox
                                 checked={active}
                                 accentColor={colors.sky}
@@ -732,6 +750,16 @@ function SelectionGroupsMenu({
                                 className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 text-left text-sm leading-none hover:bg-primary-hover active:bg-primary-active data-disabled:opacity-55"
                                 aria-label={`${active ? "Exclude" : "Include"} ${subtype.label}`}
                               >
+                                {subtype.picture && (
+                                  <PictureIcon
+                                    className="h-5 w-5 shrink-0"
+                                    src={isLoaded ? (
+                                      subtype.picture.texture
+                                        ? lgr.getMaskedTexturePreview(subtype.picture.texture, subtype.picture.mask) ?? lgr.getSpritePreview(subtype.picture.texture)
+                                        : lgr.getSpritePreview(subtype.picture.name)
+                                    ) : undefined}
+                                  />
+                                )}
                                 <span className="min-w-0 flex-1 truncate">{subtype.label}</span>
                                 <span className="text-xs text-secondary">{count}</span>
                               </Checkbox>
@@ -819,6 +847,7 @@ function useSelectionGroupIcons(): Record<
     ),
     start: <KuskiIcon className="opacity-100" />,
     pictures: <PictureIcon className="opacity-100" src={pictureSprite.src} />,
+    colors: <ColorToolIcon />,
     textures: (
       <PictureIcon
         className={
@@ -1259,11 +1288,11 @@ function toggleSubtype(
 
 function getSelectionSubtypes(source: SelectionFilterSource, apples: Apple[], pictures: Picture[]): SelectionSubtypes {
   const groups: SelectionSubtypes = {};
-  function add(kind: SelectSelectionKind, label: string, position: Position, field: "selectedObjects" | "selectedPictures") {
+  function add(kind: SelectSelectionKind, label: string, position: Position, field: "selectedObjects" | "selectedPictures", key = label, picture?: Picture) {
     const entries = groups[kind] ?? (groups[kind] = []);
-    let entry = entries.find((item) => item.label === label);
+    let entry = entries.find((item) => item.key === key);
     if (!entry) {
-      entry = { label, selection: { selectedVertices: [], selectedObjects: [], selectedPictures: [] } };
+      entry = { key, label, picture, selection: { selectedVertices: [], selectedObjects: [], selectedPictures: [] } };
       entries.push(entry);
     }
     entry.selection[field].push(position);
@@ -1274,8 +1303,14 @@ function getSelectionSubtypes(source: SelectionFilterSource, apples: Apple[], pi
     }
   }
   for (const picture of getSelectedPictures(source, pictures)) {
-    if (picture.name) add("pictures", picture.name, picture.position, "selectedPictures");
-    if (picture.texture) add("textures", picture.mask || picture.texture, picture.position, "selectedPictures");
+    if (picture.name) {
+      const color = isColorSpriteName(picture.name);
+      add(color ? "colors" : "pictures", color ? picture.name : formatSpriteTitle(picture.name), picture.position, "selectedPictures", picture.name, picture);
+    }
+    if (picture.texture) {
+      const label = [formatSpriteTitle(picture.texture), formatMaskTitle(picture.mask)].filter(Boolean).join(" · ");
+      add("textures", label, picture.position, "selectedPictures", JSON.stringify([picture.texture, picture.mask]), picture);
+    }
   }
   for (const entries of Object.values(groups)) entries.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   return groups;
@@ -1376,7 +1411,13 @@ function getSelectionGroups(
     kind: "pictures",
     label: "Pictures",
     singularLabel: "picture",
-    count: selectedPictures.filter((picture) => Boolean(picture.name)).length,
+    count: selectedPictures.filter((picture) => picture.name && !isColorSpriteName(picture.name)).length,
+  });
+  addSelectionGroup(groups, {
+    kind: "colors",
+    label: "Colors",
+    singularLabel: "color",
+    count: selectedPictures.filter((picture) => picture.name && isColorSpriteName(picture.name)).length,
   });
   addSelectionGroup(groups, {
     kind: "textures",
