@@ -26,8 +26,10 @@ import { LgrSelect } from "~/components/lgr-select";
 import { formatSpriteTitle } from "./picture-texture-picker";
 
 export function LevelPropertiesControl({
+  detailsOpen,
   onOpenDetails,
 }: {
+  detailsOpen: boolean;
   onOpenDetails: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -87,7 +89,16 @@ export function LevelPropertiesControl({
   const groundSrc = texturePreviews.get(groundTexture);
   const isLoading = !lgrAssets.isLoaded;
   return (
-    <FloatingToolbar open={open} onOpenChange={setOpen}>
+    <FloatingToolbar
+      open={open}
+      onOpenChange={(nextOpen, eventDetails) => {
+        if (!nextOpen && detailsOpen) {
+          eventDetails.cancel();
+          return;
+        }
+        setOpen(nextOpen);
+      }}
+    >
       <FloatingToolbarAnchor>
         <Tooltip>
           <TooltipTrigger>
@@ -116,10 +127,7 @@ export function LevelPropertiesControl({
               type="button"
               size="sm"
               iconBefore={<InfoIcon />}
-              onClick={() => {
-                setOpen(false);
-                onOpenDetails();
-              }}
+              onClick={onOpenDetails}
             >
               Details
             </Button>
