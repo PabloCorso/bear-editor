@@ -27,6 +27,9 @@ export function GroundSkyTexturesIcon({
         style={{
           backgroundImage: groundSrc ? `url(${groundSrc})` : undefined,
           backgroundSize: tileGround ? "8px 8px" : undefined,
+          clipPath: tileGround
+            ? undefined
+            : "polygon(100% 0, 100% 100%, 0 100%)",
         }}
       />
       <span
