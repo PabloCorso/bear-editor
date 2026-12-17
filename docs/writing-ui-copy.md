@@ -1,4 +1,4 @@
-# Interface Copy
+# Writing UI copy
 
 Bear Editor should explain what is special, not narrate interactions users can
 already see or reasonably predict.
