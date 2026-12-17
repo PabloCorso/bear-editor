@@ -1,3 +1,4 @@
+import { isColorSpriteName } from "~/components/standard-sprites";
 import { rebindSelectedVertices } from "./selection-identity";
 import {
   findSessionArtifact,
@@ -19,6 +20,7 @@ export type SelectSelectionKind =
   | "sessionArtifacts"
   | "referenceImages"
   | "pictures"
+  | "colors"
   | "textures";
 
 export type SelectionSnapshot = Pick<
@@ -94,13 +96,13 @@ export class SelectionVisibility {
       return false;
     });
     const selectedPictures = source.selectedPictures.filter((position) => {
-      if (!kinds.has("pictures") && !kinds.has("textures")) return false;
+      if (!kinds.has("pictures") && !kinds.has("colors") && !kinds.has("textures")) return false;
       const picture = this.state.pictures.find(
         (entry) => entry.position === position,
       );
       return Boolean(
         picture &&
-        ((kinds.has("pictures") && picture.name) ||
+        ((picture.name && kinds.has(isColorSpriteName(picture.name) ? "colors" : "pictures")) ||
           (kinds.has("textures") && picture.texture)),
       );
     });

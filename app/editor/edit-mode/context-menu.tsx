@@ -1,3 +1,6 @@
+import { isColorSpriteName } from "~/components/standard-sprites";
+import { formatSpriteTitle, formatMaskTitle } from "./toolbars/picture-texture-picker";
+import { ColorToolIcon } from "./toolbars/color-tool-control";
 import { ReplaceSelectionDialog } from "./toolbars/replace-selection-dialog";
 import { PictureConversionDialog } from "./toolbars/picture-conversion-dialog";
 import { ImageOpacityControl } from "./toolbars/image-opacity-control";
@@ -50,7 +53,6 @@ import {
   type Position,
 } from "~/editor/elma-types";
 import { Button } from "~/components/ui/button";
-import { Checkbox } from "~/components/ui/checkbox";
 import { Icon } from "~/components/ui/icon";
 import {
   appendAutoGrassForPolygons,
@@ -60,6 +62,7 @@ import {
 import { PictureIcon, SpriteIcon } from "~/components/sprite-icon";
 import {
   useAppleSprites,
+  useLgrAssets,
   useLgrSprite,
   useTextureMaskSprites,
 } from "~/components/use-lgr-assets";
@@ -76,10 +79,13 @@ import {
   CaretDownIcon,
   DotsThreeVerticalIcon,
   ArrowRightIcon,
+  CaretRightIcon,
+  CheckIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { Fragment, useState } from "react";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -262,6 +268,7 @@ function SelectionContextToolbar({
     (total, group) => total + group.count,
     0,
   );
+  const subtypes = getSelectionSubtypes(nextSelectionFilterSource, apples, pictures);
   const activeSelectionKinds = new Set(
     selectionGroups.map((group) => group.kind),
   );
@@ -274,8 +281,22 @@ function SelectionContextToolbar({
       <SelectionGroupsMenu
         activeKinds={activeSelectionKinds}
         currentCount={selectionCount}
+        subtypes={subtypes}
+        selection={selectToolState}
         onSelect={(kind) => {
-          selectTool?.selectOnlySelectionKind(kind);
+          selectTool?.selectSelectionKinds(new Set([kind]), nextSelectionFilterSource);
+        }}
+        onSubtypeSelect={(subtype, exclusive) => {
+          const current = captureSelectionFilterSource(selectToolState);
+          const active = isSubtypeActive(subtype, current);
+          const next = exclusive
+            ? subtype.selection
+            : toggleSubtype(current, subtype.selection, active);
+          selectTool?.selectSelectionKinds(
+            new Set(sourceSelectionGroups.map((group) => group.kind)),
+            next,
+            { closeContextMenu: exclusive },
+          );
         }}
         onToggle={(kind) => {
           const nextKinds = new Set(activeSelectionKinds);
@@ -285,9 +306,23 @@ function SelectionContextToolbar({
           } else {
             nextKinds.add(kind);
           }
+          const current = captureSelectionFilterSource(selectToolState);
+          // Preserve narrowed subtypes in other active groups when toggling a parent.
+          let source = nextSelectionFilterSource;
+          if (activeSelectionKinds.has(kind)) {
+            source = current;
+          } else {
+            for (const group of sourceSelectionGroups) {
+              if (group.kind === kind || !activeSelectionKinds.has(group.kind)) continue;
+              for (const subtype of subtypes[group.kind] ?? []) {
+                const missing = toggleSubtype(subtype.selection, current, true);
+                source = toggleSubtype(source, missing, true);
+              }
+            }
+          }
           selectTool?.selectSelectionKinds(
             nextKinds,
-            nextSelectionFilterSource,
+            source,
             { closeContextMenu: false },
           );
         }}
@@ -558,29 +593,48 @@ type SelectionFilterSource = Pick<
   "selectedVertices" | "selectedObjects" | "selectedPictures"
 >;
 
+type SelectionSubtype = {
+  key: string;
+  label: string;
+  picture?: Picture;
+  selection: SelectionFilterSource;
+};
+
+type SelectionSubtypes = Partial<Record<SelectSelectionKind, SelectionSubtype[]>>;
+
 function SelectionGroupsMenu({
   activeKinds,
   currentCount,
   onSelect,
   onToggle,
   sourceGroups,
+  subtypes,
+  selection,
+  onSubtypeSelect,
 }: {
   activeKinds: ReadonlySet<SelectSelectionKind>;
   currentCount: number;
   onSelect: (kind: SelectSelectionKind) => void;
   onToggle: (kind: SelectSelectionKind) => void;
   sourceGroups: SelectionGroup[];
+  subtypes: SelectionSubtypes;
+  selection: SelectionFilterSource;
+  onSubtypeSelect: (subtype: SelectionSubtype, exclusive: boolean) => void;
 }) {
   const totalCount = sourceGroups.reduce(
     (total, group) => total + group.count,
     0,
   );
   const icons = useSelectionGroupIcons();
+  const { lgr, isLoaded } = useLgrAssets();
+  const [openSubtype, setOpenSubtype] = useState<SelectSelectionKind | null>(
+    null,
+  );
   const [onlyPreviewKind, setOnlyPreviewKind] =
     useState<SelectSelectionKind | null>(null);
   const onlyGroup = sourceGroups.length === 1 ? sourceGroups[0] : null;
 
-  if (onlyGroup) {
+  if (onlyGroup && (subtypes[onlyGroup.kind]?.length ?? 0) < 2) {
     return (
       <span
         className="inline-flex h-10 shrink-0 items-center justify-center px-2 text-xs font-bold"
@@ -592,7 +646,12 @@ function SelectionGroupsMenu({
   }
 
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu
+      modal={false}
+      onOpenChange={(open) => {
+        if (!open) setOpenSubtype(null);
+      }}
+    >
       <DropdownMenuTrigger>
         <Button
           type="button"
@@ -625,21 +684,21 @@ function SelectionGroupsMenu({
             const checkboxLabel = `${
               isActive ? "Exclude" : "Include"
             } ${group.label.toLowerCase()} ${isActive ? "from" : "in"} selection`;
-            const quickFilterLabel = `Filter only ${group.label.toLowerCase()}`;
+            const quickFilterLabel = `Select only ${group.label.toLowerCase()}`;
+            const children = subtypes[group.kind] ?? [];
 
             return (
               <div
                 key={group.kind}
                 className="flex items-center gap-0.5 rounded-xs p-0.5"
               >
-                <Checkbox
+                <DropdownMenuCheckboxItem
                   checked={isActive}
-                  accentColor={colors.sky}
-                  visualChecked={showCheck}
+                  indicator={<SelectionFilterCheck checked={showCheck} />}
                   disabled={!canToggle}
                   onCheckedChange={() => onToggle(group.kind)}
                   className={cn(
-                    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 text-left text-sm leading-none transition-colors hover:bg-primary-hover active:bg-primary-active data-disabled:pointer-events-none data-disabled:opacity-55",
+                    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none transition-colors active:bg-primary-active data-disabled:pointer-events-none data-disabled:opacity-55 data-highlighted:bg-primary-hover",
                     isActive && "text-primary",
                   )}
                   aria-label={checkboxLabel}
@@ -656,34 +715,157 @@ function SelectionGroupsMenu({
                   <span className="pl-1.5 text-xs leading-4 font-medium text-secondary">
                     {group.count}
                   </span>
-                </Checkbox>
-                <Tooltip>
-                  <TooltipTrigger>
-                    <button
-                      type="button"
-                      onPointerEnter={() => setOnlyPreviewKind(group.kind)}
-                      onFocus={() => setOnlyPreviewKind(group.kind)}
-                      onPointerLeave={() => setOnlyPreviewKind(null)}
-                      onBlur={() => setOnlyPreviewKind(null)}
-                      onClick={() => onSelect(group.kind)}
-                      className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs text-secondary transition-colors hover:bg-primary-hover hover:text-primary focus-visible:focus-ring active:bg-primary-active"
-                      aria-label={quickFilterLabel}
+                </DropdownMenuCheckboxItem>
+                {children.length > 1 ? (
+                  <DropdownMenuSub
+                    open={openSubtype === group.kind}
+                    onOpenChange={(open) =>
+                      setOpenSubtype((current) =>
+                        open
+                          ? group.kind
+                          : current === group.kind
+                            ? null
+                            : current,
+                      )
+                    }
+                  >
+                    <DropdownMenuSubTrigger
+                      openOnHover={false}
+                      className="h-8 w-8 shrink-0 justify-center p-0 text-secondary data-highlighted:bg-primary-hover"
+                      iconAfter={null}
+                      aria-label={`Filter ${group.label.toLowerCase()}`}
                     >
                       <Icon size="sm">
-                        <ArrowRightIcon weight="bold" />
+                        <CaretRightIcon weight="bold" />
                       </Icon>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">
-                    {quickFilterLabel}
-                  </TooltipContent>
-                </Tooltip>
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-56" sideOffset={4}>
+                      <DropdownMenuItem onClick={() => onSelect(group.kind)}>
+                        {quickFilterLabel}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuGroup>
+                        {children.map((subtype) => {
+                          const active = isSubtypeActive(subtype, selection);
+                          const count = selectionSize(subtype.selection);
+                          const selectedCount = subtypeSelectedCount(
+                            subtype,
+                            selection,
+                          );
+                          const label = `Select only ${subtype.label}`;
+                          return (
+                            <div
+                              key={subtype.key}
+                              className="flex items-center gap-0.5 rounded-xs p-0.5"
+                            >
+                              <DropdownMenuCheckboxItem
+                                checked={active}
+                                indicator={
+                                  <SelectionFilterCheck checked={active} />
+                                }
+                                disabled={
+                                  active && selectedCount === currentCount
+                                }
+                                onCheckedChange={() =>
+                                  onSubtypeSelect(subtype, false)
+                                }
+                                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none active:bg-primary-active data-disabled:opacity-55 data-highlighted:bg-primary-hover"
+                                aria-label={`${active ? "Exclude" : "Include"} ${subtype.label}`}
+                              >
+                                {subtype.picture && (
+                                  <PictureIcon
+                                    className="h-5 w-5 shrink-0"
+                                    src={
+                                      isLoaded
+                                        ? subtype.picture.texture
+                                          ? (lgr.getMaskedTexturePreview(
+                                              subtype.picture.texture,
+                                              subtype.picture.mask,
+                                            ) ??
+                                            lgr.getSpritePreview(
+                                              subtype.picture.texture,
+                                            ))
+                                          : lgr.getSpritePreview(
+                                              subtype.picture.name,
+                                            )
+                                        : undefined
+                                    }
+                                  />
+                                )}
+                                <span className="min-w-0 flex-1 truncate">
+                                  {subtype.label}
+                                </span>
+                                <span className="text-xs text-secondary">
+                                  {count}
+                                </span>
+                              </DropdownMenuCheckboxItem>
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      onSubtypeSelect(subtype, true)
+                                    }
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs p-0 text-secondary data-highlighted:bg-primary-hover data-highlighted:text-primary"
+                                    aria-label={label}
+                                  >
+                                    <Icon size="sm">
+                                      <ArrowRightIcon weight="bold" />
+                                    </Icon>
+                                  </DropdownMenuItem>
+                                </TooltipTrigger>
+                                <TooltipContent side="right">
+                                  {label}
+                                </TooltipContent>
+                              </Tooltip>
+                            </div>
+                          );
+                        })}
+                      </DropdownMenuGroup>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <DropdownMenuItem
+                        onPointerEnter={() => setOnlyPreviewKind(group.kind)}
+                        onFocus={() => setOnlyPreviewKind(group.kind)}
+                        onPointerLeave={() => setOnlyPreviewKind(null)}
+                        onBlur={() => setOnlyPreviewKind(null)}
+                        onClick={() => onSelect(group.kind)}
+                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs p-0 text-secondary transition-colors active:bg-primary-active data-highlighted:bg-primary-hover data-highlighted:text-primary"
+                        aria-label={quickFilterLabel}
+                      >
+                        <Icon size="sm">
+                          <ArrowRightIcon weight="bold" />
+                        </Icon>
+                      </DropdownMenuItem>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">
+                      {quickFilterLabel}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
               </div>
             );
           })}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function SelectionFilterCheck({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-white",
+        checked ? "border-transparent" : "border-slate-500",
+      )}
+      style={checked ? { backgroundColor: colors.sky } : undefined}
+    >
+      {checked && <CheckIcon weight="bold" className="h-3 w-3" />}
+    </span>
   );
 }
 
@@ -723,6 +905,7 @@ function useSelectionGroupIcons(): Record<
     ),
     start: <KuskiIcon className="opacity-100" />,
     pictures: <PictureIcon className="opacity-100" src={pictureSprite.src} />,
+    colors: <ColorToolIcon />,
     textures: (
       <PictureIcon
         className={
@@ -1133,6 +1316,64 @@ function captureSelectionFilterSource(
   };
 }
 
+function selectionSize(selection: SelectionFilterSource) {
+  return selection.selectedVertices.length + selection.selectedObjects.length + selection.selectedPictures.length;
+}
+
+function subtypeSelectedCount(subtype: SelectionSubtype, selection: SelectionFilterSource) {
+  return subtype.selection.selectedObjects.filter((position) => selection.selectedObjects.includes(position)).length +
+    subtype.selection.selectedPictures.filter((position) => selection.selectedPictures.includes(position)).length;
+}
+
+function isSubtypeActive(subtype: SelectionSubtype, selection: SelectionFilterSource) {
+  return subtypeSelectedCount(subtype, selection) === selectionSize(subtype.selection);
+}
+
+function toggleSubtype(
+  current: SelectionFilterSource,
+  subtype: SelectionFilterSource,
+  remove: boolean,
+): SelectionFilterSource {
+  function toggle<T>(items: T[], values: T[]) {
+    return remove ? items.filter((item) => !values.includes(item)) : [...new Set([...items, ...values])];
+  }
+  return {
+    selectedVertices: toggle(current.selectedVertices, subtype.selectedVertices),
+    selectedObjects: toggle(current.selectedObjects, subtype.selectedObjects),
+    selectedPictures: toggle(current.selectedPictures, subtype.selectedPictures),
+  };
+}
+
+function getSelectionSubtypes(source: SelectionFilterSource, apples: Apple[], pictures: Picture[]): SelectionSubtypes {
+  const groups: SelectionSubtypes = {};
+  function add(kind: SelectSelectionKind, label: string, position: Position, field: "selectedObjects" | "selectedPictures", key = label, picture?: Picture) {
+    const entries = groups[kind] ?? (groups[kind] = []);
+    let entry = entries.find((item) => item.key === key);
+    if (!entry) {
+      entry = { key, label, picture, selection: { selectedVertices: [], selectedObjects: [], selectedPictures: [] } };
+      entries.push(entry);
+    }
+    entry.selection[field].push(position);
+  }
+  for (const apple of apples) {
+    if (source.selectedObjects.includes(apple.position)) {
+      add("apples", `Animation ${apple.animation}`, apple.position, "selectedObjects");
+    }
+  }
+  for (const picture of getSelectedPictures(source, pictures)) {
+    if (picture.name) {
+      const color = isColorSpriteName(picture.name);
+      add(color ? "colors" : "pictures", color ? picture.name : formatSpriteTitle(picture.name), picture.position, "selectedPictures", picture.name, picture);
+    }
+    if (picture.texture) {
+      const label = [formatSpriteTitle(picture.texture), formatMaskTitle(picture.mask)].filter(Boolean).join(" · ");
+      add("textures", label, picture.position, "selectedPictures", JSON.stringify([picture.texture, picture.mask]), picture);
+    }
+  }
+  for (const entries of Object.values(groups)) entries.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  return groups;
+}
+
 function getSelectionFilterKey(selectToolState: SelectToolState) {
   const position = selectToolState.contextMenuPosition;
   return position ? `${position.x}:${position.y}` : "selection";
@@ -1228,7 +1469,13 @@ function getSelectionGroups(
     kind: "pictures",
     label: "Pictures",
     singularLabel: "picture",
-    count: selectedPictures.filter((picture) => Boolean(picture.name)).length,
+    count: selectedPictures.filter((picture) => picture.name && !isColorSpriteName(picture.name)).length,
+  });
+  addSelectionGroup(groups, {
+    kind: "colors",
+    label: "Colors",
+    singularLabel: "color",
+    count: selectedPictures.filter((picture) => picture.name && isColorSpriteName(picture.name)).length,
   });
   addSelectionGroup(groups, {
     kind: "textures",
