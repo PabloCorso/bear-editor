@@ -76,6 +76,7 @@ import {
   CaretDownIcon,
   DotsThreeVerticalIcon,
   ArrowRightIcon,
+  CaretRightIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { Fragment, useState } from "react";
 import {
@@ -262,6 +263,7 @@ function SelectionContextToolbar({
     (total, group) => total + group.count,
     0,
   );
+  const subtypes = getSelectionSubtypes(nextSelectionFilterSource, apples, pictures);
   const activeSelectionKinds = new Set(
     selectionGroups.map((group) => group.kind),
   );
@@ -274,8 +276,22 @@ function SelectionContextToolbar({
       <SelectionGroupsMenu
         activeKinds={activeSelectionKinds}
         currentCount={selectionCount}
+        subtypes={subtypes}
+        selection={selectToolState}
         onSelect={(kind) => {
-          selectTool?.selectOnlySelectionKind(kind);
+          selectTool?.selectSelectionKinds(new Set([kind]), nextSelectionFilterSource);
+        }}
+        onSubtypeSelect={(subtype, exclusive) => {
+          const current = captureSelectionFilterSource(selectToolState);
+          const active = isSubtypeActive(subtype, current);
+          const next = exclusive
+            ? subtype.selection
+            : toggleSubtype(current, subtype.selection, active);
+          selectTool?.selectSelectionKinds(
+            new Set(sourceSelectionGroups.map((group) => group.kind)),
+            next,
+            { closeContextMenu: exclusive },
+          );
         }}
         onToggle={(kind) => {
           const nextKinds = new Set(activeSelectionKinds);
@@ -285,9 +301,23 @@ function SelectionContextToolbar({
           } else {
             nextKinds.add(kind);
           }
+          const current = captureSelectionFilterSource(selectToolState);
+          // Preserve narrowed subtypes in other active groups when toggling a parent.
+          let source = nextSelectionFilterSource;
+          if (activeSelectionKinds.has(kind)) {
+            source = current;
+          } else {
+            for (const group of sourceSelectionGroups) {
+              if (group.kind === kind || !activeSelectionKinds.has(group.kind)) continue;
+              for (const subtype of subtypes[group.kind] ?? []) {
+                const missing = toggleSubtype(subtype.selection, current, true);
+                source = toggleSubtype(source, missing, true);
+              }
+            }
+          }
           selectTool?.selectSelectionKinds(
             nextKinds,
-            nextSelectionFilterSource,
+            source,
             { closeContextMenu: false },
           );
         }}
@@ -558,18 +588,31 @@ type SelectionFilterSource = Pick<
   "selectedVertices" | "selectedObjects" | "selectedPictures"
 >;
 
+type SelectionSubtype = {
+  label: string;
+  selection: SelectionFilterSource;
+};
+
+type SelectionSubtypes = Partial<Record<SelectSelectionKind, SelectionSubtype[]>>;
+
 function SelectionGroupsMenu({
   activeKinds,
   currentCount,
   onSelect,
   onToggle,
   sourceGroups,
+  subtypes,
+  selection,
+  onSubtypeSelect,
 }: {
   activeKinds: ReadonlySet<SelectSelectionKind>;
   currentCount: number;
   onSelect: (kind: SelectSelectionKind) => void;
   onToggle: (kind: SelectSelectionKind) => void;
   sourceGroups: SelectionGroup[];
+  subtypes: SelectionSubtypes;
+  selection: SelectionFilterSource;
+  onSubtypeSelect: (subtype: SelectionSubtype, exclusive: boolean) => void;
 }) {
   const totalCount = sourceGroups.reduce(
     (total, group) => total + group.count,
@@ -580,7 +623,7 @@ function SelectionGroupsMenu({
     useState<SelectSelectionKind | null>(null);
   const onlyGroup = sourceGroups.length === 1 ? sourceGroups[0] : null;
 
-  if (onlyGroup) {
+  if (onlyGroup && (subtypes[onlyGroup.kind]?.length ?? 0) < 2) {
     return (
       <span
         className="inline-flex h-10 shrink-0 items-center justify-center px-2 text-xs font-bold"
@@ -625,7 +668,8 @@ function SelectionGroupsMenu({
             const checkboxLabel = `${
               isActive ? "Exclude" : "Include"
             } ${group.label.toLowerCase()} ${isActive ? "from" : "in"} selection`;
-            const quickFilterLabel = `Filter only ${group.label.toLowerCase()}`;
+            const quickFilterLabel = `Select only ${group.label.toLowerCase()}`;
+            const children = subtypes[group.kind] ?? [];
 
             return (
               <div
@@ -657,6 +701,57 @@ function SelectionGroupsMenu({
                     {group.count}
                   </span>
                 </Checkbox>
+                {children.length > 1 ? (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger
+                      className="flex h-8 w-8 shrink-0 items-center justify-center px-0 text-secondary"
+                      iconAfter={null}
+                      aria-label={`Filter ${group.label.toLowerCase()}`}
+                    >
+                      <Icon size="sm"><CaretRightIcon weight="bold" /></Icon>
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-56" sideOffset={4}>
+                      <DropdownMenuItem onClick={() => onSelect(group.kind)}>
+                        {quickFilterLabel}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuGroup>
+                        {children.map((subtype) => {
+                          const active = isSubtypeActive(subtype, selection);
+                          const count = selectionSize(subtype.selection);
+                          const selectedCount = subtypeSelectedCount(subtype, selection);
+                          const label = `Select only ${subtype.label}`;
+                          return (
+                            <div key={subtype.label} className="flex items-center gap-0.5 rounded-xs p-0.5">
+                              <Checkbox
+                                checked={active}
+                                accentColor={colors.sky}
+                                visualChecked={active}
+                                disabled={active && selectedCount === currentCount}
+                                onCheckedChange={() => onSubtypeSelect(subtype, false)}
+                                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 text-left text-sm leading-none hover:bg-primary-hover active:bg-primary-active data-disabled:opacity-55"
+                                aria-label={`${active ? "Exclude" : "Include"} ${subtype.label}`}
+                              >
+                                <span className="min-w-0 flex-1 truncate">{subtype.label}</span>
+                                <span className="text-xs text-secondary">{count}</span>
+                              </Checkbox>
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <button type="button" onClick={() => onSubtypeSelect(subtype, true)}
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs text-secondary hover:bg-primary-hover hover:text-primary focus-visible:focus-ring"
+                                    aria-label={label}>
+                                    <Icon size="sm"><ArrowRightIcon weight="bold" /></Icon>
+                                  </button>
+                                </TooltipTrigger>
+                                <TooltipContent side="right">{label}</TooltipContent>
+                              </Tooltip>
+                            </div>
+                          );
+                        })}
+                      </DropdownMenuGroup>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                ) : (
                 <Tooltip>
                   <TooltipTrigger>
                     <button
@@ -678,6 +773,7 @@ function SelectionGroupsMenu({
                     {quickFilterLabel}
                   </TooltipContent>
                 </Tooltip>
+                )}
               </div>
             );
           })}
@@ -1131,6 +1227,58 @@ function captureSelectionFilterSource(
     selectedObjects: [...selectToolState.selectedObjects],
     selectedPictures: [...selectToolState.selectedPictures],
   };
+}
+
+function selectionSize(selection: SelectionFilterSource) {
+  return selection.selectedVertices.length + selection.selectedObjects.length + selection.selectedPictures.length;
+}
+
+function subtypeSelectedCount(subtype: SelectionSubtype, selection: SelectionFilterSource) {
+  return subtype.selection.selectedObjects.filter((position) => selection.selectedObjects.includes(position)).length +
+    subtype.selection.selectedPictures.filter((position) => selection.selectedPictures.includes(position)).length;
+}
+
+function isSubtypeActive(subtype: SelectionSubtype, selection: SelectionFilterSource) {
+  return subtypeSelectedCount(subtype, selection) === selectionSize(subtype.selection);
+}
+
+function toggleSubtype(
+  current: SelectionFilterSource,
+  subtype: SelectionFilterSource,
+  remove: boolean,
+): SelectionFilterSource {
+  function toggle<T>(items: T[], values: T[]) {
+    return remove ? items.filter((item) => !values.includes(item)) : [...new Set([...items, ...values])];
+  }
+  return {
+    selectedVertices: toggle(current.selectedVertices, subtype.selectedVertices),
+    selectedObjects: toggle(current.selectedObjects, subtype.selectedObjects),
+    selectedPictures: toggle(current.selectedPictures, subtype.selectedPictures),
+  };
+}
+
+function getSelectionSubtypes(source: SelectionFilterSource, apples: Apple[], pictures: Picture[]): SelectionSubtypes {
+  const groups: SelectionSubtypes = {};
+  function add(kind: SelectSelectionKind, label: string, position: Position, field: "selectedObjects" | "selectedPictures") {
+    const entries = groups[kind] ?? (groups[kind] = []);
+    let entry = entries.find((item) => item.label === label);
+    if (!entry) {
+      entry = { label, selection: { selectedVertices: [], selectedObjects: [], selectedPictures: [] } };
+      entries.push(entry);
+    }
+    entry.selection[field].push(position);
+  }
+  for (const apple of apples) {
+    if (source.selectedObjects.includes(apple.position)) {
+      add("apples", `Animation ${apple.animation}`, apple.position, "selectedObjects");
+    }
+  }
+  for (const picture of getSelectedPictures(source, pictures)) {
+    if (picture.name) add("pictures", picture.name, picture.position, "selectedPictures");
+    if (picture.texture) add("textures", picture.mask || picture.texture, picture.position, "selectedPictures");
+  }
+  for (const entries of Object.values(groups)) entries.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  return groups;
 }
 
 function getSelectionFilterKey(selectToolState: SelectToolState) {
