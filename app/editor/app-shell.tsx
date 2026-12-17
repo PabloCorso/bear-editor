@@ -113,16 +113,6 @@ export function EditorShell({
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
         {!engineReady && <CanvasLoadingIndicator />}
-        {initialDocument.status === "error" && (
-          <div className="pointer-events-none absolute inset-x-4 bottom-20 z-20 flex justify-center">
-            <p
-              role="alert"
-              className="rounded-lg border border-default bg-screen px-3 py-2 text-sm text-red-400 shadow-sm"
-            >
-              Could not load the level. Reload to try again.
-            </p>
-          </div>
-        )}
         {rider === undefined && <FollowCameraBorder />}
         {rider === undefined && activeToolId === "text" && (
           <Suspense fallback={null}>
