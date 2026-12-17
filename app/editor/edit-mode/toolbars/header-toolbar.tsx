@@ -861,6 +861,7 @@ function MainDropdownMenu({
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>Internal levels</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent
+                  className="max-h-[min(20rem,var(--available-height))]"
                   collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
                 >
                   {internalLevels.map(({ number, title, assetName }) => (
