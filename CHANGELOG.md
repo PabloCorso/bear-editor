@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-18
+
+- Add brake and Escape aliases and configurable play mode shortcuts @insguy.
+- Filter selections by object, picture, texture and color subtype, with asset previews.
+- Import internal and Elma Online levels directly from the main menu and improve shared level links.
+- Support extended LGR assets and warn when a custom LGR is missing.
+- Use Leek's corrected default LGR and allow grass as a regular texture or as ground and sky.
+- Fix polygon winding compatibility with Elasto Mania.
+- Improve the mobile header toolbar and prevent zooming when focusing inputs.
+- Move level details into Level properties and improve the visibility icon.
+- Add better error pages with recovery actions.
+- Automatically publish desktop updates and show available updates on macOS.
+
 ## 2026-12-12
 
 - Improve canvas navigation with right-drag panning, configurable scroll behavior and zoom speed, and continuous arrow-key panning @Tarogato @Insguy.
