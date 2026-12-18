@@ -4,6 +4,28 @@ Planned features and feedback for Bear Editor.
 
 ## Feedback
 
+### Selection
+
+- Cycle through overlapping pictures, textures, objects and vertices by clicking repeatedly, prioritizing the topmost visible item and avoiding cycling when dragging. @Tarogato
+- Keyboard shortcuts and/or context menu options to select the next object above or below. @Leek @Tarogato
+- Select other items sharing the same picture, texture, color, size or type. @Leek @barryp @Tarogato
+- Option to invert the colors of selected items to make their selection and visible areas clearer. @Tarogato
+
+### Layers
+
+- Work with individual layers based on picture distance to simplify complex masking and artwork. @insguy @barryp @Tarogato
+- Select multiple layers at once by dragging or Shift-clicking a range. @Tarogato
+- Select all items of a particular picture or texture within a layer, not just toggle their visibility. @insguy
+- Ctrl-click a layer or its subcategories to select the corresponding items directly. @insguy
+- Avoid an intermediate layers menu; show all options directly and move secondary actions into an overflow menu. @Tarogato
+- Improve the interaction between layer visibility filters and placing new pictures or textures, so newly placed items don't unexpectedly become invisible. @Tarogato
+
+### Artwork
+
+- Improve fill to avoid placing unnecessary masks (feedback based on SLE's fill behavior). @Tarogato
+
+### Earlier feedback
+
 - @Tarogato i concern that being able to move polys by edge without selection could interfere with grabbing pictures and masks
   - hotkeys to toggle select only poly / only pic / only mask / only fans / grass / object
 
