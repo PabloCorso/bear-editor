@@ -3,7 +3,7 @@ import {
   CaretRightIcon,
   StackIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLgrAssets } from "~/components/use-lgr-assets";
 import { Button } from "~/components/ui/button";
 import {
@@ -57,6 +57,7 @@ const rowActionClassName =
 
 export function PictureLayersControl() {
   const [openDistance, setOpenDistance] = useState<number | null>(null);
+  const selectionAnchor = useRef<number | null>(null);
   const pictures = useEditor((state) => state.pictures);
   const pictureLayerVisibility = useEditor(
     (state) => state.pictureLayerVisibility,
@@ -98,19 +99,34 @@ export function PictureLayersControl() {
     [pictures, levelVisibility, pictureLayerVisibility],
   );
 
-  function selectLayer(distance: number) {
-    const { actions } = store.getState();
+  function selectLayer(distance: number, extend = false, asset?: string) {
+    const { activeToolId, actions } = store.getState();
     const select = actions.getTool<SelectTool>("select");
     if (!select) return;
-    actions.activateTool("select");
-    select.selectPictureLayer(distance);
+    const anchor = extend ? (selectionAnchor.current ?? distance) : distance;
+    const distances = new Set(
+      layers
+        .filter(
+          (layer) =>
+            layer.distance >= Math.min(anchor, distance) &&
+            layer.distance <= Math.max(anchor, distance),
+        )
+        .map((layer) => layer.distance),
+    );
+    if (activeToolId !== "select") actions.activateTool("select");
+    if (select.selectPictureLayer(distances, asset) && !extend) {
+      selectionAnchor.current = distance;
+    }
   }
 
   return (
     <DropdownMenu
       modal={false}
       onOpenChange={(open) => {
-        if (!open) setOpenDistance(null);
+        if (!open) {
+          setOpenDistance(null);
+          selectionAnchor.current = null;
+        }
       }}
     >
       <Tooltip>
@@ -172,7 +188,16 @@ export function PictureLayersControl() {
                       </span>
                       <span className="text-xs text-secondary">{count}</span>
                     </VisibilityCheckbox>
-                    {layerAssets.size > 1 ? (
+                    <DropdownMenuItem
+                      aria-label={selectLabel}
+                      title={`${selectLabel} (Shift-click to select a range)`}
+                      className={rowActionClassName}
+                      closeOnClick={false}
+                      disabled={!canSelect}
+                      onClick={(event) => selectLayer(distance, event.shiftKey)}
+                      iconBefore={<ArrowRightIcon weight="bold" />}
+                    />
+                    {layerAssets.size > 1 && (
                       <DropdownMenuSub
                         open={openDistance === distance}
                         onOpenChange={(open) =>
@@ -192,12 +217,6 @@ export function PictureLayersControl() {
                           aria-label={`Filter distance ${distance}`}
                         />
                         <DropdownMenuSubContent className="w-56" sideOffset={4}>
-                          <DropdownMenuItem
-                            disabled={!canSelect}
-                            onClick={() => selectLayer(distance)}
-                          >
-                            Select layer
-                          </DropdownMenuItem>
                           <DropdownMenuGroup>
                             {[...layerAssets.values()]
                               .sort((a, b) =>
@@ -218,43 +237,59 @@ export function PictureLayersControl() {
                                     key,
                                   );
                                   return (
-                                    <VisibilityCheckbox
+                                    <div
                                       key={key}
-                                      checked={visible}
-                                      onCheckedChange={(nextVisible) =>
-                                        setPictureLayerAssetVisible(
-                                          distance,
-                                          key,
-                                          nextVisible,
-                                        )
-                                      }
+                                      className="flex items-center gap-0.5"
                                     >
-                                      <PictureFilterPreview
-                                        picture={picture}
-                                        assets={assets}
+                                      <VisibilityCheckbox
+                                        checked={visible}
+                                        onCheckedChange={(nextVisible) =>
+                                          setPictureLayerAssetVisible(
+                                            distance,
+                                            key,
+                                            nextVisible,
+                                          )
+                                        }
+                                      >
+                                        <PictureFilterPreview
+                                          picture={picture}
+                                          assets={assets}
+                                        />
+                                        <span className="min-w-0 flex-1 truncate">
+                                          {label}
+                                        </span>
+                                        <span className="text-xs text-secondary">
+                                          {assetCount}
+                                        </span>
+                                      </VisibilityCheckbox>
+                                      <DropdownMenuItem
+                                        aria-label={`Select ${label} at distance ${distance}`}
+                                        title={`Select ${label}`}
+                                        className={rowActionClassName}
+                                        disabled={
+                                          !visible ||
+                                          !isPictureSelectable(
+                                            {
+                                              levelVisibility,
+                                              pictureLayerVisibility,
+                                            },
+                                            picture,
+                                          )
+                                        }
+                                        onClick={() =>
+                                          selectLayer(distance, false, key)
+                                        }
+                                        iconBefore={
+                                          <ArrowRightIcon weight="bold" />
+                                        }
                                       />
-                                      <span className="min-w-0 flex-1 truncate">
-                                        {label}
-                                      </span>
-                                      <span className="text-xs text-secondary">
-                                        {assetCount}
-                                      </span>
-                                    </VisibilityCheckbox>
+                                    </div>
                                   );
                                 },
                               )}
                           </DropdownMenuGroup>
                         </DropdownMenuSubContent>
                       </DropdownMenuSub>
-                    ) : (
-                      <DropdownMenuItem
-                        aria-label={selectLabel}
-                        title={selectLabel}
-                        className={rowActionClassName}
-                        disabled={!canSelect}
-                        onClick={() => selectLayer(distance)}
-                        iconBefore={<ArrowRightIcon weight="bold" />}
-                      />
                     )}
                   </div>
                 );

@@ -1,3 +1,5 @@
+import { Button } from "~/components/ui/button";
+import type { SceneryFillToolState } from "../tools/scenery-fill-tool";
 import { Clip } from "~/editor/elma-types";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { PaletteIcon } from "@phosphor-icons/react/dist/ssr";
@@ -112,7 +114,9 @@ function ColorListControl({
     updateColor({ name: color.picture.name, distance, clip });
   }
 
-  const menuOpen = useEditor((state) => state.openToolMenuId === defaultTools.color.id);
+  const menuOpen = useEditor(
+    (state) => state.openToolMenuId === defaultTools.color.id,
+  );
   const items = (menuOpen ? visibleColors : []).map((color) => {
     const { picture } = color;
     return {
@@ -162,7 +166,7 @@ function ColorListControl({
         </ToolControlButton>
       }
     >
-      <div className="flex min-h-0 max-h-full flex-col gap-1">
+      <div className="flex max-h-full min-h-0 flex-col gap-1">
         {colors.length ? (
           <PictureTexturePicker
             items={items}
@@ -202,6 +206,21 @@ function ColorListControl({
           <p className="rounded-xl border border-default bg-screen/90 p-2 text-xs text-secondary">
             No color pictures in this LGR.
           </p>
+        )}
+        {selectedColor && (
+          <Button
+            size="sm"
+            onClick={() => {
+              setToolState<SceneryFillToolState>(defaultTools.colorFill.id, {
+                name: selectedColor.picture.name,
+                distance,
+                clip,
+              });
+              activateTool(defaultTools.colorFill.id, "region");
+            }}
+          >
+            Fill region
+          </Button>
         )}
       </div>
     </ToolControlMenu>

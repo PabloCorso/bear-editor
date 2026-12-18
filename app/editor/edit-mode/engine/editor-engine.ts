@@ -330,6 +330,9 @@ export class EditorEngine {
         tool.setPictureDimensionsResolver((picture) =>
           getPictureWorldDimensions(picture, this.lgrAssets),
         );
+        tool.setPictureStackResolver((position) =>
+          this.getPictureHits(this.store.getState(), position),
+        );
       }
       if (tool instanceof TextureFillTool || tool instanceof SceneryFillTool) {
         tool.setAssetsResolver(() => this.lgrAssets);
@@ -1832,23 +1835,7 @@ export class EditorEngine {
     });
   }
 
-  private resolveSelectHoverTarget(
-    state: EditorState,
-    worldPos: Position,
-    forceObjectSelection = false,
-  ): Pick<SelectToolState, "hoveredObject" | "hoveredPictureBounds"> {
-    const viewportRect = getViewportWorldRectFromOffset({
-      width: this.canvas.width,
-      height: this.canvas.height,
-      offsetX: state.viewPortOffset.x,
-      offsetY: state.viewPortOffset.y,
-      zoom: state.zoom,
-    });
-
-    // Selection priority:
-    // 1) Active selected objects (for bikes/players we intentionally use bounds-only).
-    // 2) Objects behind/under visible pictures/textures unless forced.
-    // 3) Picture/texture bounds.
+  private getPictureHits(state: EditorState, worldPos: Position) {
     const pictureCandidates: Array<{
       picture: Picture;
       width: number;
@@ -1856,6 +1843,13 @@ export class EditorEngine {
       isVisible: boolean;
     }> = [];
 
+    const viewportRect = getViewportWorldRectFromOffset({
+      width: this.canvas.width,
+      height: this.canvas.height,
+      offsetX: state.viewPortOffset.x,
+      offsetY: state.viewPortOffset.y,
+      zoom: state.zoom,
+    });
     for (let index = 0; index < state.pictures.length; index++) {
       const picture = state.pictures[index]!;
       if (!isPictureSelectable(state, picture)) continue;
@@ -1899,6 +1893,23 @@ export class EditorEngine {
       comparePictureLayers(a.picture, b.picture),
     );
 
+    return pictureCandidates;
+  }
+
+  private resolveSelectHoverTarget(
+    state: EditorState,
+    worldPos: Position,
+    forceObjectSelection = false,
+  ): Pick<SelectToolState, "hoveredObject" | "hoveredPictureBounds"> {
+    const viewportRect = getViewportWorldRectFromOffset({
+      width: this.canvas.width,
+      height: this.canvas.height,
+      offsetX: state.viewPortOffset.x,
+      offsetY: state.viewPortOffset.y,
+      zoom: state.zoom,
+    });
+
+    const pictureCandidates = this.getPictureHits(state, worldPos);
     const frontmostVisiblePicture = pictureCandidates.find(
       (entry) => entry.isVisible,
     );

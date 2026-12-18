@@ -276,7 +276,7 @@ export function polygonArea(vertices: Position[]) {
 
 // Sutherland–Hodgman clipping against a rectangle; signed area also accounts
 // for the boundary bridges produced when a concave intersection is disconnected.
-function clipToRect(vertices: Position[], rect: WorldRect): Position[] {
+export function clipToRect(vertices: Position[], rect: WorldRect): Position[] {
   let result = vertices;
   for (const [axis, limit, direction] of [
     ["x", rect.minX, 1],

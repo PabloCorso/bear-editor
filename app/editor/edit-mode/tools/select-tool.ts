@@ -1,3 +1,5 @@
+import { comparePictureLayers } from "~/editor/render/picture-layering";
+import { getPictureLayerAssetKey } from "~/editor/picture-layer-visibility";
 import { resolvePictureAtPosition } from "~/editor/helpers/picture-selection";
 import { isPolygonClockwise } from "~/editor/helpers/polygon-helpers";
 import { getCompleteSelectedPolygons } from "~/editor/helpers/shapes";
@@ -169,6 +171,17 @@ export class SelectTool extends Tool<SelectToolState> {
     this.pictureDimensionsResolver = resolver;
   }
 
+  private pictureStackResolver: (
+    position: Position,
+  ) => { picture: Picture; isVisible: boolean }[] = () => [];
+  private pointerClick?: Position;
+  private lastStackClick?: { screen: Position; time: number };
+  private stackTarget?: ContextMenuSelectionTarget;
+
+  setPictureStackResolver(resolver: typeof this.pictureStackResolver) {
+    this.pictureStackResolver = resolver;
+  }
+
   private transformFrame: { frame: TransformFrame; points: Position[] } | null =
     null;
   private transformDrag: TransformSession | null = null;
@@ -202,6 +215,8 @@ export class SelectTool extends Tool<SelectToolState> {
   private dragHasChanges = false;
 
   onDeactivate(): void {
+    this.lastStackClick = undefined;
+    this.stackTarget = undefined;
     this.clear();
   }
 
@@ -452,6 +467,26 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   onPointerDown(event: PointerEvent, context: EventContext): boolean {
+    const plainClick =
+      event.button === 0 &&
+      event.pointerType === "mouse" &&
+      !checkModifierKey(event) &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !this.getState().toolState?.transformMode;
+    const consumed = this.beginPointerSelection(event, context);
+    this.pointerClick =
+      plainClick && this.isDragging
+        ? { x: context.screenX, y: context.screenY }
+        : undefined;
+    if (!this.pointerClick) this.lastStackClick = undefined;
+    return consumed;
+  }
+
+  private beginPointerSelection(
+    event: PointerEvent,
+    context: EventContext,
+  ): boolean {
     this.pruneHiddenSelection();
     if (this.getState().toolState?.transformMode) {
       const target = this.getTransformTarget(context.worldPos);
@@ -484,6 +519,22 @@ export class SelectTool extends Tool<SelectToolState> {
     const modifier = checkModifierKey(event);
     const forceObjectSelection = event.altKey || event.shiftKey;
     const isSingleSelect = !modifier;
+
+    const stackTarget = this.stackTarget;
+    if (
+      isSingleSelect &&
+      !forceObjectSelection &&
+      stackTarget?.type === "picture" &&
+      toolState?.selectedPictures.length === 1 &&
+      toolState.selectedPictures[0] === stackTarget.picture &&
+      this.pictureStackResolver(context.worldPos).some(
+        ({ picture }) => picture.position === stackTarget.picture,
+      )
+    ) {
+      this.startDragging(context.worldPos);
+      return true;
+    }
+    this.stackTarget = undefined;
 
     if (
       isSingleSelect &&
@@ -637,6 +688,16 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   onPointerMove(event: PointerEvent, context: EventContext): boolean {
+    if (
+      this.pointerClick &&
+      Math.hypot(
+        context.screenX - this.pointerClick.x,
+        context.screenY - this.pointerClick.y,
+      ) > 3
+    ) {
+      this.pointerClick = undefined;
+      this.lastStackClick = undefined;
+    }
     if (this.transformDrag) {
       this.handleTransformDrag(
         context.worldPos,
@@ -677,11 +738,20 @@ export class SelectTool extends Tool<SelectToolState> {
     }
     if (this.isDragging) {
       const complete = _event.type !== "pointercancel";
+      const click =
+        complete &&
+        !this.dragHasChanges &&
+        this.pointerClick &&
+        Math.hypot(
+          _context.screenX - this.pointerClick.x,
+          _context.screenY - this.pointerClick.y,
+        ) <= 3;
+      this.pointerClick = undefined;
       this.isDragging = false;
       this.getState().setToolState({ isDragging: false });
       this.endDragEdit(
         complete,
-        complete
+        complete && !click
           ? () =>
               this.handleDragging(
                 _context.worldPos,
@@ -690,6 +760,23 @@ export class SelectTool extends Tool<SelectToolState> {
               )
           : undefined,
       );
+      if (click) {
+        const previous = this.lastStackClick;
+        const screen = { x: _context.screenX, y: _context.screenY };
+        if (
+          previous &&
+          _event.timeStamp - previous.time <= 550 &&
+          Math.hypot(
+            screen.x - previous.screen.x,
+            screen.y - previous.screen.y,
+          ) <= 3
+        ) {
+          this.cycleStack(_context.worldPos, 1);
+        }
+        this.lastStackClick = { screen, time: _event.timeStamp };
+      } else {
+        this.lastStackClick = undefined;
+      }
       return true;
     }
 
@@ -705,6 +792,103 @@ export class SelectTool extends Tool<SelectToolState> {
     }
 
     return false;
+  }
+
+  private cycleStack(position: Position, direction: number): boolean {
+    const { state, toolState } = this.getState();
+    if (!toolState) return false;
+    const pictures = this.pictureStackResolver(position);
+    const front = pictures.filter(({ isVisible }) => isVisible);
+    const objects = this.isObjectSelectable()
+      ? [
+          ...state.flowers,
+          ...state.apples.map((apple) => apple.position),
+          ...state.killers,
+          state.start,
+        ].filter((object) =>
+          this.selectionHitTester.findSelectedObject(
+            position,
+            [object],
+            Math.max(
+              selectionThresholds.object / state.zoom,
+              OBJECT_DIAMETER / 2,
+            ),
+            true,
+          ),
+        )
+      : [];
+    const stack: ContextMenuSelectionTarget[] = [
+      ...front
+        .filter(
+          ({ picture }) =>
+            comparePictureLayers(picture, {
+              distance: DEFAULT_OBJECT_RENDER_DISTANCE,
+              clip: Clip.Sky,
+            }) < 0,
+        )
+        .map(({ picture }) => ({
+          type: "picture" as const,
+          picture: picture.position,
+        })),
+      ...objects.map((object) => ({ type: "object" as const, object })),
+      ...front
+        .filter(
+          ({ picture }) =>
+            comparePictureLayers(picture, {
+              distance: DEFAULT_OBJECT_RENDER_DISTANCE,
+              clip: Clip.Sky,
+            }) >= 0,
+        )
+        .map(({ picture }) => ({
+          type: "picture" as const,
+          picture: picture.position,
+        })),
+      ...pictures
+        .filter(({ isVisible }) => !isVisible)
+        .map(({ picture }) => ({
+          type: "picture" as const,
+          picture: picture.position,
+        })),
+    ];
+    if (this.isPolygonSelectable()) {
+      const threshold = selectionThresholds.vertex / state.zoom;
+      for (const polygon of state.polygons) {
+        for (const vertex of polygon.vertices) {
+          if (
+            Math.hypot(vertex.x - position.x, vertex.y - position.y) <=
+            threshold
+          )
+            stack.push({ type: "vertex", polygon, vertex });
+        }
+      }
+    }
+    if (!stack.length) return false;
+    const selectionSize =
+      toolState.selectedPictures.length +
+      toolState.selectedObjects.length +
+      toolState.selectedVertices.length;
+    if (selectionSize > 1) return false;
+    const current = stack.findIndex((item) => {
+      if (item.type === "picture")
+        return toolState.selectedPictures.includes(item.picture);
+      if (item.type === "object")
+        return toolState.selectedObjects.includes(item.object);
+      if (item.type === "vertex")
+        return toolState.selectedVertices.some(
+          ({ vertex }) => item.vertex === vertex,
+        );
+      return false;
+    });
+    if (current >= 0 && stack.length === 1) return false;
+    const next =
+      current < 0
+        ? direction > 0
+          ? 0
+          : stack.length - 1
+        : (current + direction + stack.length) % stack.length;
+    this.replaceSelectionWithContextMenuTarget(stack[next]);
+    this.stackTarget = stack[next];
+    return true;
   }
 
   onKeyDown(event: KeyboardEvent, context: EventContext): boolean {
@@ -739,6 +923,19 @@ export class SelectTool extends Tool<SelectToolState> {
     }
     if (event.key === "Escape" && this.getState().toolState?.transformMode) {
       this.getState().setToolState({ transformMode: false });
+      event.preventDefault();
+      return true;
+    }
+
+    if (
+      event.altKey &&
+      !modifier &&
+      !event.shiftKey &&
+      !this.isDragging &&
+      !this.isMarqueeSelecting &&
+      (event.code === "BracketLeft" || event.code === "BracketRight") &&
+      this.cycleStack(context.worldPos, event.code === "BracketRight" ? 1 : -1)
+    ) {
       event.preventDefault();
       return true;
     }
@@ -1843,14 +2040,24 @@ export class SelectTool extends Tool<SelectToolState> {
     return true;
   }
 
-  public selectPictureLayer(distance: number): boolean {
+  public selectPictureLayer(
+    distances: ReadonlySet<number>,
+    asset?: string,
+  ): boolean {
     const { state } = this.getState();
-    const visibility = new SelectionVisibility(state);
-    const selectedPictures = state.pictures
-      .filter(
+    return this.selectPlacedPictures(
+      state.pictures.filter(
         (picture) =>
-          picture.distance === distance && visibility.pictureSelectable(picture),
-      )
+          distances.has(picture.distance) &&
+          (asset === undefined || getPictureLayerAssetKey(picture) === asset),
+      ),
+    );
+  }
+
+  public selectPlacedPictures(pictures: Picture[]): boolean {
+    const visibility = new SelectionVisibility(this.getState().state);
+    const selectedPictures = pictures
+      .filter((picture) => visibility.pictureSelectable(picture))
       .map((picture) => picture.position);
     if (!selectedPictures.length) return false;
 
