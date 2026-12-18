@@ -603,7 +603,7 @@ function getShortcutGroups(
       items: [
         {
           shortcut: "Enter",
-          label: "Start / restart run (outside dialogs and tool panels)",
+          label: "Start play mode (outside dialogs and tool panels)",
         },
         {
           shortcut: "Enter",
@@ -617,6 +617,10 @@ function getShortcutGroups(
         {
           shortcut: formatShortcutCode(toolIcons.playKeyBindings.brake),
           label: "Brake",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.brakeAlias),
+          label: "Brake alias",
         },
         {
           shortcut: formatShortcutCode(toolIcons.playKeyBindings.voltLeft),
@@ -635,6 +639,10 @@ function getShortcutGroups(
           label: "Alo volt",
         },
         {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.restart),
+          label: "Restart run",
+        },
+        {
           shortcut: formatShortcutCode(toolIcons.playKeyBindings.rewind),
           label: "Hold to rewind; release to continue",
         },
@@ -645,6 +653,18 @@ function getShortcutGroups(
         {
           shortcut: "Esc",
           label: "Exit play mode",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.escapeAlias),
+          label: "Escape alias",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.zoomIn),
+          label: "Zoom in",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.zoomOut),
+          label: "Zoom out",
         },
       ],
     },
