@@ -108,6 +108,7 @@ import {
 import { isWorldPointInGroundRegion } from "~/editor/helpers/polygon-helpers";
 import type { Polygon } from "~/editor/elma-types";
 import { comparePictureLayers } from "~/editor/render/picture-layering";
+import { isPictureSelectable } from "../tools/selection-visibility";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
 import { FIT_TO_VIEW_SHORTCUT } from "../toolbars/keyboard-shortcuts";
 
@@ -1593,6 +1594,7 @@ export class EditorEngine {
         const exportState = game
           ? {
               ...cameraState,
+              pictureLayerVisibility: new Map(),
               levelVisibility: {
                 ...cameraState.levelVisibility,
                 useGroundSkyTextures: true,
@@ -1867,7 +1869,7 @@ export class EditorEngine {
 
     for (let index = 0; index < state.pictures.length; index++) {
       const picture = state.pictures[index]!;
-      if (!this.isPictureSelectable(state, picture)) continue;
+      if (!isPictureSelectable(state, picture)) continue;
       if (
         !isPictureVisible(picture, viewportRect, (candidate) =>
           getPictureWorldDimensions(candidate, this.lgrAssets),
@@ -2155,15 +2157,6 @@ export class EditorEngine {
     );
   }
 
-  private isPictureSelectable(state: EditorState, picture: Picture) {
-    const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
-      state.levelVisibility;
-    const hasTexture = Boolean(picture.texture && picture.mask);
-    return hasTexture
-      ? showTextures || showTextureBounds
-      : showPictures || showPictureBounds;
-  }
-
   private getPictureWorldDimensions(picture: Picture) {
     return getPictureWorldDimensions(picture, this.lgrAssets);
   }
@@ -2189,7 +2182,7 @@ export class EditorEngine {
         hoveredPicture.position,
         hoveredPicture.distance,
       );
-      if (picture) {
+      if (picture && isPictureSelectable(state, picture)) {
         const hoveredDimensions = this.getPictureWorldDimensions(picture);
         if (hoveredDimensions) {
           const rect = {
@@ -2227,7 +2220,7 @@ export class EditorEngine {
 
     for (const position of selectState?.selectedPictures ?? []) {
       const picture = resolvePictureAtPosition(state.pictures, position);
-      if (!picture) continue;
+      if (!picture || !isPictureSelectable(state, picture)) continue;
 
       const dimensions = this.getPictureWorldDimensions(picture);
       if (!dimensions) continue;

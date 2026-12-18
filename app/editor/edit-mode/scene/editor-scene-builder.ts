@@ -1,3 +1,4 @@
+import { isPictureLayerVisible } from "~/editor/picture-layer-visibility";
 import { compareEditorDrawItems } from "~/editor/render/picture-layering";
 import { buildGridOverlays } from "~/editor/grid";
 import {
@@ -174,8 +175,13 @@ function getDrawItemQueue(
       ? state.pictures
           .filter(
             (picture) =>
-              !viewportRect ||
-              isPictureVisible(picture, viewportRect, resolvePictureDimensions),
+              isPictureLayerVisible(state.pictureLayerVisibility, picture) &&
+              (!viewportRect ||
+                isPictureVisible(
+                  picture,
+                  viewportRect,
+                  resolvePictureDimensions,
+                )),
           )
           // Draw earlier level entries last when their distances tie.
           .reverse()

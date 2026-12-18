@@ -1,5 +1,6 @@
 import { isColorSpriteName } from "~/components/standard-sprites";
-import { formatSpriteTitle, formatMaskTitle } from "./toolbars/picture-texture-picker";
+import { FilterCheck } from "./toolbars/filter-check";
+import { getPictureFilterLabel, PictureFilterPreview } from "./toolbars/picture-filter-asset";
 import { ColorToolIcon } from "./toolbars/color-tool-control";
 import { ReplaceSelectionDialog } from "./toolbars/replace-selection-dialog";
 import { PictureConversionDialog } from "./toolbars/picture-conversion-dialog";
@@ -69,7 +70,6 @@ import {
 import { defaultAppleState } from "~/editor/edit-mode/tools/apple-tools";
 import { defaultPictureState } from "~/editor/edit-mode/tools/picture-tool";
 import { defaultTextureState } from "~/editor/edit-mode/tools/texture-tool";
-import { colors } from "~/editor/constants";
 import {
   Toolbar,
   ToolbarButton,
@@ -80,7 +80,6 @@ import {
   DotsThreeVerticalIcon,
   ArrowRightIcon,
   CaretRightIcon,
-  CheckIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { Fragment, useState } from "react";
 import {
@@ -626,7 +625,7 @@ function SelectionGroupsMenu({
     0,
   );
   const icons = useSelectionGroupIcons();
-  const { lgr, isLoaded } = useLgrAssets();
+  const assets = useLgrAssets();
   const [openSubtype, setOpenSubtype] = useState<SelectSelectionKind | null>(
     null,
   );
@@ -694,7 +693,7 @@ function SelectionGroupsMenu({
               >
                 <DropdownMenuCheckboxItem
                   checked={isActive}
-                  indicator={<SelectionFilterCheck checked={showCheck} />}
+                  indicator={<FilterCheck checked={showCheck} />}
                   disabled={!canToggle}
                   onCheckedChange={() => onToggle(group.kind)}
                   className={cn(
@@ -761,7 +760,7 @@ function SelectionGroupsMenu({
                               <DropdownMenuCheckboxItem
                                 checked={active}
                                 indicator={
-                                  <SelectionFilterCheck checked={active} />
+                                  <FilterCheck checked={active} />
                                 }
                                 disabled={
                                   active && selectedCount === currentCount
@@ -773,23 +772,9 @@ function SelectionGroupsMenu({
                                 aria-label={`${active ? "Exclude" : "Include"} ${subtype.label}`}
                               >
                                 {subtype.picture && (
-                                  <PictureIcon
-                                    className="h-5 w-5 shrink-0"
-                                    src={
-                                      isLoaded
-                                        ? subtype.picture.texture
-                                          ? (lgr.getMaskedTexturePreview(
-                                              subtype.picture.texture,
-                                              subtype.picture.mask,
-                                            ) ??
-                                            lgr.getSpritePreview(
-                                              subtype.picture.texture,
-                                            ))
-                                          : lgr.getSpritePreview(
-                                              subtype.picture.name,
-                                            )
-                                        : undefined
-                                    }
+                                  <PictureFilterPreview
+                                    assets={assets}
+                                    picture={subtype.picture}
                                   />
                                 )}
                                 <span className="min-w-0 flex-1 truncate">
@@ -851,21 +836,6 @@ function SelectionGroupsMenu({
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-function SelectionFilterCheck({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-white",
-        checked ? "border-transparent" : "border-slate-500",
-      )}
-      style={checked ? { backgroundColor: colors.sky } : undefined}
-    >
-      {checked && <CheckIcon weight="bold" className="h-3 w-3" />}
-    </span>
   );
 }
 
@@ -1363,10 +1333,10 @@ function getSelectionSubtypes(source: SelectionFilterSource, apples: Apple[], pi
   for (const picture of getSelectedPictures(source, pictures)) {
     if (picture.name) {
       const color = isColorSpriteName(picture.name);
-      add(color ? "colors" : "pictures", color ? picture.name : formatSpriteTitle(picture.name), picture.position, "selectedPictures", picture.name, picture);
+      add(color ? "colors" : "pictures", getPictureFilterLabel(picture, false), picture.position, "selectedPictures", picture.name, picture);
     }
     if (picture.texture) {
-      const label = [formatSpriteTitle(picture.texture), formatMaskTitle(picture.mask)].filter(Boolean).join(" · ");
+      const label = getPictureFilterLabel(picture, true);
       add("textures", label, picture.position, "selectedPictures", JSON.stringify([picture.texture, picture.mask]), picture);
     }
   }

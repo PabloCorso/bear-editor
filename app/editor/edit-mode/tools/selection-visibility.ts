@@ -1,3 +1,4 @@
+import { isPictureLayerVisible } from "~/editor/picture-layer-visibility";
 import { isColorSpriteName } from "~/components/standard-sprites";
 import { rebindSelectedVertices } from "./selection-identity";
 import {
@@ -48,13 +49,8 @@ export class SelectionVisibility {
     return showObjects || showObjectBounds;
   }
 
-  pictureSelectable(picture: { texture?: string; mask?: string }): boolean {
-    const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
-      this.state.levelVisibility;
-    const hasTexture = Boolean(picture.texture && picture.mask);
-    return hasTexture
-      ? showTextures || showTextureBounds
-      : showPictures || showPictureBounds;
+  pictureSelectable(picture: Picture): boolean {
+    return isPictureSelectable(this.state, picture);
   }
 
   objectPresent(object: Position): boolean {
@@ -199,4 +195,19 @@ function selectionChanged(
       (position, index) => position !== before.selectedPictures[index],
     )
   );
+}
+
+export function isPictureSelectable(
+  { levelVisibility, pictureLayerVisibility }: Pick<
+    EditorState,
+    "levelVisibility" | "pictureLayerVisibility"
+  >,
+  picture: Picture,
+): boolean {
+  if (!isPictureLayerVisible(pictureLayerVisibility, picture)) return false;
+  const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
+    levelVisibility;
+  return picture.texture && picture.mask
+    ? showTextures || showTextureBounds
+    : showPictures || showPictureBounds;
 }

@@ -89,6 +89,7 @@ export class RoomSession {
       throw error;
     }
     store.setState({
+      pictureLayerVisibility: new Map(),
       collaboration: {
         status: "connecting",
         initialized: false,
@@ -762,7 +763,12 @@ export class RoomSession {
     this.provider.destroy();
     this.document.destroy();
     this.store.history.setCollaborationBridge();
-    this.store.setState({ collaboration: undefined });
+    this.store.setState({
+      collaboration: undefined,
+      pictureLayerVisibility: this.loaded
+        ? new Map()
+        : this.previous.pictureLayerVisibility,
+    });
     if (!this.loaded) {
       const { fileSession, documentSession, testStarts, referenceImages } =
         this.previous;

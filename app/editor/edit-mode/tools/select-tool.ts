@@ -324,13 +324,12 @@ export class SelectTool extends Tool<SelectToolState> {
   ): Picture | null {
     if (!hoverState) return null;
 
-    return (
-      resolvePictureAtPosition(
-        state.pictures,
-        hoverState.position,
-        hoverState.distance,
-      ) ?? null
+    const picture = resolvePictureAtPosition(
+      state.pictures,
+      hoverState.position,
+      hoverState.distance,
     );
+    return picture && this.isPictureSelectable(picture) ? picture : null;
   }
 
   private resolveContextMenuSelectionTarget(
@@ -1844,6 +1843,22 @@ export class SelectTool extends Tool<SelectToolState> {
     return true;
   }
 
+  public selectPictureLayer(distance: number): boolean {
+    const { state } = this.getState();
+    const visibility = new SelectionVisibility(state);
+    const selectedPictures = state.pictures
+      .filter(
+        (picture) =>
+          picture.distance === distance && visibility.pictureSelectable(picture),
+      )
+      .map((picture) => picture.position);
+    if (!selectedPictures.length) return false;
+
+    this.clear();
+    this.getState().setToolState({ selectedPictures });
+    return true;
+  }
+
   public selectAllVisible(
     pictureFilter: (picture: Picture) => boolean = () => true,
   ): boolean {
@@ -2085,10 +2100,7 @@ export class SelectTool extends Tool<SelectToolState> {
     return new SelectionVisibility(this.getState().state).objectsSelectable();
   }
 
-  private isPictureSelectable(picture: {
-    texture?: string;
-    mask?: string;
-  }): boolean {
+  private isPictureSelectable(picture: Picture): boolean {
     return new SelectionVisibility(this.getState().state).pictureSelectable(
       picture,
     );
