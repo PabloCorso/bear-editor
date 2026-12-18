@@ -1,6 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
 import { Button } from "~/components/ui/button";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "~/components/ui/segmented-control";
 import {
   Popover,
   PopoverTrigger,
@@ -94,6 +98,7 @@ export function PicturePropertiesToolbar({
           isSelected={isSelected}
           onCommit={onDistanceChange}
         />
+        {selection && <ToolbarSeparator />}
         <ClipButtons
           compact
           tile={tile}
@@ -233,6 +238,7 @@ function DistanceInput({
   onActivate?: () => void;
   onCommit: (distance: number) => void;
 }) {
+  const inputId = useId();
   const [draft, setDraft] = useState({
     source: distance,
     value: distance === MIXED_VALUE ? null : distance,
@@ -251,7 +257,6 @@ function DistanceInput({
       aria-label="Picture distance"
       size="sm"
       stepperLayout={selection ? "vertical" : compact ? "none" : "horizontal"}
-      label={selection ? "Distance" : undefined}
       value={draft.value}
       min={MIN_DISTANCE}
       max={MAX_DISTANCE}
@@ -287,6 +292,7 @@ function DistanceInput({
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
       inputProps={{
+        id: inputId,
         className: selection
           ? undefined
           : compact
@@ -294,8 +300,7 @@ function DistanceInput({
               ? "w-10 px-1"
               : "w-12 px-1"
             : undefined,
-        placeholder:
-          distance === MIXED_VALUE ? (compact ? "–" : "Mixed") : undefined,
+        placeholder: distance === MIXED_VALUE ? "Mixed" : undefined,
         inputMode: "numeric",
         onChange: (event) => event.stopPropagation(),
         onKeyDown: (event) => {
@@ -307,7 +312,20 @@ function DistanceInput({
       }}
     />
   );
-  if (!compact || selection) return input;
+  if (selection) {
+    return (
+      <div className="flex h-10 shrink-0 flex-col justify-center">
+        <label
+          htmlFor={inputId}
+          className="pl-1 text-[10px] leading-3 font-light text-primary"
+        >
+          Distance
+        </label>
+        {input}
+      </div>
+    );
+  }
+  if (!compact) return input;
 
   return (
     <Tooltip>
@@ -323,7 +341,6 @@ function DistanceInput({
 
 function ClipButton({
   tile = false,
-  selection = false,
   label,
   title,
   isActive,
@@ -331,7 +348,6 @@ function ClipButton({
   onClick,
 }: {
   tile?: boolean;
-  selection?: boolean;
   label: string;
   title: string;
   isActive: boolean;
@@ -345,7 +361,6 @@ function ClipButton({
       className={cn(
         "h-6 min-w-6 px-1.5 py-0 text-xs leading-none",
         tile && "h-7 w-[22px] min-w-0 rounded px-0",
-        selection && "h-10 w-10 px-0 text-sm",
         isSelected ? "text-primary" : "text-secondary",
         isActive &&
           (isSelected
@@ -390,12 +405,48 @@ function ClipButtons({
   onActivate?: () => void;
   onChange: (clip: Clip) => void;
 }) {
+  const options = [
+    { value: Clip.Sky, label: "S", title: "Sky" },
+    { value: Clip.Ground, label: "G", title: "Ground" },
+    { value: Clip.Unclipped, label: "U", title: "Unclipped" },
+  ];
+  const label =
+    clip === MIXED_VALUE ? "Picture clipping: mixed" : "Picture clipping";
+
+  if (selection) {
+    return (
+      <SegmentedControl<Clip | typeof MIXED_VALUE>
+        aria-label={label}
+        value={clip}
+        onValueChange={(value) => {
+          if (value === MIXED_VALUE) return;
+          onChange(value);
+        }}
+        onKeyDown={(event) => event.stopPropagation()}
+        className={cn("h-10 shrink-0", className)}
+      >
+        {options.map((option) => (
+          <Tooltip key={option.value}>
+            <TooltipTrigger>
+              <SegmentedControlItem
+                value={option.value}
+                aria-label={option.title}
+                className="h-9 w-7 flex-none px-0 text-sm font-semibold"
+              >
+                {option.label}
+              </SegmentedControlItem>
+            </TooltipTrigger>
+            <TooltipContent side="top">{option.title}</TooltipContent>
+          </Tooltip>
+        ))}
+      </SegmentedControl>
+    );
+  }
+
   return (
     <div
       role="group"
-      aria-label={
-        clip === MIXED_VALUE ? "Picture clipping: mixed" : "Picture clipping"
-      }
+      aria-label={label}
       className={cn("inline-flex shrink-0 items-center gap-0.5", className)}
       onKeyDown={(event) => event.stopPropagation()}
     >
@@ -408,15 +459,10 @@ function ClipButtons({
           />
         </>
       )}
-      {[
-        { value: Clip.Sky, label: "S", title: "Sky" },
-        { value: Clip.Ground, label: "G", title: "Ground" },
-        { value: Clip.Unclipped, label: "U", title: "Unclipped" },
-      ].map(({ value, label, title }) => (
+      {options.map(({ value, label, title }) => (
         <ClipButton
           key={value}
           tile={tile}
-          selection={selection}
           label={label}
           title={title}
           isActive={clip === value}

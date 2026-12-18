@@ -21,8 +21,6 @@ export type NumberInputProps = Omit<
   /** Override the button step when using the input's arrow keys. */
   keyboardStep?: number;
   stepperLayout?: "horizontal" | "vertical" | "none";
-  /** Optional visible label above the value in a vertical stepper. */
-  label?: string;
   inputProps?: Omit<NumberField.Input.Props, "render" | "className"> & {
     className?: string;
   };
@@ -38,7 +36,6 @@ export function NumberInput({
   largeStep,
   keyboardStep,
   stepperLayout = "horizontal",
-  label: visibleLabel,
   ...props
 }: NumberInputProps) {
   const {
@@ -70,7 +67,7 @@ export function NumberInput({
           className={cn(
             "h-full w-12 px-1 text-center text-base tabular-nums md:text-inherit",
             vertical &&
-              "h-5 w-full rounded-none border-0 bg-transparent p-0 text-left focus-visible:focus-ring md:text-sm",
+              "h-full w-14 rounded-none border-0 bg-transparent px-1 py-0 text-left focus-visible:focus-ring md:text-xs",
             inputClassName,
           )}
         />
@@ -102,7 +99,7 @@ export function NumberInput({
           type="button"
           size="sm"
           iconSize={vertical ? "xs" : "sm"}
-          className={cn(buttonClassName, vertical && "h-[18px] w-5 py-0")}
+          className={cn(buttonClassName, vertical && "h-3 w-5 py-0")}
         />
       }
     >
@@ -124,7 +121,7 @@ export function NumberInput({
           type="button"
           size="sm"
           iconSize={vertical ? "xs" : "sm"}
-          className={cn(buttonClassName, vertical && "h-[18px] w-5 py-0")}
+          className={cn(buttonClassName, vertical && "h-3 w-5 py-0")}
         />
       }
     >
@@ -145,24 +142,14 @@ export function NumberInput({
         "inline-flex shrink-0 items-center gap-1",
         size === "sm" ? "h-6" : "h-8",
         vertical &&
-          "h-10 rounded-md border border-gray-600 bg-gray-700 pr-0.5 pl-2",
+          "h-7 gap-0 rounded border border-gray-600 bg-gray-700 pr-0.5",
         className,
       )}
       {...props}
     >
       {vertical ? (
         <>
-          <span className="flex w-12 flex-col justify-center">
-            {visibleLabel && (
-              <span
-                aria-hidden="true"
-                className="text-[10px] leading-3 font-light text-secondary"
-              >
-                {visibleLabel}
-              </span>
-            )}
-            {input}
-          </span>
+          {input}
           <span className="flex flex-col">
             {increment}
             {decrement}
