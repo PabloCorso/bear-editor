@@ -170,28 +170,7 @@ function getDrawItemQueue(
   const idleBoundsLineWidth = uiStrokeWidths.boundsIdleScreen / state.zoom;
   const idleBoundsColor = uiColors.boundsIdle;
   const idleBoundsOpacity = 0.5;
-  const draftPictures = (drafts.pictures ?? []).filter(
-    (picture) =>
-      !drafts.previewPicturesAsPlaced ||
-      isPictureLayerVisible(state.pictureLayerVisibility, picture),
-  );
   return [
-    ...draftPictures.map((picture) => ({
-      type: "picture" as const,
-      name: picture.name || undefined,
-      texture: picture.texture || undefined,
-      mask: picture.mask || undefined,
-      position: picture.position,
-      distance: picture.distance,
-      clip: picture.clip,
-      draft: !drafts.previewPicturesAsPlaced,
-      opacity: drafts.previewPicturesAsPlaced ? 1 : DRAFT_PREVIEW_OPACITY,
-      showBounds: drafts.showPictureBounds ?? true,
-      boundsLineWidth: idleBoundsLineWidth,
-      boundsColor: idleBoundsColor,
-      boundsOpacity: idleBoundsOpacity,
-      forceVisible: !drafts.previewPicturesAsPlaced,
-    })),
     ...(showAnyPictures
       ? state.pictures
           .filter(
@@ -224,6 +203,22 @@ function getDrawItemQueue(
             boundsOpacity: idleBoundsOpacity,
           }))
       : []),
+    ...(drafts.pictures ?? []).map((picture) => ({
+      type: "picture" as const,
+      name: picture.name || undefined,
+      texture: picture.texture || undefined,
+      mask: picture.mask || undefined,
+      position: picture.position,
+      distance: picture.distance,
+      clip: picture.clip,
+      draft: true,
+      opacity: DRAFT_PREVIEW_OPACITY,
+      showBounds: drafts.showPictureBounds ?? true,
+      boundsLineWidth: idleBoundsLineWidth,
+      boundsColor: idleBoundsColor,
+      boundsOpacity: idleBoundsOpacity,
+      forceVisible: true,
+    })),
     ...(showAnyObjects
       ? state.killers
           .filter(

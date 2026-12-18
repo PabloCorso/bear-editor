@@ -29,7 +29,6 @@ export type ToolDraft = {
   start?: Position;
   pictures?: Picture[];
   showPictureBounds?: boolean;
-  previewPicturesAsPlaced?: boolean;
 };
 
 export abstract class Tool<T extends ToolState = ToolState> {

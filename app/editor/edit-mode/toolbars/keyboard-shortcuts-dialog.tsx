@@ -274,11 +274,6 @@ function getShortcutGroups(
               shortcut: ["Shift", "Alt"],
               label: "Select object behind images",
             },
-            { shortcut: "Click again", label: "Select next item in stack" },
-            {
-              shortcut: "Alt + [ / ]",
-              label: "Select previous or next item in stack",
-            },
             {
               shortcut: "Right click",
               label: "Open selection context menu",
@@ -594,11 +589,6 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
             { shortcut: "+ / -", label: "Adjust distance" },
-            { shortcut: "Enter", label: "Preview or apply a region fill" },
-            {
-              shortcut: "Backspace",
-              label: "Remove the last fill outline point",
-            },
           ],
         },
         {

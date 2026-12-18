@@ -1,5 +1,3 @@
-import { Button } from "~/components/ui/button";
-import type { ColorFillTool } from "../tools/scenery-fill-tool";
 import { Clip } from "~/editor/elma-types";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { PaletteIcon } from "@phosphor-icons/react/dist/ssr";
@@ -67,8 +65,7 @@ function ColorListControl({
   const state = useEditorToolState<ColorToolState>(defaultTools.color.id);
   const activeTool = useEditorActiveTool();
   const isActive = activeTool?.meta.id === defaultTools.color.id;
-  const { getTool, setToolState, activateTool, setToolMenuOpen } =
-    useEditorActions();
+  const { setToolState, activateTool, setToolMenuOpen } = useEditorActions();
   const selectedName = state?.name;
   const selectedColor =
     colors.find(({ picture }) => picture.name === selectedName) ??
@@ -115,9 +112,7 @@ function ColorListControl({
     updateColor({ name: color.picture.name, distance, clip });
   }
 
-  const menuOpen = useEditor(
-    (state) => state.openToolMenuId === defaultTools.color.id,
-  );
+  const menuOpen = useEditor((state) => state.openToolMenuId === defaultTools.color.id);
   const items = (menuOpen ? visibleColors : []).map((color) => {
     const { picture } = color;
     return {
@@ -167,22 +162,7 @@ function ColorListControl({
         </ToolControlButton>
       }
     >
-      <div className="flex max-h-full min-h-0 flex-col gap-1">
-        {selectedColor && (
-          <Button
-            size="sm"
-            className="shrink-0 self-start"
-            onClick={() =>
-              getTool<ColorFillTool>(defaultTools.colorFill.id)?.startRegion({
-                name: selectedColor.picture.name,
-                distance,
-                clip,
-              })
-            }
-          >
-            Fill region
-          </Button>
-        )}
+      <div className="flex min-h-0 max-h-full flex-col gap-1">
         {colors.length ? (
           <PictureTexturePicker
             items={items}

@@ -1,10 +1,5 @@
-import { isPictureLayerVisible } from "~/editor/picture-layer-visibility";
 import { TextureFillTool } from "../tools/texture-fill-tool";
-import {
-  ColorFillTool,
-  SceneryFillTool,
-  type SceneryFillToolState,
-} from "../tools/scenery-fill-tool";
+import { SceneryFillTool } from "../tools/scenery-fill-tool";
 import type { PictureToolState } from "../tools/picture-tool";
 import {
   MAX_PICTURE_DISTANCE,
@@ -40,7 +35,6 @@ import {
   VertexTool,
   type VertexToolState,
 } from "~/editor/edit-mode/tools/vertex-tool";
-import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
 import { ELMA_PIXELS_PER_WORLD_UNIT } from "~/editor/constants";
 import {
   CanvasTipGroup,
@@ -111,20 +105,6 @@ export function ToolInfo() {
   const hasPictures = useEditor((state) => state.pictures.length > 0);
   const registeredTools = useEditorRegisteredTools();
   const placement = useEditorToolState<PictureToolState>(activeToolId);
-  const colorPaletteOpen = useEditor(
-    (state) => state.openToolMenuId === "color",
-  );
-  const regionState = useEditorToolState<SceneryFillToolState>("colorFill");
-  const hiddenPlacement = useEditor((state) => {
-    if (!["picture", "color", "texture"].includes(state.activeToolId))
-      return false;
-    const draft = state.actions.getActiveTool()?.getDrafts?.().pictures?.[0];
-    return Boolean(
-      draft && !isPictureLayerVisible(state.pictureLayerVisibility, draft),
-    );
-  });
-  const pictureCount = useEditor((state) => state.pictures.length);
-  useEditor((state) => state.pictureLayerVisibility);
   const { activateTool } = useEditorActions();
   const nextObjectId =
     activeToolId === "apple"
@@ -150,7 +130,7 @@ export function ToolInfo() {
   useEditor((state) => state.mouseOnCanvas);
   useEditor((state) => state.polygons);
   const options = useEditor((state) => state.autoGrassOptions);
-  const { getActiveTool, getTool, setToolState } = useEditorActions();
+  const { getActiveTool, setToolState } = useEditorActions();
   const activeTool = (
     registeredTools.length ? registeredTools : Object.values(defaultTools)
   ).find((tool) => tool.id === activeToolId);
@@ -229,10 +209,6 @@ export function ToolInfo() {
   }
 
   if (materialToolIds.includes(activeToolId) && placement) {
-    const region =
-      activeToolId === "colorFill" ? regionState?.region : undefined;
-    const colorFill = region ? getActiveTool<ColorFillTool>() : undefined;
-    const preview = colorFill?.getFillPreview();
     const fillError =
       activeToolId === "textureFill"
         ? getActiveTool<TextureFillTool>()?.getFillPreview()?.error
@@ -241,17 +217,6 @@ export function ToolInfo() {
           : undefined;
     return (
       <CanvasTipGroup title={toolName} aria-label="Active tool info">
-        {activeToolId === "color" && placement.name && !colorPaletteOpen && (
-          <CanvasTipSegment>
-            <CanvasTipKeyButton
-              onClick={() =>
-                getTool<ColorFillTool>("colorFill")?.startRegion(placement)
-              }
-            >
-              Fill region
-            </CanvasTipKeyButton>
-          </CanvasTipSegment>
-        )}
         <CanvasTipSegment>
           Clip:{" "}
           {
@@ -284,67 +249,7 @@ export function ToolInfo() {
             })
           }
         />
-        {region && !region.closed && (
-          <CanvasTipSegment>
-            Draw an outline
-            {region.vertices.length >= 3 && (
-              <CanvasTipKeyButton onClick={() => colorFill?.closeRegion()}>
-                Preview fill
-              </CanvasTipKeyButton>
-            )}
-          </CanvasTipSegment>
-        )}
-        {region?.closed && (
-          <>
-            <CanvasTipSegment>
-              <CanvasTipKeyButton onClick={() => colorFill?.editOutline()}>
-                Edit outline
-              </CanvasTipKeyButton>
-              <CanvasTipKeyButton
-                aria-pressed={regionState?.quality === "compact"}
-                onClick={() =>
-                  setToolState<SceneryFillToolState>("colorFill", {
-                    quality:
-                      regionState?.quality === "compact" ? "edge" : "compact",
-                  })
-                }
-              >
-                {regionState?.quality === "compact"
-                  ? "Cleaner edge"
-                  : "Fewer tiles"}
-              </CanvasTipKeyButton>
-              <CanvasTipKeyButton
-                disabled={!preview?.pictures.length || Boolean(preview.error)}
-                onClick={() => colorFill?.applyRegion()}
-              >
-                Apply fill
-              </CanvasTipKeyButton>
-            </CanvasTipSegment>
-            <CanvasTipSegment>
-              {region.preferredEdge === undefined
-                ? "Click an edge to favor it"
-                : "Edge prioritized"}
-            </CanvasTipSegment>
-            {!!preview?.pictures.length && (
-              <CanvasTipSegment>
-                {preview.pictures.length} tiles ·{" "}
-                {EOL_LEVEL_LIMITS.pictures -
-                  pictureCount -
-                  preview.pictures.length}{" "}
-                remaining
-              </CanvasTipSegment>
-            )}
-          </>
-        )}
-        {hiddenPlacement && (
-          <CanvasTipSegment>
-            Placement is hidden at this distance
-          </CanvasTipSegment>
-        )}
         {fillError && <CanvasTipSegment>{fillError}</CanvasTipSegment>}
-        {preview?.warning && (
-          <CanvasTipSegment>{preview.warning}</CanvasTipSegment>
-        )}
       </CanvasTipGroup>
     );
   }
