@@ -23,6 +23,7 @@ import {
 } from "~/editor/helpers/picture-selection";
 import { TextureFillTool } from "../tools/texture-fill-tool";
 import { SceneryFillTool } from "../tools/scenery-fill-tool";
+import { isPictureSelectable } from "../tools/selection-visibility";
 import { DEFAULT_LEVEL_TITLE } from "~/editor/helpers/level-title";
 import { type EditorState } from "~/editor/editor-state";
 import {
@@ -881,7 +882,16 @@ export class EditorEngine {
 
     const activeTool = this.store.getState().actions.getActiveTool();
     if (activeTool?.onRightClick) {
-      const consumed = activeTool.onRightClick(event, context);
+      const consumed =
+        activeTool instanceof SelectTool
+          ? activeTool.onRightClick(
+              event,
+              context,
+              this.getPictureHits(state, context.worldPos).map(
+                ({ picture }) => picture.position,
+              ),
+            )
+          : activeTool.onRightClick(event, context);
       if (consumed) {
         if (state.activeToolId === "select")
           openTestStartMenu(testStartId, true);
@@ -1847,54 +1857,10 @@ export class EditorEngine {
     // 1) Active selected objects (for bikes/players we intentionally use bounds-only).
     // 2) Objects behind/under visible pictures/textures unless forced.
     // 3) Picture/texture bounds.
-    const pictureCandidates: Array<{
-      picture: Picture;
-      width: number;
-      height: number;
-      isVisible: boolean;
-    }> = [];
-
-    for (let index = 0; index < state.pictures.length; index++) {
-      const picture = state.pictures[index]!;
-      if (!this.isPictureSelectable(state, picture)) continue;
-      if (
-        !isPictureVisible(picture, viewportRect, (candidate) =>
-          getPictureWorldDimensions(candidate, this.lgrAssets),
-        )
-      ) {
-        continue;
-      }
-      const pictureDimensions = this.getPictureWorldDimensions(picture);
-      if (!pictureDimensions) continue;
-
-      const { width, height } = pictureDimensions;
-      const { x, y } = picture.position;
-      if (
-        !isPointInRect(worldPos, {
-          minX: x,
-          minY: y,
-          maxX: x + width,
-          maxY: y + height,
-        })
-      ) {
-        continue;
-      }
-
-      const isVisible =
-        isWorldPointInPictureVisiblePixel(worldPos, picture, this.lgrAssets) &&
-        this.isPicturePixelVisibleInRegion(state, picture, worldPos);
-      if (!isVisible && !usesRectangularPictureBounds(picture)) continue;
-
-      pictureCandidates.push({
-        picture,
-        width,
-        height,
-        isVisible,
-      });
-    }
-
-    pictureCandidates.sort((a, b) =>
-      comparePictureLayers(a.picture, b.picture),
+    const pictureCandidates = this.getPictureHits(
+      state,
+      worldPos,
+      viewportRect,
     );
 
     const frontmostVisiblePicture = pictureCandidates.find(
@@ -2015,7 +1981,17 @@ export class EditorEngine {
       }
     }
 
-    const hoveredPicture = frontmostVisiblePicture ?? pictureCandidates[0];
+    // Keep an explicitly selected picture draggable through the overlap.
+    const selectedPicture =
+      !forceObjectSelection && toolState?.selectedPictures.length === 1
+        ? toolState.selectedPictures[0]
+        : undefined;
+    const hoveredPicture =
+      pictureCandidates.find(
+        ({ picture }) => picture.position === selectedPicture,
+      ) ??
+      frontmostVisiblePicture ??
+      pictureCandidates[0];
     if (hoveredPicture) {
       return {
         hoveredObject: undefined,
@@ -2032,6 +2008,68 @@ export class EditorEngine {
       hoveredObject: undefined,
       hoveredPictureBounds: undefined,
     };
+  }
+
+  private getPictureHits(
+    state: EditorState,
+    worldPos: Position,
+    viewportRect = getViewportWorldRectFromOffset({
+      width: this.canvas.width,
+      height: this.canvas.height,
+      offsetX: state.viewPortOffset.x,
+      offsetY: state.viewPortOffset.y,
+      zoom: state.zoom,
+    }),
+  ) {
+    const pictureCandidates: Array<{
+      picture: Picture;
+      width: number;
+      height: number;
+      isVisible: boolean;
+    }> = [];
+
+    for (let index = 0; index < state.pictures.length; index++) {
+      const picture = state.pictures[index]!;
+      if (!isPictureSelectable(state.levelVisibility, picture)) continue;
+      if (
+        !isPictureVisible(picture, viewportRect, (candidate) =>
+          getPictureWorldDimensions(candidate, this.lgrAssets),
+        )
+      ) {
+        continue;
+      }
+      const pictureDimensions = this.getPictureWorldDimensions(picture);
+      if (!pictureDimensions) continue;
+
+      const { width, height } = pictureDimensions;
+      const { x, y } = picture.position;
+      if (
+        !isPointInRect(worldPos, {
+          minX: x,
+          minY: y,
+          maxX: x + width,
+          maxY: y + height,
+        })
+      ) {
+        continue;
+      }
+
+      const isVisible =
+        isWorldPointInPictureVisiblePixel(worldPos, picture, this.lgrAssets) &&
+        this.isPicturePixelVisibleInRegion(state, picture, worldPos);
+      if (!isVisible && !usesRectangularPictureBounds(picture)) continue;
+
+      pictureCandidates.push({
+        picture,
+        width,
+        height,
+        isVisible,
+      });
+    }
+
+    return pictureCandidates.sort((a, b) =>
+      comparePictureLayers(a.picture, b.picture),
+    );
   }
 
   private findObjectNearSelectedPosition(
@@ -2144,15 +2182,6 @@ export class EditorEngine {
     );
   }
 
-  private isPictureSelectable(state: EditorState, picture: Picture) {
-    const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
-      state.levelVisibility;
-    const hasTexture = Boolean(picture.texture && picture.mask);
-    return hasTexture
-      ? showTextures || showTextureBounds
-      : showPictures || showPictureBounds;
-  }
-
   private getPictureWorldDimensions(picture: Picture) {
     return getPictureWorldDimensions(picture, this.lgrAssets);
   }
@@ -2211,6 +2240,31 @@ export class EditorEngine {
             }
           }
         }
+      }
+    }
+
+    const previewPosition = selectState?.contextMenuType
+      ? selectState.contextMenuPicturePreview
+      : undefined;
+    const previewPicture = previewPosition
+      ? state.pictures.find((picture) => picture.position === previewPosition)
+      : undefined;
+    if (
+      previewPicture &&
+      isPictureSelectable(state.levelVisibility, previewPicture)
+    ) {
+      const segments = getPictureSelectionSegments(
+        previewPicture,
+        this.lgrAssets,
+      );
+      for (const points of segments ?? []) {
+        overlays.push({
+          type: "polyline",
+          points,
+          color: uiColors.boundsHover,
+          width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
+          layer: "top",
+        });
       }
     }
 

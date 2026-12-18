@@ -102,6 +102,7 @@ import {
 } from "~/components/ui/tooltip";
 import { cn, useModifier } from "~/utils/misc";
 import { KuskiIcon } from "~/components/kuski-icon";
+import { isPictureSelectable } from "./tools/selection-visibility";
 
 const TOOLBAR_COLLISION_PADDING_PX = 8;
 
@@ -183,6 +184,7 @@ function SelectionContextToolbar({
   const polygons = useEditor((state) => state.polygons);
   const pictures = useEditor((state) => state.pictures);
   const autoGrassOptions = useEditor((state) => state.autoGrassOptions);
+  const pictureVisibility = useEditor((state) => state.levelVisibility);
   const [selectionFilterSource, setSelectionFilterSource] = useState<{
     key: string;
     selection: SelectionFilterSource;
@@ -435,6 +437,30 @@ function SelectionContextToolbar({
     );
   }
 
+  const pictureStackIndex = toolbarSections.length;
+  if (selectTool && selectToolState.contextMenuPictureHits) {
+    const pictureByPosition = new Map(
+      pictures.map((picture) => [picture.position, picture]),
+    );
+    const pictureHits = selectToolState.contextMenuPictureHits.flatMap(
+      (position) => {
+        const picture = pictureByPosition.get(position);
+        return picture && isPictureSelectable(pictureVisibility, picture)
+          ? [picture]
+          : [];
+      },
+    );
+    if (pictureHits.length > 1) {
+      toolbarSections.push(
+        <SelectUnderneathMenu
+          pictures={pictureHits}
+          selected={selectToolState.selectedPictures}
+          tool={selectTool}
+        />,
+      );
+    }
+  }
+
   const canvas =
     typeof document === "undefined" ? null : document.querySelector("canvas");
   const collisionBoundary = canvas ?? undefined;
@@ -553,6 +579,7 @@ function SelectionContextToolbar({
               separated={
                 index > 0 &&
                 (index === propertyControlsStartIndex ||
+                  index === pictureStackIndex ||
                   index === selectionActionsIndex ||
                   (selectedImages.length > 0 && index === imagePropertiesIndex))
               }
@@ -578,6 +605,96 @@ function ToolbarSection({
       {separated ? <ToolbarSeparator /> : null}
       {children}
     </>
+  );
+}
+
+function SelectUnderneathMenu({
+  pictures,
+  selected,
+  tool,
+}: {
+  pictures: Picture[];
+  selected: Position[];
+  tool: SelectTool;
+}) {
+  const { lgr, isLoaded } = useLgrAssets();
+  return (
+    <DropdownMenu
+      modal={false}
+      onOpenChange={(open) => {
+        if (!open) tool.previewPictureUnderPointer();
+      }}
+    >
+      <DropdownMenuTrigger>
+        <Button
+          type="button"
+          size="sm"
+          className="gap-1.5 px-2"
+          iconAfter={<CaretDownIcon />}
+          iconSize="xs"
+        >
+          Select underneath
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        sideOffset={6}
+        finalFocus={false}
+        className="max-h-[min(18rem,var(--available-height))] w-56"
+      >
+        <DropdownMenuGroup>
+          {pictures.map((picture, index) => {
+            const label = picture.texture
+              ? [
+                  formatSpriteTitle(picture.texture),
+                  formatMaskTitle(picture.mask),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : isColorSpriteName(picture.name)
+                ? picture.name
+                : formatSpriteTitle(picture.name || "Picture");
+            const isSelected = selected.includes(picture.position);
+            return (
+              <DropdownMenuItem
+                key={index}
+                className="data-highlighted:bg-primary-hover"
+                label={label}
+                onFocus={() => tool.previewPictureUnderPointer(picture.position)}
+                onBlur={() => tool.previewPictureUnderPointer()}
+                onClick={() => tool.selectPictureUnderPointer(picture.position)}
+              >
+                <PictureIcon
+                  className="h-5 w-5 shrink-0"
+                  src={
+                    isLoaded
+                      ? picture.texture
+                        ? (lgr.getMaskedTexturePreview(
+                            picture.texture,
+                            picture.mask,
+                          ) ?? lgr.getSpritePreview(picture.texture))
+                        : lgr.getSpritePreview(picture.name)
+                      : undefined
+                  }
+                />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                <span className="text-xs text-secondary">
+                  <span className="sr-only">Distance </span>
+                  {picture.distance}
+                </span>
+                <Icon
+                  size="xs"
+                  className={cn("shrink-0", !isSelected && "invisible")}
+                >
+                  <CheckIcon />
+                </Icon>
+                {isSelected && <span className="sr-only">Selected</span>}
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

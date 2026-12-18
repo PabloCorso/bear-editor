@@ -28,6 +28,15 @@ export type SelectionSnapshot = Pick<
   "selectedVertices" | "selectedObjects" | "selectedPictures"
 >;
 
+export function isPictureSelectable(
+  visibility: EditorState["levelVisibility"],
+  picture: { texture?: string; mask?: string },
+): boolean {
+  return picture.texture && picture.mask
+    ? visibility.showTextures || visibility.showTextureBounds
+    : visibility.showPictures || visibility.showPictureBounds;
+}
+
 export class SelectionVisibility {
   constructor(private readonly state: EditorState) {}
 
@@ -49,12 +58,7 @@ export class SelectionVisibility {
   }
 
   pictureSelectable(picture: { texture?: string; mask?: string }): boolean {
-    const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
-      this.state.levelVisibility;
-    const hasTexture = Boolean(picture.texture && picture.mask);
-    return hasTexture
-      ? showTextures || showTextureBounds
-      : showPictures || showPictureBounds;
+    return isPictureSelectable(this.state.levelVisibility, picture);
   }
 
   objectPresent(object: Position): boolean {

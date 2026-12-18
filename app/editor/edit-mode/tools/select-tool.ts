@@ -129,6 +129,8 @@ export type SelectToolState = {
   contextMenuType?: "selection";
   contextMenuPosition?: Position;
   contextMenuWorldPosition?: Position;
+  contextMenuPictureHits?: Position[];
+  contextMenuPicturePreview?: Position;
 };
 
 type VertexSelection = { polygon: Polygon; vertex: Position };
@@ -243,7 +245,11 @@ export class SelectTool extends Tool<SelectToolState> {
     });
   }
 
-  onRightClick(event: MouseEvent, context: EventContext) {
+  onRightClick(
+    event: MouseEvent,
+    context: EventContext,
+    pictureHits: Position[] = [],
+  ) {
     if (this.isMarqueeSelecting) {
       this.finalizeMarqueeSelection();
       this.finishAreaSelection();
@@ -260,7 +266,7 @@ export class SelectTool extends Tool<SelectToolState> {
       if (
         this.selectionHitTester.isSelectionHit(context.worldPos, hoveredPicture)
       ) {
-        this.openContextMenu(context);
+        this.openContextMenu(context, pictureHits);
         return true;
       }
 
@@ -276,7 +282,7 @@ export class SelectTool extends Tool<SelectToolState> {
         }
       }
 
-      this.openContextMenu(context);
+      this.openContextMenu(context, pictureHits);
       return true;
     }
 
@@ -286,12 +292,21 @@ export class SelectTool extends Tool<SelectToolState> {
     );
     if (target) {
       this.replaceSelectionWithContextMenuTarget(target);
-      this.openContextMenu(context);
+      this.openContextMenu(context, pictureHits);
+      return true;
+    }
+
+    if (pictureHits.length > 1) {
+      this.replaceSelectionWithContextMenuTarget({
+        type: "picture",
+        picture: pictureHits[0]!,
+      });
+      this.openContextMenu(context, pictureHits);
       return true;
     }
 
     if (this.clipboard.canPaste()) {
-      this.openContextMenu(context);
+      this.openContextMenu(context, pictureHits);
       return true;
     }
     setToolState({
@@ -306,15 +321,49 @@ export class SelectTool extends Tool<SelectToolState> {
     setToolState({
       contextMenuType: undefined,
       contextMenuPosition: undefined,
+      contextMenuPictureHits: undefined,
+      contextMenuPicturePreview: undefined,
     });
   }
 
-  private openContextMenu(context: EventContext): void {
+  public previewPictureUnderPointer(position?: Position): void {
+    const { toolState, setToolState } = this.getState();
+    if (!toolState?.contextMenuType) return;
+    setToolState({ contextMenuPicturePreview: position });
+  }
+
+  public selectPictureUnderPointer(position: Position): void {
+    const { state, toolState, setToolState } = this.getState();
+    const picture = state.pictures.find((entry) => entry.position === position);
+    if (
+      !picture ||
+      !toolState?.contextMenuPictureHits?.includes(position) ||
+      !this.isPictureSelectable(picture)
+    ) {
+      return;
+    }
+
+    this.transformFrame = null;
+    setToolState({
+      selectedVertices: [],
+      selectedObjects: [],
+      selectedPictures: [position],
+      transformMode: false,
+      skewMode: false,
+      hoveredObject: undefined,
+      hoveredPictureBounds: undefined,
+    });
+    this.closeContextMenu();
+  }
+
+  private openContextMenu(context: EventContext, pictureHits: Position[]): void {
     const { setToolState } = this.getState();
     setToolState({
       contextMenuType: "selection",
       contextMenuPosition: { x: context.screenX, y: context.screenY },
       contextMenuWorldPosition: { ...context.worldPos },
+      contextMenuPictureHits: pictureHits.length > 1 ? pictureHits : undefined,
+      contextMenuPicturePreview: undefined,
     });
   }
 
