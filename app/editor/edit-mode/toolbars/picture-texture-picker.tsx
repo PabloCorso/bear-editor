@@ -68,19 +68,28 @@ export function PictureTexturePicker({
   const onSelect = useToolSelection();
 
   function renderGrid(gridItems: PickerItem[]) {
+    const hasProperties = gridItems.some((item) => item.distance !== undefined);
     return (
       <ul
         className={cn(
           "grid w-full items-stretch gap-x-2",
           compact ? "gap-y-4" : "gap-y-6",
-          !compact && !rowHeaders && "picture-picker-grid",
-          compact
-            ? "grid-cols-3 @min-[280px]:grid-cols-4"
-            : "grid-cols-1 @min-[200px]:grid-cols-2 @min-[304px]:grid-cols-3 @min-[408px]:grid-cols-4",
+          !compact && !rowHeaders && !hasProperties && "picture-picker-grid",
+          !compact &&
+            !rowHeaders &&
+            hasProperties &&
+            "picture-picker-grid-wide",
+          hasProperties
+            ? "grid-cols-1 @min-[232px]:grid-cols-2 @min-[352px]:grid-cols-3 @min-[472px]:grid-cols-4"
+            : compact
+              ? "grid-cols-3 @min-[280px]:grid-cols-4"
+              : "grid-cols-1 @min-[200px]:grid-cols-2 @min-[304px]:grid-cols-3 @min-[408px]:grid-cols-4",
           maxColumns === 6 &&
-            (compact
-              ? "@min-[400px]:grid-cols-6"
-              : "@min-[512px]:grid-cols-5 @min-[616px]:grid-cols-6"),
+            (hasProperties
+              ? "@min-[592px]:grid-cols-5 @min-[712px]:grid-cols-6"
+              : compact
+                ? "@min-[400px]:grid-cols-6"
+                : "@min-[512px]:grid-cols-5 @min-[616px]:grid-cols-6"),
         )}
       >
         {gridItems.map((item) => (
@@ -92,9 +101,13 @@ export function PictureTexturePicker({
             <button
               className={cn(
                 "group flex cursor-pointer flex-col items-center rounded hover:bg-primary-hover/50 hover:text-primary",
-                compact
-                  ? "w-full max-w-[96px] gap-1"
-                  : `${pickerColumnClassName} pt-1`,
+                hasProperties
+                  ? compact
+                    ? "w-28 gap-1"
+                    : "w-28 pt-1"
+                  : compact
+                    ? "w-full max-w-[96px] gap-1"
+                    : `${pickerColumnClassName} pt-1`,
                 item.isSelected && "bg-primary-hover/50 text-primary",
               )}
               type="button"
@@ -110,7 +123,7 @@ export function PictureTexturePicker({
                 className={cn(
                   "flex items-baseline justify-between gap-1 text-[10px] leading-3",
                   pickerLabelClassName,
-                  compact && "max-w-full",
+                  (compact || hasProperties) && "max-w-full",
                 )}
               >
                 <span

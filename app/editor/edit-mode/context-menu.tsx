@@ -400,7 +400,7 @@ function SelectionContextToolbar({
         tabIndex={-1}
         orientation="horizontal"
         variant="compact-inline"
-        className="h-8 px-1"
+        density="selection"
         distance={commonPictureDistance}
         clip={commonPictureClip}
         onDistanceChange={(distance) => {

@@ -46,8 +46,7 @@ type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
     | "summary-popover"
     | "popover-content";
   popoverContentProps?: PopoverContentProps;
-  /** The picture picker uses fixed 96px cells. */
-  density?: "tile";
+  density?: "tile" | "selection";
   propertiesTitle?: string;
   onActivate?: () => void;
   onDistanceChange: (distance: number) => void;
@@ -73,6 +72,7 @@ export function PicturePropertiesToolbar({
 
   if (variant === "compact-inline") {
     const tile = density === "tile";
+    const selection = density === "selection";
 
     return (
       <Toolbar
@@ -80,7 +80,8 @@ export function PicturePropertiesToolbar({
         aria-label="Picture properties"
         className={cn(
           "shrink-0 gap-1 rounded-md border-0 bg-transparent p-0 shadow-none",
-          tile && "w-[96px] justify-between gap-0",
+          tile && "w-28 justify-between gap-0.5",
+          selection && "h-10 gap-1",
           className,
         )}
         {...props}
@@ -88,6 +89,7 @@ export function PicturePropertiesToolbar({
         <DistanceInput
           compact
           tile={tile}
+          selection={selection}
           distance={normalizedDistance}
           isSelected={isSelected}
           onCommit={onDistanceChange}
@@ -95,6 +97,7 @@ export function PicturePropertiesToolbar({
         <ClipButtons
           compact
           tile={tile}
+          selection={selection}
           clip={clip}
           isSelected={isSelected}
           onChange={onClipChange}
@@ -214,6 +217,7 @@ export function PicturePropertiesToolbar({
 function DistanceInput({
   compact = false,
   tile = false,
+  selection = false,
   distance,
   isSelected,
   className,
@@ -222,6 +226,7 @@ function DistanceInput({
 }: {
   compact?: boolean;
   tile?: boolean;
+  selection?: boolean;
   distance: PicturePropertyValue;
   isSelected: boolean;
   className?: string;
@@ -245,7 +250,8 @@ function DistanceInput({
     <NumberInput
       aria-label="Picture distance"
       size="sm"
-      hideStepper={compact}
+      stepperLayout={selection ? "vertical" : compact ? "none" : "horizontal"}
+      label={selection ? "Distance" : undefined}
       value={draft.value}
       min={MIN_DISTANCE}
       max={MAX_DISTANCE}
@@ -271,13 +277,23 @@ function DistanceInput({
           onCommit(nextDistance);
         }
       }}
-      className={cn(isSelected ? "text-white" : "text-secondary", className)}
+      className={cn(
+        isSelected ? "text-white" : "text-secondary",
+        tile && "h-7",
+        className,
+      )}
       onPointerDownCapture={() => onActivate?.()}
       onFocusCapture={() => onActivate?.()}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
       inputProps={{
-        className: compact ? (tile ? "w-9 px-0" : "w-12 px-1") : undefined,
+        className: selection
+          ? undefined
+          : compact
+            ? tile
+              ? "w-10 px-1"
+              : "w-12 px-1"
+            : undefined,
         placeholder:
           distance === MIXED_VALUE ? (compact ? "–" : "Mixed") : undefined,
         inputMode: "numeric",
@@ -291,7 +307,7 @@ function DistanceInput({
       }}
     />
   );
-  if (!compact) return input;
+  if (!compact || selection) return input;
 
   return (
     <Tooltip>
@@ -307,6 +323,7 @@ function DistanceInput({
 
 function ClipButton({
   tile = false,
+  selection = false,
   label,
   title,
   isActive,
@@ -314,6 +331,7 @@ function ClipButton({
   onClick,
 }: {
   tile?: boolean;
+  selection?: boolean;
   label: string;
   title: string;
   isActive: boolean;
@@ -326,7 +344,8 @@ function ClipButton({
       size="sm"
       className={cn(
         "h-6 min-w-6 px-1.5 py-0 text-xs leading-none",
-        tile && "h-6 w-5 min-w-0 rounded px-0",
+        tile && "h-7 w-[22px] min-w-0 rounded px-0",
+        selection && "h-10 w-10 px-0 text-sm",
         isSelected ? "text-primary" : "text-secondary",
         isActive &&
           (isSelected
@@ -355,6 +374,7 @@ function ClipButton({
 function ClipButtons({
   compact = false,
   tile = false,
+  selection = false,
   clip,
   isSelected,
   className,
@@ -363,6 +383,7 @@ function ClipButtons({
 }: {
   compact?: boolean;
   tile?: boolean;
+  selection?: boolean;
   clip: Clip | typeof MIXED_VALUE;
   isSelected: boolean;
   className?: string;
@@ -375,11 +396,7 @@ function ClipButtons({
       aria-label={
         clip === MIXED_VALUE ? "Picture clipping: mixed" : "Picture clipping"
       }
-      className={cn(
-        "inline-flex shrink-0 items-center gap-0.5",
-        tile && "gap-0",
-        className,
-      )}
+      className={cn("inline-flex shrink-0 items-center gap-0.5", className)}
       onKeyDown={(event) => event.stopPropagation()}
     >
       {clip === MIXED_VALUE && !compact && (
@@ -399,6 +416,7 @@ function ClipButtons({
         <ClipButton
           key={value}
           tile={tile}
+          selection={selection}
           label={label}
           title={title}
           isActive={clip === value}
