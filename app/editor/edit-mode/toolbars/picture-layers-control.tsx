@@ -148,6 +148,10 @@ export function PictureLayersControl() {
                 const checked = visibility[index];
                 const canSelect = selectableDistances.has(distance);
                 const selectLabel = `Select distance ${distance}`;
+                const preview = [...layerAssets.values()].reduce(
+                  (mostUsed, asset) =>
+                    asset.count > mostUsed.count ? asset : mostUsed,
+                );
                 return (
                   <div
                     key={distance}
@@ -159,6 +163,10 @@ export function PictureLayersControl() {
                         setPictureLayerVisible(distance, checked !== true)
                       }
                     >
+                      <PictureFilterPreview
+                        picture={preview.picture}
+                        assets={assets}
+                      />
                       <span className="min-w-0 flex-1 truncate">
                         Distance {distance}
                       </span>
