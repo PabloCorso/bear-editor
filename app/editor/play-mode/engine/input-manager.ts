@@ -18,6 +18,14 @@ export class InputManager {
     this.keyboardKeys = new Set(initialKeys);
     this.justPressedKeys = new Set(initialKeys);
     this.handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        (e.target instanceof Element &&
+          e.target.closest(
+            '[role="dialog"], [role="menu"], input, textarea, [contenteditable="true"]',
+          ))
+      )
+        return;
       if (!this.isDown(e.code)) {
         this.justPressedKeys.add(e.code);
       }
@@ -30,6 +38,8 @@ export class InputManager {
     this.handleBlur = () => {
       this.keyboardKeys.clear();
       this.virtualKeys.clear();
+      this.previousKeys.clear();
+      this.justPressedKeys.clear();
     };
 
     if (typeof window !== "undefined") {
@@ -118,6 +128,7 @@ export class InputManager {
 export interface KeyBindings {
   gas: string;
   brake: string;
+  brakeAlias: string;
   alovolt: string;
   rightVolt: string;
   leftVolt: string;
@@ -125,6 +136,7 @@ export interface KeyBindings {
   toggleMinimap: string;
   toggleTimer: string;
   escape: string;
+  escapeAlias: string;
   // Replay controls
   replayFast2x: string;
   replayFast4x: string;
@@ -141,6 +153,7 @@ export interface KeyBindings {
 export const DEFAULT_KEYS: KeyBindings = {
   gas: "ArrowUp",
   brake: "ArrowDown",
+  brakeAlias: "",
   alovolt: "KeyD",
   rightVolt: "ArrowRight",
   leftVolt: "ArrowLeft",
@@ -148,6 +161,7 @@ export const DEFAULT_KEYS: KeyBindings = {
   toggleMinimap: "KeyV",
   toggleTimer: "KeyT",
   escape: "Escape",
+  escapeAlias: "",
   replayFast2x: "KeyW",
   replayFast4x: "KeyE",
   replayFast8x: "KeyR",
@@ -158,3 +172,31 @@ export const DEFAULT_KEYS: KeyBindings = {
   zoomIn: "Equal",
   zoomOut: "Minus",
 };
+
+export const RIDE_CONTROL_IDS = [
+  "gas",
+  "brake",
+  "turn",
+  "leftVolt",
+  "rightVolt",
+  "alovolt",
+] as const;
+
+export type RideControlId = (typeof RIDE_CONTROL_IDS)[number];
+
+// Touch controls act independently of keyboard assignments, including unassigned keys.
+export function virtualControlKey(control: RideControlId): string {
+  return `play-control:${control}`;
+}
+
+export function isRideControlDown(
+  input: InputManager,
+  keys: KeyBindings,
+  control: RideControlId,
+): boolean {
+  return (
+    input.isDown(keys[control]) ||
+    input.isDown(virtualControlKey(control)) ||
+    (control === "brake" && input.isDown(keys.brakeAlias))
+  );
+}

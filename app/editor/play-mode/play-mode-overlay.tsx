@@ -65,6 +65,9 @@ import type { LevelData } from "~/editor/play-mode/engine/level";
 import {
   DEFAULT_KEYS,
   InputManager,
+  RIDE_CONTROL_IDS,
+  isRideControlDown,
+  virtualControlKey,
 } from "~/editor/play-mode/engine/input-manager";
 import { PlayModeSceneRenderer } from "~/editor/play-mode/scene/play-mode-scene-renderer";
 import { WebGLInitializationError } from "~/editor/render/webgl-render-context";
@@ -77,14 +80,7 @@ const PLAY_MODE_DOUBLE_TAP_MAX_DELAY_MS = 300;
 const PLAY_MODE_DOUBLE_TAP_MAX_DISTANCE_PX = 32;
 const PLAY_MODE_DOUBLE_TAP_TIP_DISMISSED_STORAGE_KEY =
   "elma-web-play-mode-double-tap-tip-dismissed";
-const PLAY_MODE_MOBILE_CONTROL_IDS = [
-  "gas",
-  "brake",
-  "turn",
-  "leftVolt",
-  "rightVolt",
-  "alovolt",
-] as const;
+const PLAY_MODE_MOBILE_CONTROL_IDS = RIDE_CONTROL_IDS;
 
 type PlayModeMobileControlId = (typeof PLAY_MODE_MOBILE_CONTROL_IDS)[number];
 type PlayModeMobileControlState = Record<PlayModeMobileControlId, boolean>;
@@ -107,16 +103,20 @@ function getPlayKeyBindings(playSettings: ReturnType<typeof usePlaySettings>) {
     ...DEFAULT_KEYS,
     gas: playSettings.keyBindings.throttle,
     brake: playSettings.keyBindings.brake,
+    brakeAlias: playSettings.keyBindings.brakeAlias,
     turn: playSettings.keyBindings.turn,
     leftVolt: playSettings.keyBindings.voltLeft,
     rightVolt: playSettings.keyBindings.voltRight,
     alovolt: playSettings.keyBindings.aloVolt,
     escape: "Escape",
+    escapeAlias: playSettings.keyBindings.escapeAlias,
+    zoomIn: playSettings.keyBindings.zoomIn,
+    zoomOut: playSettings.keyBindings.zoomOut,
   };
 }
 
 function getPlayInputKeys(playSettings: ReturnType<typeof usePlaySettings>) {
-  return ["Enter", ...Object.values(playSettings.keyBindings).filter(Boolean)];
+  return Object.values(playSettings.keyBindings).filter(Boolean);
 }
 
 function getActiveMobileControlState(
@@ -124,12 +124,12 @@ function getActiveMobileControlState(
   keyBindings: ReturnType<typeof getPlayKeyBindings>,
 ): PlayModeMobileControlState {
   return {
-    gas: input.isDown(keyBindings.gas),
-    brake: input.isDown(keyBindings.brake),
-    turn: input.isDown(keyBindings.turn),
-    leftVolt: input.isDown(keyBindings.leftVolt),
-    rightVolt: input.isDown(keyBindings.rightVolt),
-    alovolt: input.isDown(keyBindings.alovolt),
+    gas: isRideControlDown(input, keyBindings, "gas"),
+    brake: isRideControlDown(input, keyBindings, "brake"),
+    turn: isRideControlDown(input, keyBindings, "turn"),
+    leftVolt: isRideControlDown(input, keyBindings, "leftVolt"),
+    rightVolt: isRideControlDown(input, keyBindings, "rightVolt"),
+    alovolt: isRideControlDown(input, keyBindings, "alovolt"),
   };
 }
 
@@ -219,9 +219,7 @@ export function PlayModeOverlay() {
   const releaseMobileControls = useCallback(() => {
     activeMobilePointersRef.current.clear();
     inputRef.current?.releaseKeys(
-      PLAY_MODE_MOBILE_CONTROL_IDS.map(
-        (controlId) => keyBindingsRef.current[controlId],
-      ),
+      PLAY_MODE_MOBILE_CONTROL_IDS.map(virtualControlKey),
     );
     setActiveMobileControls(INITIAL_PLAY_MODE_MOBILE_CONTROL_STATE);
   }, []);
@@ -231,7 +229,7 @@ export function PlayModeOverlay() {
       const input = inputRef.current;
       if (!input) return;
 
-      const keyCode = keyBindingsRef.current[controlId];
+      const keyCode = virtualControlKey(controlId);
       if (isPressed) {
         input.pressKey(keyCode);
       } else {
@@ -535,7 +533,10 @@ export function PlayModeOverlay() {
         history = new RideHistory(gameState, active.ride);
         gameStateRef.current = gameState;
         input.update();
-        if (!active.ride) input.seedJustPressedKey(keyBindingsRef.current.turn);
+        if (!active.ride) {
+          input.seedJustPressedKey(keyBindingsRef.current.turn);
+          input.seedJustPressedKey(virtualControlKey("turn"));
+        }
         gameState.lastTimestamp = performance.now();
         gameState.camera.zoom = clamp(
           currentZoom,
@@ -665,15 +666,21 @@ export function PlayModeOverlay() {
           animationFrame = requestAnimationFrame(loop);
           return;
         }
-        if (input.isDown(keyBindingsRef.current.escape)) {
+        if (
+          input.wasJustPressed(keyBindingsRef.current.escape) ||
+          input.wasJustPressed(keyBindingsRef.current.escapeAlias)
+        ) {
           stopPlayMode();
           return;
         }
-        if (restartRequestedRef.current || input.wasJustPressed("Enter")) {
+        const bindings = store.getState().playSettings.keyBindings;
+        if (
+          restartRequestedRef.current ||
+          input.wasJustPressed(bindings.restart)
+        ) {
           resetGame();
         }
 
-        const bindings = store.getState().playSettings.keyBindings;
         const rewindHeld =
           rewindPointerRef.current || input.isDown(bindings.rewind);
         if (rewindHeld && (history.canRewind || history.rewinding)) {
@@ -803,7 +810,11 @@ export function PlayModeOverlay() {
           <ToolbarSeparator />
           <ToolButton
             name="Rewind (hold)"
-            shortcut={formatShortcutCode(playSettings.keyBindings.rewind)}
+            shortcut={
+              playSettings.keyBindings.rewind
+                ? formatShortcutCode(playSettings.keyBindings.rewind)
+                : undefined
+            }
             disabled={!rewindState.available || playSettingsOpen}
             aria-pressed={rewindState.active}
             className={cn(
@@ -847,7 +858,11 @@ export function PlayModeOverlay() {
           </ToolButton>
           <ToolButton
             name="Capture test start"
-            shortcut={formatShortcutCode(playSettings.keyBindings.captureStart)}
+            shortcut={
+              playSettings.keyBindings.captureStart
+                ? formatShortcutCode(playSettings.keyBindings.captureStart)
+                : undefined
+            }
             disabled={playSettingsOpen}
             onClick={() => {
               captureRequestedRef.current = true;
@@ -857,14 +872,24 @@ export function PlayModeOverlay() {
           </ToolButton>
           <ToolButton
             name="Restart run"
-            shortcut="Enter"
+            shortcut={
+              playSettings.keyBindings.restart
+                ? formatShortcutCode(playSettings.keyBindings.restart)
+                : undefined
+            }
             onClick={restartPlayMode}
           >
             <ArrowsClockwiseIcon weight="fill" />
           </ToolButton>
           <ToolButton
             name="Stop play mode"
-            shortcut="Escape"
+            shortcut={[
+              "Esc",
+              playSettings.keyBindings.escapeAlias &&
+                formatShortcutCode(playSettings.keyBindings.escapeAlias),
+            ]
+              .filter(Boolean)
+              .join(" / ")}
             onClick={stopPlayMode}
           >
             <StopIcon weight="fill" />
@@ -889,10 +914,26 @@ export function PlayModeOverlay() {
       </div>
       <div className="pointer-events-none absolute right-4 bottom-4 z-10 flex items-center gap-2">
         <Toolbar className="pointer-events-auto w-fit gap-2">
-          <ToolButton name="Zoom In" shortcut="+ / =" onClick={zoomIn}>
+          <ToolButton
+            name="Zoom In"
+            shortcut={
+              playSettings.keyBindings.zoomIn
+                ? formatShortcutCode(playSettings.keyBindings.zoomIn)
+                : undefined
+            }
+            onClick={zoomIn}
+          >
             <PlusIcon />
           </ToolButton>
-          <ToolButton name="Zoom Out" shortcut="-" onClick={zoomOut}>
+          <ToolButton
+            name="Zoom Out"
+            shortcut={
+              playSettings.keyBindings.zoomOut
+                ? formatShortcutCode(playSettings.keyBindings.zoomOut)
+                : undefined
+            }
+            onClick={zoomOut}
+          >
             <MinusIcon />
           </ToolButton>
         </Toolbar>

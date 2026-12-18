@@ -17,6 +17,7 @@ import {
 } from "~/components/ui/select";
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type ChangeEvent,
@@ -82,12 +83,14 @@ import {
   type PlayKeyBindings,
 } from "~/editor/play-mode/play-settings";
 import { Button } from "../../components/ui/button";
+import { formatShortcutCode } from "./toolbars/keyboard-shortcuts";
 import {
   ArrowCounterClockwiseIcon,
   CheckIcon,
   FolderIcon,
   InfoIcon,
   PlusIcon,
+  XIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import datGif from "~/assets/dat.gif";
 import {
@@ -779,6 +782,40 @@ const playViewToggles = [
   { key: "picturesInBackground", label: "Pics In Background" },
 ] as const;
 
+const playControlGroups = [
+  {
+    title: "Riding",
+    fields: [
+      { key: "throttle", label: "Throttle" },
+      { key: "turn", label: "Turn" },
+      { key: "brake", label: "Brake" },
+      { key: "brakeAlias", label: "Brake alias" },
+      { key: "voltLeft", label: "Rotate left" },
+      { key: "voltRight", label: "Rotate right" },
+      { key: "aloVolt", label: "Alo volt" },
+    ],
+  },
+  {
+    title: "Playtesting",
+    fields: [
+      { key: "restart", label: "Restart run" },
+      { key: "escapeAlias", label: "Escape alias" },
+      { key: "rewind", label: "Rewind (hold)" },
+      { key: "captureStart", label: "Capture test start" },
+    ],
+  },
+  {
+    title: "Camera",
+    fields: [
+      { key: "zoomIn", label: "Zoom in" },
+      { key: "zoomOut", label: "Zoom out" },
+    ],
+  },
+] as const satisfies readonly {
+  title: string;
+  fields: readonly { key: keyof PlayKeyBindings; label: string }[];
+}[];
+
 export function PlaySettingsPanel() {
   const store = useEditorStore();
   const playModeZoom = usePlayModeZoom();
@@ -793,7 +830,7 @@ export function PlaySettingsPanel() {
     };
 
     for (const [key, value] of Object.entries(playSettings.keyBindings)) {
-      if (key !== binding && value === nextValue) {
+      if (nextValue && key !== binding && value === nextValue) {
         nextKeyBindings[key as keyof PlayKeyBindings] = "";
       }
     }
@@ -804,10 +841,7 @@ export function PlaySettingsPanel() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <SettingsSectionHeading
-          title="Controls"
-          description="Set the keys used in play mode."
-        >
+        <SettingsSectionHeading title="Controls">
           <Button
             type="button"
             onClick={() => {
@@ -821,48 +855,21 @@ export function PlaySettingsPanel() {
             Reset all
           </Button>
         </SettingsSectionHeading>
-        <div className="grid gap-y-2 sm:grid-cols-2 sm:gap-x-32">
-          <PlayKeyField
-            label="Throttle"
-            value={playSettings.keyBindings.throttle}
-            onChange={(value) => setPlayKeyBinding("throttle", value)}
-          />
-          <PlayKeyField
-            label="Brake"
-            value={playSettings.keyBindings.brake}
-            onChange={(value) => setPlayKeyBinding("brake", value)}
-          />
-          <PlayKeyField
-            label="Rotate left"
-            value={playSettings.keyBindings.voltLeft}
-            onChange={(value) => setPlayKeyBinding("voltLeft", value)}
-          />
-          <PlayKeyField
-            label="Rotate right"
-            value={playSettings.keyBindings.voltRight}
-            onChange={(value) => setPlayKeyBinding("voltRight", value)}
-          />
-          <PlayKeyField
-            label="Turn"
-            value={playSettings.keyBindings.turn}
-            onChange={(value) => setPlayKeyBinding("turn", value)}
-          />
-          <PlayKeyField
-            label="Alo volt"
-            value={playSettings.keyBindings.aloVolt}
-            onChange={(value) => setPlayKeyBinding("aloVolt", value)}
-          />
-          <PlayKeyField
-            label="Rewind (hold)"
-            value={playSettings.keyBindings.rewind}
-            onChange={(value) => setPlayKeyBinding("rewind", value)}
-          />
-          <PlayKeyField
-            label="Capture test start"
-            value={playSettings.keyBindings.captureStart}
-            onChange={(value) => setPlayKeyBinding("captureStart", value)}
-          />
-        </div>
+        {playControlGroups.map(({ title, fields }) => (
+          <fieldset key={title} className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">{title}</legend>
+            <div className="grid gap-y-2 sm:grid-cols-2 sm:gap-x-12">
+              {fields.map(({ key, label }) => (
+                <PlayKeyField
+                  key={key}
+                  label={label}
+                  value={playSettings.keyBindings[key]}
+                  onChange={(value) => setPlayKeyBinding(key, value)}
+                />
+              ))}
+            </div>
+          </fieldset>
+        ))}
       </div>
       <div className="flex flex-col gap-3">
         <SettingsSectionHeading
@@ -1033,39 +1040,53 @@ function PlayKeyField({
   onChange: (value: string) => void;
 }) {
   const [isCapturing, setIsCapturing] = useState(false);
+  const id = useId();
 
   return (
-    <label className="flex items-center justify-between">
-      <span className="min-w-24 text-sm">{label}</span>
-      <Input
-        type="text"
-        readOnly
-        value={isCapturing ? "Press a key..." : formatPlayKeyCode(value)}
-        onFocus={() => setIsCapturing(true)}
-        onBlur={() => setIsCapturing(false)}
-        onClick={() => setIsCapturing(true)}
-        onKeyDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-
-          if (event.code === "Escape") {
-            setIsCapturing(false);
-            return;
+    <div className="flex items-center justify-between gap-2">
+      <label htmlFor={id} className="text-sm">
+        {label}
+      </label>
+      <div className="relative w-32 shrink-0">
+        <Input
+          id={id}
+          type="text"
+          readOnly
+          placeholder="Unassigned"
+          value={
+            isCapturing ? "Press key…" : value ? formatShortcutCode(value) : ""
           }
-
-          onChange(event.code);
-          setIsCapturing(false);
-          event.currentTarget.blur();
-        }}
-        className={cn("w-32", isCapturing && "border-blue-400 bg-blue-500/10")}
-      />
-    </label>
+          onFocus={() => setIsCapturing(true)}
+          onBlur={() => setIsCapturing(false)}
+          onClick={() => setIsCapturing(true)}
+          onKeyDown={(event) => {
+            if (event.code === "Tab") return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.code !== "Escape") onChange(event.code);
+            setIsCapturing(false);
+            event.currentTarget.blur();
+          }}
+          className={cn(
+            "w-full",
+            value && "pr-8",
+            isCapturing && "border-blue-400 bg-blue-500/10",
+          )}
+        />
+        {value && (
+          <Button
+            type="button"
+            size="sm"
+            iconBefore={<XIcon />}
+            aria-label={`Clear ${label} shortcut`}
+            title={`Clear ${label} shortcut`}
+            className="absolute top-0 right-0"
+            onClick={() => onChange("")}
+          />
+        )}
+      </div>
+    </div>
   );
-}
-
-function formatPlayKeyCode(code: string) {
-  if (code.startsWith("Key")) return code.slice(3);
-  return code;
 }
 
 function LevelPresetPreview({

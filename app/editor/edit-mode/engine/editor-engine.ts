@@ -1026,6 +1026,24 @@ export class EditorEngine {
     this.updateModifierPressed(checkModifierKey(event));
     this.pressedKeys.add(event.code);
     const state = this.store.getState();
+    if (state.isPlayMode) {
+      // Escape must also work before the play renderer has finished loading.
+      // Dialogs and menus handle their own Escape key.
+      if (
+        event.code === "Escape" &&
+        !event.defaultPrevented &&
+        !isUserTyping(event.target) &&
+        !isUserTyping() &&
+        !(
+          event.target instanceof Element &&
+          event.target.closest('[role="dialog"], [role="menu"]')
+        )
+      ) {
+        state.actions.stopPlayMode();
+        event.preventDefault();
+      }
+      return;
+    }
     const placementState =
       state.actions.getToolState<PlacementPropertiesMenuState>(
         state.activeToolId,
@@ -1048,13 +1066,6 @@ export class EditorEngine {
     }
 
     if (getSpectatedRider(state.collaboration)) return;
-    if (state.isPlayMode) {
-      if (event.key === "Escape") {
-        state.actions.stopPlayMode();
-        event.preventDefault();
-      }
-      return;
-    }
 
     const keyboardContext = this.getKeyboardEventContext(state);
     const key = event.key.toUpperCase();
