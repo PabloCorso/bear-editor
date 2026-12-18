@@ -197,6 +197,12 @@ export function PictureTexturePicker({
     }
   }
 
+  const useThreeColumnWidth =
+    !compact &&
+    maxColumns === 4 &&
+    rowHeaders &&
+    groups.every((group) => group.items.length <= 3);
+
   if (embedded) return <div className="@container">{renderGrid(items)}</div>;
 
   return (
@@ -205,7 +211,11 @@ export function PictureTexturePicker({
       className={cn(
         "pointer-events-auto max-h-[calc(100dvh-var(--toolbar-space)-1rem)] min-h-0 overflow-hidden p-0",
         "max-w-[calc(100vw-6rem)]",
-        !compact && maxColumns === 6 ? "w-[640px]" : "w-[432px]",
+        !compact && maxColumns === 6
+          ? "w-[640px]"
+          : useThreeColumnWidth
+            ? "w-[328px]"
+            : "w-[432px]",
       )}
     >
       <div className="@container min-h-0 w-full overflow-x-hidden overflow-y-auto p-2 [scrollbar-width:thin]">
