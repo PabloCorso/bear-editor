@@ -15,6 +15,8 @@ export type NumberInputProps = Omit<
   size?: InputProps["size"];
   /** Override the button step when using the input's arrow keys. */
   keyboardStep?: number;
+  /** Keep the editable number and keyboard stepping without the +/- buttons. */
+  hideStepper?: boolean;
   inputProps?: Omit<NumberField.Input.Props, "render" | "className"> & {
     className?: string;
   };
@@ -29,6 +31,7 @@ export function NumberInput({
   smallStep,
   largeStep,
   keyboardStep,
+  hideStepper = false,
   ...props
 }: NumberInputProps) {
   const {
@@ -62,22 +65,24 @@ export function NumberInput({
       )}
       {...props}
     >
-      <NumberField.Decrement
-        aria-label={`Decrease ${label.toLowerCase()} by ${buttonStep}`}
-        title={`Decrease by ${buttonStep}`}
-        onPointerDownCapture={selectButtonStep}
-        onClickCapture={selectButtonStep}
-        render={
-          <IconButton
-            type="button"
-            size="sm"
-            iconSize="sm"
-            className={buttonClassName}
-          />
-        }
-      >
-        <MinusIcon aria-hidden="true" />
-      </NumberField.Decrement>
+      {!hideStepper && (
+        <NumberField.Decrement
+          aria-label={`Decrease ${label.toLowerCase()} by ${buttonStep}`}
+          title={`Decrease by ${buttonStep}`}
+          onPointerDownCapture={selectButtonStep}
+          onClickCapture={selectButtonStep}
+          render={
+            <IconButton
+              type="button"
+              size="sm"
+              iconSize="sm"
+              className={buttonClassName}
+            />
+          }
+        >
+          <MinusIcon aria-hidden="true" />
+        </NumberField.Decrement>
+      )}
       <NumberField.Input
         aria-label={label}
         render={
@@ -103,22 +108,24 @@ export function NumberInput({
           }
         }}
       />
-      <NumberField.Increment
-        aria-label={`Increase ${label.toLowerCase()} by ${buttonStep}`}
-        title={`Increase by ${buttonStep}`}
-        onPointerDownCapture={selectButtonStep}
-        onClickCapture={selectButtonStep}
-        render={
-          <IconButton
-            type="button"
-            size="sm"
-            iconSize="sm"
-            className={buttonClassName}
-          />
-        }
-      >
-        <PlusIcon aria-hidden="true" />
-      </NumberField.Increment>
+      {!hideStepper && (
+        <NumberField.Increment
+          aria-label={`Increase ${label.toLowerCase()} by ${buttonStep}`}
+          title={`Increase by ${buttonStep}`}
+          onPointerDownCapture={selectButtonStep}
+          onClickCapture={selectButtonStep}
+          render={
+            <IconButton
+              type="button"
+              size="sm"
+              iconSize="sm"
+              className={buttonClassName}
+            />
+          }
+        >
+          <PlusIcon aria-hidden="true" />
+        </NumberField.Increment>
+      )}
     </NumberField.Root>
   );
 }

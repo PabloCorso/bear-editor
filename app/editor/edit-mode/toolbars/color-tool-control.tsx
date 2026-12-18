@@ -112,7 +112,9 @@ function ColorListControl({
     updateColor({ name: color.picture.name, distance, clip });
   }
 
-  const menuOpen = useEditor((state) => state.openToolMenuId === defaultTools.color.id);
+  const menuOpen = useEditor(
+    (state) => state.openToolMenuId === defaultTools.color.id,
+  );
   const items = (menuOpen ? visibleColors : []).map((color) => {
     const { picture } = color;
     return {
@@ -162,7 +164,7 @@ function ColorListControl({
         </ToolControlButton>
       }
     >
-      <div className="flex min-h-0 max-h-full flex-col gap-1">
+      <div className="flex max-h-full min-h-0 flex-col gap-1">
         {colors.length ? (
           <PictureTexturePicker
             items={items}
@@ -172,7 +174,7 @@ function ColorListControl({
             placementSettings={
               <PicturePropertiesToolbar
                 className="w-auto"
-                variant="summary-popover"
+                variant="compact-inline"
                 distance={distance}
                 clip={clip}
                 defaultDistance={selectedColor?.picture.distance}

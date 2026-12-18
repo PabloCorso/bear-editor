@@ -399,8 +399,8 @@ function SelectionContextToolbar({
         role="group"
         tabIndex={-1}
         orientation="horizontal"
-        variant="summary-popover"
-        className="!h-8 w-fit border-0 bg-transparent px-1.5 shadow-none"
+        variant="compact-inline"
+        className="h-8 px-1"
         distance={commonPictureDistance}
         clip={commonPictureClip}
         onDistanceChange={(distance) => {

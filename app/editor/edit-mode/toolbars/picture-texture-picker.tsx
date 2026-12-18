@@ -2,7 +2,10 @@ import { PictureIcon } from "~/components/sprite-icon";
 import { Toolbar } from "~/components/ui/toolbar";
 import { Clip } from "~/editor/elma-types";
 import { cn } from "~/utils/misc";
-import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
+import {
+  PictureDefaultsButton,
+  PicturePropertiesToolbar,
+} from "./picture-properties-toolbar";
 import { useToolSelection } from "./tool";
 
 export const pickerColumnClassName = "w-[96px]";
@@ -90,7 +93,7 @@ export function PictureTexturePicker({
           <li
             key={item.key}
             ref={item.isSelected ? scrollSelectedPickerItemIntoView : undefined}
-            className="flex min-w-0 flex-col items-center gap-1"
+            className="relative flex min-w-0 flex-col items-center gap-1"
           >
             <button
               className={cn(
@@ -114,6 +117,11 @@ export function PictureTexturePicker({
                   "flex items-baseline justify-between gap-1 text-[10px] leading-3",
                   pickerLabelClassName,
                   compact && "max-w-full",
+                  item.onResetDefaults &&
+                    item.isSelected &&
+                    (item.distance !== item.defaultDistance ||
+                      item.clip !== item.defaultClip) &&
+                    "max-w-[72px] self-start pl-1",
                 )}
               >
                 <span
@@ -161,20 +169,27 @@ export function PictureTexturePicker({
                 </span>
               </span>
             </button>
+            {item.isSelected &&
+              item.onResetDefaults &&
+              (item.distance !== item.defaultDistance ||
+                item.clip !== item.defaultClip) && (
+                <PictureDefaultsButton
+                  className="absolute top-0 right-0 h-5 w-5"
+                  onReset={item.onResetDefaults}
+                />
+              )}
             {item.distance !== undefined && item.clip !== undefined && (
               <div className="max-w-full">
                 <PicturePropertiesToolbar
-                  variant="summary-popover"
-                  className={pickerColumnClassName}
+                  variant="compact-inline"
+                  density="tile"
                   distance={item.distance}
                   clip={item.clip}
                   defaultDistance={item.defaultDistance}
                   defaultClip={item.defaultClip}
                   isSelected={item.isSelected}
-                  onActivate={item.onActivate}
                   onDistanceChange={item.onDistanceChange}
                   onClipChange={item.onClipChange}
-                  onResetDefaults={item.onResetDefaults}
                 />
               </div>
             )}

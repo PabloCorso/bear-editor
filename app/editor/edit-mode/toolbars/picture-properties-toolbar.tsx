@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
-import { Button } from "~/components/ui/button";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr";
+import { Button, IconButton } from "~/components/ui/button";
 import {
   Popover,
   PopoverTrigger,
@@ -48,6 +49,8 @@ type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
     | "summary-popover"
     | "popover-content";
   popoverContentProps?: PopoverContentProps;
+  /** The picture picker uses fixed 96px cells. */
+  density?: "tile";
   propertiesTitle?: string;
   onActivate?: () => void;
   onDistanceChange: (distance: number) => void;
@@ -62,6 +65,7 @@ export function PicturePropertiesToolbar({
   defaultClip,
   isSelected = true,
   variant = "inline",
+  density,
   onActivate,
   onDistanceChange,
   onClipChange,
@@ -79,20 +83,41 @@ export function PicturePropertiesToolbar({
       : normalizeDistance(defaultDistance);
 
   if (variant === "compact-inline") {
+    const tile = density === "tile";
+    const isDefault =
+      normalizedDistance === normalizedDefaultDistance && clip === defaultClip;
+
     return (
-      <Toolbar className={cn("gap-0.5 rounded-md p-0", className)} {...props}>
+      <Toolbar
+        role="group"
+        aria-label="Picture properties"
+        className={cn(
+          "shrink-0 gap-1 rounded-md border-0 bg-transparent p-0 shadow-none",
+          tile && "w-[96px] justify-between gap-0",
+          className,
+        )}
+        {...props}
+      >
         <DistanceInput
+          compact
+          tile={tile}
           distance={normalizedDistance}
           isSelected={isSelected}
-          onActivate={onActivate}
           onCommit={onDistanceChange}
         />
         <ClipButtons
+          compact
+          tile={tile}
           clip={clip}
           isSelected={isSelected}
-          onActivate={onActivate}
           onChange={onClipChange}
         />
+        {onResetDefaults && !tile && (
+          <PictureDefaultsButton
+            disabled={isDefault}
+            onReset={onResetDefaults}
+          />
+        )}
       </Toolbar>
     );
   }
@@ -224,12 +249,16 @@ export function PicturePropertiesToolbar({
 }
 
 function DistanceInput({
+  compact = false,
+  tile = false,
   distance,
   isSelected,
   className,
   onActivate,
   onCommit,
 }: {
+  compact?: boolean;
+  tile?: boolean;
   distance: PicturePropertyValue;
   isSelected: boolean;
   className?: string;
@@ -249,10 +278,11 @@ function DistanceInput({
     });
   }
 
-  return (
+  const input = (
     <NumberInput
       aria-label="Picture distance"
       size="sm"
+      hideStepper={compact}
       value={draft.value}
       min={MIN_DISTANCE}
       max={MAX_DISTANCE}
@@ -284,7 +314,9 @@ function DistanceInput({
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
       inputProps={{
-        placeholder: distance === MIXED_VALUE ? "Mixed" : undefined,
+        className: compact ? (tile ? "w-9 px-0" : "w-12 px-1") : undefined,
+        placeholder:
+          distance === MIXED_VALUE ? (compact ? "–" : "Mixed") : undefined,
         inputMode: "numeric",
         onChange: (event) => event.stopPropagation(),
         onKeyDown: (event) => {
@@ -296,15 +328,29 @@ function DistanceInput({
       }}
     />
   );
+  if (!compact) return input;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger>
+        <span className="inline-flex">{input}</span>
+      </TooltipTrigger>
+      <TooltipContent side="top">
+        {distance === MIXED_VALUE ? "Distance · Mixed" : "Distance"}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 function ClipButton({
+  tile = false,
   label,
   title,
   isActive,
   isSelected,
   onClick,
 }: {
+  tile?: boolean;
   label: string;
   title: string;
   isActive: boolean;
@@ -316,7 +362,8 @@ function ClipButton({
       type="button"
       size="sm"
       className={cn(
-        "h-6 min-w-6 px-1.5 text-xs leading-none",
+        "h-6 min-w-6 px-1.5 py-0 text-xs leading-none",
+        tile && "h-6 w-5 min-w-0 rounded px-0",
         isSelected ? "text-primary" : "text-secondary",
         isActive &&
           (isSelected
@@ -343,12 +390,16 @@ function ClipButton({
 }
 
 function ClipButtons({
+  compact = false,
+  tile = false,
   clip,
   isSelected,
   className,
   onActivate,
   onChange,
 }: {
+  compact?: boolean;
+  tile?: boolean;
   clip: Clip | typeof MIXED_VALUE;
   isSelected: boolean;
   className?: string;
@@ -361,10 +412,14 @@ function ClipButtons({
       aria-label={
         clip === MIXED_VALUE ? "Picture clipping: mixed" : "Picture clipping"
       }
-      className={cn("inline-flex items-center gap-0.5", className)}
+      className={cn(
+        "inline-flex shrink-0 items-center gap-0.5",
+        tile && "gap-0",
+        className,
+      )}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      {clip === MIXED_VALUE && (
+      {clip === MIXED_VALUE && !compact && (
         <>
           <span className="px-1 text-xs text-secondary">Mixed</span>
           <span
@@ -380,6 +435,7 @@ function ClipButtons({
       ].map(({ value, label, title }) => (
         <ClipButton
           key={value}
+          tile={tile}
           label={label}
           title={title}
           isActive={clip === value}
@@ -391,6 +447,39 @@ function ClipButtons({
         />
       ))}
     </div>
+  );
+}
+
+export function PictureDefaultsButton({
+  disabled,
+  onReset,
+  className,
+}: {
+  disabled?: boolean;
+  onReset: () => void;
+  className?: string;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger>
+        <IconButton
+          type="button"
+          size="sm"
+          iconSize="sm"
+          className={cn("h-6 w-6 text-secondary hover:text-primary", className)}
+          aria-label="Reset defaults"
+          disabled={disabled}
+          onClick={(event) => {
+            event.stopPropagation();
+            onReset();
+          }}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <ArrowCounterClockwiseIcon aria-hidden="true" />
+        </IconButton>
+      </TooltipTrigger>
+      <TooltipContent side="top">Reset defaults</TooltipContent>
+    </Tooltip>
   );
 }
 

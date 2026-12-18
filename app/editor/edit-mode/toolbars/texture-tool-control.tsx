@@ -12,7 +12,10 @@ import {
   type ToolControlButtonProps,
 } from "./tool";
 import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
-import { useLgrAssets, useTextureMaskSprites } from "~/components/use-lgr-assets";
+import {
+  useLgrAssets,
+  useTextureMaskSprites,
+} from "~/components/use-lgr-assets";
 import { useEditorActiveTool } from "~/editor/use-editor-store";
 import { standardSprites } from "~/components/standard-sprites";
 import { Mask } from "~/editor/elma-types";
@@ -33,7 +36,9 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const { setToolState, activateTool } = useEditorActions();
   const activeTool = useEditorActiveTool();
   const isActive = activeTool?.meta.id === defaultTools.texture.id;
-  const menuOpen = useEditor((state) => state.openToolMenuId === defaultTools.texture.id);
+  const menuOpen = useEditor(
+    (state) => state.openToolMenuId === defaultTools.texture.id,
+  );
   const textureSprites = useTextureMaskSprites(menuOpen);
   const { lgr, isLoaded } = useLgrAssets();
   const [rowSettings, setRowSettings] = useState<
@@ -48,8 +53,10 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const selectedTexture = textureTool?.texture ?? defaultTextureState.texture;
   const selectedMask = textureTool?.mask ?? standardSprites.textureMasks[0];
   const textureSrc = isLoaded
-    ? lgr.getMaskedTexturePreview(defaultTextureState.texture, defaultTextureState.mask) ??
-      lgr.getSpritePreview(defaultTextureState.texture)
+    ? (lgr.getMaskedTexturePreview(
+        defaultTextureState.texture,
+        defaultTextureState.mask,
+      ) ?? lgr.getSpritePreview(defaultTextureState.texture))
     : undefined;
   const selectedDistance =
     textureTool?.distance ?? defaultTextureState.distance;
@@ -91,6 +98,14 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       if (!groupedTextures.has(texture.texture)) {
         groupedTextures.add(texture.texture);
         const settings = settingsFor(texture);
+        // A custom LGR may not provide every mask for every texture.
+        const rowMask = textureSprites.some(
+          (sprite) =>
+            sprite.texture.texture === texture.texture &&
+            sprite.mask === selectedMask,
+        )
+          ? selectedMask
+          : textureMask;
         rowHeaders[`${textureMask}-${texture.texture}`] = (
           <>
             <span className="mr-auto text-xs font-medium text-primary">
@@ -98,17 +113,17 @@ export function TextureToolControl(props: ToolControlButtonProps) {
             </span>
             <PicturePropertiesToolbar
               className="ml-auto w-auto"
-              variant="summary-popover"
+              variant="compact-inline"
               distance={settings.distance}
               clip={settings.clip}
               defaultDistance={texture.distance}
               defaultClip={texture.clip}
               onDistanceChange={(distance) =>
-                activate(texture, selectedMask, { distance })
+                activate(texture, rowMask, { distance })
               }
-              onClipChange={(clip) => activate(texture, selectedMask, { clip })}
+              onClipChange={(clip) => activate(texture, rowMask, { clip })}
               onResetDefaults={() =>
-                activate(texture, selectedMask, {
+                activate(texture, rowMask, {
                   distance: texture.distance,
                   clip: texture.clip,
                 })
