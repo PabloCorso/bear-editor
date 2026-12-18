@@ -1,3 +1,4 @@
+import { hiddenPictureLayer } from "./picture-layer-visibility";
 import { objectToolIds } from "./edit-mode/tools/default-tools";
 import { defaultGridSettings, normalizeGridSettings } from "./grid";
 import {
@@ -223,7 +224,7 @@ export function createEditorStore({
       showSprites: true,
       levelVisibility:
         initialPreferences?.levelVisibility ?? defaultLevelVisibility,
-      hiddenPictureDistances: new Set(),
+      pictureLayerVisibility: new Map(),
       playSettings: initialPreferences?.playSettings ?? defaultPlaySettings,
       cameraNavigation:
         initialPreferences?.cameraNavigation ?? defaultCameraNavigation,
@@ -617,16 +618,41 @@ export function createEditorStore({
         resetLevelVisibility: () =>
           set({ levelVisibility: defaultLevelVisibility }),
 
-        togglePictureLayer: (distance) =>
+        setPictureLayerVisible: (distance, visible) =>
           set((state) => {
-            const hiddenPictureDistances = new Set(state.hiddenPictureDistances);
-            if (!hiddenPictureDistances.delete(distance)) {
-              hiddenPictureDistances.add(distance);
-            }
-            return { hiddenPictureDistances };
+            const pictureLayerVisibility = new Map(state.pictureLayerVisibility);
+            if (visible) pictureLayerVisibility.delete(distance);
+            else pictureLayerVisibility.set(distance, hiddenPictureLayer);
+            return { pictureLayerVisibility };
           }),
 
-        showAllPictureLayers: () => set({ hiddenPictureDistances: new Set() }),
+        setPictureLayerAssetVisible: (distance, asset, visible) =>
+          set((state) => {
+            const pictureLayerVisibility = new Map(state.pictureLayerVisibility);
+            const layer = pictureLayerVisibility.get(distance);
+            const hidden = layer?.hidden ?? false;
+            const exceptions = new Set(layer?.exceptions);
+            if (visible === hidden) exceptions.add(asset);
+            else exceptions.delete(asset);
+            if (hidden || exceptions.size) {
+              pictureLayerVisibility.set(distance, { hidden, exceptions });
+            } else {
+              pictureLayerVisibility.delete(distance);
+            }
+            return { pictureLayerVisibility };
+          }),
+
+        setAllPictureLayersVisible: (visible) =>
+          set((state) => ({
+            pictureLayerVisibility: visible
+              ? new Map()
+              : new Map(
+                  state.pictures.map(({ distance }) => [
+                    distance,
+                    hiddenPictureLayer,
+                  ]),
+                ),
+          })),
 
         setUIVisible: (isUIVisible) => set({ isUIVisible }),
 
@@ -661,7 +687,7 @@ export function createEditorStore({
           );
           set({
             referenceImages: [],
-            hiddenPictureDistances: new Set(),
+            pictureLayerVisibility: new Map(),
             ...normalizedLevel,
             testStarts: emptyTestStarts(),
             testStartRename: null,

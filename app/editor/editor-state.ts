@@ -1,3 +1,4 @@
+import type { PictureLayerVisibility } from "./picture-layer-visibility";
 import type { TopologyInspection } from "./helpers/level-topology";
 import type { GridSettings } from "./grid";
 import type { CustomShape } from "./helpers/shapes";
@@ -106,7 +107,7 @@ export type EditorState = EditorHistoryContent & {
   animateSprites: boolean;
   showSprites: boolean;
   levelVisibility: LevelVisibilitySettings;
-  hiddenPictureDistances: ReadonlySet<number>;
+  pictureLayerVisibility: PictureLayerVisibility;
   playSettings: PlaySettings;
   vertexEdgeClickBehavior: VertexEdgeClickBehavior;
   cameraNavigation: CameraNavigation;
@@ -213,8 +214,13 @@ export type EditorState = EditorHistoryContent & {
     setAutoGrassOptions: (options: Partial<AutoGrassOptions>) => void;
     toggleLevelVisibility: (key: keyof LevelVisibilitySettings) => void;
     resetLevelVisibility: () => void;
-    togglePictureLayer: (distance: number) => void;
-    showAllPictureLayers: () => void;
+    setPictureLayerVisible: (distance: number, visible: boolean) => void;
+    setPictureLayerAssetVisible: (
+      distance: number,
+      asset: string,
+      visible: boolean,
+    ) => void;
+    setAllPictureLayersVisible: (visible: boolean) => void;
     setUIVisible: (visible: boolean) => void;
     toggleUIVisibility: () => void;
     startPlayMode: (seedKeys?: string[]) => void;

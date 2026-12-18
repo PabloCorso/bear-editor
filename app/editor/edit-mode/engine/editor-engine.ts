@@ -1583,7 +1583,7 @@ export class EditorEngine {
         const exportState = game
           ? {
               ...cameraState,
-              hiddenPictureDistances: new Set<number>(),
+              pictureLayerVisibility: new Map(),
               levelVisibility: {
                 ...cameraState.levelVisibility,
                 useGroundSkyTextures: true,

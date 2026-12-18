@@ -1,3 +1,4 @@
+import { isPictureLayerVisible } from "~/editor/picture-layer-visibility";
 import { isColorSpriteName } from "~/components/standard-sprites";
 import { rebindSelectedVertices } from "./selection-identity";
 import {
@@ -197,13 +198,13 @@ function selectionChanged(
 }
 
 export function isPictureSelectable(
-  { levelVisibility, hiddenPictureDistances }: Pick<
+  { levelVisibility, pictureLayerVisibility }: Pick<
     EditorState,
-    "levelVisibility" | "hiddenPictureDistances"
+    "levelVisibility" | "pictureLayerVisibility"
   >,
   picture: Picture,
 ): boolean {
-  if (hiddenPictureDistances.has(picture.distance)) return false;
+  if (!isPictureLayerVisible(pictureLayerVisibility, picture)) return false;
   const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
     levelVisibility;
   return picture.texture && picture.mask

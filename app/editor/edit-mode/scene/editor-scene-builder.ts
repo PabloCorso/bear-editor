@@ -1,3 +1,4 @@
+import { isPictureLayerVisible } from "~/editor/picture-layer-visibility";
 import { compareEditorDrawItems } from "~/editor/render/picture-layering";
 import { buildGridOverlays } from "~/editor/grid";
 import {
@@ -174,7 +175,7 @@ function getDrawItemQueue(
       ? state.pictures
           .filter(
             (picture) =>
-              !state.hiddenPictureDistances.has(picture.distance) &&
+              isPictureLayerVisible(state.pictureLayerVisibility, picture) &&
               (!viewportRect ||
                 isPictureVisible(
                   picture,

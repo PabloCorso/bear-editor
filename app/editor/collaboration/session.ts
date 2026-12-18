@@ -89,7 +89,7 @@ export class RoomSession {
       throw error;
     }
     store.setState({
-      hiddenPictureDistances: new Set(),
+      pictureLayerVisibility: new Map(),
       collaboration: {
         status: "connecting",
         initialized: false,
@@ -765,9 +765,9 @@ export class RoomSession {
     this.store.history.setCollaborationBridge();
     this.store.setState({
       collaboration: undefined,
-      hiddenPictureDistances: this.loaded
-        ? new Set()
-        : this.previous.hiddenPictureDistances,
+      pictureLayerVisibility: this.loaded
+        ? new Map()
+        : this.previous.pictureLayerVisibility,
     });
     if (!this.loaded) {
       const { fileSession, documentSession, testStarts, referenceImages } =
