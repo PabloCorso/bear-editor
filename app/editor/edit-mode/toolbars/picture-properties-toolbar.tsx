@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr";
-import { Button, IconButton } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
 import {
   Popover,
   PopoverTrigger,
@@ -39,8 +38,6 @@ type PicturePropertyValue = number | typeof MIXED_VALUE;
 type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
   distance: PicturePropertyValue;
   clip: Clip | typeof MIXED_VALUE;
-  defaultDistance?: number;
-  defaultClip?: Clip;
   isSelected?: boolean;
   variant?:
     | "inline"
@@ -55,21 +52,17 @@ type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
   onActivate?: () => void;
   onDistanceChange: (distance: number) => void;
   onClipChange: (clip: Clip) => void;
-  onResetDefaults?: () => void;
 };
 
 export function PicturePropertiesToolbar({
   distance,
   clip,
-  defaultDistance,
-  defaultClip,
   isSelected = true,
   variant = "inline",
   density,
   onActivate,
   onDistanceChange,
   onClipChange,
-  onResetDefaults,
   popoverContentProps,
   propertiesTitle = "Picture properties",
   className,
@@ -77,15 +70,9 @@ export function PicturePropertiesToolbar({
 }: PicturePropertiesToolbarProps) {
   const normalizedDistance =
     distance === MIXED_VALUE ? MIXED_VALUE : normalizeDistance(distance);
-  const normalizedDefaultDistance =
-    defaultDistance === undefined
-      ? undefined
-      : normalizeDistance(defaultDistance);
 
   if (variant === "compact-inline") {
     const tile = density === "tile";
-    const isDefault =
-      normalizedDistance === normalizedDefaultDistance && clip === defaultClip;
 
     return (
       <Toolbar
@@ -112,43 +99,19 @@ export function PicturePropertiesToolbar({
           isSelected={isSelected}
           onChange={onClipChange}
         />
-        {onResetDefaults && !tile && (
-          <PictureDefaultsButton
-            disabled={isDefault}
-            onReset={onResetDefaults}
-          />
-        )}
       </Toolbar>
     );
   }
 
   if (variant === "summary-popover" || variant === "popover-content") {
-    const hasDefaults =
-      normalizedDefaultDistance !== undefined && defaultClip !== undefined;
     const distanceLabel = getDistanceLabel(distance);
     const summaryLabel = `${distanceLabel} (${getClipCode(clip)})`;
-    const isDefault =
-      hasDefaults &&
-      normalizedDistance !== MIXED_VALUE &&
-      normalizedDistance === normalizedDefaultDistance &&
-      clip !== MIXED_VALUE &&
-      clip === defaultClip;
 
     const content = (
       <SettingsPopoverContent
         title={propertiesTitle}
         closeLabel={`Close ${propertiesTitle.toLowerCase()}`}
         {...popoverContentProps}
-        isDefault={isDefault}
-        onReset={
-          onResetDefaults && hasDefaults
-            ? (event) => {
-                event.stopPropagation();
-                onActivate?.();
-                onResetDefaults();
-              }
-            : undefined
-        }
       >
         <SettingsPopoverFields>
           <div
@@ -447,39 +410,6 @@ function ClipButtons({
         />
       ))}
     </div>
-  );
-}
-
-export function PictureDefaultsButton({
-  disabled,
-  onReset,
-  className,
-}: {
-  disabled?: boolean;
-  onReset: () => void;
-  className?: string;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger>
-        <IconButton
-          type="button"
-          size="sm"
-          iconSize="sm"
-          className={cn("h-6 w-6 text-secondary hover:text-primary", className)}
-          aria-label="Reset defaults"
-          disabled={disabled}
-          onClick={(event) => {
-            event.stopPropagation();
-            onReset();
-          }}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          <ArrowCounterClockwiseIcon aria-hidden="true" />
-        </IconButton>
-      </TooltipTrigger>
-      <TooltipContent side="top">Reset defaults</TooltipContent>
-    </Tooltip>
   );
 }
 

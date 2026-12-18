@@ -2,10 +2,7 @@ import { PictureIcon } from "~/components/sprite-icon";
 import { Toolbar } from "~/components/ui/toolbar";
 import { Clip } from "~/editor/elma-types";
 import { cn } from "~/utils/misc";
-import {
-  PictureDefaultsButton,
-  PicturePropertiesToolbar,
-} from "./picture-properties-toolbar";
+import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { useToolSelection } from "./tool";
 
 export const pickerColumnClassName = "w-[96px]";
@@ -40,11 +37,8 @@ type PictureTexturePickerItem = {
 type PickerItemProperties = {
   distance: number;
   clip: Clip;
-  defaultDistance: number;
-  defaultClip: Clip;
   onDistanceChange: (distance: number) => void;
   onClipChange: (clip: Clip) => void;
-  onResetDefaults: () => void;
 };
 
 type PickerItem = PictureTexturePickerItem &
@@ -93,7 +87,7 @@ export function PictureTexturePicker({
           <li
             key={item.key}
             ref={item.isSelected ? scrollSelectedPickerItemIntoView : undefined}
-            className="relative flex min-w-0 flex-col items-center gap-1"
+            className="flex min-w-0 flex-col items-center gap-1"
           >
             <button
               className={cn(
@@ -117,11 +111,6 @@ export function PictureTexturePicker({
                   "flex items-baseline justify-between gap-1 text-[10px] leading-3",
                   pickerLabelClassName,
                   compact && "max-w-full",
-                  item.onResetDefaults &&
-                    item.isSelected &&
-                    (item.distance !== item.defaultDistance ||
-                      item.clip !== item.defaultClip) &&
-                    "max-w-[72px] self-start pl-1",
                 )}
               >
                 <span
@@ -169,15 +158,6 @@ export function PictureTexturePicker({
                 </span>
               </span>
             </button>
-            {item.isSelected &&
-              item.onResetDefaults &&
-              (item.distance !== item.defaultDistance ||
-                item.clip !== item.defaultClip) && (
-                <PictureDefaultsButton
-                  className="absolute top-0 right-0 h-5 w-5"
-                  onReset={item.onResetDefaults}
-                />
-              )}
             {item.distance !== undefined && item.clip !== undefined && (
               <div className="max-w-full">
                 <PicturePropertiesToolbar
@@ -185,8 +165,6 @@ export function PictureTexturePicker({
                   density="tile"
                   distance={item.distance}
                   clip={item.clip}
-                  defaultDistance={item.defaultDistance}
-                  defaultClip={item.defaultClip}
                   isSelected={item.isSelected}
                   onDistanceChange={item.onDistanceChange}
                   onClipChange={item.onClipChange}

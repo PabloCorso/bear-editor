@@ -177,17 +177,8 @@ function ColorListControl({
                 variant="compact-inline"
                 distance={distance}
                 clip={clip}
-                defaultDistance={selectedColor?.picture.distance}
-                defaultClip={selectedColor?.picture.clip}
                 onDistanceChange={(distance) => updateColor({ distance })}
                 onClipChange={(clip) => updateColor({ clip })}
-                onResetDefaults={() => {
-                  if (!selectedColor) return;
-                  updateColor({
-                    distance: selectedColor.picture.distance,
-                    clip: selectedColor.picture.clip,
-                  });
-                }}
               />
             }
             header={

@@ -1,4 +1,3 @@
-import { useLgrAssets } from "~/components/use-lgr-assets";
 import { Popover, PopoverContent } from "~/components/ui/popover";
 import {
   useEditor,
@@ -7,14 +6,8 @@ import {
 } from "~/editor/use-editor-store";
 import { defaultTools } from "./tools/default-tools";
 import { defaultAppleState, type AppleToolState } from "./tools/apple-tools";
-import {
-  defaultPictureState,
-  type PictureToolState,
-} from "./tools/picture-tool";
-import {
-  defaultTextureState,
-  type TextureToolState,
-} from "./tools/texture-tool";
+import type { PictureToolState } from "./tools/picture-tool";
+import type { TextureToolState } from "./tools/texture-tool";
 import { PicturePropertiesToolbar } from "./toolbars/picture-properties-toolbar";
 import { AppleToolbar } from "./toolbars/apple-tool-control";
 
@@ -25,7 +18,6 @@ export function PlacementPropertiesMenu() {
     AppleToolState | PictureToolState | TextureToolState
   >(toolId);
   const { setToolState } = useEditorActions();
-  const { lgr } = useLgrAssets();
   const menu = toolState?.propertiesMenu;
 
   if (
@@ -88,21 +80,6 @@ export function PlacementPropertiesMenu() {
   }
 
   const placementToolState = toolState as PictureToolState | TextureToolState;
-  const defaults =
-    "texture" in placementToolState
-      ? (lgr
-          .getTextureSprites()
-          .find(({ texture }) => texture.texture === placementToolState.texture)
-          ?.texture ?? defaultTextureState)
-      : (lgr
-          .getPictureSprites()
-          .find(({ picture }) => picture.name === placementToolState.name)
-          ?.picture ??
-        lgr
-          .getColorSprites()
-          .find(({ picture }) => picture.name === placementToolState.name)
-          ?.picture ??
-        defaultPictureState);
   const title =
     toolId === defaultTools.texture.id
       ? "Texture properties"
@@ -123,16 +100,8 @@ export function PlacementPropertiesMenu() {
         propertiesTitle={title}
         distance={placementToolState.distance}
         clip={placementToolState.clip}
-        defaultDistance={defaults.distance}
-        defaultClip={defaults.clip}
         onDistanceChange={(distance) => setToolState(toolId, { distance })}
         onClipChange={(clip) => setToolState(toolId, { clip })}
-        onResetDefaults={() =>
-          setToolState(toolId, {
-            distance: defaults.distance,
-            clip: defaults.clip,
-          })
-        }
         popoverContentProps={{
           anchor,
           positionMethod: "fixed",

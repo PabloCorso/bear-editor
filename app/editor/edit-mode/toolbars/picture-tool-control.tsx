@@ -92,8 +92,6 @@ export function PictureToolControl(props: ToolControlButtonProps) {
       height: sprite.height,
       distance,
       clip,
-      defaultDistance: picture.distance,
-      defaultClip: picture.clip,
       isSelected,
       onActivate: activatePicture,
       onDistanceChange: (distance: number) => {
@@ -101,13 +99,6 @@ export function PictureToolControl(props: ToolControlButtonProps) {
       },
       onClipChange: (clip: PictureToolState["clip"]) => {
         updatePicture({ name: picture.name, distance, clip });
-      },
-      onResetDefaults: () => {
-        updatePicture({
-          name: picture.name,
-          distance: picture.distance,
-          clip: picture.clip,
-        });
       },
     };
   });

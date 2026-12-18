@@ -116,18 +116,10 @@ export function TextureToolControl(props: ToolControlButtonProps) {
               variant="compact-inline"
               distance={settings.distance}
               clip={settings.clip}
-              defaultDistance={texture.distance}
-              defaultClip={texture.clip}
               onDistanceChange={(distance) =>
                 activate(texture, rowMask, { distance })
               }
               onClipChange={(clip) => activate(texture, rowMask, { clip })}
-              onResetDefaults={() =>
-                activate(texture, rowMask, {
-                  distance: texture.distance,
-                  clip: texture.clip,
-                })
-              }
             />
           </>
         );

@@ -48,13 +48,9 @@ export function PictureConversionDialog({
       isSelected: active,
       distance,
       clip,
-      defaultDistance: texture.distance,
-      defaultClip: texture.clip,
       onActivate: () => update(),
       onDistanceChange: (distance: number) => update({ distance }),
       onClipChange: (clip: Picture["clip"]) => update({ clip }),
-      onResetDefaults: () =>
-        update({ distance: texture.distance, clip: texture.clip }),
     };
   });
 
