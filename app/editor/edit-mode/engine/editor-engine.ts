@@ -1026,6 +1026,7 @@ export class EditorEngine {
     this.updateModifierPressed(checkModifierKey(event));
     this.pressedKeys.add(event.code);
     const state = this.store.getState();
+    if (state.isPlayMode) return;
     const placementState =
       state.actions.getToolState<PlacementPropertiesMenuState>(
         state.activeToolId,
@@ -1048,13 +1049,6 @@ export class EditorEngine {
     }
 
     if (getSpectatedRider(state.collaboration)) return;
-    if (state.isPlayMode) {
-      if (event.key === "Escape") {
-        state.actions.stopPlayMode();
-        event.preventDefault();
-      }
-      return;
-    }
 
     const keyboardContext = this.getKeyboardEventContext(state);
     const key = event.key.toUpperCase();
