@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
 import { Button } from "~/components/ui/button";
 import {
@@ -98,7 +98,6 @@ export function PicturePropertiesToolbar({
           isSelected={isSelected}
           onCommit={onDistanceChange}
         />
-        {selection && <ToolbarSeparator />}
         <ClipButtons
           compact
           tile={tile}
@@ -238,7 +237,6 @@ function DistanceInput({
   onActivate?: () => void;
   onCommit: (distance: number) => void;
 }) {
-  const inputId = useId();
   const [draft, setDraft] = useState({
     source: distance,
     value: distance === MIXED_VALUE ? null : distance,
@@ -257,6 +255,7 @@ function DistanceInput({
       aria-label="Picture distance"
       size="sm"
       stepperLayout={selection ? "vertical" : compact ? "none" : "horizontal"}
+      label={selection ? "Distance" : undefined}
       value={draft.value}
       min={MIN_DISTANCE}
       max={MAX_DISTANCE}
@@ -292,7 +291,6 @@ function DistanceInput({
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
       inputProps={{
-        id: inputId,
         className: selection
           ? undefined
           : compact
@@ -312,20 +310,7 @@ function DistanceInput({
       }}
     />
   );
-  if (selection) {
-    return (
-      <div className="flex h-10 shrink-0 flex-col justify-center">
-        <label
-          htmlFor={inputId}
-          className="pl-1 text-[10px] leading-3 font-light text-primary"
-        >
-          Distance
-        </label>
-        {input}
-      </div>
-    );
-  }
-  if (!compact) return input;
+  if (!compact || selection) return input;
 
   return (
     <Tooltip>
