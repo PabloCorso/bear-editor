@@ -250,6 +250,7 @@ export class EditorEngine {
   private activeTouchToolPointerId: number | null = null;
   private touchPointers = new Map<number, { x: number; y: number }>();
   private touchContextMenuTimer: number | null = null;
+  private touchSelectionMenuPointerId: number | null = null;
   private touchContextMenuPointerId: number | null = null;
   private touchContextMenuStart: { x: number; y: number } | null = null;
   private modifierPressed = false;
@@ -376,6 +377,7 @@ export class EditorEngine {
     });
     this.canvas.addEventListener("pointerleave", this.handlePointerLeave);
     this.canvas.addEventListener("contextmenu", this.handleRightClick);
+    document.addEventListener("click", this.handleTouchMenuReleaseClick, true);
     this.canvas.addEventListener("wheel", this.handleWheel, { passive: false });
     document.addEventListener("keydown", this.handleKeyDown);
     document.addEventListener("keyup", this.handleKeyUp);
@@ -583,6 +585,9 @@ export class EditorEngine {
         metaKey: event.metaKey,
       });
       this.openActiveToolContextMenu(contextMenuEvent);
+      if (this.store.getState().testStartMenu?.selectionMenu) {
+        this.touchSelectionMenuPointerId = event.pointerId;
+      }
     }, TOUCH_CONTEXT_MENU_DELAY_MS);
   }
 
@@ -601,7 +606,27 @@ export class EditorEngine {
     }
   }
 
+  private handleTouchMenuReleaseClick = (event: MouseEvent) => {
+    if (
+      this.touchSelectionMenuPointerId === null ||
+      event.target !== this.canvas
+    ) {
+      return;
+    }
+    if (
+      event instanceof PointerEvent &&
+      event.pointerId !== this.touchSelectionMenuPointerId
+    ) {
+      return;
+    }
+    // The long-press already opened the menu. Its release click would dismiss it.
+    this.touchSelectionMenuPointerId = null;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
   private handlePointerDown = (event: PointerEvent) => {
+    this.touchSelectionMenuPointerId = null;
     this.rightGesturePointerId = null;
     this.store.setState({ testStartMenu: null, openToolMenuId: null });
     if (event.pointerType === "touch") {
@@ -2371,6 +2396,7 @@ export class EditorEngine {
     );
     this.canvas.removeEventListener("pointerleave", this.handlePointerLeave);
     this.canvas.removeEventListener("contextmenu", this.handleRightClick);
+    document.removeEventListener("click", this.handleTouchMenuReleaseClick, true);
     this.canvas.removeEventListener("wheel", this.handleWheel);
     document.removeEventListener("keydown", this.handleKeyDown);
     document.removeEventListener("keyup", this.handleKeyUp);
