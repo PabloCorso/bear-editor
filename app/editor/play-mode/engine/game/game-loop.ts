@@ -22,7 +22,13 @@ import {
   checkCollisions,
 } from "../physics/stepper";
 import { EventBuffer, WavEvent } from "./event-buffer";
-import { InputManager, type KeyBindings, DEFAULT_KEYS } from "../input-manager";
+import {
+  InputManager,
+  type KeyBindings,
+  DEFAULT_KEYS,
+  isRideControlDown,
+  virtualControlKey,
+} from "../input-manager";
 import { createStartCamera, updateCamera, type Camera } from "./camera";
 import type { LevelData, ObjectProperty } from "../level";
 import { sortObjects, initializeObjects } from "../level";
@@ -156,15 +162,15 @@ function physicsStep(state: GameState, dt: number): void {
   // Check for volt input
   let rightVolt = false;
   let leftVolt = false;
-  const alovolt = input.isDown(keys.alovolt);
+  const alovolt = isRideControlDown(input, keys, "alovolt");
   if (state.gameTime > state.lastVoltTime + VOLT_DELAY) {
-    if (input.isDown(keys.rightVolt) || alovolt) {
+    if (isRideControlDown(input, keys, "rightVolt") || alovolt) {
       rightVolt = true;
       state.lastVoltTime = state.gameTime;
       state.lastVoltDirection = "right";
       eventBuffer.add(WavEvent.RightVolt, 0.99, -1);
     }
-    if (input.isDown(keys.leftVolt) || alovolt) {
+    if (isRideControlDown(input, keys, "leftVolt") || alovolt) {
       leftVolt = true;
       state.lastVoltTime = state.gameTime;
       state.lastVoltDirection = "left";
@@ -177,8 +183,8 @@ function physicsStep(state: GameState, dt: number): void {
     motor,
     state.gameTime,
     dt,
-    input.isDown(keys.gas),
-    input.isDown(keys.brake),
+    isRideControlDown(input, keys, "gas"),
+    isRideControlDown(input, keys, "brake"),
     rightVolt,
     leftVolt,
     segments,
@@ -265,7 +271,7 @@ export function gameFrame(
   const { input, keys, motor } = state;
 
   // Handle escape
-  if (input.isDown(keys.escape)) {
+  if (input.isDown(keys.escape) || input.isDown(keys.escapeAlias)) {
     state.result = "escaped";
     return;
   }
@@ -289,7 +295,10 @@ export function gameFrame(
   if (!advancePhysics || state.result !== "playing") return;
 
   // Handle turn
-  if (input.wasJustPressed(keys.turn)) {
+  if (
+    input.wasJustPressed(keys.turn) ||
+    input.wasJustPressed(virtualControlKey("turn"))
+  ) {
     motor.flippedBike = !motor.flippedBike;
     state.lastTurnTime = state.gameTime;
     calculateHeadPosition(motor);
