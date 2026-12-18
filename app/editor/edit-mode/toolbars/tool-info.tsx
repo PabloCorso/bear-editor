@@ -111,6 +111,9 @@ export function ToolInfo() {
   const hasPictures = useEditor((state) => state.pictures.length > 0);
   const registeredTools = useEditorRegisteredTools();
   const placement = useEditorToolState<PictureToolState>(activeToolId);
+  const colorPaletteOpen = useEditor(
+    (state) => state.openToolMenuId === "color",
+  );
   const regionState = useEditorToolState<SceneryFillToolState>("colorFill");
   const hiddenPlacement = useEditor((state) => {
     if (!["picture", "color", "texture"].includes(state.activeToolId))
@@ -147,7 +150,7 @@ export function ToolInfo() {
   useEditor((state) => state.mouseOnCanvas);
   useEditor((state) => state.polygons);
   const options = useEditor((state) => state.autoGrassOptions);
-  const { getActiveTool, setToolState } = useEditorActions();
+  const { getActiveTool, getTool, setToolState } = useEditorActions();
   const activeTool = (
     registeredTools.length ? registeredTools : Object.values(defaultTools)
   ).find((tool) => tool.id === activeToolId);
@@ -238,6 +241,17 @@ export function ToolInfo() {
           : undefined;
     return (
       <CanvasTipGroup title={toolName} aria-label="Active tool info">
+        {activeToolId === "color" && placement.name && !colorPaletteOpen && (
+          <CanvasTipSegment>
+            <CanvasTipKeyButton
+              onClick={() =>
+                getTool<ColorFillTool>("colorFill")?.startRegion(placement)
+              }
+            >
+              Fill region
+            </CanvasTipKeyButton>
+          </CanvasTipSegment>
+        )}
         <CanvasTipSegment>
           Clip:{" "}
           {

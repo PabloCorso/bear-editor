@@ -194,6 +194,12 @@ export class ColorFillTool extends SceneryFillTool {
     result: ReturnType<typeof planColorFill>;
   };
 
+  startRegion({ name, distance, clip }: SceneryFillToolState) {
+    const { state, setToolState } = this.getState();
+    setToolState({ name, distance, clip });
+    state.actions.activateTool(this.meta.id, "region");
+  }
+
   onActivate(variant?: string) {
     super.onActivate();
     this.getState().setToolState({
