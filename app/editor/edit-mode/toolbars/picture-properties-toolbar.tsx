@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
-import { Button } from "~/components/ui/button";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -99,11 +98,9 @@ export function PicturePropertiesToolbar({
           onCommit={onDistanceChange}
         />
         <ClipButtons
-          compact
           tile={tile}
           selection={selection}
           clip={clip}
-          isSelected={isSelected}
           onChange={onClipChange}
         />
       </Toolbar>
@@ -139,7 +136,6 @@ export function PicturePropertiesToolbar({
             <ClipButtons
               className="justify-self-end"
               clip={clip}
-              isSelected={isSelected}
               onActivate={onActivate}
               onChange={onClipChange}
             />
@@ -185,7 +181,6 @@ export function PicturePropertiesToolbar({
       >
         <ClipButtons
           clip={clip}
-          isSelected={isSelected}
           onActivate={onActivate}
           onChange={onClipChange}
         />
@@ -210,7 +205,6 @@ export function PicturePropertiesToolbar({
       <ToolbarSeparator />
       <ClipButtons
         clip={clip}
-        isSelected={isSelected}
         onActivate={onActivate}
         onChange={onClipChange}
       />
@@ -324,68 +318,17 @@ function DistanceInput({
   );
 }
 
-function ClipButton({
-  tile = false,
-  label,
-  title,
-  isActive,
-  isSelected,
-  onClick,
-}: {
-  tile?: boolean;
-  label: string;
-  title: string;
-  isActive: boolean;
-  isSelected: boolean;
-  onClick: () => void;
-}) {
-  const button = (
-    <Button
-      type="button"
-      size="sm"
-      className={cn(
-        "h-6 min-w-6 px-1.5 py-0 text-xs leading-none",
-        tile && "h-7 w-[22px] min-w-0 rounded px-0",
-        isSelected ? "text-primary" : "text-secondary",
-        isActive &&
-          (isSelected
-            ? "bg-primary-hover/50"
-            : "bg-primary/60 text-primary hover:bg-primary-hover/50"),
-      )}
-      aria-label={title}
-      aria-pressed={isActive}
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-    >
-      {label}
-    </Button>
-  );
-
-  return (
-    <Tooltip>
-      <TooltipTrigger>{button}</TooltipTrigger>
-      <TooltipContent side="top">{title}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 function ClipButtons({
-  compact = false,
   tile = false,
   selection = false,
   clip,
-  isSelected,
   className,
   onActivate,
   onChange,
 }: {
-  compact?: boolean;
   tile?: boolean;
   selection?: boolean;
   clip: Clip | typeof MIXED_VALUE;
-  isSelected: boolean;
   className?: string;
   onActivate?: () => void;
   onChange: (clip: Clip) => void;
@@ -395,70 +338,48 @@ function ClipButtons({
     { value: Clip.Ground, label: "G", title: "Ground" },
     { value: Clip.Unclipped, label: "U", title: "Unclipped" },
   ];
-  const label =
-    clip === MIXED_VALUE ? "Picture clipping: mixed" : "Picture clipping";
-
-  if (selection) {
-    return (
-      <SegmentedControl<Clip | typeof MIXED_VALUE>
-        aria-label={label}
-        value={clip}
-        onValueChange={(value) => {
-          if (value === MIXED_VALUE) return;
-          onChange(value);
-        }}
-        onKeyDown={(event) => event.stopPropagation()}
-        className={cn("h-10 shrink-0", className)}
-      >
-        {options.map((option) => (
-          <Tooltip key={option.value}>
-            <TooltipTrigger>
-              <SegmentedControlItem
-                value={option.value}
-                aria-label={option.title}
-                className="h-9 w-7 flex-none px-0 text-sm font-semibold text-primary hover:bg-primary-hover/30 data-checked:bg-primary-hover/80 data-checked:hover:bg-primary-hover/80"
-              >
-                {option.label}
-              </SegmentedControlItem>
-            </TooltipTrigger>
-            <TooltipContent side="top">{option.title}</TooltipContent>
-          </Tooltip>
-        ))}
-      </SegmentedControl>
-    );
-  }
 
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn("inline-flex shrink-0 items-center gap-0.5", className)}
+    <SegmentedControl<Clip | typeof MIXED_VALUE>
+      aria-label={
+        clip === MIXED_VALUE ? "Picture clipping: mixed" : "Picture clipping"
+      }
+      value={clip}
+      onValueChange={(value) => {
+        if (value === MIXED_VALUE) return;
+        onActivate?.();
+        onChange(value);
+      }}
+      onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
-    >
-      {clip === MIXED_VALUE && !compact && (
-        <>
-          <span className="px-1 text-xs text-secondary">Mixed</span>
-          <span
-            aria-hidden="true"
-            className="mx-1 h-4 w-px border-l border-default"
-          />
-        </>
+      className={cn(
+        "shrink-0",
+        selection ? "h-10" : tile ? "h-7" : "h-6",
+        className,
       )}
-      {options.map(({ value, label, title }) => (
-        <ClipButton
-          key={value}
-          tile={tile}
-          label={label}
-          title={title}
-          isActive={clip === value}
-          isSelected={isSelected}
-          onClick={() => {
-            onActivate?.();
-            onChange(value);
-          }}
-        />
+    >
+      {options.map((option) => (
+        <Tooltip key={option.value}>
+          <TooltipTrigger>
+            <SegmentedControlItem
+              value={option.value}
+              aria-label={option.title}
+              className={cn(
+                "flex-none px-0 font-semibold text-primary hover:bg-primary-hover/30 data-checked:bg-primary-hover/80 data-checked:hover:bg-primary-hover/80",
+                selection
+                  ? "h-9 w-7 text-sm"
+                  : tile
+                    ? "h-6 w-5 text-xs"
+                    : "h-5 w-6 text-xs",
+              )}
+            >
+              {option.label}
+            </SegmentedControlItem>
+          </TooltipTrigger>
+          <TooltipContent side="top">{option.title}</TooltipContent>
+        </Tooltip>
       ))}
-    </div>
+    </SegmentedControl>
   );
 }
 

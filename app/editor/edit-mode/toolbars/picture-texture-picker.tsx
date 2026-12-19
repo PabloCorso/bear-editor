@@ -96,7 +96,7 @@ export function PictureTexturePicker({
           <li
             key={item.key}
             ref={item.isSelected ? scrollSelectedPickerItemIntoView : undefined}
-            className="flex min-w-0 flex-col items-center gap-1"
+            className="group/tile flex min-w-0 flex-col items-center gap-1"
           >
             <button
               className={cn(
@@ -172,7 +172,13 @@ export function PictureTexturePicker({
               </span>
             </button>
             {item.distance !== undefined && item.clip !== undefined && (
-              <div className="max-w-full">
+              <div
+                className={cn(
+                  "max-w-full transition-opacity",
+                  !item.isSelected &&
+                    "opacity-60 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100",
+                )}
+              >
                 <PicturePropertiesToolbar
                   variant="compact-inline"
                   density="tile"
