@@ -21,8 +21,6 @@ export type NumberInputProps = Omit<
   /** Override the button step when using the input's arrow keys. */
   keyboardStep?: number;
   stepperLayout?: "horizontal" | "vertical" | "none";
-  /** Optional visible label above the value in a vertical stepper. */
-  label?: string;
   inputProps?: Omit<NumberField.Input.Props, "render" | "className"> & {
     className?: string;
   };
@@ -38,7 +36,6 @@ export function NumberInput({
   largeStep,
   keyboardStep,
   stepperLayout = "horizontal",
-  label: visibleLabel,
   ...props
 }: NumberInputProps) {
   const {
@@ -70,8 +67,8 @@ export function NumberInput({
           className={cn(
             "h-full w-12 px-1 text-center text-base tabular-nums md:text-inherit",
             vertical &&
-              "h-5 w-full rounded-none border-0 bg-transparent p-0 text-left focus-visible:focus-ring md:text-sm",
-            vertical && !visibleLabel && "h-full text-center",
+              "h-full rounded-none border-0 bg-transparent p-0 text-center focus-visible:focus-ring md:text-sm",
+            vertical && (size === "sm" ? "w-10" : "w-12"),
             inputClassName,
           )}
         />
@@ -105,13 +102,13 @@ export function NumberInput({
           iconSize={vertical ? "xs" : "sm"}
           className={cn(
             buttonClassName,
-            vertical && "h-1/2 w-5 py-0 text-primary",
+            vertical && "h-full min-h-0 w-full rounded-sm p-0 text-primary",
           )}
         />
       }
     >
       {vertical ? (
-        <CaretDownIcon aria-hidden="true" />
+        <CaretDownIcon weight="bold" aria-hidden="true" />
       ) : (
         <MinusIcon aria-hidden="true" />
       )}
@@ -130,13 +127,13 @@ export function NumberInput({
           iconSize={vertical ? "xs" : "sm"}
           className={cn(
             buttonClassName,
-            vertical && "h-1/2 w-5 py-0 text-primary",
+            vertical && "h-full min-h-0 w-full rounded-sm p-0 text-primary",
           )}
         />
       }
     >
       {vertical ? (
-        <CaretUpIcon aria-hidden="true" />
+        <CaretUpIcon weight="bold" aria-hidden="true" />
       ) : (
         <PlusIcon aria-hidden="true" />
       )}
@@ -151,32 +148,16 @@ export function NumberInput({
       className={cn(
         "inline-flex shrink-0 items-center gap-1",
         size === "sm" ? "h-6" : "h-8",
-        vertical &&
-          "h-10 rounded-md border border-gray-600 bg-gray-700 pr-0.5 pl-2",
-        vertical && !visibleLabel && "h-9 pl-1",
+        vertical && "gap-0 rounded-md border border-gray-600 bg-gray-700",
+        vertical && (size === "sm" ? "h-8" : "h-10"),
         className,
       )}
       {...props}
     >
       {vertical ? (
         <>
-          <span
-            className={cn(
-              "flex flex-col justify-center",
-              visibleLabel ? "w-12" : "h-full w-10",
-            )}
-          >
-            {visibleLabel && (
-              <span
-                aria-hidden="true"
-                className="text-[10px] leading-3 font-light text-primary"
-              >
-                {visibleLabel}
-              </span>
-            )}
-            {input}
-          </span>
-          <span className="flex h-full flex-col">
+          {input}
+          <span className="grid h-full w-6 shrink-0 grid-rows-2 border-l border-gray-600">
             {increment}
             {decrement}
           </span>

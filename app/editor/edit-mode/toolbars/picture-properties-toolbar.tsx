@@ -87,13 +87,12 @@ export function PicturePropertiesToolbar({
         className={cn(
           "shrink-0 gap-1 rounded-md border-0 bg-transparent p-0 shadow-none",
           tile && "w-28 justify-between gap-1",
-          selection && "h-10 gap-1",
+          selection && "h-11 gap-1",
           className,
         )}
         {...props}
       >
         <DistanceInput
-          compact
           selection={selection}
           distance={normalizedDistance}
           isSelected={isSelected}
@@ -206,7 +205,6 @@ export function PicturePropertiesToolbar({
 }
 
 function DistanceInput({
-  compact = false,
   selection = false,
   distance,
   isSelected,
@@ -214,7 +212,6 @@ function DistanceInput({
   onActivate,
   onCommit,
 }: {
-  compact?: boolean;
   selection?: boolean;
   distance: PicturePropertyValue;
   isSelected: boolean;
@@ -238,9 +235,8 @@ function DistanceInput({
   const input = (
     <NumberInput
       aria-label="Picture distance"
-      size="sm"
+      size={selection ? "md" : "sm"}
       stepperLayout="vertical"
-      label={selection ? "Distance" : undefined}
       value={draft.value}
       min={MIN_DISTANCE}
       max={MAX_DISTANCE}
@@ -266,11 +262,7 @@ function DistanceInput({
           onCommit(nextDistance);
         }
       }}
-      className={cn(
-        isSelected ? "text-white" : "text-secondary",
-        compact && !selection && "h-9",
-        className,
-      )}
+      className={isSelected ? "text-white" : "text-secondary"}
       onPointerDownCapture={() => onActivate?.()}
       onFocusCapture={() => onActivate?.()}
       onClick={(event) => event.stopPropagation()}
@@ -289,12 +281,10 @@ function DistanceInput({
       }}
     />
   );
-  if (!compact || selection) return input;
-
   return (
     <Tooltip>
       <TooltipTrigger>
-        <span className="inline-flex">{input}</span>
+        <span className={cn("inline-flex", className)}>{input}</span>
       </TooltipTrigger>
       <TooltipContent side="top">
         {distance === MIXED_VALUE ? "Distance · Mixed" : "Distance"}
@@ -339,7 +329,7 @@ function ClipSelect({
             aria-label={`Picture clipping: ${getClipLabel(clip)}`}
             className={cn(
               "min-w-0 shrink-0 justify-center px-0 py-0 text-primary hover:bg-primary-hover/50 data-[placeholder]:text-primary",
-              selection ? "h-10 w-10" : "h-9 w-9",
+              selection ? "h-11 w-12" : "h-10 w-10",
               clip === MIXED_VALUE && "w-14",
               className,
             )}
