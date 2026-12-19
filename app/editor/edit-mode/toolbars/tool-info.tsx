@@ -1,3 +1,5 @@
+import { CheckIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
+import { IconButton } from "~/components/ui/button";
 import {
   cycleArtworkAlignment,
   getArtworkAlignmentLabel,
@@ -276,91 +278,85 @@ export function ToolInfo() {
     );
     if (strokeMode) {
       return (
-        <CanvasTipSections aria-label="Active tool info">
-          <CanvasTipGroup
-            title={`${toolName} · ${artworkModes.find((mode) => mode.value === placement.mode)?.label}`}
-            aria-label="Stroke settings"
-          >
-            <CanvasTipNumberControl
-              label="Spacing"
-              accessibleLabel="spacing"
-              unit="px"
-              value={placement.spacing ?? DEFAULT_ARTWORK_SPACING}
-              min={MIN_ARTWORK_SPACING}
-              max={MAX_ARTWORK_SPACING}
-              onAdjust={(delta) =>
+        <CanvasTipGroup
+          title={`${toolName} · ${artworkModes.find((mode) => mode.value === placement.mode)?.label}`}
+          aria-label="Active tool info"
+        >
+          {artworkProperties}
+          <CanvasTipNumberControl
+            label="Spacing"
+            accessibleLabel="spacing"
+            unit="px"
+            value={placement.spacing ?? DEFAULT_ARTWORK_SPACING}
+            min={MIN_ARTWORK_SPACING}
+            max={MAX_ARTWORK_SPACING}
+            onAdjust={(delta) =>
+              setToolState(activeToolId, {
+                spacing: adjustArtworkSpacing(placement.spacing, delta),
+              })
+            }
+          />
+          <CanvasTipSegment>
+            Alignment
+            <CanvasTipKeyButton
+              aria-label="Cycle alignment"
+              title="Cycle alignment ([ / ])"
+              onClick={() =>
                 setToolState(activeToolId, {
-                  spacing: adjustArtworkSpacing(placement.spacing, delta),
+                  alignment: cycleArtworkAlignment(placement.alignment, 1),
                 })
               }
-            />
-            <CanvasTipSegment>
-              Alignment
-              <CanvasTipKeyButton
-                aria-label="Cycle alignment"
-                title="Cycle alignment ([ / ])"
-                onClick={() =>
-                  setToolState(activeToolId, {
-                    alignment: cycleArtworkAlignment(placement.alignment, 1),
-                  })
-                }
-              >
-                {getArtworkAlignmentLabel(
-                  placement.alignment,
-                  placement.stroke,
-                )}
-              </CanvasTipKeyButton>
-            </CanvasTipSegment>
-            <CanvasTipNumberControl
-              label="Offset"
-              accessibleLabel="offset"
-              unit="px"
-              description="Positive moves toward the aligned side (right or outside when centered). Negative moves in the opposite direction."
-              value={placement.offset ?? DEFAULT_ARTWORK_OFFSET}
-              min={MIN_ARTWORK_OFFSET}
-              max={MAX_ARTWORK_OFFSET}
-              decreaseKey=","
-              increaseKey="."
-              increaseShortcut="."
-              onAdjust={(delta) =>
-                setToolState(activeToolId, {
-                  offset: adjustArtworkOffset(placement.offset, delta),
-                })
-              }
-            />
-          </CanvasTipGroup>
-          <CanvasTipSection
-            aria-label="Artwork properties"
-            className="flex-wrap"
-          >
-            {artworkProperties}
-          </CanvasTipSection>
+            >
+              {getArtworkAlignmentLabel(placement.alignment, placement.stroke)}
+            </CanvasTipKeyButton>
+          </CanvasTipSegment>
+          <CanvasTipNumberControl
+            label="Offset"
+            accessibleLabel="offset"
+            unit="px"
+            description="Positive moves toward the aligned side (right or outside when centered). Negative moves in the opposite direction."
+            value={placement.offset ?? DEFAULT_ARTWORK_OFFSET}
+            min={MIN_ARTWORK_OFFSET}
+            max={MAX_ARTWORK_OFFSET}
+            decreaseKey=","
+            increaseKey="."
+            increaseShortcut="."
+            onAdjust={(delta) =>
+              setToolState(activeToolId, {
+                offset: adjustArtworkOffset(placement.offset, delta),
+              })
+            }
+          />
           {strokePreview && (
-            <CanvasTipSection aria-label="Stroke preview">
-              <CanvasTipSegment>
-                {strokePreview.error ??
-                  `${strokePreview.pictures.length} objects`}
-                <CanvasTipKeyButton
-                  aria-label="Apply stroke"
-                  title="Apply stroke (Enter)"
-                  disabled={
-                    !!strokePreview.error || !strokePreview.pictures.length
-                  }
-                  onClick={() => artwork.commitStroke()}
-                >
-                  Enter
-                </CanvasTipKeyButton>
-                <CanvasTipKeyButton
-                  aria-label="Cancel stroke"
-                  title="Cancel stroke (Esc)"
-                  onClick={() => artwork.clear()}
-                >
-                  Esc
-                </CanvasTipKeyButton>
-              </CanvasTipSegment>
-            </CanvasTipSection>
+            <CanvasTipSegment>
+              {strokePreview.error ??
+                `${strokePreview.pictures.length} objects`}
+              <IconButton
+                size="sm"
+                className="size-6"
+                aria-label="Apply stroke"
+                title="Apply stroke"
+                onPointerDown={(event) => event.preventDefault()}
+                disabled={
+                  !!strokePreview.error || !strokePreview.pictures.length
+                }
+                onClick={() => artwork.commitStroke()}
+              >
+                <CheckIcon />
+              </IconButton>
+              <IconButton
+                size="sm"
+                className="size-6"
+                aria-label="Cancel stroke"
+                title="Cancel stroke"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => artwork.clear()}
+              >
+                <XIcon />
+              </IconButton>
+            </CanvasTipSegment>
           )}
-        </CanvasTipSections>
+        </CanvasTipGroup>
       );
     }
     return (
