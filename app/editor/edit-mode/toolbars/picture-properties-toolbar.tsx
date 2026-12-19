@@ -98,6 +98,12 @@ function DistanceInput({
     });
   }
 
+  // Step down from 999 to 990 before continuing in increments of ten.
+  const buttonStep =
+    draft.value === MAX_DISTANCE
+      ? MAX_DISTANCE % PICTURE_DISTANCE_STEP || PICTURE_DISTANCE_STEP
+      : PICTURE_DISTANCE_STEP;
+
   const input = (
     <NumberInput
       aria-label="Picture distance"
@@ -107,9 +113,9 @@ function DistanceInput({
       value={draft.value}
       min={MIN_DISTANCE}
       max={MAX_DISTANCE}
-      step={PICTURE_DISTANCE_STEP}
-      smallStep={PICTURE_DISTANCE_STEP}
-      largeStep={PICTURE_DISTANCE_STEP}
+      step={buttonStep}
+      smallStep={buttonStep}
+      largeStep={buttonStep}
       keyboardStep={1}
       snapOnStep={false}
       format={{ maximumFractionDigits: 0, useGrouping: false }}
