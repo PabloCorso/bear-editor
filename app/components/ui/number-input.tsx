@@ -102,7 +102,10 @@ export function NumberInput({
           type="button"
           size="sm"
           iconSize={vertical ? "xs" : "sm"}
-          className={cn(buttonClassName, vertical && "h-[18px] w-5 py-0")}
+          className={cn(
+            buttonClassName,
+            vertical && "h-[18px] w-5 py-0 text-primary",
+          )}
         />
       }
     >
@@ -124,7 +127,10 @@ export function NumberInput({
           type="button"
           size="sm"
           iconSize={vertical ? "xs" : "sm"}
-          className={cn(buttonClassName, vertical && "h-[18px] w-5 py-0")}
+          className={cn(
+            buttonClassName,
+            vertical && "h-[18px] w-5 py-0 text-primary",
+          )}
         />
       }
     >
@@ -156,7 +162,7 @@ export function NumberInput({
             {visibleLabel && (
               <span
                 aria-hidden="true"
-                className="text-[10px] leading-3 font-light text-secondary"
+                className="text-[10px] leading-3 font-light text-primary"
               >
                 {visibleLabel}
               </span>

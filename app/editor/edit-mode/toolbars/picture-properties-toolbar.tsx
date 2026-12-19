@@ -292,7 +292,7 @@ function DistanceInput({
       onKeyDown={(event) => event.stopPropagation()}
       inputProps={{
         className: selection
-          ? undefined
+          ? "placeholder:text-primary"
           : compact
             ? tile
               ? "w-10 px-1"
@@ -416,7 +416,10 @@ function ClipButtons({
               <SegmentedControlItem
                 value={option.value}
                 aria-label={option.title}
-                className="h-9 w-7 flex-none px-0 text-sm font-semibold"
+                className={cn(
+                  "h-9 w-7 flex-none px-0 text-sm font-semibold",
+                  clip === MIXED_VALUE && "text-primary",
+                )}
               >
                 {option.label}
               </SegmentedControlItem>
