@@ -200,7 +200,17 @@ function ClipSelect({
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
           >
-            <SelectValue>{getClipCode(clip)}</SelectValue>
+            <SelectValue>
+              {clip === MIXED_VALUE ? (
+                getClipCode(clip)
+              ) : (
+                <>
+                  <span className="opacity-65">(</span>
+                  {getClipCode(clip)}
+                  <span className="opacity-65">)</span>
+                </>
+              )}
+            </SelectValue>
           </SelectTrigger>
         </TooltipTrigger>
         <TooltipContent side="top">
