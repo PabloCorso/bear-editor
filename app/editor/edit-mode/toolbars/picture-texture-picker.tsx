@@ -66,9 +66,6 @@ export function PictureTexturePicker({
   embedded = false,
 }: PictureTexturePickerProps) {
   const onSelect = useToolSelection();
-  const hasArtworkProperties = items.some(
-    (item) => item.distance !== undefined,
-  );
 
   function renderGrid(gridItems: PickerItem[]) {
     const hasProperties = gridItems.some((item) => item.distance !== undefined);
@@ -83,13 +80,13 @@ export function PictureTexturePicker({
             hasProperties &&
             "picture-picker-grid-wide",
           hasProperties
-            ? "grid-cols-1 @min-[280px]:grid-cols-2 @min-[424px]:grid-cols-3 @min-[568px]:grid-cols-4"
+            ? "grid-cols-1 @min-[232px]:grid-cols-2 @min-[352px]:grid-cols-3 @min-[472px]:grid-cols-4"
             : compact
               ? "grid-cols-3 @min-[280px]:grid-cols-4"
               : "grid-cols-1 @min-[200px]:grid-cols-2 @min-[304px]:grid-cols-3 @min-[408px]:grid-cols-4",
           maxColumns === 6 &&
             (hasProperties
-              ? "@min-[712px]:grid-cols-5 @min-[856px]:grid-cols-6"
+              ? "@min-[592px]:grid-cols-5 @min-[712px]:grid-cols-6"
               : compact
                 ? "@min-[400px]:grid-cols-6"
                 : "@min-[512px]:grid-cols-5 @min-[616px]:grid-cols-6"),
@@ -106,8 +103,8 @@ export function PictureTexturePicker({
                 "group flex cursor-pointer flex-col items-center rounded hover:bg-primary-hover/50 hover:text-primary",
                 hasProperties
                   ? compact
-                    ? "w-[136px] gap-1"
-                    : "w-[136px] pt-1"
+                    ? "w-28 gap-1"
+                    : "w-28 pt-1"
                   : compact
                     ? "w-full max-w-[96px] gap-1"
                     : `${pickerColumnClassName} pt-1`,
@@ -227,9 +224,7 @@ export function PictureTexturePicker({
         "pointer-events-auto max-h-[calc(100dvh-var(--toolbar-space)-1rem)] min-h-0 overflow-hidden p-0",
         "max-w-[calc(100vw-6rem)]",
         !compact && maxColumns === 6
-          ? hasArtworkProperties
-            ? "w-[736px]"
-            : "w-[640px]"
+          ? "w-[640px]"
           : useThreeColumnWidth
             ? "w-[328px]"
             : "w-[432px]",

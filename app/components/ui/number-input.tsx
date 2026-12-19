@@ -71,6 +71,7 @@ export function NumberInput({
             "h-full w-12 px-1 text-center text-base tabular-nums md:text-inherit",
             vertical &&
               "h-5 w-full rounded-none border-0 bg-transparent p-0 text-left focus-visible:focus-ring md:text-sm",
+            vertical && !visibleLabel && "h-full text-center",
             inputClassName,
           )}
         />
@@ -104,7 +105,7 @@ export function NumberInput({
           iconSize={vertical ? "xs" : "sm"}
           className={cn(
             buttonClassName,
-            vertical && "h-[18px] w-5 py-0 text-primary",
+            vertical && "h-1/2 w-5 py-0 text-primary",
           )}
         />
       }
@@ -129,7 +130,7 @@ export function NumberInput({
           iconSize={vertical ? "xs" : "sm"}
           className={cn(
             buttonClassName,
-            vertical && "h-[18px] w-5 py-0 text-primary",
+            vertical && "h-1/2 w-5 py-0 text-primary",
           )}
         />
       }
@@ -152,13 +153,19 @@ export function NumberInput({
         size === "sm" ? "h-6" : "h-8",
         vertical &&
           "h-10 rounded-md border border-gray-600 bg-gray-700 pr-0.5 pl-2",
+        vertical && !visibleLabel && "h-9 pl-1",
         className,
       )}
       {...props}
     >
       {vertical ? (
         <>
-          <span className="flex w-12 flex-col justify-center">
+          <span
+            className={cn(
+              "flex flex-col justify-center",
+              visibleLabel ? "w-12" : "h-full w-10",
+            )}
+          >
             {visibleLabel && (
               <span
                 aria-hidden="true"
@@ -169,7 +176,7 @@ export function NumberInput({
             )}
             {input}
           </span>
-          <span className="flex flex-col">
+          <span className="flex h-full flex-col">
             {increment}
             {decrement}
           </span>
