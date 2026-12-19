@@ -21,6 +21,7 @@ export type NumberInputProps = Omit<
   /** Override the button step when using the input's arrow keys. */
   keyboardStep?: number;
   stepperLayout?: "horizontal" | "vertical" | "none";
+  variant?: "default" | "seamless";
   inputProps?: Omit<NumberField.Input.Props, "render" | "className"> & {
     className?: string;
   };
@@ -36,6 +37,7 @@ export function NumberInput({
   largeStep,
   keyboardStep,
   stepperLayout = "horizontal",
+  variant = "default",
   ...props
 }: NumberInputProps) {
   const {
@@ -53,6 +55,7 @@ export function NumberInput({
     }
   }
   const vertical = stepperLayout === "vertical";
+  const seamless = vertical && variant === "seamless";
   const buttonClassName = cn(
     "rounded text-secondary hover:text-primary",
     size === "sm" ? "h-6 w-6" : "h-8 w-8",
@@ -69,6 +72,7 @@ export function NumberInput({
             vertical &&
               "h-full rounded-none border-0 bg-transparent p-0 text-center focus-visible:focus-ring md:text-sm",
             vertical && (size === "sm" ? "w-10" : "w-12"),
+            seamless && "cursor-text",
             inputClassName,
           )}
         />
@@ -150,6 +154,8 @@ export function NumberInput({
         size === "sm" ? "h-6" : "h-8",
         vertical && "gap-0 rounded-md border border-gray-600 bg-gray-700",
         vertical && (size === "sm" ? "h-8" : "h-10"),
+        seamless &&
+          "group/number-input border-transparent bg-transparent transition-colors hover:bg-primary-hover/80 focus-within:border-gray-600 focus-within:bg-gray-700 focus-within:hover:bg-gray-700",
         className,
       )}
       {...props}
@@ -157,7 +163,13 @@ export function NumberInput({
       {vertical ? (
         <>
           {input}
-          <span className="grid h-full w-6 shrink-0 grid-rows-2 border-l border-gray-600">
+          <span
+            className={cn(
+              "grid h-full w-6 shrink-0 grid-rows-2 border-l border-gray-600",
+              seamless &&
+                "border-transparent group-focus-within/number-input:border-gray-600",
+            )}
+          >
             {increment}
             {decrement}
           </span>

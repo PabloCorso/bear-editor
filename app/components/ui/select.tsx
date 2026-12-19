@@ -9,14 +9,17 @@ export const Select = SelectPrimitive.Root;
 export function SelectTrigger({
   className,
   children,
+  variant = "default",
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+}: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
+  variant?: "default" | "button";
+}) {
   return (
     <SelectPrimitive.Trigger
       className={cn(
         buttonVariants({ size: "md" }),
-        "min-w-36 justify-between border border-gray-600 bg-gray-700 text-left font-semibold",
-        "data-[placeholder]:text-white/45",
+        variant === "default" &&
+          "min-w-36 justify-between border border-gray-600 bg-gray-700 text-left font-semibold data-[placeholder]:text-white/45",
         className,
       )}
       {...props}

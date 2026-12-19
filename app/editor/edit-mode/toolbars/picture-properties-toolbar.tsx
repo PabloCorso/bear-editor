@@ -108,6 +108,7 @@ function DistanceInput({
       aria-label="Picture distance"
       size={selection ? "md" : "sm"}
       stepperLayout="vertical"
+      variant="seamless"
       value={draft.value}
       min={MIN_DISTANCE}
       max={MAX_DISTANCE}
@@ -190,9 +191,10 @@ function ClipSelect({
       <Tooltip>
         <TooltipTrigger>
           <SelectTrigger
+            variant="button"
             aria-label={`Picture clipping: ${getClipLabel(clip)}`}
             className={cn(
-              "min-w-0 shrink-0 justify-center px-0 py-0 text-primary hover:bg-primary-hover/50 data-[placeholder]:text-primary",
+              "min-w-0 shrink-0 justify-center px-0 py-0 text-primary",
               selection ? "h-10 w-7" : "h-8 w-6",
             )}
             onClick={(event) => event.stopPropagation()}
@@ -224,9 +226,9 @@ function ClipSelect({
 
 function getClipCode(clip: Clip | typeof MIXED_VALUE) {
   if (clip === MIXED_VALUE) return "–";
-  if (clip === Clip.Unclipped) return "U";
-  if (clip === Clip.Ground) return "G";
-  return "S";
+  if (clip === Clip.Unclipped) return "(U)";
+  if (clip === Clip.Ground) return "(G)";
+  return "(S)";
 }
 
 function getClipLabel(clip: Clip | typeof MIXED_VALUE) {
