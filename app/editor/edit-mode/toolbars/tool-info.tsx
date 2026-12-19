@@ -9,6 +9,10 @@ import {
   MIN_ARTWORK_SPACING,
   MAX_ARTWORK_SPACING,
   adjustArtworkSpacing,
+  DEFAULT_ARTWORK_OFFSET,
+  MIN_ARTWORK_OFFSET,
+  MAX_ARTWORK_OFFSET,
+  adjustArtworkOffset,
 } from "../tools/artwork-placement-tool";
 import { TextureFillTool } from "../tools/texture-fill-tool";
 import { SceneryFillTool } from "../tools/scenery-fill-tool";
@@ -233,15 +237,8 @@ export function ToolInfo() {
         : activeToolId === "pictureFill" || activeToolId === "colorFill"
           ? getActiveTool<SceneryFillTool>()?.getFillPreview()?.error
           : undefined;
-    return (
-      <CanvasTipGroup
-        title={
-          strokeMode
-            ? `${toolName} · ${artworkModes.find((mode) => mode.value === placement.mode)?.label}`
-            : toolName
-        }
-        aria-label="Active tool info"
-      >
+    const artworkProperties = (
+      <>
         <CanvasTipSegment>
           Clip:{" "}
           {
@@ -260,11 +257,34 @@ export function ToolInfo() {
             space
           </CanvasTipKeyButton>
         </CanvasTipSegment>
-        {strokeMode && (
-          <>
+        <CanvasTipNumberControl
+          label="Distance"
+          accessibleLabel="distance"
+          value={placement.distance}
+          min={MIN_PICTURE_DISTANCE}
+          max={MAX_PICTURE_DISTANCE}
+          keyboardShortcuts={!strokeMode}
+          onAdjust={(delta) =>
+            setToolState(activeToolId, {
+              distance: normalizeDistance(
+                placement.distance + delta * PICTURE_DISTANCE_STEP,
+              ),
+            })
+          }
+        />
+      </>
+    );
+    if (strokeMode) {
+      return (
+        <CanvasTipSections aria-label="Active tool info">
+          <CanvasTipGroup
+            title={`${toolName} · ${artworkModes.find((mode) => mode.value === placement.mode)?.label}`}
+            aria-label="Stroke settings"
+          >
             <CanvasTipNumberControl
-              label="Spacing %"
+              label="Spacing"
               accessibleLabel="spacing"
+              unit="px"
               value={placement.spacing ?? DEFAULT_ARTWORK_SPACING}
               min={MIN_ARTWORK_SPACING}
               max={MAX_ARTWORK_SPACING}
@@ -291,7 +311,32 @@ export function ToolInfo() {
                 )}
               </CanvasTipKeyButton>
             </CanvasTipSegment>
-            {strokePreview && (
+            <CanvasTipNumberControl
+              label="Offset"
+              accessibleLabel="offset"
+              unit="px"
+              description="Positive moves toward the aligned side (right or outside when centered). Negative moves in the opposite direction."
+              value={placement.offset ?? DEFAULT_ARTWORK_OFFSET}
+              min={MIN_ARTWORK_OFFSET}
+              max={MAX_ARTWORK_OFFSET}
+              decreaseKey=","
+              increaseKey="."
+              increaseShortcut="."
+              onAdjust={(delta) =>
+                setToolState(activeToolId, {
+                  offset: adjustArtworkOffset(placement.offset, delta),
+                })
+              }
+            />
+          </CanvasTipGroup>
+          <CanvasTipSection
+            aria-label="Artwork properties"
+            className="flex-wrap"
+          >
+            {artworkProperties}
+          </CanvasTipSection>
+          {strokePreview && (
+            <CanvasTipSection aria-label="Stroke preview">
               <CanvasTipSegment>
                 {strokePreview.error ??
                   `${strokePreview.pictures.length} objects`}
@@ -313,24 +358,14 @@ export function ToolInfo() {
                   Esc
                 </CanvasTipKeyButton>
               </CanvasTipSegment>
-            )}
-          </>
-        )}
-        <CanvasTipNumberControl
-          label="Distance"
-          accessibleLabel="distance"
-          value={placement.distance}
-          min={MIN_PICTURE_DISTANCE}
-          max={MAX_PICTURE_DISTANCE}
-          keyboardShortcuts={!strokeMode}
-          onAdjust={(delta) =>
-            setToolState(activeToolId, {
-              distance: normalizeDistance(
-                placement.distance + delta * PICTURE_DISTANCE_STEP,
-              ),
-            })
-          }
-        />
+            </CanvasTipSection>
+          )}
+        </CanvasTipSections>
+      );
+    }
+    return (
+      <CanvasTipGroup title={toolName} aria-label="Active tool info">
+        {artworkProperties}
         {fillError && <CanvasTipSegment>{fillError}</CanvasTipSegment>}
       </CanvasTipGroup>
     );
