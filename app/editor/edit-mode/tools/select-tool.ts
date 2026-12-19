@@ -1,3 +1,4 @@
+import type { FillStrategy } from "~/editor/helpers/fill-target";
 import { resolvePictureAtPosition } from "~/editor/helpers/picture-selection";
 import { isPolygonClockwise } from "~/editor/helpers/polygon-helpers";
 import { getCompleteSelectedPolygons } from "~/editor/helpers/shapes";
@@ -1494,6 +1495,7 @@ export class SelectTool extends Tool<SelectToolState> {
     picture: Pick<Picture, "name" | "texture" | "mask">,
     distance: number,
     clipOverride?: Clip,
+    strategy: FillStrategy = "smart",
   ): string | null {
     const { state } = this.getState();
     const polygons = this.getFillPolygons();
@@ -1516,6 +1518,7 @@ export class SelectTool extends Tool<SelectToolState> {
         ...picture,
         distance,
         clip: clipOverride ?? this.getPolygonFillClip(polygon),
+        strategy,
       });
       if (preview.error) return preview.error;
       if (

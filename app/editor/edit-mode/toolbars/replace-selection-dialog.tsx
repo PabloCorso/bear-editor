@@ -1,4 +1,12 @@
 import {
+  fillStrategies,
+  type FillStrategy,
+} from "~/editor/helpers/fill-target";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "~/components/ui/segmented-control";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -19,7 +27,11 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
-import { Toolbar, ToolbarButton, ToolbarSeparator } from "~/components/ui/toolbar";
+import {
+  Toolbar,
+  ToolbarButton,
+  ToolbarSeparator,
+} from "~/components/ui/toolbar";
 import { cn } from "~/utils/misc";
 import {
   usePictureSprites,
@@ -76,6 +88,7 @@ export function ReplaceSelectionDialog({
     null,
   );
   const [fillDistance, setFillDistance] = useState(750);
+  const [fillStrategy, setFillStrategy] = useState<FillStrategy>("smart");
   const [fillClip, setFillClip] = useState<Clip>();
   const [replacementOverrides, setReplacementOverrides] = useState<
     Partial<Pick<Picture, "distance" | "clip">>
@@ -195,6 +208,7 @@ export function ReplaceSelectionDialog({
                 picture,
                 fillDistance,
                 fillClip,
+                fillStrategy,
               )
             : tool.replaceSelectionWithPicture(picture, replacementOverrides)
           : "Choose a material."
@@ -249,7 +263,7 @@ export function ReplaceSelectionDialog({
             </SelectContent>
           </Select>
           {kind === "object" && (
-            <Toolbar aria-label="Objects" className="self-start flex-wrap">
+            <Toolbar aria-label="Objects" className="flex-wrap self-start">
               <AppleToolbar
                 orientation="horizontal"
                 withShortcuts={false}
@@ -268,10 +282,12 @@ export function ReplaceSelectionDialog({
                   setError(null);
                 }}
               />
-              {([
-                { kind: "killers", label: "Killer", src: killerIcon.src },
-                { kind: "flowers", label: "Flower", src: flowerIcon.src },
-              ] as const).map(({ kind, label, src }) => (
+              {(
+                [
+                  { kind: "killers", label: "Killer", src: killerIcon.src },
+                  { kind: "flowers", label: "Flower", src: flowerIcon.src },
+                ] as const
+              ).map(({ kind, label, src }) => (
                 <Fragment key={kind}>
                   <ToolbarSeparator />
                   <ToolbarButton
@@ -293,6 +309,24 @@ export function ReplaceSelectionDialog({
           )}
           {needsPicture && (
             <>
+              {isFill && (
+                <SegmentedControl<FillStrategy>
+                  aria-label="Fill strategy"
+                  value={fillStrategy}
+                  onValueChange={setFillStrategy}
+                  className="self-start"
+                >
+                  {fillStrategies.map(({ value, label, title }) => (
+                    <SegmentedControlItem
+                      key={value}
+                      value={value}
+                      title={title}
+                    >
+                      {label}
+                    </SegmentedControlItem>
+                  ))}
+                </SegmentedControl>
+              )}
               <div className="flex items-center gap-2">
                 {kind === "colors" && ordered.length > baseNames.size && (
                   <ColorPaletteSwitch
@@ -309,12 +343,18 @@ export function ReplaceSelectionDialog({
                   onDistanceChange={(distance) => {
                     if (isFill) setFillDistance(distance);
                     else
-                      setReplacementOverrides((current) => ({ ...current, distance }));
+                      setReplacementOverrides((current) => ({
+                        ...current,
+                        distance,
+                      }));
                   }}
                   onClipChange={(clip) => {
                     if (isFill) setFillClip(clip);
                     else
-                      setReplacementOverrides((current) => ({ ...current, clip }));
+                      setReplacementOverrides((current) => ({
+                        ...current,
+                        clip,
+                      }));
                   }}
                 />
               </div>

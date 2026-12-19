@@ -16,8 +16,21 @@ import {
   MAX_ARTWORK_OFFSET,
   adjustArtworkOffset,
 } from "../tools/artwork-placement-tool";
-import { TextureFillTool } from "../tools/texture-fill-tool";
-import { SceneryFillTool } from "../tools/scenery-fill-tool";
+import {
+  ArtworkFillTool,
+  type ArtworkFillState,
+} from "../tools/artwork-fill-tool";
+import {
+  DEFAULT_FILL_EDGE_WIDTH,
+  fillStrategies,
+  fillTargetModes,
+  type FillStrategy,
+  type FillTargetMode,
+} from "~/editor/helpers/fill-target";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "~/components/ui/segmented-control";
 import type { PictureToolState } from "../tools/picture-tool";
 import {
   MAX_PICTURE_DISTANCE,
@@ -122,7 +135,9 @@ export function ToolInfo() {
   const activeToolId = useEditor((state) => state.activeToolId);
   const hasPictures = useEditor((state) => state.pictures.length > 0);
   const registeredTools = useEditorRegisteredTools();
-  const placement = useEditorToolState<PictureToolState>(activeToolId);
+  const placement = useEditorToolState<PictureToolState & ArtworkFillState>(
+    activeToolId,
+  );
   const { activateTool } = useEditorActions();
   const nextObjectId =
     activeToolId === "apple"
@@ -233,12 +248,9 @@ export function ToolInfo() {
       placement.mode &&
       placement.mode !== "stamp";
     const strokePreview = strokeMode ? artwork.getStrokePreview() : null;
-    const fillError =
-      activeToolId === "textureFill"
-        ? getActiveTool<TextureFillTool>()?.getFillPreview()?.error
-        : activeToolId === "pictureFill" || activeToolId === "colorFill"
-          ? getActiveTool<SceneryFillTool>()?.getFillPreview()?.error
-          : undefined;
+    const fill = getActiveTool<ArtworkFillTool<ArtworkFillState>>();
+    const fillPreview =
+      fill instanceof ArtworkFillTool ? fill.getFillPreview() : null;
     const artworkProperties = (
       <>
         <CanvasTipSegment>
@@ -362,7 +374,98 @@ export function ToolInfo() {
     return (
       <CanvasTipGroup title={toolName} aria-label="Active tool info">
         {artworkProperties}
-        {fillError && <CanvasTipSegment>{fillError}</CanvasTipSegment>}
+        {fill instanceof ArtworkFillTool && (
+          <>
+            <CanvasTipSegment>
+              <SegmentedControl<FillStrategy>
+                aria-label="Fill strategy"
+                value={placement.strategy ?? "smart"}
+                onValueChange={(strategy) =>
+                  setToolState(activeToolId, { strategy })
+                }
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                {fillStrategies.map(({ value, label, title }) => (
+                  <SegmentedControlItem key={value} value={value} title={title}>
+                    {label}
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
+            </CanvasTipSegment>
+            <CanvasTipSegment>
+              <SegmentedControl<FillTargetMode>
+                aria-label="Fill target"
+                value={placement.target ?? "polygon"}
+                onValueChange={(target) =>
+                  setToolState(activeToolId, { target, protecting: false })
+                }
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                {fillTargetModes.map(({ value, label }) => (
+                  <SegmentedControlItem key={value} value={value}>
+                    {label}
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
+            </CanvasTipSegment>
+            {placement.target === "edge" && (
+              <CanvasTipNumberControl
+                label="Width"
+                accessibleLabel="edge fill width"
+                unit="px"
+                value={placement.edgeWidth ?? DEFAULT_FILL_EDGE_WIDTH}
+                min={1}
+                max={1000}
+                keyboardShortcuts={false}
+                onAdjust={(delta) =>
+                  setToolState(activeToolId, {
+                    edgeWidth: Math.max(
+                      1,
+                      Math.min(
+                        1000,
+                        (placement.edgeWidth ?? DEFAULT_FILL_EDGE_WIDTH) +
+                          delta * 8,
+                      ),
+                    ),
+                  })
+                }
+              />
+            )}
+            <CanvasTipSegment>
+              <CanvasTipKeyButton
+                aria-pressed={!!placement.protecting}
+                onClick={() =>
+                  setToolState(activeToolId, {
+                    protecting: !placement.protecting,
+                  })
+                }
+              >
+                {placement.protecting ? "Done" : "Protect edges"}
+              </CanvasTipKeyButton>
+              {!!placement.protectedEdges?.length && (
+                <>
+                  {placement.protectedEdges.length}
+                  <IconButton
+                    size="sm"
+                    className="size-5"
+                    aria-label="Clear protected edges"
+                    title="Clear protected edges"
+                    onClick={() =>
+                      setToolState(activeToolId, { protectedEdges: [] })
+                    }
+                  >
+                    <XIcon />
+                  </IconButton>
+                </>
+              )}
+            </CanvasTipSegment>
+            {fillPreview && (
+              <CanvasTipSegment>
+                {fillPreview.error ?? `${fillPreview.pictures.length} objects`}
+              </CanvasTipSegment>
+            )}
+          </>
+        )}
       </CanvasTipGroup>
     );
   }
