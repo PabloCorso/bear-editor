@@ -28,6 +28,7 @@ type PictureTexturePickerItem = {
   title?: string;
   previewSrc?: string;
   previewClassName?: string;
+  previewStyle?: React.CSSProperties;
   width?: number;
   height?: number;
   isSelected: boolean;
@@ -160,6 +161,7 @@ export function PictureTexturePicker({
                   <PictureIcon
                     className={item.previewClassName ?? "h-full w-full"}
                     src={item.previewSrc}
+                    style={item.previewStyle}
                   />
                 </span>
               </span>
