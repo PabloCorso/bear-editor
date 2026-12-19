@@ -72,7 +72,7 @@ export function NumberInput({
             vertical &&
               "h-full rounded-none border-0 bg-transparent p-0 text-center focus-visible:focus-ring md:text-sm",
             vertical && (size === "sm" ? "w-10" : "w-12"),
-            seamless && "cursor-text",
+            seamless && "cursor-text pr-1 text-right",
             inputClassName,
           )}
         />
@@ -112,7 +112,11 @@ export function NumberInput({
       }
     >
       {vertical ? (
-        <CaretDownIcon weight="bold" aria-hidden="true" />
+        <CaretDownIcon
+          weight="bold"
+          aria-hidden="true"
+          className={cn(seamless && "-translate-x-1 -translate-y-0.5")}
+        />
       ) : (
         <MinusIcon aria-hidden="true" />
       )}
@@ -137,7 +141,11 @@ export function NumberInput({
       }
     >
       {vertical ? (
-        <CaretUpIcon weight="bold" aria-hidden="true" />
+        <CaretUpIcon
+          weight="bold"
+          aria-hidden="true"
+          className={cn(seamless && "-translate-x-1 translate-y-0.5")}
+        />
       ) : (
         <PlusIcon aria-hidden="true" />
       )}
