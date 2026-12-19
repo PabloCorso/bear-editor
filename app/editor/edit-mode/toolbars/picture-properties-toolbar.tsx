@@ -83,7 +83,7 @@ export function PicturePropertiesToolbar({
         aria-label="Picture properties"
         className={cn(
           "shrink-0 gap-1 rounded-md border-0 bg-transparent p-0 shadow-none",
-          tile && "w-28 justify-between gap-0.5",
+          tile && "w-[136px] justify-between gap-1",
           selection && "h-10 gap-1",
           className,
         )}
@@ -98,7 +98,6 @@ export function PicturePropertiesToolbar({
           onCommit={onDistanceChange}
         />
         <ClipButtons
-          tile={tile}
           selection={selection}
           clip={clip}
           onChange={onClipChange}
@@ -277,7 +276,7 @@ function DistanceInput({
       }}
       className={cn(
         isSelected ? "text-white" : "text-secondary",
-        tile && "h-7",
+        compact && !selection && "h-9",
         className,
       )}
       onPointerDownCapture={() => onActivate?.()}
@@ -319,14 +318,12 @@ function DistanceInput({
 }
 
 function ClipButtons({
-  tile = false,
   selection = false,
   clip,
   className,
   onActivate,
   onChange,
 }: {
-  tile?: boolean;
   selection?: boolean;
   clip: Clip | typeof MIXED_VALUE;
   className?: string;
@@ -352,11 +349,7 @@ function ClipButtons({
       }}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
-      className={cn(
-        "shrink-0",
-        selection ? "h-10" : tile ? "h-7" : "h-6",
-        className,
-      )}
+      className={cn("shrink-0", selection ? "h-10" : "h-9", className)}
     >
       {options.map((option) => (
         <Tooltip key={option.value}>
@@ -365,12 +358,8 @@ function ClipButtons({
               value={option.value}
               aria-label={option.title}
               className={cn(
-                "flex-none px-0 font-semibold text-primary hover:bg-primary-hover/30 data-checked:bg-primary-hover/80 data-checked:hover:bg-primary-hover/80",
-                selection
-                  ? "h-9 w-7 text-sm"
-                  : tile
-                    ? "h-6 w-5 text-xs"
-                    : "h-5 w-6 text-xs",
+                "w-7 flex-none px-0 text-sm font-semibold text-primary hover:bg-primary-hover/30 data-checked:bg-primary-hover/80 data-checked:hover:bg-primary-hover/80",
+                selection ? "h-9" : "h-8",
               )}
             >
               {option.label}
