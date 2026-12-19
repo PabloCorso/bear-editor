@@ -1,4 +1,5 @@
 import { Popover, PopoverContent } from "~/components/ui/popover";
+import { Toolbar } from "~/components/ui/toolbar";
 import {
   useEditor,
   useEditorActions,
@@ -80,12 +81,6 @@ export function PlacementPropertiesMenu() {
   }
 
   const placementToolState = toolState as PictureToolState | TextureToolState;
-  const title =
-    toolId === defaultTools.texture.id
-      ? "Texture properties"
-      : toolId === defaultTools.color.id
-        ? "Color properties"
-        : "Picture properties";
 
   return (
     <Popover
@@ -95,22 +90,27 @@ export function PlacementPropertiesMenu() {
         if (!open) setToolState(toolId, { propertiesMenu: undefined });
       }}
     >
-      <PicturePropertiesToolbar
-        variant="popover-content"
-        propertiesTitle={title}
-        distance={placementToolState.distance}
-        clip={placementToolState.clip}
-        onDistanceChange={(distance) => setToolState(toolId, { distance })}
-        onClipChange={(clip) => setToolState(toolId, { clip })}
-        popoverContentProps={{
-          anchor,
-          positionMethod: "fixed",
-          side: "right",
-          align: "start",
-          initialFocus: false,
-          finalFocus: false,
-        }}
-      />
+      <PopoverContent
+        anchor={anchor}
+        positionMethod="fixed"
+        side="top"
+        align="start"
+        initialFocus={false}
+        finalFocus={false}
+        collisionPadding={8}
+        className="z-50 outline-hidden"
+      >
+        <Toolbar>
+          <PicturePropertiesToolbar
+            variant="compact-inline"
+            density="selection"
+            distance={placementToolState.distance}
+            clip={placementToolState.clip}
+            onDistanceChange={(distance) => setToolState(toolId, { distance })}
+            onClipChange={(clip) => setToolState(toolId, { clip })}
+          />
+        </Toolbar>
+      </PopoverContent>
     </Popover>
   );
 }
