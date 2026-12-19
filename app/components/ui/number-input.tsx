@@ -169,7 +169,7 @@ export function NumberInput({
               seamless
                 ? size === "sm"
                   ? "h-7 w-[18px]"
-                  : "h-8 w-5"
+                  : "h-9 w-5"
                 : "h-full w-6 border-l border-gray-600",
             )}
           >
