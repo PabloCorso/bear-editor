@@ -5,41 +5,32 @@ import type { EventContext } from "~/editor/helpers/event-handler";
 import type { EditorHistoryActionKind } from "~/editor/history/editor-history-actions";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
-import {
-  buildFillPenalty,
-  nearestFillEdge,
-  polygonFillTarget,
-  resolveFillTarget,
-  sameFillEdge,
-  type FillSettings,
-  type FillTarget,
-} from "~/editor/helpers/fill-target";
+import { buildFillPenalty } from "~/editor/helpers/smart-fill";
+import { isPointInPolygon } from "~/editor/helpers/polygon-helpers";
+import { findPolygonEdgeNearPosition } from "~/editor/helpers/selection-helpers";
 import {
   generateTextureFill,
+  polygonArea,
   type FillMask,
   type FillPlacement,
 } from "~/editor/helpers/texture-fill";
 import { Tool } from "./tool-interface";
 
-export type ArtworkFillState = Pick<Picture, "distance" | "clip"> &
-  FillSettings;
+export type ArtworkFillState = Pick<Picture, "distance" | "clip">;
 type FillPreview = { pictures: Picture[]; error?: string };
 
 export abstract class ArtworkFillTool<
   T extends ArtworkFillState,
 > extends Tool<T> {
   private resolveAssets: () => LgrAssets | null = () => null;
-  private target?: FillTarget;
-  private polygons?: Polygon[];
+  private target?: Polygon;
   private cached?: {
-    target: FillTarget;
+    target: Polygon;
     polygons: Polygon[];
     assets: LgrAssets;
     material: string;
     distance: number;
     clip: number;
-    strategy: FillSettings["strategy"];
-    edges: FillSettings["protectedEdges"];
     preview: FillPreview;
   };
 
@@ -61,11 +52,6 @@ export abstract class ArtworkFillTool<
   clear() {
     this.cached = undefined;
     this.target = undefined;
-    this.polygons = undefined;
-    this.getState().setToolState({
-      protecting: false,
-      protectedEdges: undefined,
-    } as Partial<T>);
   }
 
   onDeactivate() {
@@ -80,38 +66,33 @@ export abstract class ArtworkFillTool<
     );
   }
 
-  private nearestEdge(point: Position) {
-    const { state } = this.getState();
-    return nearestFillEdge(
-      point,
-      state.polygons,
-      14 / Math.max(state.zoom, 1e-6),
-    );
-  }
-
   getFillPreview(position?: Position): FillPreview | null {
     const { state, toolState } = this.getState();
     if (
       (!position && !state.mouseOnCanvas) ||
       !toolState ||
-      !this.geometryVisible() ||
-      toolState.protecting
+      !this.geometryVisible()
     )
       return null;
     try {
-      const previous =
-        this.polygons === state.polygons ? this.target : undefined;
-      this.polygons = state.polygons;
+      const point = position ?? state.mousePosition;
+      const candidates = state.polygons.filter(
+        (polygon) => !polygon.grass && polygon.vertices.length >= 3,
+      );
       this.target =
-        resolveFillTarget(
-          position ?? state.mousePosition,
-          state.polygons,
-          state.zoom,
-          toolState,
-          previous,
-        ) ?? undefined;
+        candidates
+          .filter((polygon) => isPointInPolygon(point, polygon.vertices))
+          .sort(
+            (a, b) => polygonArea(a.vertices) - polygonArea(b.vertices),
+          )[0] ??
+        findPolygonEdgeNearPosition(
+          point,
+          candidates,
+          12 / Math.max(state.zoom, 1e-6),
+        ) ??
+        undefined;
       if (!this.target) return null;
-      const preview = this.previewTarget(this.target, toolState);
+      const preview = this.previewPolygon(this.target, toolState);
       if (
         state.pictures.length + preview.pictures.length >
         EOL_LEVEL_LIMITS.pictures
@@ -126,16 +107,12 @@ export abstract class ArtworkFillTool<
     }
   }
 
-  previewPolygon(polygon: Polygon, toolState: T): FillPreview {
-    return this.previewTarget(polygonFillTarget(polygon), toolState);
-  }
-
-  private previewTarget(target: FillTarget, settings: T): FillPreview {
+  previewPolygon(target: Polygon, settings: T): FillPreview {
     const { state } = this.getState();
     const assets = this.resolveAssets();
     if (!assets?.isReady())
       return { pictures: [], error: "LGR assets are loading." };
-    const { distance, clip, strategy = "smart", protectedEdges } = settings;
+    const { distance, clip } = settings;
     const material = this.materialKey(settings);
     const cached = this.cached;
     if (
@@ -144,9 +121,7 @@ export abstract class ArtworkFillTool<
       cached.assets === assets &&
       cached.material === material &&
       cached.distance === distance &&
-      cached.clip === clip &&
-      cached.strategy === strategy &&
-      cached.edges === protectedEdges
+      cached.clip === clip
     )
       return cached.preview;
 
@@ -159,19 +134,8 @@ export abstract class ArtworkFillTool<
       const padding = Math.max(
         ...masks.map((mask) => Math.max(mask.width, mask.height)),
       );
-      const penalty = buildFillPenalty(
-        target,
-        state.polygons,
-        clip,
-        strategy,
-        protectedEdges ?? [],
-        padding,
-      );
-      const result = generateTextureFill(target.source, masks, {
-        area: target.area,
-        penalty,
-        strategy,
-      });
+      const penalty = buildFillPenalty(target, state.polygons, clip, padding);
+      const result = generateTextureFill(target, masks, penalty);
       preview = {
         pictures: result.placements.map((placement) =>
           this.createPicture(placement, settings),
@@ -188,8 +152,6 @@ export abstract class ArtworkFillTool<
       material,
       distance,
       clip,
-      strategy,
-      edges: protectedEdges,
       preview,
     };
     return preview;
@@ -197,20 +159,7 @@ export abstract class ArtworkFillTool<
 
   onPointerDown(event: PointerEvent, context: EventContext): boolean {
     if (event.button !== 0) return false;
-    const { state, toolState, setToolState } = this.getState();
-    if (toolState?.protecting && this.geometryVisible()) {
-      const hit = this.nearestEdge(context.worldPos);
-      if (hit) {
-        const edges = toolState.protectedEdges ?? [];
-        const existing = edges.some((edge) => sameFillEdge(edge, hit.edge));
-        setToolState({
-          protectedEdges: existing
-            ? edges.filter((edge) => !sameFillEdge(edge, hit.edge))
-            : [...edges, hit.edge],
-        } as Partial<T>);
-      }
-      return true;
-    }
+    const { state } = this.getState();
     const preview = this.getFillPreview(context.worldPos);
     if (!preview?.pictures.length || preview.error) return false;
     if (
@@ -225,11 +174,6 @@ export abstract class ArtworkFillTool<
   }
 
   getCursor() {
-    const { state, toolState } = this.getState();
-    if (toolState?.protecting)
-      return this.nearestEdge(state.mousePosition)
-        ? "crosshair"
-        : "not-allowed";
     return this.getFillPreview()?.pictures.length ? "crosshair" : "not-allowed";
   }
 
@@ -241,40 +185,17 @@ export abstract class ArtworkFillTool<
   }
 
   getWorldOverlays(): WorldRenderOverlayItem[] {
-    const { state, toolState } = this.getState();
-    if (!this.geometryVisible() || !toolState) return [];
-    const overlays: WorldRenderOverlayItem[] = [];
-    if (toolState.protecting && state.mouseOnCanvas) {
-      const hover = this.nearestEdge(state.mousePosition);
-      if (hover)
-        overlays.push({
-          type: "line",
-          ...hover.edge,
-          color: uiColors.boundsSelected,
-          width: 3 / state.zoom,
-          layer: "top",
-        });
-    } else if (this.getFillPreview() && this.target) {
-      for (const polygon of this.target.area) {
-        for (const points of polygon)
-          overlays.push({
-            type: "polyline",
-            points,
-            closed: true,
-            color: uiColors.boundsSelected,
-            width: 1 / state.zoom,
-            layer: "top",
-          });
-      }
-    }
-    for (const edge of toolState.protectedEdges ?? [])
-      overlays.push({
-        type: "line",
-        ...edge,
-        color: "#f59e0b",
-        width: 3 / state.zoom,
+    const { state } = this.getState();
+    if (!this.getFillPreview() || !this.target) return [];
+    return [
+      {
+        type: "polyline",
+        points: this.target.vertices,
+        closed: true,
+        color: uiColors.boundsSelected,
+        width: 1 / state.zoom,
         layer: "top",
-      });
-    return overlays;
+      },
+    ];
   }
 }
