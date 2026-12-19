@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-18
 
+- Edit picture, texture and color distance and clipping directly in toolbars and panels @Tarogato.
 - Add brake and Escape aliases and configurable play mode shortcuts @insguy.
 - Filter selections by object, picture, texture and color subtype, with asset previews.
 - Import internal and Elma Online levels directly from the main menu and improve shared level links.
