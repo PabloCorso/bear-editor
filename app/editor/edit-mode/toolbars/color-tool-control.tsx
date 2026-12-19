@@ -1,3 +1,4 @@
+import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import { Clip } from "~/editor/elma-types";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { PaletteIcon } from "@phosphor-icons/react/dist/ssr";
@@ -63,6 +64,7 @@ function ColorListControl({
     [colors],
   );
   const state = useEditorToolState<ColorToolState>(defaultTools.color.id);
+  const isFill = state?.mode === "fill";
   const activeTool = useEditorActiveTool();
   const isActive = activeTool?.meta.id === defaultTools.color.id;
   const { setToolState, activateTool, setToolMenuOpen } = useEditorActions();
@@ -176,19 +178,24 @@ function ColorListControl({
                 className="w-auto"
                 variant="compact-inline"
                 distance={distance}
-                clip={clip}
+                clip={isFill ? undefined : clip}
                 onDistanceChange={(distance) => updateColor({ distance })}
-                onClipChange={(clip) => updateColor({ clip })}
+                onClipChange={
+                  isFill ? undefined : (clip) => updateColor({ clip })
+                }
               />
             }
             header={
-              colors.length > baseNames.size && (
-                <ColorPaletteSwitch
-                  count={colors.length}
-                  checked={showAll}
-                  onCheckedChange={setShowAll}
-                />
-              )
+              <>
+                <ArtworkModeButtons toolId={defaultTools.color.id} />
+                {colors.length > baseNames.size && (
+                  <ColorPaletteSwitch
+                    count={colors.length}
+                    checked={showAll}
+                    onCheckedChange={setShowAll}
+                  />
+                )}
+              </>
             }
           />
         ) : (

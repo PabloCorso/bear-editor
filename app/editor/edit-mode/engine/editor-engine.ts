@@ -3,6 +3,7 @@ import {
   normalizeDistance,
   PICTURE_DISTANCE_STEP,
 } from "~/editor/helpers/picture-properties";
+import { ArtworkPlacementTool } from "../tools/artwork-placement-tool";
 import type { PictureToolState } from "../tools/picture-tool";
 import { activeTestStart } from "~/editor/test-starts";
 import { goToTestStart } from "~/editor/helpers/test-start-navigation";
@@ -325,7 +326,7 @@ export class EditorEngine {
 
     tools.forEach((ToolConstructor) => {
       const tool = new ToolConstructor(this.store);
-      if (tool instanceof SelectTool) {
+      if (tool instanceof SelectTool || tool instanceof ArtworkPlacementTool) {
         tool.setPictureDimensionsResolver((picture) =>
           getPictureWorldDimensions(picture, this.lgrAssets),
         );
@@ -823,6 +824,7 @@ export class EditorEngine {
     } else if (
       this.store.getState().actions.getActiveTool() instanceof SelectTool ||
       this.store.getState().activeToolId === "shape" ||
+      activeTool instanceof ArtworkPlacementTool ||
       this.store.getState().actions.getActiveTool() instanceof VertexTool
     ) {
       this.dispatchToolPointerEvent("up", event);
@@ -1154,6 +1156,11 @@ export class EditorEngine {
         event.preventDefault();
         return;
       }
+      if (
+        currentTool instanceof ArtworkPlacementTool &&
+        currentTool.onKeyDown(event)
+      )
+        return;
       if (materialToolIds.includes(state.activeToolId)) {
         const placement = state.actions.getToolState<PictureToolState>(
           state.activeToolId,

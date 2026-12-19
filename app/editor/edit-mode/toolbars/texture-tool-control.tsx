@@ -1,3 +1,4 @@
+import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import { useState } from "react";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { PictureIcon } from "~/components/sprite-icon";
@@ -26,6 +27,7 @@ import {
 import {
   formatMaskTitle,
   formatSpriteTitle,
+  getTextureFillPreviewProps,
   PictureTexturePicker,
 } from "./picture-texture-picker";
 
@@ -39,7 +41,8 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const menuOpen = useEditor(
     (state) => state.openToolMenuId === defaultTools.texture.id,
   );
-  const textureSprites = useTextureMaskSprites(menuOpen);
+  const isFill = textureTool?.mode === "fill";
+  const textureSprites = useTextureMaskSprites(menuOpen && !isFill);
   const { lgr, isLoaded } = useLgrAssets();
   const [rowSettings, setRowSettings] = useState<
     Record<string, Pick<TextureToolState, "distance" | "clip">>
@@ -139,6 +142,25 @@ export function TextureToolControl(props: ToolControlButtonProps) {
     },
   );
 
+  const fillItems = (menuOpen && isFill ? lgr.getTextureSprites() : []).map(
+    ({ texture, src, sprite }) => ({
+      key: texture.texture,
+      label: formatSpriteTitle(texture.texture),
+      previewSrc: src,
+      ...getTextureFillPreviewProps(sprite?.width, sprite?.height),
+      width: sprite?.width,
+      height: sprite?.height,
+      isSelected: texture.texture === selectedTexture,
+      onActivate: () =>
+        activate(
+          texture,
+          texture.texture === selectedTexture
+            ? selectedMask
+            : texture.mask || standardSprites.textureMasks[0],
+        ),
+    }),
+  );
+
   return (
     <ToolControlMenu
       id={defaultTools.texture.id}
@@ -158,9 +180,24 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       }
     >
       <PictureTexturePicker
+        header={<ArtworkModeButtons toolId={defaultTools.texture.id} />}
         maxColumns={4}
-        rowHeaders={rowHeaders}
-        items={pickerItems}
+        compact={isFill}
+        placementSettings={
+          isFill ? (
+            <PicturePropertiesToolbar
+              variant="compact-inline"
+              distance={selectedDistance}
+              onDistanceChange={(distance) =>
+                setToolState<TextureToolState>(defaultTools.texture.id, {
+                  distance,
+                })
+              }
+            />
+          ) : undefined
+        }
+        rowHeaders={isFill ? undefined : rowHeaders}
+        items={isFill ? fillItems : pickerItems}
         maxSpriteDimension={maxTextureSpriteDimension}
       />
     </ToolControlMenu>

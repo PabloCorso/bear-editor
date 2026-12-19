@@ -21,6 +21,16 @@ const spriteTitles: Record<string, string> = {
   suspup: "Suspension up",
 };
 
+export function getTextureFillPreviewProps(width?: number, height?: number) {
+  return {
+    previewClassName: "aspect-square w-16 max-w-full bg-repeat",
+    previewStyle: {
+      backgroundSize:
+        width && height ? `${width / 2}px ${height / 2}px` : undefined,
+    },
+  };
+}
+
 type PictureTexturePickerItem = {
   key: string;
   label: string;
@@ -28,6 +38,7 @@ type PictureTexturePickerItem = {
   title?: string;
   previewSrc?: string;
   previewClassName?: string;
+  previewStyle?: React.CSSProperties;
   width?: number;
   height?: number;
   isSelected: boolean;
@@ -160,6 +171,7 @@ export function PictureTexturePicker({
                   <PictureIcon
                     className={item.previewClassName ?? "h-full w-full"}
                     src={item.previewSrc}
+                    style={item.previewStyle}
                   />
                 </span>
               </span>

@@ -83,32 +83,39 @@ export function CanvasTipNumberControl({
   label,
   accessibleLabel,
   value,
+  unit,
+  description,
   min,
   max,
   decreaseKey = "-",
   increaseKey = "+",
   increaseShortcut = "+ or =",
+  keyboardShortcuts = true,
   onAdjust,
 }: {
   label: string;
   accessibleLabel: string;
   value: number;
+  unit?: string;
+  description?: string;
   min: number;
   max: number;
   decreaseKey?: string;
   increaseKey?: string;
   increaseShortcut?: string;
+  keyboardShortcuts?: boolean;
   onAdjust: (delta: number) => void;
 }) {
   return (
     <CanvasTipSegment>
-      <span className="mr-1 whitespace-nowrap tabular-nums">
+      <span className="mr-1 whitespace-nowrap tabular-nums" title={description}>
         {label}: {value}
+        {unit ? ` ${unit}` : ""}
       </span>
       <CanvasTipKeyButton
         className="size-5 p-0"
         aria-label={`Decrease ${accessibleLabel}`}
-        title={`Decrease ${label.toLowerCase()} (${decreaseKey})`}
+        title={`Decrease ${label.toLowerCase()}${keyboardShortcuts ? ` (${decreaseKey})` : ""}`}
         disabled={value <= min}
         onClick={() => onAdjust(-1)}
       >
@@ -117,7 +124,7 @@ export function CanvasTipNumberControl({
       <CanvasTipKeyButton
         className="size-5 p-0"
         aria-label={`Increase ${accessibleLabel}`}
-        title={`Increase ${label.toLowerCase()} (${increaseShortcut})`}
+        title={`Increase ${label.toLowerCase()}${keyboardShortcuts ? ` (${increaseShortcut})` : ""}`}
         disabled={value >= max}
         onClick={() => onAdjust(1)}
       >

@@ -2,6 +2,7 @@ import type { Polygon, Position } from "~/editor/elma-types";
 import { ELMA_PIXEL_SCALE } from "~/editor/constants";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import type { WorldRect } from "~/editor/render/world-geometry";
+import type { FillArea } from "./smart-fill";
 
 type MaskPixels = { width: number; height: number; pixels: Uint8ClampedArray };
 export type FillMask = {
@@ -65,6 +66,8 @@ export function createFillMask(
 export function generateTextureFill(
   polygon: Polygon,
   masks: FillMask[],
+  penalty?: FillArea,
+  area: FillArea = [[polygon.vertices]],
 ): TextureFillResult {
   const fail = (error: string): TextureFillResult => ({
     placements: [],
@@ -107,7 +110,7 @@ export function generateTextureFill(
   const largest = sorted[0];
   const tileWidth = largest.core.maxX - largest.core.minX;
   const tileHeight = largest.core.maxY - largest.core.minY;
-  const bounds = getPolygonBounds(vertices);
+  const bounds = getPolygonBounds(area.flat(2));
   const cols = Math.ceil((bounds.maxX - bounds.minX) / tileWidth);
   const rows = Math.ceil((bounds.maxY - bounds.minY) / tileHeight);
   if (!Number.isFinite(cols * rows) || cols * rows > MAX_PLACEMENTS)
@@ -144,13 +147,32 @@ export function generateTextureFill(
     );
   }
   let error: string | undefined;
-  function intersection(rect: WorldRect) {
-    work += vertices.length;
-    if (work > MAX_WORK) {
-      error = "This polygon is too complex to fill.";
-      return 0;
+  const ringBounds = new Map<Position[], WorldRect>();
+  function intersection(rect: WorldRect, shape = area) {
+    let total = 0;
+    for (const polygon of shape) {
+      for (const [i, ring] of polygon.entries()) {
+        let bounds = ringBounds.get(ring);
+        if (!bounds) {
+          bounds = getPolygonBounds(ring);
+          ringBounds.set(ring, bounds);
+        }
+        if (
+          rect.maxX <= bounds.minX ||
+          rect.minX >= bounds.maxX ||
+          rect.maxY <= bounds.minY ||
+          rect.minY >= bounds.maxY
+        )
+          continue;
+        work += ring.length;
+        if (work > MAX_WORK) {
+          error = "This polygon is too complex to fill.";
+          return 0;
+        }
+        total += (i === 0 ? 1 : -1) * polygonArea(clipToRect(ring, rect));
+      }
     }
-    return polygonArea(clipToRect(vertices, rect));
+    return Math.max(0, total);
   }
   function cover(rect: WorldRect, depth = 0): void {
     if (error) return;
@@ -192,18 +214,21 @@ export function generateTextureFill(
           maxY,
         ]),
       ];
-      const fringe = 2 * PIXEL * (mask.width + mask.height);
+      const fringe = penalty
+        ? PIXEL * PIXEL
+        : 2 * PIXEL * (mask.width + mask.height);
       let bestOutside = Infinity;
       for (const x of xs) {
         for (const y of ys) {
-          const outside =
-            mask.width * mask.height -
-            intersection({
-              minX: x,
-              minY: y,
-              maxX: x + mask.width,
-              maxY: y + mask.height,
-            });
+          const footprint = {
+            minX: x,
+            minY: y,
+            maxX: x + mask.width,
+            maxY: y + mask.height,
+          };
+          const outside = penalty
+            ? intersection(footprint, penalty)
+            : mask.width * mask.height - intersection(footprint);
           if (outside < bestOutside) {
             bestOutside = outside;
             if (outside <= fringe + EPSILON || mask === smallest)

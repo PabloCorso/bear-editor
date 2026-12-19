@@ -565,7 +565,14 @@ function getShortcutGroups(
           ),
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
-            { shortcut: "+ / -", label: "Adjust distance" },
+            {
+              shortcut: "+ / -",
+              label: "Adjust distance (Single) or spacing (Line / Draw)",
+            },
+            { shortcut: "[ / ]", label: "Cycle stroke alignment" },
+            { shortcut: ", / .", label: "Adjust stroke offset" },
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {
@@ -578,8 +585,15 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            { shortcut: "Space", label: "Change clipping" },
-            { shortcut: "+ / -", label: "Adjust distance" },
+            { shortcut: "Space", label: "Change clipping (except Fill)" },
+            {
+              shortcut: "+ / -",
+              label: "Adjust distance (Single / Fill) or spacing (Line / Draw)",
+            },
+            { shortcut: "[ / ]", label: "Cycle stroke alignment" },
+            { shortcut: ", / .", label: "Adjust stroke offset" },
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {
@@ -587,8 +601,15 @@ function getShortcutGroups(
           label: defaultTools.color.name,
           icon: <ColorToolIcon className="h-5 w-5" />,
           subItems: [
-            { shortcut: "Space", label: "Change clipping" },
-            { shortcut: "+ / -", label: "Adjust distance" },
+            { shortcut: "Space", label: "Change clipping (except Fill)" },
+            {
+              shortcut: "+ / -",
+              label: "Adjust distance (Single / Fill) or spacing (Line / Draw)",
+            },
+            { shortcut: "[ / ]", label: "Cycle stroke alignment" },
+            { shortcut: ", / .", label: "Adjust stroke offset" },
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {
