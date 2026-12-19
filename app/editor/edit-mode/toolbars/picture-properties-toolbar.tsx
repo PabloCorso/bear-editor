@@ -194,7 +194,7 @@ function ClipSelect({
             variant="button"
             aria-label={`Picture clipping: ${getClipLabel(clip)}`}
             className={cn(
-              "min-w-0 shrink-0 justify-center px-0 py-0 text-primary",
+              "min-w-0 shrink-0 justify-center px-0 py-0 font-normal text-primary",
               selection ? "h-10 w-7" : "h-8 w-6",
             )}
             onClick={(event) => event.stopPropagation()}

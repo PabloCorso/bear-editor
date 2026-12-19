@@ -155,7 +155,7 @@ export function NumberInput({
         vertical && "gap-0 rounded-md border border-gray-600 bg-gray-700",
         vertical && (size === "sm" ? "h-8" : "h-10"),
         seamless &&
-          "group/number-input border-transparent bg-transparent transition-colors hover:bg-primary-hover/80 focus-within:border-gray-600 focus-within:bg-gray-700 focus-within:hover:bg-gray-700",
+          "border-transparent bg-transparent transition-colors hover:bg-primary-hover/80 focus-within:border-gray-600 focus-within:bg-gray-700 focus-within:hover:bg-gray-700",
         className,
       )}
       {...props}
@@ -165,9 +165,12 @@ export function NumberInput({
           {input}
           <span
             className={cn(
-              "grid h-full w-6 shrink-0 grid-rows-2 border-l border-gray-600",
-              seamless &&
-                "border-transparent group-focus-within/number-input:border-gray-600",
+              "grid shrink-0 grid-rows-2",
+              seamless
+                ? size === "sm"
+                  ? "h-7 w-[18px]"
+                  : "h-8 w-5"
+                : "h-full w-6 border-l border-gray-600",
             )}
           >
             {increment}
