@@ -105,9 +105,17 @@ export function PlacementPropertiesMenu() {
             variant="compact-inline"
             density="selection"
             distance={placementToolState.distance}
-            clip={placementToolState.clip}
+            clip={
+              placementToolState.mode === "fill"
+                ? undefined
+                : placementToolState.clip
+            }
             onDistanceChange={(distance) => setToolState(toolId, { distance })}
-            onClipChange={(clip) => setToolState(toolId, { clip })}
+            onClipChange={
+              placementToolState.mode === "fill"
+                ? undefined
+                : (clip) => setToolState(toolId, { clip })
+            }
           />
         </Toolbar>
       </PopoverContent>

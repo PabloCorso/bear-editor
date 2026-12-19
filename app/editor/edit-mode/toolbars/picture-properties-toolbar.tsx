@@ -29,11 +29,11 @@ type PicturePropertyValue = number | typeof MIXED_VALUE;
 
 type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
   distance: PicturePropertyValue;
-  clip: Clip | typeof MIXED_VALUE;
+  clip?: Clip | typeof MIXED_VALUE;
   variant?: "inline" | "compact-inline";
   density?: "tile" | "selection";
   onDistanceChange: (distance: number) => void;
-  onClipChange: (clip: Clip) => void;
+  onClipChange?: (clip: Clip) => void;
 };
 
 export function PicturePropertiesToolbar({
@@ -71,7 +71,9 @@ export function PicturePropertiesToolbar({
         distance={normalizedDistance}
         onCommit={onDistanceChange}
       />
-      <ClipSelect selection={selection} clip={clip} onChange={onClipChange} />
+      {clip !== undefined && onClipChange && (
+        <ClipSelect selection={selection} clip={clip} onChange={onClipChange} />
+      )}
     </Toolbar>
   );
 }

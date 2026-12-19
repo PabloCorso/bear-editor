@@ -1,16 +1,17 @@
 import type { LgrAssets } from "~/components/lgr-assets";
 import { uiColors } from "~/editor/constants";
 import type { Picture, Polygon, Position } from "~/editor/elma-types";
-import type { EventContext } from "~/editor/helpers/event-handler";
 import type { EditorHistoryActionKind } from "~/editor/history/editor-history-actions";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
-import { buildFillPenalty } from "~/editor/helpers/smart-fill";
-import { isPointInPolygon } from "~/editor/helpers/polygon-helpers";
-import { findPolygonEdgeNearPosition } from "~/editor/helpers/selection-helpers";
+import {
+  buildFillPenalty,
+  resolveFillRegion,
+  type FillArea,
+  type FillRegion,
+} from "~/editor/helpers/smart-fill";
 import {
   generateTextureFill,
-  polygonArea,
   type FillMask,
   type FillPlacement,
 } from "~/editor/helpers/texture-fill";
@@ -23,9 +24,11 @@ export abstract class ArtworkFillTool<
   T extends ArtworkFillState,
 > extends Tool<T> {
   private resolveAssets: () => LgrAssets | null = () => null;
-  private target?: Polygon;
+  private region?: FillRegion;
+  private regionPolygons?: Polygon[];
   private cached?: {
     target: Polygon;
+    area?: FillArea;
     polygons: Polygon[];
     assets: LgrAssets;
     material: string;
@@ -51,48 +54,33 @@ export abstract class ArtworkFillTool<
 
   clear() {
     this.cached = undefined;
-    this.target = undefined;
+    this.region = undefined;
+    this.regionPolygons = undefined;
   }
 
   onDeactivate() {
     this.clear();
   }
 
-  private geometryVisible() {
+  previewArea(settings: T, position?: Position): FillPreview | null {
     const { state } = this.getState();
-    return (
-      state.levelVisibility.showPolygons ||
-      state.levelVisibility.showGroundBounds
-    );
-  }
-
-  getFillPreview(position?: Position): FillPreview | null {
-    const { state, toolState } = this.getState();
-    if (
-      (!position && !state.mouseOnCanvas) ||
-      !toolState ||
-      !this.geometryVisible()
-    )
-      return null;
+    if (!position && !state.mouseOnCanvas) return null;
     try {
-      const point = position ?? state.mousePosition;
-      const candidates = state.polygons.filter(
-        (polygon) => !polygon.grass && polygon.vertices.length >= 3,
+      const previous =
+        this.regionPolygons === state.polygons ? this.region : undefined;
+      this.regionPolygons = state.polygons;
+      this.region =
+        resolveFillRegion(
+          position ?? state.mousePosition,
+          state.polygons,
+          previous,
+        ) ?? undefined;
+      if (!this.region) return null;
+      const preview = this.previewPolygon(
+        this.region.source,
+        { ...settings, clip: this.region.clip },
+        this.region.area,
       );
-      this.target =
-        candidates
-          .filter((polygon) => isPointInPolygon(point, polygon.vertices))
-          .sort(
-            (a, b) => polygonArea(a.vertices) - polygonArea(b.vertices),
-          )[0] ??
-        findPolygonEdgeNearPosition(
-          point,
-          candidates,
-          12 / Math.max(state.zoom, 1e-6),
-        ) ??
-        undefined;
-      if (!this.target) return null;
-      const preview = this.previewPolygon(this.target, toolState);
       if (
         state.pictures.length + preview.pictures.length >
         EOL_LEVEL_LIMITS.pictures
@@ -107,7 +95,7 @@ export abstract class ArtworkFillTool<
     }
   }
 
-  previewPolygon(target: Polygon, settings: T): FillPreview {
+  previewPolygon(target: Polygon, settings: T, area?: FillArea): FillPreview {
     const { state } = this.getState();
     const assets = this.resolveAssets();
     if (!assets?.isReady())
@@ -117,6 +105,7 @@ export abstract class ArtworkFillTool<
     const cached = this.cached;
     if (
       cached?.target === target &&
+      cached.area === area &&
       cached.polygons === state.polygons &&
       cached.assets === assets &&
       cached.material === material &&
@@ -134,8 +123,14 @@ export abstract class ArtworkFillTool<
       const padding = Math.max(
         ...masks.map((mask) => Math.max(mask.width, mask.height)),
       );
-      const penalty = buildFillPenalty(target, state.polygons, clip, padding);
-      const result = generateTextureFill(target, masks, penalty);
+      const penalty = buildFillPenalty(
+        target,
+        state.polygons,
+        clip,
+        padding,
+        area,
+      );
+      const result = generateTextureFill(target, masks, penalty, area);
       preview = {
         pictures: result.placements.map((placement) =>
           this.createPicture(placement, settings),
@@ -147,6 +142,7 @@ export abstract class ArtworkFillTool<
     }
     this.cached = {
       target,
+      area,
       polygons: state.polygons,
       assets,
       material,
@@ -157,45 +153,28 @@ export abstract class ArtworkFillTool<
     return preview;
   }
 
-  onPointerDown(event: PointerEvent, context: EventContext): boolean {
-    if (event.button !== 0) return false;
+  commitArea(settings: T, position: Position): boolean {
     const { state } = this.getState();
-    const preview = this.getFillPreview(context.worldPos);
+    const preview = this.previewArea(settings, position);
     if (!preview?.pictures.length || preview.error) return false;
-    if (
-      state.pictures.length + preview.pictures.length >
-      EOL_LEVEL_LIMITS.pictures
-    )
-      return false;
     this.edit(this.fillAction, () =>
       state.actions.setPictures([...state.pictures, ...preview.pictures]),
     );
     return true;
   }
 
-  getCursor() {
-    return this.getFillPreview()?.pictures.length ? "crosshair" : "not-allowed";
-  }
-
-  getDrafts() {
-    return {
-      pictures: this.getFillPreview()?.pictures ?? [],
-      showPictureBounds: false,
-    };
-  }
-
-  getWorldOverlays(): WorldRenderOverlayItem[] {
+  areaOverlays(settings: T, position?: Position): WorldRenderOverlayItem[] {
     const { state } = this.getState();
-    if (!this.getFillPreview() || !this.target) return [];
-    return [
-      {
-        type: "polyline",
-        points: this.target.vertices,
+    if (!this.previewArea(settings, position) || !this.region) return [];
+    return this.region.area.flatMap((polygon) =>
+      polygon.map((points) => ({
+        type: "polyline" as const,
+        points,
         closed: true,
         color: uiColors.boundsSelected,
         width: 1 / state.zoom,
-        layer: "top",
-      },
-    ];
+        layer: "top" as const,
+      })),
+    );
   }
 }

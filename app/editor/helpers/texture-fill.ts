@@ -67,6 +67,7 @@ export function generateTextureFill(
   polygon: Polygon,
   masks: FillMask[],
   penalty?: FillArea,
+  area: FillArea = [[polygon.vertices]],
 ): TextureFillResult {
   const fail = (error: string): TextureFillResult => ({
     placements: [],
@@ -109,8 +110,7 @@ export function generateTextureFill(
   const largest = sorted[0];
   const tileWidth = largest.core.maxX - largest.core.minX;
   const tileHeight = largest.core.maxY - largest.core.minY;
-  const area = [[vertices]];
-  const bounds = getPolygonBounds(vertices);
+  const bounds = getPolygonBounds(area.flat(2));
   const cols = Math.ceil((bounds.maxX - bounds.minX) / tileWidth);
   const rows = Math.ceil((bounds.maxY - bounds.minY) / tileHeight);
   if (!Number.isFinite(cols * rows) || cols * rows > MAX_PLACEMENTS)
