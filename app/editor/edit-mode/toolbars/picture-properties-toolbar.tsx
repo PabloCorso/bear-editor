@@ -416,7 +416,7 @@ function ClipButtons({
               <SegmentedControlItem
                 value={option.value}
                 aria-label={option.title}
-                className="h-9 w-7 flex-none px-0 text-sm font-semibold text-primary"
+                className="h-9 w-7 flex-none px-0 text-sm font-semibold text-primary hover:bg-primary-hover/30 data-checked:bg-primary-hover/80 data-checked:hover:bg-primary-hover/80"
               >
                 {option.label}
               </SegmentedControlItem>
