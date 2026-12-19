@@ -62,7 +62,7 @@ export function PicturePropertiesToolbar({
         "shrink-0 gap-1",
         variant === "compact-inline" &&
           "rounded-md border-0 bg-transparent p-0 shadow-none",
-        tile && "w-28 justify-between",
+        tile && "w-24 justify-center",
         selection && "h-10",
         className,
       )}

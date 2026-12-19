@@ -90,13 +90,11 @@
 
 /* Draw each picture-row divider from its first cell across the whole grid. */
 @layer components {
-  .picture-picker-grid > li,
-  .picture-picker-grid-wide > li {
+  .picture-picker-grid > li {
     position: relative;
   }
 
-  .picture-picker-grid > li::before,
-  .picture-picker-grid-wide > li::before {
+  .picture-picker-grid > li::before {
     content: "";
     position: absolute;
     inset-block-start: -0.75rem;
@@ -139,41 +137,6 @@
 
   @container (width >= 616px) {
     .picture-picker-grid > li:nth-child(6n + 7)::before {
-      display: block;
-    }
-  }
-  @container (width < 232px) {
-    .picture-picker-grid-wide > li:nth-child(1n + 2)::before {
-      display: block;
-    }
-  }
-
-  @container (232px <= width < 352px) {
-    .picture-picker-grid-wide > li:nth-child(2n + 3)::before {
-      display: block;
-    }
-  }
-
-  @container (352px <= width < 472px) {
-    .picture-picker-grid-wide > li:nth-child(3n + 4)::before {
-      display: block;
-    }
-  }
-
-  @container (472px <= width < 592px) {
-    .picture-picker-grid-wide > li:nth-child(4n + 5)::before {
-      display: block;
-    }
-  }
-
-  @container (592px <= width < 712px) {
-    .picture-picker-grid-wide > li:nth-child(5n + 6)::before {
-      display: block;
-    }
-  }
-
-  @container (width >= 712px) {
-    .picture-picker-grid-wide > li:nth-child(6n + 7)::before {
       display: block;
     }
   }
