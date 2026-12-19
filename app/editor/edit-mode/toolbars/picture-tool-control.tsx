@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   useEditorActions,
   useEditor,
@@ -35,10 +36,15 @@ export function PictureToolControl(props: ToolControlButtonProps) {
   const isActive = activeTool?.meta.id === defaultTools.picture.id;
   const pictures = useEditor((state) => state.pictures);
   const lgrAssets = useLgrAssets();
+  const [pictureSettings, setPictureSettings] = useState<
+    Record<string, Pick<PictureToolState, "distance" | "clip">>
+  >({});
 
   const selectedPictureName = pictureTool?.name ?? defaultPictureState.name;
   const defaultSprite = useLgrSprite(defaultPictureState.name);
-  const menuOpen = useEditor((state) => state.openToolMenuId === defaultTools.picture.id);
+  const menuOpen = useEditor(
+    (state) => state.openToolMenuId === defaultTools.picture.id,
+  );
   const pictureSprites = [...usePictureSprites(menuOpen)];
   for (const picture of menuOpen ? pictures : []) {
     if (
@@ -71,13 +77,19 @@ export function PictureToolControl(props: ToolControlButtonProps) {
   function updatePicture(
     next: Pick<PictureToolState, "name" | "distance" | "clip">,
   ) {
+    setPictureSettings((previous) => ({
+      ...previous,
+      [selectedPictureName]: { distance: selectedDistance, clip: selectedClip },
+      [next.name]: { distance: next.distance, clip: next.clip },
+    }));
     setToolState<PictureToolState>(defaultTools.picture.id, next);
   }
 
   const pickerItems = pictureSprites.map(({ picture, ...sprite }) => {
     const isSelected = picture.name === selectedPictureName;
-    const distance = isSelected ? selectedDistance : picture.distance;
-    const clip = isSelected ? selectedClip : picture.clip;
+    const { distance, clip } = isSelected
+      ? { distance: selectedDistance, clip: selectedClip }
+      : (pictureSettings[picture.name] ?? picture);
     const pictureLabel = formatSpriteTitle(picture.name);
     const activatePicture = () => {
       updatePicture({ name: picture.name, distance, clip });
@@ -92,8 +104,6 @@ export function PictureToolControl(props: ToolControlButtonProps) {
       height: sprite.height,
       distance,
       clip,
-      defaultDistance: picture.distance,
-      defaultClip: picture.clip,
       isSelected,
       onActivate: activatePicture,
       onDistanceChange: (distance: number) => {
@@ -101,13 +111,6 @@ export function PictureToolControl(props: ToolControlButtonProps) {
       },
       onClipChange: (clip: PictureToolState["clip"]) => {
         updatePicture({ name: picture.name, distance, clip });
-      },
-      onResetDefaults: () => {
-        updatePicture({
-          name: picture.name,
-          distance: picture.distance,
-          clip: picture.clip,
-        });
       },
     };
   });

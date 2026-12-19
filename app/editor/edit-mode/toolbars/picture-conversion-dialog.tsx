@@ -16,7 +16,6 @@ import {
   formatSpriteTitle,
   PictureTexturePicker,
 } from "./picture-texture-picker";
-import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 
 type TextureChoice = Pick<Picture, "texture" | "distance" | "clip">;
 
@@ -48,13 +47,9 @@ export function PictureConversionDialog({
       isSelected: active,
       distance,
       clip,
-      defaultDistance: texture.distance,
-      defaultClip: texture.clip,
       onActivate: () => update(),
       onDistanceChange: (distance: number) => update({ distance }),
       onClipChange: (clip: Picture["clip"]) => update({ clip }),
-      onResetDefaults: () =>
-        update({ distance: texture.distance, clip: texture.clip }),
     };
   });
 
@@ -121,6 +116,7 @@ export function PictureConversionDialog({
               </p>
               <div className="@container max-h-64 min-h-0 overflow-y-auto">
                 <PictureTexturePicker
+                  embedded
                   compact
                   maxColumns={4}
                   items={items}
@@ -132,16 +128,6 @@ export function PictureConversionDialog({
                   )}
                 />
               </div>
-              {chosen && (
-                <PicturePropertiesToolbar
-                  distance={chosen.distance}
-                  clip={chosen.clip}
-                  onDistanceChange={(distance) =>
-                    setChosen({ ...chosen, distance })
-                  }
-                  onClipChange={(clip) => setChosen({ ...chosen, clip })}
-                />
-              )}
             </>
           )}
           {error && (

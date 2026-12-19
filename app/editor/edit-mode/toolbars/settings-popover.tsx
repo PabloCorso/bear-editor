@@ -1,7 +1,4 @@
-import {
-  ArrowCounterClockwiseIcon,
-  XIcon,
-} from "@phosphor-icons/react/dist/ssr";
+import { XIcon } from "@phosphor-icons/react/dist/ssr";
 import { IconButton } from "~/components/ui/button";
 import {
   PopoverClose,
@@ -19,17 +16,11 @@ import { cn } from "~/utils/misc";
 type SettingsPopoverContentProps = PopoverContentProps & {
   title: string;
   closeLabel: string;
-  resetLabel?: string;
-  isDefault?: boolean;
-  onReset?: React.MouseEventHandler<HTMLButtonElement>;
 };
 
 export function SettingsPopoverContent({
   title,
   closeLabel,
-  resetLabel = "Reset defaults",
-  isDefault,
-  onReset,
   className,
   children,
   ...props
@@ -50,24 +41,6 @@ export function SettingsPopoverContent({
     >
       <div className="flex items-center gap-2 pb-3">
         <p className="flex-1 text-xs font-bold text-primary">{title}</p>
-        {onReset && (
-          <Tooltip>
-            <TooltipTrigger>
-              <IconButton
-                type="button"
-                size="sm"
-                iconSize="sm"
-                className="h-5 w-5 text-secondary hover:text-primary"
-                aria-label={resetLabel}
-                disabled={isDefault}
-                onClick={onReset}
-              >
-                <ArrowCounterClockwiseIcon aria-hidden="true" />
-              </IconButton>
-            </TooltipTrigger>
-            <TooltipContent side="top">Reset defaults</TooltipContent>
-          </Tooltip>
-        )}
         <Tooltip>
           <TooltipTrigger>
             <PopoverClose>

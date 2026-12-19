@@ -303,8 +303,7 @@ export function ReplaceSelectionDialog({
                 )}
                 <PicturePropertiesToolbar
                   className="ml-auto w-auto"
-                  variant="summary-popover"
-                  propertiesTitle={isFill ? "Fill properties" : undefined}
+                  variant="compact-inline"
                   distance={properties.distance}
                   clip={properties.clip}
                   onDistanceChange={(distance) => {

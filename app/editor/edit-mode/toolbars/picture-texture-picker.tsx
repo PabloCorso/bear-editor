@@ -37,11 +37,8 @@ type PictureTexturePickerItem = {
 type PickerItemProperties = {
   distance: number;
   clip: Clip;
-  defaultDistance: number;
-  defaultClip: Clip;
   onDistanceChange: (distance: number) => void;
   onClipChange: (clip: Clip) => void;
-  onResetDefaults: () => void;
 };
 
 type PickerItem = PictureTexturePickerItem &
@@ -71,26 +68,32 @@ export function PictureTexturePicker({
   const onSelect = useToolSelection();
 
   function renderGrid(gridItems: PickerItem[]) {
+    const compactProperties =
+      compact && gridItems.some((item) => item.distance !== undefined);
     return (
       <ul
         className={cn(
           "grid w-full items-stretch gap-x-2",
           compact ? "gap-y-4" : "gap-y-6",
           !compact && !rowHeaders && "picture-picker-grid",
-          compact
-            ? "grid-cols-3 @min-[280px]:grid-cols-4"
-            : "grid-cols-1 @min-[200px]:grid-cols-2 @min-[304px]:grid-cols-3 @min-[408px]:grid-cols-4",
+          compactProperties
+            ? "grid-cols-1 @min-[184px]:grid-cols-2 @min-[280px]:grid-cols-3 @min-[376px]:grid-cols-4"
+            : compact
+              ? "grid-cols-3 @min-[280px]:grid-cols-4"
+              : "grid-cols-1 @min-[200px]:grid-cols-2 @min-[304px]:grid-cols-3 @min-[408px]:grid-cols-4",
           maxColumns === 6 &&
-            (compact
-              ? "@min-[400px]:grid-cols-6"
-              : "@min-[512px]:grid-cols-5 @min-[616px]:grid-cols-6"),
+            (compactProperties
+              ? "@min-[472px]:grid-cols-5 @min-[568px]:grid-cols-6"
+              : compact
+                ? "@min-[400px]:grid-cols-6"
+                : "@min-[512px]:grid-cols-5 @min-[616px]:grid-cols-6"),
         )}
       >
         {gridItems.map((item) => (
           <li
             key={item.key}
             ref={item.isSelected ? scrollSelectedPickerItemIntoView : undefined}
-            className="flex min-w-0 flex-col items-center gap-1"
+            className="group/tile flex min-w-0 flex-col items-center gap-1"
           >
             <button
               className={cn(
@@ -162,19 +165,20 @@ export function PictureTexturePicker({
               </span>
             </button>
             {item.distance !== undefined && item.clip !== undefined && (
-              <div className="max-w-full">
+              <div
+                className={cn(
+                  "w-24 max-w-full transition-opacity",
+                  !item.isSelected &&
+                    "opacity-60 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100",
+                )}
+              >
                 <PicturePropertiesToolbar
-                  variant="summary-popover"
-                  className={pickerColumnClassName}
+                  variant="compact-inline"
+                  density="tile"
                   distance={item.distance}
                   clip={item.clip}
-                  defaultDistance={item.defaultDistance}
-                  defaultClip={item.defaultClip}
-                  isSelected={item.isSelected}
-                  onActivate={item.onActivate}
                   onDistanceChange={item.onDistanceChange}
                   onClipChange={item.onClipChange}
-                  onResetDefaults={item.onResetDefaults}
                 />
               </div>
             )}

@@ -1,5 +1,10 @@
 import { NumberField } from "@base-ui/react/number-field";
-import { MinusIcon, PlusIcon } from "@phosphor-icons/react/dist/ssr";
+import {
+  CaretDownIcon,
+  CaretUpIcon,
+  MinusIcon,
+  PlusIcon,
+} from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "~/utils/misc";
@@ -15,6 +20,8 @@ export type NumberInputProps = Omit<
   size?: InputProps["size"];
   /** Override the button step when using the input's arrow keys. */
   keyboardStep?: number;
+  stepperLayout?: "horizontal" | "vertical";
+  variant?: "default" | "seamless";
   inputProps?: Omit<NumberField.Input.Props, "render" | "className"> & {
     className?: string;
   };
@@ -29,6 +36,8 @@ export function NumberInput({
   smallStep,
   largeStep,
   keyboardStep,
+  stepperLayout = "horizontal",
+  variant = "default",
   ...props
 }: NumberInputProps) {
   const {
@@ -45,9 +54,94 @@ export function NumberInput({
       flushSync(() => setKeyboardStepping(false));
     }
   }
+  const vertical = stepperLayout === "vertical";
+  const seamless = vertical && variant === "seamless";
   const buttonClassName = cn(
     "rounded text-secondary hover:text-primary",
     size === "sm" ? "h-6 w-6" : "h-8 w-8",
+  );
+
+  const input = (
+    <NumberField.Input
+      aria-label={label}
+      render={
+        <Input
+          size={size}
+          className={cn(
+            "h-full w-12 px-1 text-center text-base tabular-nums md:text-inherit",
+            vertical &&
+              "h-full rounded-none border-0 bg-transparent p-0 text-center focus-visible:focus-ring md:text-sm",
+            vertical && (size === "sm" ? "w-10" : "w-12"),
+            seamless && "cursor-text",
+            inputClassName,
+          )}
+        />
+      }
+      {...restInputProps}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (
+          !event.defaultPrevented &&
+          keyboardStep !== undefined &&
+          !keyboardStepping &&
+          (event.key === "ArrowUp" || event.key === "ArrowDown")
+        ) {
+          // Base UI reads the step in its handler for this same event.
+          flushSync(() => setKeyboardStepping(true));
+        }
+      }}
+    />
+  );
+
+  const decrement = (
+    <NumberField.Decrement
+      aria-label={`Decrease ${label.toLowerCase()} by ${buttonStep}`}
+      title={`Decrease by ${buttonStep}`}
+      onPointerDownCapture={selectButtonStep}
+      onClickCapture={selectButtonStep}
+      render={
+        <IconButton
+          type="button"
+          size="sm"
+          iconSize={vertical ? "xs" : "sm"}
+          className={cn(
+            buttonClassName,
+            vertical && "h-full min-h-0 w-full rounded-sm p-0 text-primary",
+          )}
+        />
+      }
+    >
+      {vertical ? (
+        <CaretDownIcon weight="bold" aria-hidden="true" />
+      ) : (
+        <MinusIcon aria-hidden="true" />
+      )}
+    </NumberField.Decrement>
+  );
+  const increment = (
+    <NumberField.Increment
+      aria-label={`Increase ${label.toLowerCase()} by ${buttonStep}`}
+      title={`Increase by ${buttonStep}`}
+      onPointerDownCapture={selectButtonStep}
+      onClickCapture={selectButtonStep}
+      render={
+        <IconButton
+          type="button"
+          size="sm"
+          iconSize={vertical ? "xs" : "sm"}
+          className={cn(
+            buttonClassName,
+            vertical && "h-full min-h-0 w-full rounded-sm p-0 text-primary",
+          )}
+        />
+      }
+    >
+      {vertical ? (
+        <CaretUpIcon weight="bold" aria-hidden="true" />
+      ) : (
+        <PlusIcon aria-hidden="true" />
+      )}
+    </NumberField.Increment>
   );
 
   return (
@@ -58,67 +152,38 @@ export function NumberInput({
       className={cn(
         "inline-flex shrink-0 items-center gap-1",
         size === "sm" ? "h-6" : "h-8",
+        vertical && "gap-0 rounded-md border border-gray-600 bg-gray-700",
+        vertical && (size === "sm" ? "h-8" : "h-10"),
+        seamless &&
+          "border-transparent bg-transparent transition-colors focus-within:border-gray-600 focus-within:bg-gray-700 hover:bg-primary-hover/80 focus-within:hover:bg-gray-700",
         className,
       )}
       {...props}
     >
-      <NumberField.Decrement
-        aria-label={`Decrease ${label.toLowerCase()} by ${buttonStep}`}
-        title={`Decrease by ${buttonStep}`}
-        onPointerDownCapture={selectButtonStep}
-        onClickCapture={selectButtonStep}
-        render={
-          <IconButton
-            type="button"
-            size="sm"
-            iconSize="sm"
-            className={buttonClassName}
-          />
-        }
-      >
-        <MinusIcon aria-hidden="true" />
-      </NumberField.Decrement>
-      <NumberField.Input
-        aria-label={label}
-        render={
-          <Input
-            size={size}
+      {vertical ? (
+        <>
+          {input}
+          <span
             className={cn(
-              "h-full w-12 px-1 text-center text-base tabular-nums md:text-inherit",
-              inputClassName,
+              "grid shrink-0 grid-rows-2",
+              seamless
+                ? size === "sm"
+                  ? "h-7 w-[18px]"
+                  : "h-9 w-5"
+                : "h-full w-6 border-l border-gray-600",
             )}
-          />
-        }
-        {...restInputProps}
-        onKeyDown={(event) => {
-          onKeyDown?.(event);
-          if (
-            !event.defaultPrevented &&
-            keyboardStep !== undefined &&
-            !keyboardStepping &&
-            (event.key === "ArrowUp" || event.key === "ArrowDown")
-          ) {
-            // Base UI reads the step in its handler for this same event.
-            flushSync(() => setKeyboardStepping(true));
-          }
-        }}
-      />
-      <NumberField.Increment
-        aria-label={`Increase ${label.toLowerCase()} by ${buttonStep}`}
-        title={`Increase by ${buttonStep}`}
-        onPointerDownCapture={selectButtonStep}
-        onClickCapture={selectButtonStep}
-        render={
-          <IconButton
-            type="button"
-            size="sm"
-            iconSize="sm"
-            className={buttonClassName}
-          />
-        }
-      >
-        <PlusIcon aria-hidden="true" />
-      </NumberField.Increment>
+          >
+            {increment}
+            {decrement}
+          </span>
+        </>
+      ) : (
+        <>
+          {decrement}
+          {input}
+          {increment}
+        </>
+      )}
     </NumberField.Root>
   );
 }
