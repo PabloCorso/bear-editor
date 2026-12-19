@@ -226,9 +226,9 @@ function ClipSelect({
 
 function getClipCode(clip: Clip | typeof MIXED_VALUE) {
   if (clip === MIXED_VALUE) return "–";
-  if (clip === Clip.Unclipped) return "(U)";
-  if (clip === Clip.Ground) return "(G)";
-  return "(S)";
+  if (clip === Clip.Unclipped) return "U";
+  if (clip === Clip.Ground) return "G";
+  return "S";
 }
 
 function getClipLabel(clip: Clip | typeof MIXED_VALUE) {
