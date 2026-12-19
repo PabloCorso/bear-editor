@@ -68,19 +68,25 @@ export function PictureTexturePicker({
   const onSelect = useToolSelection();
 
   function renderGrid(gridItems: PickerItem[]) {
+    const compactProperties =
+      compact && gridItems.some((item) => item.distance !== undefined);
     return (
       <ul
         className={cn(
           "grid w-full items-stretch gap-x-2",
           compact ? "gap-y-4" : "gap-y-6",
           !compact && !rowHeaders && "picture-picker-grid",
-          compact
-            ? "grid-cols-3 @min-[280px]:grid-cols-4"
-            : "grid-cols-1 @min-[200px]:grid-cols-2 @min-[304px]:grid-cols-3 @min-[408px]:grid-cols-4",
+          compactProperties
+            ? "grid-cols-1 @min-[184px]:grid-cols-2 @min-[280px]:grid-cols-3 @min-[376px]:grid-cols-4"
+            : compact
+              ? "grid-cols-3 @min-[280px]:grid-cols-4"
+              : "grid-cols-1 @min-[200px]:grid-cols-2 @min-[304px]:grid-cols-3 @min-[408px]:grid-cols-4",
           maxColumns === 6 &&
-            (compact
-              ? "@min-[400px]:grid-cols-6"
-              : "@min-[512px]:grid-cols-5 @min-[616px]:grid-cols-6"),
+            (compactProperties
+              ? "@min-[472px]:grid-cols-5 @min-[568px]:grid-cols-6"
+              : compact
+                ? "@min-[400px]:grid-cols-6"
+                : "@min-[512px]:grid-cols-5 @min-[616px]:grid-cols-6"),
         )}
       >
         {gridItems.map((item) => (
@@ -161,7 +167,7 @@ export function PictureTexturePicker({
             {item.distance !== undefined && item.clip !== undefined && (
               <div
                 className={cn(
-                  "max-w-full transition-opacity",
+                  "w-24 max-w-full transition-opacity",
                   !item.isSelected &&
                     "opacity-60 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100",
                 )}
@@ -171,7 +177,6 @@ export function PictureTexturePicker({
                   density="tile"
                   distance={item.distance}
                   clip={item.clip}
-                  isSelected={item.isSelected}
                   onDistanceChange={item.onDistanceChange}
                   onClipChange={item.onClipChange}
                 />

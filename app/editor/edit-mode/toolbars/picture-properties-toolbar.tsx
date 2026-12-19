@@ -21,8 +21,8 @@ import {
   MAX_PICTURE_DISTANCE as MAX_DISTANCE,
   PICTURE_DISTANCE_STEP,
   normalizeDistance,
+  pictureClipOptions,
 } from "~/editor/helpers/picture-properties";
-export { normalizeDistance } from "~/editor/helpers/picture-properties";
 const MIXED_VALUE = "mixed";
 
 type PicturePropertyValue = number | typeof MIXED_VALUE;
@@ -30,7 +30,6 @@ type PicturePropertyValue = number | typeof MIXED_VALUE;
 type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
   distance: PicturePropertyValue;
   clip: Clip | typeof MIXED_VALUE;
-  isSelected?: boolean;
   variant?: "inline" | "compact-inline";
   density?: "tile" | "selection";
   onDistanceChange: (distance: number) => void;
@@ -40,7 +39,6 @@ type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
 export function PicturePropertiesToolbar({
   distance,
   clip,
-  isSelected = true,
   variant = "inline",
   density,
   onDistanceChange,
@@ -62,7 +60,7 @@ export function PicturePropertiesToolbar({
         "shrink-0 gap-1",
         variant === "compact-inline" &&
           "rounded-md border-0 bg-transparent p-0 shadow-none",
-        tile && "w-24 justify-center",
+        tile && "w-24 max-w-full justify-center",
         selection && "h-10",
         className,
       )}
@@ -71,7 +69,6 @@ export function PicturePropertiesToolbar({
       <DistanceInput
         selection={selection}
         distance={normalizedDistance}
-        isSelected={isSelected}
         onCommit={onDistanceChange}
       />
       <ClipSelect selection={selection} clip={clip} onChange={onClipChange} />
@@ -82,12 +79,10 @@ export function PicturePropertiesToolbar({
 function DistanceInput({
   selection = false,
   distance,
-  isSelected,
   onCommit,
 }: {
   selection?: boolean;
   distance: PicturePropertyValue;
-  isSelected: boolean;
   onCommit: (distance: number) => void;
 }) {
   const [draft, setDraft] = useState({
@@ -134,7 +129,6 @@ function DistanceInput({
           onCommit(nextDistance);
         }
       }}
-      className={isSelected ? "text-white" : "text-secondary"}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
       inputProps={{
@@ -172,16 +166,10 @@ function ClipSelect({
   clip: Clip | typeof MIXED_VALUE;
   onChange: (clip: Clip) => void;
 }) {
-  const options = [
-    { value: Clip.Sky, label: "Sky" },
-    { value: Clip.Ground, label: "Ground" },
-    { value: Clip.Unclipped, label: "Unclipped" },
-  ];
-
   return (
     <Select<Clip>
       modal={false}
-      items={options}
+      items={pictureClipOptions}
       value={clip === MIXED_VALUE ? null : clip}
       onValueChange={(value) => {
         if (value === null) return;
@@ -224,7 +212,7 @@ function ClipSelect({
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => event.stopPropagation()}
       >
-        {options.map((option) => (
+        {pictureClipOptions.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}
           </SelectItem>

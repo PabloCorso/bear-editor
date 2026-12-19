@@ -20,7 +20,7 @@ export type NumberInputProps = Omit<
   size?: InputProps["size"];
   /** Override the button step when using the input's arrow keys. */
   keyboardStep?: number;
-  stepperLayout?: "horizontal" | "vertical" | "none";
+  stepperLayout?: "horizontal" | "vertical";
   variant?: "default" | "seamless";
   inputProps?: Omit<NumberField.Input.Props, "render" | "className"> & {
     className?: string;
@@ -155,7 +155,7 @@ export function NumberInput({
         vertical && "gap-0 rounded-md border border-gray-600 bg-gray-700",
         vertical && (size === "sm" ? "h-8" : "h-10"),
         seamless &&
-          "border-transparent bg-transparent transition-colors hover:bg-primary-hover/80 focus-within:border-gray-600 focus-within:bg-gray-700 focus-within:hover:bg-gray-700",
+          "border-transparent bg-transparent transition-colors focus-within:border-gray-600 focus-within:bg-gray-700 hover:bg-primary-hover/80 focus-within:hover:bg-gray-700",
         className,
       )}
       {...props}
@@ -179,9 +179,9 @@ export function NumberInput({
         </>
       ) : (
         <>
-          {stepperLayout === "horizontal" && decrement}
+          {decrement}
           {input}
-          {stepperLayout === "horizontal" && increment}
+          {increment}
         </>
       )}
     </NumberField.Root>
