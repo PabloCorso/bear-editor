@@ -1,3 +1,4 @@
+import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import { useState } from "react";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { PictureIcon } from "~/components/sprite-icon";
@@ -158,6 +159,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       }
     >
       <PictureTexturePicker
+        header={<ArtworkModeButtons toolId={defaultTools.texture.id} />}
         maxColumns={4}
         rowHeaders={rowHeaders}
         items={pickerItems}

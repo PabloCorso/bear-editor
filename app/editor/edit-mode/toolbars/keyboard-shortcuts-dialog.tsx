@@ -565,7 +565,13 @@ function getShortcutGroups(
           ),
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
-            { shortcut: "+ / -", label: "Adjust distance" },
+            {
+              shortcut: "+ / -",
+              label: "Adjust distance (Stamp) or spacing (Line / Draw)",
+            },
+            { shortcut: "[ / ]", label: "Cycle stroke anchor" },
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {
@@ -579,7 +585,13 @@ function getShortcutGroups(
           ),
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
-            { shortcut: "+ / -", label: "Adjust distance" },
+            {
+              shortcut: "+ / -",
+              label: "Adjust distance (Stamp) or spacing (Line / Draw)",
+            },
+            { shortcut: "[ / ]", label: "Cycle stroke anchor" },
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {
@@ -588,7 +600,13 @@ function getShortcutGroups(
           icon: <ColorToolIcon className="h-5 w-5" />,
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
-            { shortcut: "+ / -", label: "Adjust distance" },
+            {
+              shortcut: "+ / -",
+              label: "Adjust distance (Stamp) or spacing (Line / Draw)",
+            },
+            { shortcut: "[ / ]", label: "Cycle stroke anchor" },
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {

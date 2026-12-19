@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import {
   useEditorActions,
   useEditor,
@@ -134,6 +135,7 @@ export function PictureToolControl(props: ToolControlButtonProps) {
       }
     >
       <PictureTexturePicker
+        header={<ArtworkModeButtons toolId={defaultTools.picture.id} />}
         items={pickerItems}
         maxSpriteDimension={maxPictureSpriteDimension}
       />
