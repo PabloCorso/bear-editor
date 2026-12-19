@@ -27,6 +27,7 @@ import {
 import {
   formatMaskTitle,
   formatSpriteTitle,
+  getTextureFillPreviewProps,
   PictureTexturePicker,
 } from "./picture-texture-picker";
 
@@ -146,13 +147,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       key: texture.texture,
       label: formatSpriteTitle(texture.texture),
       previewSrc: src,
-      // Tile at a shared scale rather than stretching each texture to fit.
-      previewClassName: "aspect-square w-16 max-w-full bg-repeat",
-      previewStyle: {
-        backgroundSize: sprite
-          ? `${sprite.width / 2}px ${sprite.height / 2}px`
-          : undefined,
-      },
+      ...getTextureFillPreviewProps(sprite?.width, sprite?.height),
       width: sprite?.width,
       height: sprite?.height,
       isSelected: texture.texture === selectedTexture,

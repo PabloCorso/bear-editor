@@ -60,6 +60,69 @@ export function resolveFillRegion(
     : null;
 }
 
+type SelectedVertex = { polygon: Polygon; vertex: Position };
+
+/** Only partial, single-polygon selections define an unambiguous custom outline. */
+export function getVertexFillPolygon(
+  selection: SelectedVertex[],
+  polygons: Polygon[],
+): Polygon | null {
+  const source = selection[0]?.polygon;
+  if (!source || source.grass || !polygons.includes(source)) return null;
+  if (
+    selection.some(
+      ({ polygon, vertex }) =>
+        polygon !== source || !source.vertices.includes(vertex),
+    )
+  )
+    return null;
+  const selected = new Set(selection.map(({ vertex }) => vertex));
+  if (selected.size < 3 || selected.size >= source.vertices.length) return null;
+  return {
+    grass: false,
+    vertices: source.vertices.filter((vertex) => selected.has(vertex)),
+  };
+}
+
+function fillAreaSize(area: FillArea) {
+  return area.reduce(
+    (total, [outer, ...holes]) =>
+      total +
+      polygonArea(outer) -
+      holes.reduce((sum, hole) => sum + polygonArea(hole), 0),
+    0,
+  );
+}
+
+/** Close the selection without adding any terrain. Infer clipping from the
+ * dominant terrain inside the outline (including concave cave entrances). */
+export function resolveVertexFillRegion(
+  selection: SelectedVertex[],
+  polygons: Polygon[],
+): FillRegion | null {
+  const source = getVertexFillPolygon(selection, polygons);
+  if (!source || polygonArea(source.vertices) <= 1e-12) return null;
+  const shape = asRing(source);
+  const bounds = getPolygonBounds(source.vertices);
+  let sky: MultiPolygon = [];
+  for (const polygon of polygons) {
+    if (
+      polygon.grass ||
+      polygon.vertices.length < 3 ||
+      !overlaps(bounds, getPolygonBounds(polygon.vertices))
+    )
+      continue;
+    const piece = polygonClipping.intersection(shape, asRing(polygon));
+    if (piece.length) sky = polygonClipping.xor(sky, piece);
+  }
+  const skyArea = fromClipping(sky);
+  const groundArea = fromClipping(polygonClipping.difference(shape, sky));
+  const clip =
+    fillAreaSize(skyArea) >= fillAreaSize(groundArea) ? Clip.Sky : Clip.Ground;
+  const area = clip === Clip.Sky ? skyArea : groundArea;
+  return area.length ? { source, area, clip } : null;
+}
+
 function asRing(polygon: Polygon): ClippingPolygon {
   return [polygon.vertices.map(({ x, y }) => [x, y])];
 }
@@ -89,6 +152,7 @@ export function buildFillPenalty(
   clip: Clip,
   padding: number,
   area: FillArea = [[target.vertices]],
+  protectBoundary = false,
 ): FillArea {
   const bounds = getPolygonBounds(area.flat(2));
   const expanded = {
@@ -112,14 +176,14 @@ export function buildFillPenalty(
       overlaps(expanded, getPolygonBounds(p.vertices)),
   );
   const outside = polygonClipping.difference(domain, toClipping(area));
-  let penalty: MultiPolygon = [];
+  let penalty: MultiPolygon = protectBoundary ? outside : [];
   // Enclosing outer rings are not neighbors; nested and nearby rings are.
   const neighbors = nearby.filter(
     (p) =>
       p !== target &&
       !target.vertices.every((point) => isPointInPolygon(point, p.vertices)),
   );
-  for (const polygon of neighbors) {
+  for (const polygon of protectBoundary ? [] : neighbors) {
     const spill = polygonClipping.intersection(outside, asRing(polygon));
     if (spill.length) penalty = polygonClipping.union(penalty, spill);
   }
