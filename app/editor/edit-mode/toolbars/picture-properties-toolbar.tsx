@@ -63,7 +63,7 @@ export function PicturePropertiesToolbar({
         variant === "compact-inline" &&
           "rounded-md border-0 bg-transparent p-0 shadow-none",
         tile && "w-28 justify-between",
-        selection && "h-11",
+        selection && "h-10",
         className,
       )}
       {...props}
@@ -193,8 +193,7 @@ function ClipSelect({
             aria-label={`Picture clipping: ${getClipLabel(clip)}`}
             className={cn(
               "min-w-0 shrink-0 justify-center px-0 py-0 text-primary hover:bg-primary-hover/50 data-[placeholder]:text-primary",
-              selection ? "h-11 w-12" : "h-10 w-10",
-              clip === MIXED_VALUE && "w-14",
+              selection ? "h-10 w-7" : "h-8 w-6",
             )}
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
@@ -224,7 +223,7 @@ function ClipSelect({
 }
 
 function getClipCode(clip: Clip | typeof MIXED_VALUE) {
-  if (clip === MIXED_VALUE) return "Mixed";
+  if (clip === MIXED_VALUE) return "–";
   if (clip === Clip.Unclipped) return "U";
   if (clip === Clip.Ground) return "G";
   return "S";
