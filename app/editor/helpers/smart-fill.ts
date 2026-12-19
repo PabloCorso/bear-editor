@@ -65,7 +65,15 @@ function asRing(polygon: Polygon): ClippingPolygon {
 }
 function fromClipping(area: MultiPolygon): FillArea {
   return area.map((polygon) =>
-    polygon.map((ring) => ring.slice(0, -1).map(([x, y]) => ({ x, y }))),
+    polygon.map((ring) => {
+      // The source ring may still be open when there were no boolean operations.
+      // Only remove the closing point when it is a duplicate of the first.
+      const first = ring[0];
+      const last = ring[ring.length - 1];
+      const closed =
+        first && last && first[0] === last[0] && first[1] === last[1];
+      return (closed ? ring.slice(0, -1) : ring).map(([x, y]) => ({ x, y }));
+    }),
   );
 }
 function overlaps(a: WorldRect, b: WorldRect) {
