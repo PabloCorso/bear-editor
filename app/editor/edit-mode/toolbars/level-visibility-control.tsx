@@ -1,3 +1,6 @@
+import { useId } from "react";
+import groundTexture from "~/assets/elma/ground.png";
+import skyTexture from "~/assets/elma/sky.png";
 import {
   isDefaultLevelVisibility,
   type LevelVisibilitySettings,
@@ -7,7 +10,6 @@ import {
   ArrowCounterClockwiseIcon,
   CaretDownIcon,
   CheckIcon,
-  EyeIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { SpriteIcon } from "~/components/sprite-icon";
 import { useLgrSprite, useLgrAssets } from "~/components/use-lgr-assets";
@@ -44,12 +46,12 @@ export function LevelVisibilityControl() {
         <TooltipTrigger>
           <DropdownMenuTrigger>
             <ToolbarButton
-              aria-label="View options"
+              aria-label="Display options"
               className="gap-1 p-2"
               isLoading={!areSpritesReady}
               disabled={!areSpritesReady}
               iconOnly={false}
-              iconBefore={<EyeIcon />}
+              iconBefore={<DisplayOptionsIcon />}
               iconAfter={
                 <Icon size="xs">
                   <CaretDownIcon />
@@ -58,7 +60,7 @@ export function LevelVisibilityControl() {
             />
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="bottom">View options</TooltipContent>
+        <TooltipContent side="bottom">Display options</TooltipContent>
       </Tooltip>
       <DropdownMenuContent
         className="min-w-56"
@@ -227,6 +229,104 @@ function VisibilityToggleButton({
     >
       {label}
     </DropdownMenuItem>
+  );
+}
+
+function DisplayOptionsIcon({ className }: { className?: string }) {
+  const id = useId();
+  const frameClip = `${id}-frame`;
+  const terrainClip = `${id}-terrain`;
+  const groundPattern = `${id}-ground`;
+
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+    >
+      <defs>
+        <clipPath id={frameClip}>
+          <rect x="1" y="2" width="22" height="20" rx="2" />
+        </clipPath>
+        <clipPath id={terrainClip}>
+          <path d="M1 17 6 8 12 14V22H1Z" />
+        </clipPath>
+        <pattern
+          id={groundPattern}
+          width="8"
+          height="8"
+          patternUnits="userSpaceOnUse"
+        >
+          <image href={groundTexture} width="8" height="8" />
+        </pattern>
+      </defs>
+      <g clipPath={`url(#${frameClip})`}>
+        <path fill={colors.sky} d="M1 2H12V22H1Z" />
+        <image
+          href={skyTexture}
+          x="1"
+          y="2"
+          width="11"
+          height="20"
+          preserveAspectRatio="xMidYMid slice"
+        />
+        <g clipPath={`url(#${terrainClip})`}>
+          <rect x="1" y="2" width="11" height="20" fill={colors.ground} />
+          <rect
+            x="1"
+            y="2"
+            width="11"
+            height="20"
+            fill={`url(#${groundPattern})`}
+          />
+        </g>
+        <path
+          d="M1 17 6 8 12 14"
+          fill="none"
+          stroke={colors.grass}
+          strokeWidth="1"
+          strokeLinejoin="round"
+        />
+        <path d="M12 2V22" stroke="currentColor" strokeOpacity=".6" />
+        <path
+          d="M12 14 17.5 8 21.8 15"
+          fill="none"
+          stroke={colors.edges}
+          strokeWidth="1.2"
+          strokeLinejoin="round"
+        />
+      </g>
+      <rect
+        x="1"
+        y="2"
+        width="22"
+        height="20"
+        rx="2"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity=".5"
+        strokeWidth="1"
+      />
+      {[
+        [12, 14],
+        [17.5, 8],
+        [21.8, 15],
+      ].map(([x, y]) => (
+        <rect
+          key={x}
+          x={x! - 1.2}
+          y={y! - 1.2}
+          width="2.4"
+          height="2.4"
+          rx=".4"
+          fill="#fff"
+          stroke={colors.edges}
+          strokeWidth=".6"
+        />
+      ))}
+    </svg>
   );
 }
 
