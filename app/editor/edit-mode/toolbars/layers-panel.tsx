@@ -434,7 +434,7 @@ function LayersPanel() {
         </Tooltip>
       </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
-        <div className="sticky top-0 z-10 flex items-center gap-0.5 bg-screen pb-1">
+        <div className="sticky top-0 z-10 mb-1 flex items-center gap-0.5 border-b border-separator bg-screen pb-1.5">
           <SegmentedControl
             value={grouping}
             onValueChange={setGrouping}
