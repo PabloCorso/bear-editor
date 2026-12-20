@@ -690,7 +690,7 @@ function SelectionGroupsMenu({
                   disabled={!canToggle}
                   onCheckedChange={() => onToggle(group.kind)}
                   className={cn(
-                    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none transition-colors active:bg-primary-active data-disabled:pointer-events-none data-disabled:opacity-55 data-highlighted:bg-primary-hover",
+                    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none transition-colors data-disabled:pointer-events-none data-disabled:opacity-55",
                     isActive && "text-primary",
                   )}
                   aria-label={checkboxLabel}
@@ -723,7 +723,7 @@ function SelectionGroupsMenu({
                   >
                     <DropdownMenuSubTrigger
                       openOnHover={false}
-                      className="h-8 w-8 shrink-0 justify-center p-0 text-secondary data-highlighted:bg-primary-hover"
+                      className="h-8 w-8 shrink-0 justify-center p-0 text-secondary"
                       iconAfter={null}
                       aria-label={`Filter ${group.label.toLowerCase()}`}
                     >
@@ -761,7 +761,7 @@ function SelectionGroupsMenu({
                                 onCheckedChange={() =>
                                   onSubtypeSelect(subtype, false)
                                 }
-                                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none active:bg-primary-active data-disabled:opacity-55 data-highlighted:bg-primary-hover"
+                                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none data-disabled:opacity-55"
                                 aria-label={`${active ? "Exclude" : "Include"} ${subtype.label}`}
                               >
                                 {subtype.picture && (
@@ -797,7 +797,7 @@ function SelectionGroupsMenu({
                                     onClick={() =>
                                       onSubtypeSelect(subtype, true)
                                     }
-                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs p-0 text-secondary data-highlighted:bg-primary-hover data-highlighted:text-primary"
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs p-0 text-secondary data-highlighted:text-primary"
                                     aria-label={label}
                                   >
                                     <Icon size="sm">
@@ -824,7 +824,7 @@ function SelectionGroupsMenu({
                         onPointerLeave={() => setOnlyPreviewKind(null)}
                         onBlur={() => setOnlyPreviewKind(null)}
                         onClick={() => onSelect(group.kind)}
-                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs p-0 text-secondary transition-colors active:bg-primary-active data-highlighted:bg-primary-hover data-highlighted:text-primary"
+                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs p-0 text-secondary transition-colors data-highlighted:text-primary"
                         aria-label={quickFilterLabel}
                       >
                         <Icon size="sm">

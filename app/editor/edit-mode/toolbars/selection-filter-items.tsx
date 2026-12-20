@@ -29,7 +29,7 @@ export function SelectionFilterCheck({
       aria-hidden="true"
       className={cn(
         "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-white",
-        active ? "border-transparent" : "border-slate-500",
+        active ? "border-transparent" : "border-slate-400",
       )}
       style={active ? { backgroundColor: colors.sky } : undefined}
     >

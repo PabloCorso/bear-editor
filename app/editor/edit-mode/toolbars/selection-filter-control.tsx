@@ -42,7 +42,7 @@ const groups: {
 ];
 
 const itemClassName =
-  "flex h-8 min-w-0 cursor-pointer items-center gap-1.5 px-1.5 py-0 text-left data-highlighted:bg-primary-hover";
+  "flex h-8 min-w-0 cursor-pointer items-center gap-1.5 px-1.5 py-0 text-left";
 
 export function SelectionFilterControl() {
   const kinds = useEditor((state) => state.selectionKinds);
