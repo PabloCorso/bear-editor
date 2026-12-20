@@ -466,7 +466,9 @@ function LayersPanel() {
         {rows.length ? (
           rows.map((node) => renderRow(node))
         ) : (
-          <p className="p-2 text-xs text-secondary">No artwork</p>
+          <p className="px-2 py-4 text-center text-xs text-secondary">
+            No pictures, textures or colors
+          </p>
         )}
       </div>
     </div>
