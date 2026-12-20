@@ -1,4 +1,4 @@
-import { CheckIcon } from "@phosphor-icons/react/dist/ssr";
+import { CheckIcon, MinusIcon } from "@phosphor-icons/react/dist/ssr";
 import { cn } from "~/utils/misc";
 import { colors } from "~/editor/constants";
 import { Mask } from "~/editor/elma-types";
@@ -16,17 +16,28 @@ import { type SelectSelectionKind } from "../tools/selection-visibility";
 import { ColorToolIcon } from "./color-tool-control";
 import { VertexIcon, getVertexIconProps } from "./vertex-tool-control";
 
-export function SelectionFilterCheck({ checked }: { checked: boolean }) {
+export function SelectionFilterCheck({
+  checked,
+  indeterminate = false,
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+}) {
+  const active = checked || indeterminate;
   return (
     <span
       aria-hidden="true"
       className={cn(
         "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-white",
-        checked ? "border-transparent" : "border-slate-500",
+        active ? "border-transparent" : "border-slate-500",
       )}
-      style={checked ? { backgroundColor: colors.sky } : undefined}
+      style={active ? { backgroundColor: colors.sky } : undefined}
     >
-      {checked && <CheckIcon weight="bold" className="h-3 w-3" />}
+      {indeterminate ? (
+        <MinusIcon weight="bold" className="h-3 w-3" />
+      ) : checked ? (
+        <CheckIcon weight="bold" className="h-3 w-3" />
+      ) : null}
     </span>
   );
 }

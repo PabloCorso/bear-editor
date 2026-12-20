@@ -1,15 +1,10 @@
-import {
-  ArrowRightIcon,
-  CaretDownIcon,
-  FunnelIcon,
-} from "@phosphor-icons/react/dist/ssr";
+import { CaretDownIcon, FunnelIcon } from "@phosphor-icons/react/dist/ssr";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
@@ -29,19 +24,25 @@ import {
   useSelectionGroupIcons,
 } from "./selection-filter-items";
 
-const labels: Record<SelectSelectionKind, string> = {
-  groundVertices: "Ground polygons",
-  grassVertices: "Grass polygons",
-  apples: "Apples",
-  killers: "Killers",
-  flowers: "Flowers",
-  start: "Start",
-  sessionArtifacts: "Session items",
-  referenceImages: "Images",
-  pictures: "Pictures",
-  colors: "Colors",
-  textures: "Textures",
-};
+// Session starts and imported reference images follow the corresponding
+// Start/Pictures filter. They remain distinct in post-selection actions.
+const groups: {
+  label: string;
+  kinds: [SelectSelectionKind, ...SelectSelectionKind[]];
+}[] = [
+  { label: "Ground polygons", kinds: ["groundVertices"] },
+  { label: "Grass polygons", kinds: ["grassVertices"] },
+  { label: "Apples", kinds: ["apples"] },
+  { label: "Killers", kinds: ["killers"] },
+  { label: "Flowers", kinds: ["flowers"] },
+  { label: "Start", kinds: ["start", "sessionArtifacts"] },
+  { label: "Pictures", kinds: ["pictures", "referenceImages"] },
+  { label: "Colors", kinds: ["colors"] },
+  { label: "Textures", kinds: ["textures"] },
+];
+
+const itemClassName =
+  "flex h-8 min-w-0 cursor-pointer items-center gap-1.5 px-1.5 py-0 text-left data-highlighted:bg-primary-hover";
 
 export function SelectionFilterControl() {
   const kinds = useEditor((state) => state.selectionKinds);
@@ -83,68 +84,64 @@ function SelectionFilterItems() {
   const { setSelectionKinds } = useEditorActions();
   const icons = useSelectionGroupIcons();
 
+  const allChecked = kinds.length === selectionKinds.length;
+  const someChecked = kinds.length > 0 && !allChecked;
+
   return (
     <>
       <DropdownMenuGroup className="w-56">
-        <DropdownMenuItem
-          closeOnClick={false}
-          disabled={kinds.length === selectionKinds.length}
-          onClick={() => setSelectionKinds(selectionKinds)}
+        <DropdownMenuCheckboxItem
+          checked={allChecked}
+          aria-checked={someChecked ? "mixed" : allChecked}
+          indicator={
+            <SelectionFilterCheck
+              checked={allChecked}
+              indeterminate={someChecked}
+            />
+          }
+          onCheckedChange={(checked) =>
+            setSelectionKinds(checked ? selectionKinds : [])
+          }
+          className={itemClassName}
         >
-          Enable all
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          closeOnClick={false}
-          disabled={!kinds.length}
-          onClick={() => setSelectionKinds([])}
-        >
-          Disable all
-        </DropdownMenuItem>
+          All
+        </DropdownMenuCheckboxItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
-        {selectionKinds.map((kind) => (
-          <div
-            key={kind}
-            className="flex items-center gap-0.5 rounded-xs p-0.5"
-          >
+        {groups.map((group) => {
+          const checked = group.kinds.every((kind) => kinds.includes(kind));
+          const indeterminate =
+            !checked && group.kinds.some((kind) => kinds.includes(kind));
+          return (
             <DropdownMenuCheckboxItem
-              checked={kinds.includes(kind)}
+              key={group.label}
+              checked={checked}
+              aria-checked={indeterminate ? "mixed" : checked}
               indicator={
-                <SelectionFilterCheck checked={kinds.includes(kind)} />
+                <SelectionFilterCheck
+                  checked={checked}
+                  indeterminate={indeterminate}
+                />
               }
-              onCheckedChange={(checked) =>
+              onCheckedChange={(nextChecked) =>
                 setSelectionKinds(
-                  checked
-                    ? [...kinds, kind]
-                    : kinds.filter((item) => item !== kind),
+                  selectionKinds.filter((kind) =>
+                    group.kinds.includes(kind)
+                      ? nextChecked
+                      : kinds.includes(kind),
+                  ),
                 )
               }
-              className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 px-1.5 py-0 text-left data-highlighted:bg-primary-hover"
+              className={itemClassName}
             >
               <Icon size="sm" className="opacity-75">
-                {icons[kind]}
+                {icons[group.kinds[0]]}
               </Icon>
-              <span className="min-w-0 flex-1 truncate">{labels[kind]}</span>
+              <span className="min-w-0 flex-1 truncate">{group.label}</span>
             </DropdownMenuCheckboxItem>
-            <Tooltip>
-              <TooltipTrigger>
-                <DropdownMenuItem
-                  aria-label={`Select only ${labels[kind].toLowerCase()}`}
-                  onClick={() => setSelectionKinds([kind])}
-                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs p-0 text-secondary data-highlighted:bg-primary-hover data-highlighted:text-primary"
-                >
-                  <Icon size="sm">
-                    <ArrowRightIcon weight="bold" />
-                  </Icon>
-                </DropdownMenuItem>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                Select only {labels[kind].toLowerCase()}
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        ))}
+          );
+        })}
       </DropdownMenuGroup>
     </>
   );
