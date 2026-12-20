@@ -189,16 +189,17 @@ function LayersPanel() {
   const [grouping, setGrouping] = useState<"type" | "distance">("type");
   const [expanded, setExpanded] = useState<ReadonlySet<LayerScope>>(new Set());
   const pictures = useEditor((state) => state.pictures);
-  const hasImages = useEditor((state) => state.referenceImages.length > 0);
+  const imageCount = useEditor((state) => state.referenceImages.length);
   const hasGround = useEditor((state) =>
     state.polygons.some((polygon) => !polygon.grass),
   );
   const hasGrass = useEditor((state) =>
     state.polygons.some((polygon) => polygon.grass),
   );
-  const hasApples = useEditor((state) => state.apples.length > 0);
-  const hasKillers = useEditor((state) => state.killers.length > 0);
-  const hasFlowers = useEditor((state) => state.flowers.length > 0);
+  const appleCount = useEditor((state) => state.apples.length);
+  const killerCount = useEditor((state) => state.killers.length);
+  const flowerCount = useEditor((state) => state.flowers.length);
+  const startCount = useEditor((state) => state.testStarts.items.length + 1);
   const controls = useEditor((state) => state.layerControls);
   const { setLayerRule } = useEditorActions();
   const icons = useSelectionGroupIcons();
@@ -206,40 +207,46 @@ function LayersPanel() {
 
   const types = useMemo(() => {
     const groups = groupBy(pictures, pictureLayerKind);
-    const present: Partial<Record<LayerKind, boolean>> = {
-      groundVertices: hasGround,
-      grassVertices: hasGrass,
-      apples: hasApples,
-      killers: hasKillers,
-      flowers: hasFlowers,
-      start: true,
-      pictures: hasImages || groups.has("pictures"),
-      textures: groups.has("textures"),
-      colors: groups.has("colors"),
+    const counts: Partial<Record<LayerKind, number>> = {
+      apples: appleCount,
+      killers: killerCount,
+      flowers: flowerCount,
+      start: startCount,
+      pictures: (groups.get("pictures")?.length ?? 0) + imageCount,
+      textures: groups.get("textures")?.length ?? 0,
+      colors: groups.get("colors")?.length ?? 0,
     };
     return typeRows
-      .filter(({ kind }) => present[kind])
+      .filter(({ kind }) =>
+        kind === "groundVertices"
+          ? hasGround
+          : kind === "grassVertices"
+            ? hasGrass
+            : Boolean(counts[kind]),
+      )
       .map(({ kind, label }): LayerNode => {
         const entries = groups.get(kind) ?? [];
         const subjects = pictureSubjects(entries);
-        if (!subjects.length || (kind === "pictures" && hasImages))
+        if (!subjects.length || (kind === "pictures" && imageCount > 0))
           subjects.push(layerKindSubject(kind));
         return {
           scope: layerTypeScope(kind),
           kind,
           label,
           subjects,
+          count: counts[kind],
           children: entries.length ? assetNodes(entries) : undefined,
         };
       });
   }, [
     pictures,
-    hasImages,
+    imageCount,
     hasGround,
     hasGrass,
-    hasApples,
-    hasKillers,
-    hasFlowers,
+    appleCount,
+    killerCount,
+    flowerCount,
+    startCount,
   ]);
   const distances = useMemo(
     () =>
@@ -292,6 +299,13 @@ function LayersPanel() {
     const extraAssets = Math.max(0, (distanceAssets?.length ?? 0) - 3);
     const rowContent = (
       <>
+        <span className="flex size-3 shrink-0 items-center justify-center">
+          {canExpand && (
+            <Icon size="xs">
+              {isExpanded ? <CaretDownIcon /> : <CaretRightIcon />}
+            </Icon>
+          )}
+        </span>
         {node.kind ? (
           <span className="flex size-5 shrink-0 items-center justify-center [&>*]:block [&>*]:size-full">
             {icons[node.kind]}
@@ -302,7 +316,13 @@ function LayersPanel() {
             src={getAssetPreview(node)}
           />
         ) : null}
-        <span className="min-w-0 flex-1 truncate" title={node.label}>
+        <span
+          className={cn(
+            "min-w-0 truncate",
+            distanceAssets ? "w-8 shrink-0 tabular-nums" : "flex-1",
+          )}
+          title={node.label}
+        >
           {node.label}
         </span>
         {distanceAssets && (
@@ -325,15 +345,10 @@ function LayersPanel() {
             )}
           </span>
         )}
-        {canExpand && (
-          <Icon size="xs">
-            {isExpanded ? <CaretDownIcon /> : <CaretRightIcon />}
-          </Icon>
-        )}
       </>
     );
     const labelClass =
-      "flex min-w-0 flex-1 items-center gap-2 rounded-xs px-1.5 py-1.5 text-left text-sm";
+      "flex min-w-0 flex-1 items-center gap-1.5 rounded-xs px-1.5 py-1.5 text-left text-sm";
     return (
       <div key={node.scope}>
         <div
