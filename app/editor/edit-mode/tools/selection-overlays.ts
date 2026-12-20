@@ -158,9 +158,10 @@ function addHoverOverlays({
   }
   if (hoveredObject || !visibility.polygonsSelectable()) return;
 
+  const polygons = visibility.selectablePolygons();
   const hoveredVertex = findVertexNearPosition(
     state.mousePosition,
-    state.polygons,
+    polygons,
     selectionThresholds.vertex / state.zoom,
   );
   if (hoveredVertex && isPointVisible(hoveredVertex.vertex, viewportRect)) {
@@ -174,14 +175,14 @@ function addHoverOverlays({
   }
   const hoveredPolygon = findPolygonEdgeNearPosition(
     state.mousePosition,
-    state.polygons,
+    polygons,
     selectionThresholds.polygonEdge / state.zoom,
     edgeSelectable,
   );
   if (!hoveredVertex && hoveredPolygon) {
     const hoveredSelectedEdge = findPolygonEdgeNearPosition(
       state.mousePosition,
-      state.polygons,
+      polygons,
       selectionThresholds.polygonEdge / state.zoom,
       (polygon, edgeIndex) =>
         edgeSelectable(polygon, edgeIndex) &&

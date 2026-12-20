@@ -12,6 +12,7 @@ import type {
 } from "./elma-types";
 import { FileSession } from "./helpers/file-session";
 import { LevelFolder } from "./helpers/level-folder";
+import type { SelectSelectionKind } from "./edit-mode/tools/selection-visibility";
 import type { LevelVisibilitySettings } from "./level-visibility";
 import type {
   CameraNavigation,
@@ -106,6 +107,7 @@ export type EditorState = EditorHistoryContent & {
   animateSprites: boolean;
   showSprites: boolean;
   levelVisibility: LevelVisibilitySettings;
+  selectionKinds: readonly SelectSelectionKind[];
   playSettings: PlaySettings;
   vertexEdgeClickBehavior: VertexEdgeClickBehavior;
   cameraNavigation: CameraNavigation;
@@ -199,6 +201,7 @@ export type EditorState = EditorHistoryContent & {
     // View operations
     toggleAnimateSprites: () => void;
     toggleShowSprites: () => void;
+    setSelectionKinds: (kinds: readonly SelectSelectionKind[]) => void;
     setLevelVisibility: (settings: Partial<LevelVisibilitySettings>) => void;
     setPlaySettings: (
       settings: Partial<Omit<PlaySettings, "keyBindings">> & {

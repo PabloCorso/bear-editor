@@ -12,6 +12,7 @@ import {
   type StartSelectionMode,
 } from "~/editor/helpers/selection-helpers";
 
+import { SelectionVisibility } from "./selection-visibility";
 import type { SelectToolState } from "./select-tool";
 
 type HitTestContext = {
@@ -39,27 +40,36 @@ export class SelectionHitTester {
       selectionThresholds.object / state.zoom,
       OBJECT_DIAMETER / 2,
     );
+    const visibility = new SelectionVisibility(state);
     const useImage = state.levelVisibility.showObjects;
     const artifact = [...getSessionArtifacts(state)]
       .reverse()
-      .find((item) => item.hitTest(position, useImage));
+      .find(
+        (item) =>
+          visibility.artifactSelectable(item) &&
+          item.hitTest(position, useImage),
+      );
     if (artifact) return artifact.position;
 
+    if (!visibility.objectsSelectable()) return null;
     const groups = [
-      state.apples.map((apple) => apple.position),
-      state.killers,
-      state.flowers,
+      visibility.kindEnabled("apples")
+        ? state.apples.map((apple) => apple.position)
+        : [],
+      visibility.kindEnabled("killers") ? state.killers : [],
+      visibility.kindEnabled("flowers") ? state.flowers : [],
     ];
     for (const objects of groups) {
       const object = findObjectNearPosition(position, objects, threshold);
       if (object) return object;
     }
-    return isStartObjectHit(
-      position,
-      state.start,
-      useImage ? "boundsWithImage" : "boundsOnly",
-      useImage,
-    )
+    return visibility.kindEnabled("start") &&
+      isStartObjectHit(
+        position,
+        state.start,
+        useImage ? "boundsWithImage" : "boundsOnly",
+        useImage,
+      )
       ? state.start
       : null;
   }
@@ -71,10 +81,12 @@ export class SelectionHitTester {
     useStartImageSelection = false,
   ): Position | null {
     const { state } = this.getContext();
+    const visibility = new SelectionVisibility(state);
     const startMode: StartSelectionMode = useStartImageSelection
       ? "boundsWithImage"
       : "boundsOnly";
     for (const object of objects) {
+      if (!visibility.objectSelectable(object)) continue;
       const artifact = findSessionArtifact(state, object);
       if (artifact) {
         if (
@@ -110,6 +122,7 @@ export class SelectionHitTester {
   isSelectionHit(position: Position, hoveredPicture: Picture | null): boolean {
     const { state, selection } = this.getContext();
     if (!selection) return false;
+    const visibility = new SelectionVisibility(state);
     if (
       this.findSelectedObject(
         position,
@@ -123,6 +136,7 @@ export class SelectionHitTester {
       this.polygonsSelectable() &&
       selection.selectedVertices.some(
         ({ polygon, vertex }) =>
+          visibility.polygonSelectable(polygon) &&
           state.polygons.includes(polygon) &&
           polygon.vertices.includes(vertex) &&
           isWithinVertexThreshold(position, vertex, state.zoom),

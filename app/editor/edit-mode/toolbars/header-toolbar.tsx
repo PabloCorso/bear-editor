@@ -76,6 +76,7 @@ import type { SettingsTab } from "~/editor/edit-mode/edit-settings";
 import { IconButton } from "~/components/ui/button";
 import { Icon } from "~/components/ui/icon";
 import { checkModifierKey, cn, getModifier, useModifier } from "~/utils/misc";
+import { SelectionFilterControl } from "./selection-filter-control";
 import { LevelVisibilityControl } from "./level-visibility-control";
 import { LevelPropertiesControl } from "./level-properties-control";
 import type { EditorDocumentOrigin } from "~/editor/editor-state";
@@ -404,6 +405,7 @@ export function HeaderToolbar({
             }}
           />
           <LevelVisibilityControl />
+          <SelectionFilterControl />
           <LevelPropertiesControl
             detailsOpen={propertiesOpen}
             onOpenDetails={() => setPropertiesOpen(true)}
@@ -435,6 +437,7 @@ export function HeaderToolbar({
               }}
             />
             <LevelVisibilityControl />
+            <SelectionFilterControl />
           </Toolbar>
 
           <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">

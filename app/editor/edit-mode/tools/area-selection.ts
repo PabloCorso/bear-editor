@@ -10,7 +10,6 @@ import {
   rectIntersectsLasso,
 } from "~/editor/helpers/lasso-selection";
 import {
-  getAllObjects,
   getSelectionBounds,
   isPointInRect,
 } from "~/editor/helpers/selection-helpers";
@@ -19,6 +18,7 @@ import { getObjectBoundsRadius } from "~/editor/render/object-assets";
 import { rectsIntersect, type WorldRect } from "~/editor/render/world-geometry";
 
 import type { SelectToolState } from "./select-tool";
+import { SelectionVisibility } from "./selection-visibility";
 
 export type PictureDimensionsResolver = (picture: {
   name?: string;
@@ -32,8 +32,6 @@ type AreaSelectionOptions = {
   end: Position;
   lassoPath: Position[] | null;
   pictureDimensions: PictureDimensionsResolver;
-  polygonsSelectable: boolean;
-  objectsSelectable: boolean;
   pictureSelectable: (picture: Picture) => boolean;
 };
 
@@ -43,8 +41,6 @@ export function findAreaSelection({
   end,
   lassoPath,
   pictureDimensions,
-  polygonsSelectable,
-  objectsSelectable,
   pictureSelectable,
 }: AreaSelectionOptions): Pick<
   SelectToolState,
@@ -55,39 +51,31 @@ export function findAreaSelection({
   const selectedObjects: Position[] = [];
   const selectedPictures: Position[] = [];
 
-  if (polygonsSelectable) {
-    for (const polygon of state.polygons) {
-      for (const vertex of polygon.vertices) {
-        if (
-          lassoPath
-            ? isPointInLasso(vertex, lassoPath)
-            : isPointInRect(vertex, bounds)
-        ) {
-          selectedVertices.push({ polygon, vertex });
-        }
+  const visibility = new SelectionVisibility(state);
+  for (const polygon of visibility.selectablePolygons()) {
+    for (const vertex of polygon.vertices) {
+      if (
+        lassoPath
+          ? isPointInLasso(vertex, lassoPath)
+          : isPointInRect(vertex, bounds)
+      ) {
+        selectedVertices.push({ polygon, vertex });
       }
     }
   }
 
-  if (objectsSelectable) {
-    const objects = getAllObjects(
-      state.apples.map((apple) => apple.position),
-      state.killers,
-      state.flowers,
-      state.start,
-    );
-    for (const { obj } of objects) {
-      if (
-        lassoPath
-          ? objectIntersectsLasso(state, obj, lassoPath)
-          : objectIntersectsRect(state, obj, bounds)
-      ) {
-        selectedObjects.push(obj);
-      }
+  for (const obj of visibility.selectableLevelObjects()) {
+    if (
+      lassoPath
+        ? objectIntersectsLasso(state, obj, lassoPath)
+        : objectIntersectsRect(state, obj, bounds)
+    ) {
+      selectedObjects.push(obj);
     }
   }
 
   for (const artifact of getSessionArtifacts(state)) {
+    if (!visibility.artifactSelectable(artifact)) continue;
     if (
       artifact.intersectsRect?.(bounds) ??
       objectIntersectsRect(state, artifact.position, bounds)
