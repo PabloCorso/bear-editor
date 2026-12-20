@@ -49,7 +49,7 @@ import {
   type LayerKind,
   type LayerScope,
 } from "~/editor/layer-controls";
-import { cn } from "~/utils/misc";
+import { cn, useAlternateModifier } from "~/utils/misc";
 import { formatMaskTitle, formatSpriteTitle } from "./picture-texture-picker";
 import { useSelectionGroupIcons } from "./selection-filter-items";
 
@@ -266,6 +266,12 @@ function LayersPanel() {
     [pictures],
   );
   const rows = grouping === "type" ? types : distances;
+  const alternateModifier = useAlternateModifier() || "Alt";
+  const all: LayerNode = {
+    scope: allLayersScope,
+    label: "all layers",
+    subjects: types.flatMap((row) => row.subjects),
+  };
   const canReset = hasLayerRestrictions(controls);
 
   function resetLayers() {
@@ -386,12 +392,14 @@ function LayersPanel() {
             mode="visibility"
             controls={controls}
             onToggle={setLayerRule}
+            alternateModifier={alternateModifier}
           />
           <LayerToggle
             node={node}
             mode="selection"
             controls={controls}
             onToggle={setLayerRule}
+            alternateModifier={alternateModifier}
           />
         </div>
         {isExpanded &&
@@ -425,20 +433,36 @@ function LayersPanel() {
           <TooltipContent side="bottom">Reset layers</TooltipContent>
         </Tooltip>
       </div>
-      <SegmentedControl
-        value={grouping}
-        onValueChange={setGrouping}
-        aria-label="Group layers by"
-        className="mb-1"
-      >
-        <SegmentedControlItem value="type" className="h-6 text-xs">
-          Type
-        </SegmentedControlItem>
-        <SegmentedControlItem value="distance" className="h-6 text-xs">
-          Distance
-        </SegmentedControlItem>
-      </SegmentedControl>
-      <div className="min-h-0 overflow-y-auto overscroll-contain pt-1 [scrollbar-width:thin]">
+      <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
+        <div className="sticky top-0 z-10 flex items-center gap-0.5 bg-screen pb-1">
+          <SegmentedControl
+            value={grouping}
+            onValueChange={setGrouping}
+            aria-label="Group layers by"
+            className="min-w-0 flex-1"
+          >
+            <SegmentedControlItem value="type" className="h-6 text-xs">
+              Type
+            </SegmentedControlItem>
+            <SegmentedControlItem value="distance" className="h-6 text-xs">
+              Distance
+            </SegmentedControlItem>
+          </SegmentedControl>
+          <LayerToggle
+            node={all}
+            mode="visibility"
+            controls={controls}
+            onToggle={setLayerRule}
+            alternateModifier={alternateModifier}
+          />
+          <LayerToggle
+            node={all}
+            mode="selection"
+            controls={controls}
+            onToggle={setLayerRule}
+            alternateModifier={alternateModifier}
+          />
+        </div>
         {rows.length ? (
           rows.map((node) => renderRow(node))
         ) : (
@@ -454,14 +478,17 @@ function LayerToggle({
   mode,
   controls,
   onToggle,
+  alternateModifier,
 }: {
   node: LayerNode;
   mode: LayerControlMode;
   controls: LayerControls;
+  alternateModifier: string;
   onToggle: (
     mode: LayerControlMode,
     scope: LayerScope,
     enabled: boolean,
+    isolate?: boolean,
   ) => void;
 }) {
   const enabled = node.subjects.every((subject) =>
@@ -473,13 +500,24 @@ function LayerToggle({
       layerSubjectEnabled(controls[mode], subject),
     );
   const visibility = mode === "visibility";
+  const bulk = node.scope === allLayersScope;
+  const isolated = controls.isolation?.[mode]?.scope === node.scope;
   const label = visibility
     ? enabled
       ? "Hide"
       : "Show"
     : enabled
-      ? "Lock selection of"
-      : "Unlock selection of";
+      ? bulk
+        ? "Lock"
+        : "Lock selection of"
+      : bulk
+        ? "Unlock"
+        : "Unlock selection of";
+  const isolateHint = isolated
+    ? "Restore"
+    : visibility
+      ? "Show only this layer"
+      : "Lock other layers";
   const IconComponent = visibility
     ? enabled || mixed
       ? EyeIcon
@@ -505,7 +543,9 @@ function LayerToggle({
           aria-label={`${label} ${node.label}`}
           aria-pressed={mixed ? "mixed" : !enabled}
           disabled={!node.subjects.length}
-          onClick={() => onToggle(mode, node.scope, !enabled)}
+          onClick={(event) =>
+            onToggle(mode, node.scope, !enabled, !bulk && event.altKey)
+          }
         >
           <span className="relative block">
             <IconComponent className="size-full" />
@@ -518,8 +558,13 @@ function LayerToggle({
           </span>
         </IconButton>
       </TooltipTrigger>
-      <TooltipContent side="left">
+      <TooltipContent side={bulk ? "bottom" : "left"}>
         {label} {node.label}
+        {!bulk && (
+          <div className="mt-0.5 text-xs text-secondary">
+            {alternateModifier}-click: {isolateHint}
+          </div>
+        )}
       </TooltipContent>
     </Tooltip>
   );

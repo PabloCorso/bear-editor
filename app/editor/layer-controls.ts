@@ -17,7 +17,10 @@ export type LayerScope = string;
 export type LayerRule = { scope: LayerScope; enabled: boolean };
 export type LayerRules = readonly LayerRule[];
 export type LayerControlMode = "visibility" | "selection";
-export type LayerControls = Record<LayerControlMode, LayerRules>;
+type LayerIsolation = { scope: LayerScope; previous: LayerRules };
+export type LayerControls = Record<LayerControlMode, LayerRules> & {
+  isolation?: Partial<Record<LayerControlMode, LayerIsolation>>;
+};
 
 export const emptyLayerControls: LayerControls = {
   visibility: [],
@@ -113,18 +116,15 @@ export function hasLayerRestrictions(controls: LayerControls): boolean {
   );
 }
 
+type LayerContent = Pick<
+  EditorState,
+  "polygons" | "apples" | "killers" | "flowers" | "referenceImages" | "pictures"
+>;
+
 // Re-enabling the final restricted element restores the default state, even
 // when a broader rule was overridden through the other grouping.
 export function layerRulesRestrictContent(
-  state: Pick<
-    EditorState,
-    | "polygons"
-    | "apples"
-    | "killers"
-    | "flowers"
-    | "referenceImages"
-    | "pictures"
-  >,
+  state: LayerContent,
   rules: LayerRules,
 ): boolean {
   if (!rules.some((rule) => !rule.enabled)) return false;
@@ -144,6 +144,44 @@ export function layerRulesRestrictContent(
       (picture) => !layerSubjectEnabled(rules, pictureLayerSubject(picture)),
     )
   );
+}
+
+export function updateLayerControls(
+  state: LayerContent,
+  controls: LayerControls,
+  mode: LayerControlMode,
+  scope: LayerScope,
+  enabled: boolean,
+  isolate = false,
+): LayerControls {
+  const isolation = { ...controls.isolation };
+  const current = isolation[mode];
+  let rules: LayerRules;
+  if (isolate && scope !== allLayersScope) {
+    if (current?.scope === scope) {
+      rules = current.previous;
+      delete isolation[mode];
+    } else {
+      // Apply both rules atomically so selection in the target is preserved.
+      rules = [
+        { scope: allLayersScope, enabled: false },
+        { scope, enabled: true },
+      ];
+      isolation[mode] = {
+        scope,
+        previous: current?.previous ?? controls[mode],
+      };
+    }
+  } else {
+    rules = updateLayerRule(controls[mode], scope, enabled);
+    if (enabled && !layerRulesRestrictContent(state, rules)) rules = [];
+    delete isolation[mode];
+  }
+  return {
+    ...controls,
+    [mode]: rules,
+    isolation: Object.keys(isolation).length ? isolation : undefined,
+  };
 }
 
 export function layerKindVisible(controls: LayerControls, kind: LayerKind) {

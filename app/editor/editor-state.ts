@@ -211,6 +211,7 @@ export type EditorState = EditorHistoryContent & {
       mode: LayerControlMode,
       scope: LayerScope,
       enabled: boolean,
+      isolate?: boolean,
     ) => void;
     setSelectionKinds: (kinds: readonly SelectSelectionKind[]) => void;
     setLevelVisibility: (settings: Partial<LevelVisibilitySettings>) => void;
