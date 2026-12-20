@@ -17,7 +17,6 @@ import type {
   LayerControlMode,
   LayerScope,
 } from "./layer-controls";
-import type { SelectSelectionKind } from "./edit-mode/tools/selection-visibility";
 import type { LevelVisibilitySettings } from "./level-visibility";
 import type {
   CameraNavigation,
@@ -112,7 +111,6 @@ export type EditorState = EditorHistoryContent & {
   animateSprites: boolean;
   showSprites: boolean;
   levelVisibility: LevelVisibilitySettings;
-  selectionKinds: readonly SelectSelectionKind[];
   layerControls: LayerControls;
   playSettings: PlaySettings;
   vertexEdgeClickBehavior: VertexEdgeClickBehavior;
@@ -213,7 +211,6 @@ export type EditorState = EditorHistoryContent & {
       enabled: boolean,
       isolate?: boolean,
     ) => void;
-    setSelectionKinds: (kinds: readonly SelectSelectionKind[]) => void;
     setLevelVisibility: (settings: Partial<LevelVisibilitySettings>) => void;
     setPlaySettings: (
       settings: Partial<Omit<PlaySettings, "keyBindings">> & {

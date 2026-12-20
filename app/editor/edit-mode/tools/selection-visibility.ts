@@ -1,8 +1,9 @@
 import {
+  type LayerKind,
   layerKindSubject,
   layerSubjectEnabled,
   pictureLayerKind,
-  pictureLayerSubject,
+  layerPictureEnabled,
 } from "~/editor/layer-controls";
 import { rebindSelectedVertices } from "./selection-identity";
 import {
@@ -15,21 +16,10 @@ import type { EditorState } from "~/editor/editor-state";
 
 import type { SelectToolState } from "./select-tool";
 
-export const selectionKinds = [
-  "groundVertices",
-  "grassVertices",
-  "apples",
-  "killers",
-  "flowers",
-  "start",
-  "sessionArtifacts",
-  "referenceImages",
-  "pictures",
-  "colors",
-  "textures",
-] as const;
-
-export type SelectSelectionKind = (typeof selectionKinds)[number];
+export type SelectSelectionKind =
+  | LayerKind
+  | "sessionArtifacts"
+  | "referenceImages";
 
 function artifactKind(artifact: SessionArtifact): SelectSelectionKind {
   return artifact.kind === "referenceImage"
@@ -54,7 +44,6 @@ export class SelectionVisibility {
           : kind,
     );
     return (
-      this.state.selectionKinds.includes(kind) &&
       layerSubjectEnabled(this.state.layerControls.visibility, subject) &&
       layerSubjectEnabled(this.state.layerControls.selection, subject)
     );
@@ -137,19 +126,11 @@ export class SelectionVisibility {
   }
 
   pictureSelectable(picture: Omit<Picture, "position">): boolean {
-    if (!this.state.selectionKinds.includes(pictureLayerKind(picture)))
-      return false;
     if (
-      this.state.layerControls.visibility.length ||
-      this.state.layerControls.selection.length
-    ) {
-      const subject = pictureLayerSubject(picture);
-      if (
-        !layerSubjectEnabled(this.state.layerControls.visibility, subject) ||
-        !layerSubjectEnabled(this.state.layerControls.selection, subject)
-      )
-        return false;
-    }
+      !layerPictureEnabled(this.state.layerControls.visibility, picture) ||
+      !layerPictureEnabled(this.state.layerControls.selection, picture)
+    )
+      return false;
     const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
       this.state.levelVisibility;
     const hasTexture = Boolean(picture.texture && picture.mask);

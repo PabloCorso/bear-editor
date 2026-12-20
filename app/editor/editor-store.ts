@@ -29,10 +29,7 @@ import {
   DEFAULT_PLAY_MODE_ZOOM,
 } from "./play-mode/play-settings";
 import { defaultAutoGrassOptions } from "./helpers/auto-grass";
-import {
-  selectionKinds,
-  SelectionVisibility,
-} from "./edit-mode/tools/selection-visibility";
+import { SelectionVisibility } from "./edit-mode/tools/selection-visibility";
 import type { SelectToolState } from "./edit-mode/tools/select-tool";
 import {
   defaultCameraNavigation,
@@ -243,7 +240,6 @@ export function createEditorStore({
       // Fit to view trigger
       fitToViewTrigger: 0,
 
-      selectionKinds,
       layerControls: emptyLayerControls,
 
       // Tool state
@@ -605,30 +601,6 @@ export function createEditorStore({
                         skewMode: false,
                         contextMenuType: undefined,
                       }
-                    : {}),
-                  hoveredObject: undefined,
-                  hoveredPictureBounds: undefined,
-                },
-              },
-            };
-          }),
-
-        setSelectionKinds: (kinds) =>
-          set((state) => {
-            const next = { ...state, selectionKinds: kinds };
-            const select =
-              state.actions.getToolState<SelectToolState>("select");
-            if (!select) return { selectionKinds: kinds };
-            const reconciled = new SelectionVisibility(next).reconcile(select);
-            return {
-              selectionKinds: kinds,
-              toolState: {
-                ...state.toolState,
-                select: {
-                  ...select,
-                  ...reconciled,
-                  ...(reconciled
-                    ? { transformMode: false, skewMode: false }
                     : {}),
                   hoveredObject: undefined,
                   hoveredPictureBounds: undefined,

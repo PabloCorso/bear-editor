@@ -63,12 +63,22 @@ export function pictureLayerKind(
     : "pictures";
 }
 
-export function pictureLayerSubject(
-  picture: Omit<Picture, "position">,
-): LayerScope[] {
+type PictureLayerInput = Omit<Picture, "position">;
+
+// Pictures and rule arrays are immutable editor snapshots. Weak keys let
+// history and replaced content be collected without manual invalidation.
+const pictureSubjects = new WeakMap<PictureLayerInput, LayerScope[]>();
+const pictureRuleResults = new WeakMap<
+  LayerRules,
+  WeakMap<PictureLayerInput, boolean>
+>();
+
+export function pictureLayerSubject(picture: PictureLayerInput): LayerScope[] {
+  const cached = pictureSubjects.get(picture);
+  if (cached) return cached;
   const kind = pictureLayerKind(picture);
   const name = picture.texture || picture.name;
-  return [
+  const subject = [
     ...layerKindSubject(kind),
     allArtworkScope,
     layerDistanceScope(picture.distance),
@@ -81,6 +91,8 @@ export function pictureLayerSubject(
         ]
       : []),
   ];
+  pictureSubjects.set(picture, subject);
+  return subject;
 }
 
 // Last applicable rule wins, so either grouping can override a broader rule
@@ -94,6 +106,23 @@ export function layerSubjectEnabled(
     if (subject.includes(rule.scope)) return rule.enabled;
   }
   return true;
+}
+
+export function layerPictureEnabled(
+  rules: LayerRules,
+  picture: PictureLayerInput,
+): boolean {
+  if (!rules.length) return true;
+  let results = pictureRuleResults.get(rules);
+  if (!results) {
+    results = new WeakMap();
+    pictureRuleResults.set(rules, results);
+  }
+  const cached = results.get(picture);
+  if (cached !== undefined) return cached;
+  const enabled = layerSubjectEnabled(rules, pictureLayerSubject(picture));
+  results.set(picture, enabled);
+  return enabled;
 }
 
 export function updateLayerRule(
@@ -140,9 +169,7 @@ export function layerRulesRestrictContent(
     (state.killers.length > 0 && restricted("killers")) ||
     (state.flowers.length > 0 && restricted("flowers")) ||
     (state.referenceImages.length > 0 && restricted("pictures")) ||
-    state.pictures.some(
-      (picture) => !layerSubjectEnabled(rules, pictureLayerSubject(picture)),
-    )
+    state.pictures.some((picture) => !layerPictureEnabled(rules, picture))
   );
 }
 
@@ -189,8 +216,5 @@ export function layerKindVisible(controls: LayerControls, kind: LayerKind) {
 }
 
 export function layerPictureVisible(controls: LayerControls, picture: Picture) {
-  return (
-    controls.visibility.length === 0 ||
-    layerSubjectEnabled(controls.visibility, pictureLayerSubject(picture))
-  );
+  return layerPictureEnabled(controls.visibility, picture);
 }
