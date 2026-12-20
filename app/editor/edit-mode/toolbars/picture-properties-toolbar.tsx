@@ -192,7 +192,7 @@ function ClipControl({
         if (value !== MIXED_VALUE && value !== clip) onChange(value);
       }}
       className={cn(
-        "h-8 w-[68px] shrink-0",
+        "h-8 w-[68px] shrink-0 bg-transparent",
         tile && "w-12 gap-0",
         selection && "h-10 w-20",
       )}
@@ -205,7 +205,10 @@ function ClipControl({
             <SegmentedControlItem
               value={value}
               aria-label={label}
-              className={cn("h-full px-0 text-xs", tile && "text-[10px]")}
+              className={cn(
+                "h-full px-0 text-xs hover:bg-primary-hover/50 data-checked:bg-primary data-checked:shadow-none data-checked:hover:bg-primary-hover/60",
+                tile && "text-[10px]",
+              )}
             >
               {label[0]}
             </SegmentedControlItem>
