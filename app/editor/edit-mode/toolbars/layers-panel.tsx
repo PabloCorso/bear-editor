@@ -4,6 +4,7 @@ import {
   CaretRightIcon,
   EyeIcon,
   EyeSlashIcon,
+  ImageSquareIcon,
   LockKeyIcon,
   LockKeyOpenIcon,
   MinusIcon,
@@ -233,6 +234,7 @@ function LayersPanel() {
           kind,
           label,
           subjects,
+          picture: entries[0],
           count: counts[kind],
           children: entries.length ? assetNodes(entries) : undefined,
         };
@@ -257,6 +259,7 @@ function LayersPanel() {
             label: String(distance),
             subjects: pictureSubjects(entries),
             distance,
+            count: entries.length,
             children: assetNodes(entries, distance),
           }),
         ),
@@ -304,27 +307,31 @@ function LayersPanel() {
             </Icon>
           )}
         </span>
-        {node.kind ? (
-          <span className="flex size-5 shrink-0 items-center justify-center [&>*]:block [&>*]:size-full">
-            {icons[node.kind]}
-          </span>
-        ) : picture ? (
+        {picture ? (
           <PictureIcon
             className="block size-5 shrink-0"
             src={getAssetPreview(node)}
           />
+        ) : node.kind ? (
+          <span className="flex size-5 shrink-0 items-center justify-center [&>*]:block [&>*]:size-full">
+            {node.kind === "pictures" ? <ImageSquareIcon /> : icons[node.kind]}
+          </span>
         ) : null}
         <span
           className={cn(
             "min-w-0 truncate",
-            distanceAssets ? "w-8 shrink-0 tabular-nums" : "flex-1",
+            distanceAssets ? "w-7 shrink-0 tabular-nums" : "flex-1",
+            depth === 0 && "font-medium",
           )}
           title={node.label}
         >
           {node.label}
         </span>
         {distanceAssets && (
-          <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
+          <span
+            className="flex shrink-0 items-center gap-0.5"
+            aria-hidden="true"
+          >
             {distanceAssets.slice(0, 3).map((asset) => (
               <PictureIcon
                 key={asset.scope}
@@ -338,7 +345,7 @@ function LayersPanel() {
                 className="text-[10px] text-secondary tabular-nums"
                 title={`${extraAssets} more assets`}
               >
-                +{extraAssets}
+                +
               </span>
             )}
           </span>
@@ -351,7 +358,7 @@ function LayersPanel() {
       <div key={node.scope}>
         <div
           className="flex min-h-9 items-center gap-0.5 rounded-xs"
-          style={{ paddingLeft: depth * 12 }}
+          style={{ paddingLeft: Math.max(0, depth - 1) * 8 }}
         >
           {canExpand ? (
             <button
