@@ -1,3 +1,4 @@
+import { layerKindVisible } from "~/editor/layer-controls";
 import { SelectionVisibility } from "../tools/selection-visibility";
 import {
   nextPictureClip,
@@ -1623,6 +1624,8 @@ export class EditorEngine {
             showGroundBounds: false,
             showGrassBounds: false,
             showPolygons: true,
+            showGroundFill: true,
+            showGrassFill: true,
           };
           scene.drawItems = [];
           scene.backgroundOverlays = [];
@@ -2259,33 +2262,40 @@ export class EditorEngine {
     const lineWidth = uiSelectionHandle.strokeWidthPx / state.zoom;
 
     overlays.push(
-      ...state.polygons.flatMap((polygon) =>
-        polygon.vertices
-          .filter(
-            (vertex) =>
-              vertex.x >= viewportRect.minX &&
-              vertex.x <= viewportRect.maxX &&
-              vertex.y >= viewportRect.minY &&
-              vertex.y <= viewportRect.maxY,
-          )
-          .map((vertex) => ({
-            type: "rect" as const,
-            position: {
-              x: vertex.x - size,
-              y: vertex.y - size,
-            },
-            width: side,
-            height: side,
-            cornerRadius:
-              (uiSelectionHandle.cornerRadiusPx /
-                uiSelectionHandle.halfWidthPx) *
-              size,
-            fillColor: uiColors.selectionHandleFill,
-            strokeColor: uiColors.selectionHandleStroke,
-            lineWidth,
-            layer: "top" as const,
-          })),
-      ),
+      ...state.polygons
+        .filter((polygon) =>
+          layerKindVisible(
+            state.layerControls,
+            polygon.grass ? "grassVertices" : "groundVertices",
+          ),
+        )
+        .flatMap((polygon) =>
+          polygon.vertices
+            .filter(
+              (vertex) =>
+                vertex.x >= viewportRect.minX &&
+                vertex.x <= viewportRect.maxX &&
+                vertex.y >= viewportRect.minY &&
+                vertex.y <= viewportRect.maxY,
+            )
+            .map((vertex) => ({
+              type: "rect" as const,
+              position: {
+                x: vertex.x - size,
+                y: vertex.y - size,
+              },
+              width: side,
+              height: side,
+              cornerRadius:
+                (uiSelectionHandle.cornerRadiusPx /
+                  uiSelectionHandle.halfWidthPx) *
+                size,
+              fillColor: uiColors.selectionHandleFill,
+              strokeColor: uiColors.selectionHandleStroke,
+              lineWidth,
+              layer: "top" as const,
+            })),
+        ),
     );
 
     return overlays;

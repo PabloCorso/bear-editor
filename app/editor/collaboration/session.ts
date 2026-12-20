@@ -1,3 +1,4 @@
+import { emptyLayerControls } from "~/editor/layer-controls";
 import { rideLevelRevision } from "./ride-view";
 import { getSpectatedRider } from "./follow-camera";
 import type { Doc, Transaction } from "yjs";
@@ -505,6 +506,9 @@ export class RoomSession {
       if (!this.loaded) {
         this.store.setState({
           fileSession: new FileSession(this.store),
+          layerControls: this.created
+            ? this.previous.layerControls
+            : emptyLayerControls,
           testStarts: this.created
             ? this.previous.testStarts
             : emptyTestStarts(),

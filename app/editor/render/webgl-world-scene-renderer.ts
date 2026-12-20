@@ -67,10 +67,14 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
 
     const showGrass =
       scene.visibility.showPolygons &&
+      scene.visibility.showGrassFill !== false &&
       scene.polygons.some(
         (polygon) => polygon.isGrass && polygon.vertices.length >= 3,
       );
-    if (scene.visibility.showPolygons) {
+    if (
+      scene.visibility.showPolygons &&
+      scene.visibility.showGroundFill !== false
+    ) {
       this.polygonDrawer.drawSkyFillFromStencil(
         scene,
         scene.sky,

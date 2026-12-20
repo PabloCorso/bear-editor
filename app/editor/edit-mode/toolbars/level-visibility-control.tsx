@@ -45,7 +45,7 @@ export function LevelVisibilityControl() {
         <TooltipTrigger>
           <DropdownMenuTrigger>
             <ToolbarButton
-              aria-label="Visibility options"
+              aria-label="View options"
               className="gap-1 p-2"
               isLoading={!areSpritesReady}
               disabled={!areSpritesReady}
@@ -59,7 +59,7 @@ export function LevelVisibilityControl() {
             />
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Visibility options</TooltipContent>
+        <TooltipContent side="bottom">View options</TooltipContent>
       </Tooltip>
       <DropdownMenuContent
         className="min-w-56"
@@ -132,25 +132,25 @@ export function LevelVisibilityControls({
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
         <VisibilityToggleButton
-          label="Objects"
+          label="Object graphics"
           icon={<ObjectsIcon />}
           active={levelVisibility.showObjects}
           onClick={() => onToggle("showObjects")}
         />
         <VisibilityToggleButton
-          label="Pictures"
+          label="Picture graphics"
           icon={<PicturesIcon />}
           active={levelVisibility.showPictures}
           onClick={() => onToggle("showPictures")}
         />
         <VisibilityToggleButton
-          label="Textures"
+          label="Texture graphics"
           icon={<BrickTextureIcon className="h-5 w-5" />}
           active={levelVisibility.showTextures}
           onClick={() => onToggle("showTextures")}
         />
         <VisibilityToggleButton
-          label="Polygons"
+          label="Polygon fills"
           icon={<PolygonsIcon />}
           active={levelVisibility.showPolygons}
           onClick={() => onToggle("showPolygons")}

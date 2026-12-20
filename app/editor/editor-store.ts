@@ -22,6 +22,7 @@ import { LevelFolder } from "~/editor/helpers/level-folder";
 import fastDeepEqual from "fast-deep-equal";
 import type { EditorHistoryActionKind } from "./history/editor-history-actions";
 import { trackEvent, trackFirstEdit } from "~/analytics";
+import { emptyLayerControls, updateLayerRule } from "./layer-controls";
 import { defaultLevelVisibility } from "./level-visibility";
 import {
   defaultPlaySettings,
@@ -243,6 +244,7 @@ export function createEditorStore({
       fitToViewTrigger: 0,
 
       selectionKinds,
+      layerControls: emptyLayerControls,
 
       // Tool state
       toolsMap: new Map<string, Tool>(),
@@ -573,6 +575,44 @@ export function createEditorStore({
         toggleShowSprites: () =>
           set((state) => ({ showSprites: !state.showSprites })),
 
+        setLayerRule: (mode, scope, enabled) =>
+          set((state) => {
+            const layerControls = {
+              ...state.layerControls,
+              [mode]: updateLayerRule(
+                state.layerControls[mode],
+                scope,
+                enabled,
+              ),
+            };
+            const select =
+              state.actions.getToolState<SelectToolState>("select");
+            if (!select) return { layerControls };
+            const reconciled = new SelectionVisibility({
+              ...state,
+              layerControls,
+            }).reconcile(select);
+            return {
+              layerControls,
+              toolState: {
+                ...state.toolState,
+                select: {
+                  ...select,
+                  ...reconciled,
+                  ...(reconciled
+                    ? {
+                        transformMode: false,
+                        skewMode: false,
+                        contextMenuType: undefined,
+                      }
+                    : {}),
+                  hoveredObject: undefined,
+                  hoveredPictureBounds: undefined,
+                },
+              },
+            };
+          }),
+
         setSelectionKinds: (kinds) =>
           set((state) => {
             const next = { ...state, selectionKinds: kinds };
@@ -679,6 +719,7 @@ export function createEditorStore({
           );
           set({
             referenceImages: [],
+            layerControls: emptyLayerControls,
             ...normalizedLevel,
             testStarts: emptyTestStarts(),
             testStartRename: null,

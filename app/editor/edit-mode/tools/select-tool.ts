@@ -2086,9 +2086,7 @@ export class SelectTool extends Tool<SelectToolState> {
     return new SelectionVisibility(this.getState().state).objectsSelectable();
   }
 
-  private isPictureSelectable(
-    picture: Pick<Picture, "name" | "texture" | "mask">,
-  ): boolean {
+  private isPictureSelectable(picture: Picture): boolean {
     return new SelectionVisibility(this.getState().state).pictureSelectable(
       picture,
     );

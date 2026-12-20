@@ -1,4 +1,9 @@
-import { isColorSpriteName } from "~/components/standard-sprites";
+import {
+  layerKindSubject,
+  layerSubjectEnabled,
+  pictureLayerKind,
+  pictureLayerSubject,
+} from "~/editor/layer-controls";
 import { rebindSelectedVertices } from "./selection-identity";
 import {
   findSessionArtifact,
@@ -26,15 +31,6 @@ export const selectionKinds = [
 
 export type SelectSelectionKind = (typeof selectionKinds)[number];
 
-function pictureKind(
-  picture: Pick<Picture, "name" | "texture" | "mask">,
-): SelectSelectionKind {
-  if (picture.texture) return "textures";
-  return picture.name && isColorSpriteName(picture.name)
-    ? "colors"
-    : "pictures";
-}
-
 function artifactKind(artifact: SessionArtifact): SelectSelectionKind {
   return artifact.kind === "referenceImage"
     ? "referenceImages"
@@ -50,7 +46,18 @@ export class SelectionVisibility {
   constructor(private readonly state: EditorState) {}
 
   kindEnabled(kind: SelectSelectionKind): boolean {
-    return this.state.selectionKinds.includes(kind);
+    const subject = layerKindSubject(
+      kind === "sessionArtifacts"
+        ? "start"
+        : kind === "referenceImages"
+          ? "pictures"
+          : kind,
+    );
+    return (
+      this.state.selectionKinds.includes(kind) &&
+      layerSubjectEnabled(this.state.layerControls.visibility, subject) &&
+      layerSubjectEnabled(this.state.layerControls.selection, subject)
+    );
   }
 
   polygonSelectable(polygon: Polygon): boolean {
@@ -129,10 +136,20 @@ export class SelectionVisibility {
     );
   }
 
-  pictureSelectable(
-    picture: Pick<Picture, "name" | "texture" | "mask">,
-  ): boolean {
-    if (!this.kindEnabled(pictureKind(picture))) return false;
+  pictureSelectable(picture: Omit<Picture, "position">): boolean {
+    if (!this.state.selectionKinds.includes(pictureLayerKind(picture)))
+      return false;
+    if (
+      this.state.layerControls.visibility.length ||
+      this.state.layerControls.selection.length
+    ) {
+      const subject = pictureLayerSubject(picture);
+      if (
+        !layerSubjectEnabled(this.state.layerControls.visibility, subject) ||
+        !layerSubjectEnabled(this.state.layerControls.selection, subject)
+      )
+        return false;
+    }
     const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
       this.state.levelVisibility;
     const hasTexture = Boolean(picture.texture && picture.mask);
@@ -182,7 +199,7 @@ export class SelectionVisibility {
       const picture = this.state.pictures.find(
         (entry) => entry.position === position,
       );
-      return picture !== undefined && kinds.has(pictureKind(picture));
+      return picture !== undefined && kinds.has(pictureLayerKind(picture));
     });
     return selectedVertices.length ||
       selectedObjects.length ||
