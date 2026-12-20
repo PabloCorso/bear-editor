@@ -4,6 +4,8 @@ Planned features and feedback for Bear Editor.
 
 ## Feedback
 
+- if place sky clipped picture completely in ground... cannot move it. Can hit DEL key to remove, but cannot grab and move @Tarogato
+
 ### Selection
 
 - Cycle through overlapping pictures, textures, objects and vertices by clicking repeatedly, prioritizing the topmost visible item and avoiding cycling when dragging. @Tarogato
