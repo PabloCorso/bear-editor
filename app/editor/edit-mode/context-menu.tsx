@@ -1,6 +1,9 @@
+import {
+  SelectionFilterCheck,
+  useSelectionGroupIcons,
+} from "./toolbars/selection-filter-items";
 import { isColorSpriteName } from "~/components/standard-sprites";
 import { formatSpriteTitle, formatMaskTitle } from "./toolbars/picture-texture-picker";
-import { ColorToolIcon } from "./toolbars/color-tool-control";
 import { ReplaceSelectionDialog } from "./toolbars/replace-selection-dialog";
 import { PictureConversionDialog } from "./toolbars/picture-conversion-dialog";
 import { ImageOpacityControl } from "./toolbars/image-opacity-control";
@@ -33,11 +36,7 @@ import {
   AppleToolbar,
 } from "~/editor/edit-mode/toolbars/apple-tool-control";
 import { PicturePropertiesToolbar } from "~/editor/edit-mode/toolbars/picture-properties-toolbar";
-import {
-  VertexContextMenuToolbar,
-  VertexIcon,
-  getVertexIconProps,
-} from "~/editor/edit-mode/toolbars/vertex-tool-control";
+import { VertexContextMenuToolbar } from "~/editor/edit-mode/toolbars/vertex-tool-control";
 import { useEditor } from "~/editor/use-editor-store";
 import {
   Popover,
@@ -46,7 +45,6 @@ import {
 } from "~/components/ui/popover";
 import {
   Gravity,
-  Mask,
   type Apple,
   type AppleAnimation,
   type Picture,
@@ -64,12 +62,8 @@ import {
   useAppleSprites,
   useLgrAssets,
   useLgrSprite,
-  useTextureMaskSprites,
 } from "~/components/use-lgr-assets";
 import { defaultAppleState } from "~/editor/edit-mode/tools/apple-tools";
-import { defaultPictureState } from "~/editor/edit-mode/tools/picture-tool";
-import { defaultTextureState } from "~/editor/edit-mode/tools/texture-tool";
-import { colors } from "~/editor/constants";
 import {
   Toolbar,
   ToolbarButton,
@@ -80,7 +74,6 @@ import {
   DotsThreeVerticalIcon,
   ArrowRightIcon,
   CaretRightIcon,
-  CheckIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { Fragment, useState } from "react";
 import {
@@ -101,7 +94,6 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { cn, useModifier } from "~/utils/misc";
-import { KuskiIcon } from "~/components/kuski-icon";
 
 const TOOLBAR_COLLISION_PADDING_PX = 8;
 
@@ -698,7 +690,7 @@ function SelectionGroupsMenu({
                   disabled={!canToggle}
                   onCheckedChange={() => onToggle(group.kind)}
                   className={cn(
-                    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none transition-colors active:bg-primary-active data-disabled:pointer-events-none data-disabled:opacity-55 data-highlighted:bg-primary-hover",
+                    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none transition-colors data-disabled:pointer-events-none data-disabled:opacity-55",
                     isActive && "text-primary",
                   )}
                   aria-label={checkboxLabel}
@@ -731,7 +723,7 @@ function SelectionGroupsMenu({
                   >
                     <DropdownMenuSubTrigger
                       openOnHover={false}
-                      className="h-8 w-8 shrink-0 justify-center p-0 text-secondary data-highlighted:bg-primary-hover"
+                      className="h-8 w-8 shrink-0 justify-center p-0 text-secondary"
                       iconAfter={null}
                       aria-label={`Filter ${group.label.toLowerCase()}`}
                     >
@@ -769,7 +761,7 @@ function SelectionGroupsMenu({
                                 onCheckedChange={() =>
                                   onSubtypeSelect(subtype, false)
                                 }
-                                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none active:bg-primary-active data-disabled:opacity-55 data-highlighted:bg-primary-hover"
+                                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-xs px-1.5 py-0 text-left text-sm leading-none data-disabled:opacity-55"
                                 aria-label={`${active ? "Exclude" : "Include"} ${subtype.label}`}
                               >
                                 {subtype.picture && (
@@ -805,7 +797,7 @@ function SelectionGroupsMenu({
                                     onClick={() =>
                                       onSubtypeSelect(subtype, true)
                                     }
-                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs p-0 text-secondary data-highlighted:bg-primary-hover data-highlighted:text-primary"
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs p-0 text-secondary data-highlighted:text-primary"
                                     aria-label={label}
                                   >
                                     <Icon size="sm">
@@ -832,7 +824,7 @@ function SelectionGroupsMenu({
                         onPointerLeave={() => setOnlyPreviewKind(null)}
                         onBlur={() => setOnlyPreviewKind(null)}
                         onClick={() => onSelect(group.kind)}
-                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs p-0 text-secondary transition-colors active:bg-primary-active data-highlighted:bg-primary-hover data-highlighted:text-primary"
+                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xs p-0 text-secondary transition-colors data-highlighted:text-primary"
                         aria-label={quickFilterLabel}
                       >
                         <Icon size="sm">
@@ -852,71 +844,6 @@ function SelectionGroupsMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-function SelectionFilterCheck({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-white",
-        checked ? "border-transparent" : "border-slate-500",
-      )}
-      style={checked ? { backgroundColor: colors.sky } : undefined}
-    >
-      {checked && <CheckIcon weight="bold" className="h-3 w-3" />}
-    </span>
-  );
-}
-
-function useSelectionGroupIcons(): Record<
-  SelectSelectionKind,
-  React.ReactNode
-> {
-  const apple1 = useLgrSprite("qfood1");
-  const apple2 = useLgrSprite("qfood2");
-  const appleSprites = useAppleSprites();
-  const killerSprite = useLgrSprite("qkiller");
-  const flowerSprite = useLgrSprite("qexit");
-  const pictureSprite = useLgrSprite(defaultPictureState.name);
-  const textureSprite = useTextureMaskSprites().find(
-    ({ texture, mask }) =>
-      texture.texture === defaultTextureState.texture &&
-      mask === defaultTextureState.mask,
-  );
-  const appleSprite =
-    appleSprites.find(
-      ({ animation }) => animation === defaultAppleState.animation,
-    ) ?? (defaultAppleState.animation === 2 ? apple2 : apple1);
-
-  return {
-    groundVertices: (
-      <VertexIcon className="opacity-100" {...getVertexIconProps("normal")} />
-    ),
-    grassVertices: (
-      <VertexIcon className="opacity-100" {...getVertexIconProps("grass")} />
-    ),
-    apples: <SpriteIcon className="opacity-100" src={appleSprite.src} />,
-    killers: <SpriteIcon className="opacity-100" src={killerSprite.src} />,
-    flowers: <SpriteIcon className="opacity-100" src={flowerSprite.src} />,
-    sessionArtifacts: <KuskiIcon className="opacity-100" />,
-    referenceImages: (
-      <PictureIcon className="opacity-100" src={pictureSprite.src} />
-    ),
-    start: <KuskiIcon className="opacity-100" />,
-    pictures: <PictureIcon className="opacity-100" src={pictureSprite.src} />,
-    colors: <ColorToolIcon />,
-    textures: (
-      <PictureIcon
-        className={
-          textureSprite?.mask === Mask.Litt
-            ? "h-3 w-3 opacity-100"
-            : "opacity-100"
-        }
-        src={textureSprite?.maskedSrc ?? textureSprite?.src}
-      />
-    ),
-  };
 }
 
 function SelectionActionsMenu({

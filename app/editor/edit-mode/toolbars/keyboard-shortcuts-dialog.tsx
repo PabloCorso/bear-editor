@@ -1,6 +1,8 @@
 import type { DialogProps } from "~/components/ui/dialog";
 import {
   CursorIcon,
+  EyeIcon,
+  LockKeyIcon,
   HandIcon,
   TextTIcon,
 } from "@phosphor-icons/react/dist/ssr";
@@ -30,7 +32,7 @@ import {
   usePlaySettings,
   useVertexEdgeClickPreference,
 } from "~/editor/use-editor-store";
-import { cn, useModifier } from "~/utils/misc";
+import { cn, useAlternateModifier, useModifier } from "~/utils/misc";
 import { VertexIcon, getVertexIconProps } from "./vertex-tool-control";
 import {
   getNewLevelShortcut,
@@ -63,6 +65,7 @@ type Shortcut = string | string[];
 
 export function KeyboardShortcutsDialog(props: DialogProps) {
   const modifier = useModifier();
+  const alternateModifier = useAlternateModifier() || "Alt";
   const appleDefaultSprite = useLgrSprite("qfood1");
   const killerSprite = useLgrSprite("qkiller");
   const flowerSprite = useLgrSprite("qexit");
@@ -76,7 +79,7 @@ export function KeyboardShortcutsDialog(props: DialogProps) {
   const textureSprite =
     textureMaskSprites[0]?.maskedSrc ?? textureMaskSprites[0]?.src;
   const shortcutGroups = getShortcutGroups(
-    { modifier },
+    { modifier, alternateModifier },
     {
       appleSprite,
       killerSprite: killerSprite.src,
@@ -235,8 +238,10 @@ function ShortcutKeys({ shortcut }: { shortcut: Shortcut }) {
 function getShortcutGroups(
   {
     modifier,
+    alternateModifier,
   }: {
     modifier: string;
+    alternateModifier: string;
   },
   toolIcons: {
     appleSprite?: string;
@@ -595,6 +600,21 @@ function getShortcutGroups(
           shortcut: defaultTools.text.shortcut,
           label: defaultTools.text.name,
           icon: <TextTIcon className="h-5 w-5" />,
+        },
+      ],
+    },
+    {
+      title: "Layers",
+      items: [
+        {
+          shortcut: `${alternateModifier} + Click`,
+          label: "Show only this layer / restore",
+          icon: <EyeIcon />,
+        },
+        {
+          shortcut: `${alternateModifier} + Click`,
+          label: "Lock other layers / restore",
+          icon: <LockKeyIcon />,
         },
       ],
     },

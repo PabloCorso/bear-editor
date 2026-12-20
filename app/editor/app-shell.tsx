@@ -76,10 +76,13 @@ export function EditorShell({
     initialDocument,
     rendererBackend,
   });
-  useEffect(function finishDeepLink() {
-    if (engineReady && initialDocument.status === "done")
-      onInitialLevelLoaded?.();
-  }, [engineReady, initialDocument.status, onInitialLevelLoaded]);
+  useEffect(
+    function finishDeepLink() {
+      if (engineReady && initialDocument.status === "done")
+        onInitialLevelLoaded?.();
+    },
+    [engineReady, initialDocument.status, onInitialLevelLoaded],
+  );
   const isPlayMode = useEditorIsPlayMode();
   const activeToolId = useEditor((state) => state.activeToolId);
   const contextMenuOpen = useEditor((state) =>

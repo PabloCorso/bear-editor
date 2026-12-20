@@ -76,6 +76,7 @@ import type { SettingsTab } from "~/editor/edit-mode/edit-settings";
 import { IconButton } from "~/components/ui/button";
 import { Icon } from "~/components/ui/icon";
 import { checkModifierKey, cn, getModifier, useModifier } from "~/utils/misc";
+import { LayersControl } from "./layers-panel";
 import { LevelVisibilityControl } from "./level-visibility-control";
 import { LevelPropertiesControl } from "./level-properties-control";
 import type { EditorDocumentOrigin } from "~/editor/editor-state";
@@ -101,13 +102,19 @@ import type { EditorLevel } from "~/editor/elma-types";
 import { internalLevels } from "~/levels/internal-levels";
 
 const DesktopDownloadDialog = lazy(() =>
-  import("./desktop-download-dialog").then((module) => ({ default: module.DesktopDownloadDialog })),
+  import("./desktop-download-dialog").then((module) => ({
+    default: module.DesktopDownloadDialog,
+  })),
 );
 const LevelPropertiesDialog = lazy(() =>
-  import("./level-properties-dialog").then((module) => ({ default: module.LevelPropertiesDialog })),
+  import("./level-properties-dialog").then((module) => ({
+    default: module.LevelPropertiesDialog,
+  })),
 );
 const SettingsDialog = lazy(() =>
-  import("~/editor/edit-mode/edit-settings").then((module) => ({ default: module.SettingsDialog })),
+  import("~/editor/edit-mode/edit-settings").then((module) => ({
+    default: module.SettingsDialog,
+  })),
 );
 const ElmaOnlineImportDialog = lazy(() =>
   import("./elma-online-import-dialog").then((module) => ({
@@ -115,11 +122,15 @@ const ElmaOnlineImportDialog = lazy(() =>
   })),
 );
 const ExportImageDialog = lazy(() =>
-  import("./export-image-dialog").then((module) => ({ default: module.ExportImageDialog })),
+  import("./export-image-dialog").then((module) => ({
+    default: module.ExportImageDialog,
+  })),
 );
 
 const TopologyResultPanel = lazy(() =>
-  import("./topology-check").then((module) => ({ default: module.TopologyResultPanel })),
+  import("./topology-check").then((module) => ({
+    default: module.TopologyResultPanel,
+  })),
 );
 
 const HEADER_DROPDOWN_COLLISION_PADDING = 16;
@@ -203,7 +214,8 @@ export function HeaderToolbar({
 
   const importLevelContent = async (
     load: () => Promise<EditorLevel>,
-    sessionId: string | null = store.getState().documentSession.clipboardSessionId,
+    sessionId: string | null = store.getState().documentSession
+      .clipboardSessionId,
     signal?: AbortSignal,
   ) => {
     const requestId = ++importRequestId.current;
@@ -226,7 +238,9 @@ export function HeaderToolbar({
     void importLevelContent(() => getBuiltinLevel(`${assetName}.lev`)).catch(
       (error: unknown) => {
         alert(
-          error instanceof Error ? error.message : "Could not import this level.",
+          error instanceof Error
+            ? error.message
+            : "Could not import this level.",
         );
       },
     );
@@ -327,7 +341,10 @@ export function HeaderToolbar({
           if (!file) return;
           const sessionId = importSessionId.current;
           try {
-            await importLevelContent(() => editorLevelFromFile(file), sessionId);
+            await importLevelContent(
+              () => editorLevelFromFile(file),
+              sessionId,
+            );
           } catch (error) {
             alert(
               error instanceof Error
@@ -404,6 +421,7 @@ export function HeaderToolbar({
             }}
           />
           <LevelVisibilityControl />
+          <LayersControl />
           <LevelPropertiesControl
             detailsOpen={propertiesOpen}
             onOpenDetails={() => setPropertiesOpen(true)}
@@ -435,6 +453,7 @@ export function HeaderToolbar({
               }}
             />
             <LevelVisibilityControl />
+            <LayersControl />
           </Toolbar>
 
           <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">
@@ -463,7 +482,9 @@ export function HeaderToolbar({
 
         <div className="absolute inset-x-0 top-full mt-2 flex justify-center">
           {topologyOpen && (
-            <Suspense fallback={null}><TopologyResultPanel /></Suspense>
+            <Suspense fallback={null}>
+              <TopologyResultPanel />
+            </Suspense>
           )}
         </div>
       </div>

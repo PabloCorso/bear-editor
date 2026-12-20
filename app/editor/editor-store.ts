@@ -22,12 +22,14 @@ import { LevelFolder } from "~/editor/helpers/level-folder";
 import fastDeepEqual from "fast-deep-equal";
 import type { EditorHistoryActionKind } from "./history/editor-history-actions";
 import { trackEvent, trackFirstEdit } from "~/analytics";
+import { emptyLayerControls, updateLayerControls } from "./layer-controls";
 import { defaultLevelVisibility } from "./level-visibility";
 import {
   defaultPlaySettings,
   DEFAULT_PLAY_MODE_ZOOM,
 } from "./play-mode/play-settings";
 import { defaultAutoGrassOptions } from "./helpers/auto-grass";
+import { SelectionVisibility } from "./edit-mode/tools/selection-visibility";
 import type { SelectToolState } from "./edit-mode/tools/select-tool";
 import {
   defaultCameraNavigation,
@@ -237,6 +239,8 @@ export function createEditorStore({
 
       // Fit to view trigger
       fitToViewTrigger: 0,
+
+      layerControls: emptyLayerControls,
 
       // Tool state
       toolsMap: new Map<string, Tool>(),
@@ -567,6 +571,43 @@ export function createEditorStore({
         toggleShowSprites: () =>
           set((state) => ({ showSprites: !state.showSprites })),
 
+        setLayerRule: (mode, scope, enabled, isolate) =>
+          set((state) => {
+            const layerControls = updateLayerControls(
+              state.layerControls,
+              mode,
+              scope,
+              enabled,
+              isolate,
+            );
+            const select =
+              state.actions.getToolState<SelectToolState>("select");
+            if (!select) return { layerControls };
+            const reconciled = new SelectionVisibility({
+              ...state,
+              layerControls,
+            }).reconcile(select);
+            return {
+              layerControls,
+              toolState: {
+                ...state.toolState,
+                select: {
+                  ...select,
+                  ...reconciled,
+                  ...(reconciled
+                    ? {
+                        transformMode: false,
+                        skewMode: false,
+                        contextMenuType: undefined,
+                      }
+                    : {}),
+                  hoveredObject: undefined,
+                  hoveredPictureBounds: undefined,
+                },
+              },
+            };
+          }),
+
         setLevelVisibility: (settings) =>
           set((state) => ({
             levelVisibility: { ...state.levelVisibility, ...settings },
@@ -649,6 +690,7 @@ export function createEditorStore({
           );
           set({
             referenceImages: [],
+            layerControls: emptyLayerControls,
             ...normalizedLevel,
             testStarts: emptyTestStarts(),
             testStartRename: null,

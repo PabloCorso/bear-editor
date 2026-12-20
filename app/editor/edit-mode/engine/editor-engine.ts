@@ -1,3 +1,5 @@
+import { layerKindVisible } from "~/editor/layer-controls";
+import { SelectionVisibility } from "../tools/selection-visibility";
 import {
   nextPictureClip,
   normalizeDistance,
@@ -1622,6 +1624,8 @@ export class EditorEngine {
             showGroundBounds: false,
             showGrassBounds: false,
             showPolygons: true,
+            showGroundFill: true,
+            showGrassFill: true,
           };
           scene.drawItems = [];
           scene.backgroundOverlays = [];
@@ -1846,6 +1850,7 @@ export class EditorEngine {
     worldPos: Position,
     forceObjectSelection = false,
   ): Pick<SelectToolState, "hoveredObject" | "hoveredPictureBounds"> {
+    const visibility = new SelectionVisibility(state);
     const viewportRect = getViewportWorldRectFromOffset({
       width: this.canvas.width,
       height: this.canvas.height,
@@ -1867,7 +1872,7 @@ export class EditorEngine {
 
     for (let index = 0; index < state.pictures.length; index++) {
       const picture = state.pictures[index]!;
-      if (!this.isPictureSelectable(state, picture)) continue;
+      if (!visibility.pictureSelectable(picture)) continue;
       if (
         !isPictureVisible(picture, viewportRect, (candidate) =>
           getPictureWorldDimensions(candidate, this.lgrAssets),
@@ -1918,7 +1923,7 @@ export class EditorEngine {
     const toolState = state.actions.getToolState<SelectToolState>("select");
     if (
       toolState?.selectedObjects.length &&
-      (this.isObjectSelectable(state) ||
+      (visibility.objectsSelectable() ||
         toolState.selectedObjects.some((object) =>
           Boolean(findSessionArtifact(state, object)),
         ))
@@ -1947,7 +1952,11 @@ export class EditorEngine {
         this.isStartObjectImageSelectionReady();
       const artifact = [...getSessionArtifacts(state)]
         .reverse()
-        .find((item) => item.hitTest(worldPos, useImageStartSelection));
+        .find(
+          (item) =>
+            visibility.artifactSelectable(item) &&
+            item.hitTest(worldPos, useImageStartSelection),
+        );
       if (artifact)
         return {
           hoveredObject: artifact.position,
@@ -1956,13 +1965,14 @@ export class EditorEngine {
     }
 
     if (
-      this.isObjectSelectable(state) &&
+      visibility.objectsSelectable() &&
       (forceObjectSelection || !isObjectSelectionBlockedByPicture)
     ) {
       const useImageStartSelection =
         state.levelVisibility.showObjects &&
         this.isStartObjectImageSelectionReady();
       if (
+        visibility.kindEnabled("start") &&
         isPointVisible(state.start, viewportRect) &&
         isStartObjectHit(
           worldPos,
@@ -1978,9 +1988,11 @@ export class EditorEngine {
       }
 
       const objectGroups = [
-        state.flowers,
-        state.apples.map((apple) => apple.position),
-        state.killers,
+        visibility.kindEnabled("flowers") ? state.flowers : [],
+        visibility.kindEnabled("apples")
+          ? state.apples.map((apple) => apple.position)
+          : [],
+        visibility.kindEnabled("killers") ? state.killers : [],
       ];
       for (const objects of objectGroups) {
         for (let index = objects.length - 1; index >= 0; index--) {
@@ -1998,10 +2010,10 @@ export class EditorEngine {
       }
     }
 
-    if (this.isPolygonSelectable(state)) {
+    if (visibility.polygonsSelectable()) {
       const hoveredVertex = findVertexNearPosition(
         worldPos,
-        state.polygons,
+        visibility.selectablePolygons(),
         selectionThresholds.vertex / state.zoom,
       );
       if (hoveredVertex) {
@@ -2013,7 +2025,7 @@ export class EditorEngine {
 
       const hoveredEdge = findPolygonEdgeNearPosition(
         worldPos,
-        state.polygons,
+        visibility.selectablePolygons(),
         selectionThresholds.polygonEdge / state.zoom,
         (polygon, edgeIndex) =>
           this.isSelectablePolygonEdge(state, polygon, edgeIndex),
@@ -2054,6 +2066,7 @@ export class EditorEngine {
     },
   ) {
     const state = this.store.getState();
+    const visibility = new SelectionVisibility(state);
     const useImageStartSelection =
       options?.allowStartImageSelection === true &&
       state.levelVisibility.showObjects &&
@@ -2063,6 +2076,7 @@ export class EditorEngine {
       : "boundsOnly";
 
     for (const object of objects) {
+      if (!visibility.objectSelectable(object)) continue;
       const artifact = findSessionArtifact(state, object);
       if (artifact) {
         if (artifact.hitTest(position, useImageStartSelection)) return object;
@@ -2136,32 +2150,6 @@ export class EditorEngine {
     }
     const isInGround = isWorldPointInGroundRegion(point, state.polygons);
     return picture.clip === Clip.Ground ? isInGround : !isInGround;
-  }
-
-  private isObjectSelectable(state: EditorState) {
-    const { showObjects, showObjectBounds } = state.levelVisibility;
-    return showObjects || showObjectBounds;
-  }
-
-  private isPolygonSelectable(state: EditorState) {
-    const {
-      showPolygons,
-      showGroundBounds,
-      showGrassBounds,
-      showPolygonHandles,
-    } = state.levelVisibility;
-    return (
-      showPolygons || showGroundBounds || showGrassBounds || showPolygonHandles
-    );
-  }
-
-  private isPictureSelectable(state: EditorState, picture: Picture) {
-    const { showPictureBounds, showTextureBounds, showPictures, showTextures } =
-      state.levelVisibility;
-    const hasTexture = Boolean(picture.texture && picture.mask);
-    return hasTexture
-      ? showTextures || showTextureBounds
-      : showPictures || showPictureBounds;
   }
 
   private getPictureWorldDimensions(picture: Picture) {
@@ -2274,33 +2262,40 @@ export class EditorEngine {
     const lineWidth = uiSelectionHandle.strokeWidthPx / state.zoom;
 
     overlays.push(
-      ...state.polygons.flatMap((polygon) =>
-        polygon.vertices
-          .filter(
-            (vertex) =>
-              vertex.x >= viewportRect.minX &&
-              vertex.x <= viewportRect.maxX &&
-              vertex.y >= viewportRect.minY &&
-              vertex.y <= viewportRect.maxY,
-          )
-          .map((vertex) => ({
-            type: "rect" as const,
-            position: {
-              x: vertex.x - size,
-              y: vertex.y - size,
-            },
-            width: side,
-            height: side,
-            cornerRadius:
-              (uiSelectionHandle.cornerRadiusPx /
-                uiSelectionHandle.halfWidthPx) *
-              size,
-            fillColor: uiColors.selectionHandleFill,
-            strokeColor: uiColors.selectionHandleStroke,
-            lineWidth,
-            layer: "top" as const,
-          })),
-      ),
+      ...state.polygons
+        .filter((polygon) =>
+          layerKindVisible(
+            state.layerControls,
+            polygon.grass ? "grassVertices" : "groundVertices",
+          ),
+        )
+        .flatMap((polygon) =>
+          polygon.vertices
+            .filter(
+              (vertex) =>
+                vertex.x >= viewportRect.minX &&
+                vertex.x <= viewportRect.maxX &&
+                vertex.y >= viewportRect.minY &&
+                vertex.y <= viewportRect.maxY,
+            )
+            .map((vertex) => ({
+              type: "rect" as const,
+              position: {
+                x: vertex.x - size,
+                y: vertex.y - size,
+              },
+              width: side,
+              height: side,
+              cornerRadius:
+                (uiSelectionHandle.cornerRadiusPx /
+                  uiSelectionHandle.halfWidthPx) *
+                size,
+              fillColor: uiColors.selectionHandleFill,
+              strokeColor: uiColors.selectionHandleStroke,
+              lineWidth,
+              layer: "top" as const,
+            })),
+        ),
     );
 
     return overlays;

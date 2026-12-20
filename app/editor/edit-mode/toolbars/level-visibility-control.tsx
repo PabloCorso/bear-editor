@@ -1,4 +1,5 @@
 import { useId } from "react";
+import groundTexture from "~/assets/elma/ground.png";
 import skyTexture from "~/assets/elma/sky.png";
 import {
   isDefaultLevelVisibility,
@@ -28,7 +29,7 @@ import {
 } from "~/components/ui/tooltip";
 import { Icon } from "~/components/ui/icon";
 import { cn } from "~/utils/misc";
-import { colors, OBJECT_FRAME_PX, uiColors } from "~/editor/constants";
+import { colors, OBJECT_FRAME_PX } from "~/editor/constants";
 import { GroundSkyTexturesIcon } from "./ground-sky-textures-icon";
 import { VertexIcon } from "./vertex-tool-control";
 
@@ -45,12 +46,12 @@ export function LevelVisibilityControl() {
         <TooltipTrigger>
           <DropdownMenuTrigger>
             <ToolbarButton
-              aria-label="Visibility options"
+              aria-label="Display options"
               className="gap-1 p-2"
               isLoading={!areSpritesReady}
               disabled={!areSpritesReady}
               iconOnly={false}
-              iconBefore={<VisibilityLayersIcon />}
+              iconBefore={<DisplayOptionsIcon />}
               iconAfter={
                 <Icon size="xs">
                   <CaretDownIcon />
@@ -59,7 +60,7 @@ export function LevelVisibilityControl() {
             />
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Visibility options</TooltipContent>
+        <TooltipContent side="bottom">Display options</TooltipContent>
       </Tooltip>
       <DropdownMenuContent
         className="min-w-56"
@@ -132,25 +133,25 @@ export function LevelVisibilityControls({
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
         <VisibilityToggleButton
-          label="Objects"
+          label="Object graphics"
           icon={<ObjectsIcon />}
           active={levelVisibility.showObjects}
           onClick={() => onToggle("showObjects")}
         />
         <VisibilityToggleButton
-          label="Pictures"
+          label="Picture graphics"
           icon={<PicturesIcon />}
           active={levelVisibility.showPictures}
           onClick={() => onToggle("showPictures")}
         />
         <VisibilityToggleButton
-          label="Textures"
+          label="Texture graphics"
           icon={<BrickTextureIcon className="h-5 w-5" />}
           active={levelVisibility.showTextures}
           onClick={() => onToggle("showTextures")}
         />
         <VisibilityToggleButton
-          label="Polygons"
+          label="Polygon fills"
           icon={<PolygonsIcon />}
           active={levelVisibility.showPolygons}
           onClick={() => onToggle("showPolygons")}
@@ -231,12 +232,11 @@ function VisibilityToggleButton({
   );
 }
 
-function VisibilityLayersIcon({
-  className = "size-6 shrink-0",
-}: {
-  className?: string;
-}) {
-  const topLayerClip = useId();
+function DisplayOptionsIcon({ className }: { className?: string }) {
+  const id = useId();
+  const frameClip = `${id}-frame`;
+  const terrainClip = `${id}-terrain`;
+  const groundPattern = `${id}-ground`;
 
   return (
     <svg
@@ -247,25 +247,73 @@ function VisibilityLayersIcon({
       viewBox="0 0 24 24"
     >
       <defs>
-        <clipPath id={topLayerClip}>
-          <path d="M12 2 23.5 7.75 12 13.5 .5 7.75Z" />
+        <clipPath id={frameClip}>
+          <rect x="1" y="2" width="22" height="20" rx="2" />
         </clipPath>
+        <clipPath id={terrainClip}>
+          <path d="M1 17 6 8 12 14V22H1Z" />
+        </clipPath>
+        <pattern
+          id={groundPattern}
+          width="8"
+          height="8"
+          patternUnits="userSpaceOnUse"
+        >
+          <image href={groundTexture} width="8" height="8" />
+        </pattern>
       </defs>
-      <path
-        fill={uiColors.boundsIdle}
-        fillRule="evenodd"
-        d="M12 10.5 23.5 16.25 12 22 .5 16.25Z M12 11.618 21.264 16.25 12 20.882 2.736 16.25Z"
-      />
-      <path fill={colors.sky} d="M12 6.25 23.5 12 12 17.75 .5 12Z" />
-      <g clipPath={`url(#${topLayerClip})`}>
+      <g clipPath={`url(#${frameClip})`}>
+        <path fill={colors.sky} d="M1 2H12V22H1Z" />
         <image
           href={skyTexture}
-          width="23"
-          height="23"
+          x="1"
+          y="2"
+          width="11"
+          height="20"
           preserveAspectRatio="xMidYMid slice"
-          transform="matrix(.5 .25 -.5 .25 12 2)"
+        />
+        <g clipPath={`url(#${terrainClip})`}>
+          <rect x="1" y="2" width="11" height="20" fill={colors.ground} />
+          <rect
+            x="1"
+            y="2"
+            width="11"
+            height="20"
+            fill={`url(#${groundPattern})`}
+          />
+        </g>
+        <path
+          d="M1 17 6 8 12 14"
+          fill="none"
+          stroke={colors.grass}
+          strokeWidth="1"
+          strokeLinejoin="round"
         />
       </g>
+      <path
+        d="M12 14 17.5 8 21.8 15"
+        fill="none"
+        stroke={colors.edges}
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      {[
+        [12, 14],
+        [17.5, 8],
+        [21.8, 15],
+      ].map(([x, y]) => (
+        <rect
+          key={x}
+          x={x! - 1.2}
+          y={y! - 1.2}
+          width="2.4"
+          height="2.4"
+          rx=".4"
+          fill="#fff"
+          stroke={colors.edges}
+          strokeWidth=".6"
+        />
+      ))}
     </svg>
   );
 }

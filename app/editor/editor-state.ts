@@ -12,6 +12,11 @@ import type {
 } from "./elma-types";
 import { FileSession } from "./helpers/file-session";
 import { LevelFolder } from "./helpers/level-folder";
+import type {
+  LayerControls,
+  LayerControlMode,
+  LayerScope,
+} from "./layer-controls";
 import type { LevelVisibilitySettings } from "./level-visibility";
 import type {
   CameraNavigation,
@@ -106,6 +111,7 @@ export type EditorState = EditorHistoryContent & {
   animateSprites: boolean;
   showSprites: boolean;
   levelVisibility: LevelVisibilitySettings;
+  layerControls: LayerControls;
   playSettings: PlaySettings;
   vertexEdgeClickBehavior: VertexEdgeClickBehavior;
   cameraNavigation: CameraNavigation;
@@ -199,6 +205,12 @@ export type EditorState = EditorHistoryContent & {
     // View operations
     toggleAnimateSprites: () => void;
     toggleShowSprites: () => void;
+    setLayerRule: (
+      mode: LayerControlMode,
+      scope: LayerScope,
+      enabled: boolean,
+      isolate?: boolean,
+    ) => void;
     setLevelVisibility: (settings: Partial<LevelVisibilitySettings>) => void;
     setPlaySettings: (
       settings: Partial<Omit<PlaySettings, "keyBindings">> & {

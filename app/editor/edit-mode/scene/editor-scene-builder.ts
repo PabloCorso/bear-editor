@@ -1,3 +1,8 @@
+import {
+  emptyLayerControls,
+  layerKindVisible,
+  layerPictureVisible,
+} from "~/editor/layer-controls";
 import { compareEditorDrawItems } from "~/editor/render/picture-layering";
 import { buildGridOverlays } from "~/editor/grid";
 import {
@@ -55,9 +60,15 @@ export function buildEditorWorldScene({
   }) => { width: number; height: number } | null;
 }): EditorWorldScene {
   const scenePolygons = getScenePolygons(state, includeDrafts);
+  const layers = includeDrafts ? state.layerControls : emptyLayerControls;
+  const groundVisible = layerKindVisible(layers, "groundVertices");
+  const grassVisible = layerKindVisible(layers, "grassVertices");
 
   return {
-    referenceImages: includeDrafts ? state.referenceImages : undefined,
+    referenceImages:
+      includeDrafts && layerKindVisible(layers, "pictures")
+        ? state.referenceImages
+        : undefined,
     clearColor: "#1a1a2e",
     backgroundOverlays: buildGridOverlays(state.grid, viewportRect, state.zoom),
     ground: state.ground,
@@ -72,8 +83,10 @@ export function buildEditorWorldScene({
       showPictures: state.levelVisibility.showPictures,
       showTextures: state.levelVisibility.showTextures,
       showPolygons: state.levelVisibility.showPolygons,
-      showGroundBounds: state.levelVisibility.showGroundBounds,
-      showGrassBounds: state.levelVisibility.showGrassBounds,
+      showGroundFill: groundVisible,
+      showGrassFill: grassVisible,
+      showGroundBounds: state.levelVisibility.showGroundBounds && groundVisible,
+      showGrassBounds: state.levelVisibility.showGrassBounds && grassVisible,
     },
     viewport: {
       width: viewportSize.width,
@@ -153,6 +166,7 @@ function getDrawItemQueue(
   }) => { width: number; height: number } | null,
   includeDrafts = true,
 ): EditorWorldDrawItem[] {
+  const layers = includeDrafts ? state.layerControls : emptyLayerControls;
   const activeTool = includeDrafts ? state.actions.getActiveTool() : undefined;
   const drafts = activeTool?.getDrafts?.() ?? {};
   const {
@@ -174,8 +188,13 @@ function getDrawItemQueue(
       ? state.pictures
           .filter(
             (picture) =>
-              !viewportRect ||
-              isPictureVisible(picture, viewportRect, resolvePictureDimensions),
+              layerPictureVisible(layers, picture) &&
+              (!viewportRect ||
+                isPictureVisible(
+                  picture,
+                  viewportRect,
+                  resolvePictureDimensions,
+                )),
           )
           // Draw earlier level entries last when their distances tie.
           .reverse()
@@ -213,7 +232,7 @@ function getDrawItemQueue(
       boundsOpacity: idleBoundsOpacity,
       forceVisible: true,
     })),
-    ...(showAnyObjects
+    ...(showAnyObjects && layerKindVisible(layers, "killers")
       ? state.killers
           .filter(
             (killer) => !viewportRect || isPointVisible(killer, viewportRect),
@@ -241,7 +260,7 @@ function getDrawItemQueue(
       boundsColor: idleBoundsColor,
       boundsOpacity: idleBoundsOpacity,
     })),
-    ...(showAnyObjects
+    ...(showAnyObjects && layerKindVisible(layers, "apples")
       ? state.apples
           .filter(
             (apple) =>
@@ -274,7 +293,7 @@ function getDrawItemQueue(
       boundsColor: idleBoundsColor,
       boundsOpacity: idleBoundsOpacity,
     })),
-    ...(showAnyObjects
+    ...(showAnyObjects && layerKindVisible(layers, "flowers")
       ? state.flowers
           .filter(
             (flower) => !viewportRect || isPointVisible(flower, viewportRect),
@@ -303,6 +322,7 @@ function getDrawItemQueue(
       boundsOpacity: idleBoundsOpacity,
     })),
     ...(showAnyObjects &&
+    (drafts.start || layerKindVisible(layers, "start")) &&
     (!viewportRect || isPointVisible(drafts.start ?? state.start, viewportRect))
       ? [
           {
@@ -323,7 +343,7 @@ function getDrawItemQueue(
           },
         ]
       : []),
-    ...(showAnyObjects
+    ...(showAnyObjects && layerKindVisible(layers, "start")
       ? state.testStarts.items.map((item) => {
           const appearance = {
             color: item.color,

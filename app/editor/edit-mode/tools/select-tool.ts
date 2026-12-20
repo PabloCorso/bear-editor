@@ -324,13 +324,14 @@ export class SelectTool extends Tool<SelectToolState> {
   ): Picture | null {
     if (!hoverState) return null;
 
-    return (
-      resolvePictureAtPosition(
-        state.pictures,
-        hoverState.position,
-        hoverState.distance,
-      ) ?? null
+    const picture = resolvePictureAtPosition(
+      state.pictures,
+      hoverState.position,
+      hoverState.distance,
     );
+    return picture && new SelectionVisibility(state).pictureSelectable(picture)
+      ? picture
+      : null;
   }
 
   private resolveContextMenuSelectionTarget(
@@ -342,9 +343,7 @@ export class SelectTool extends Tool<SelectToolState> {
 
     if (
       hoveredObject &&
-      (this.isObjectSelectable() ||
-        Boolean(findSessionArtifact(state, hoveredObject))) &&
-      this.isObjectPresent(hoveredObject)
+      new SelectionVisibility(state).objectSelectable(hoveredObject)
     ) {
       return { type: "object", object: hoveredObject };
     }
@@ -360,7 +359,7 @@ export class SelectTool extends Tool<SelectToolState> {
     const vertex = this.isPolygonSelectable()
       ? findVertexNearPosition(
           context.worldPos,
-          state.polygons,
+          new SelectionVisibility(state).selectablePolygons(),
           selectionThresholds.vertex / state.zoom,
         )
       : null;
@@ -517,7 +516,10 @@ export class SelectTool extends Tool<SelectToolState> {
       }
     }
 
-    if (hoveredObject) {
+    if (
+      hoveredObject &&
+      new SelectionVisibility(state).objectSelectable(hoveredObject)
+    ) {
       const isSelected = isObjectSelected(
         hoveredObject,
         toolState?.selectedObjects ?? [],
@@ -572,7 +574,7 @@ export class SelectTool extends Tool<SelectToolState> {
     const vertex = this.isPolygonSelectable()
       ? findVertexNearPosition(
           context.worldPos,
-          state.polygons,
+          new SelectionVisibility(state).selectablePolygons(),
           selectionThresholds.vertex / state.zoom,
         )
       : null;
@@ -1898,9 +1900,10 @@ export class SelectTool extends Tool<SelectToolState> {
     ];
   }
   private isSelectablePolygonEdge = (polygon: Polygon, edgeIndex: number) => {
-    const { toolState } = this.getState();
+    const { state, toolState } = this.getState();
     return Boolean(
       toolState &&
+      new SelectionVisibility(state).polygonSelectable(polygon) &&
       isPolygonEdgeSelectable(polygon, edgeIndex, toolState.selectedVertices),
     );
   };
@@ -2065,8 +2068,6 @@ export class SelectTool extends Tool<SelectToolState> {
       end: this.marqueeEndPos,
       lassoPath: lasso ? this.lassoPath : null,
       pictureDimensions: this.pictureDimensionsResolver,
-      polygonsSelectable: this.isPolygonSelectable(),
-      objectsSelectable: this.isObjectSelectable(),
       pictureSelectable: (picture) => this.isPictureSelectable(picture),
     });
     for (const { polygon, vertex } of selection.selectedVertices)
@@ -2085,10 +2086,7 @@ export class SelectTool extends Tool<SelectToolState> {
     return new SelectionVisibility(this.getState().state).objectsSelectable();
   }
 
-  private isPictureSelectable(picture: {
-    texture?: string;
-    mask?: string;
-  }): boolean {
+  private isPictureSelectable(picture: Picture): boolean {
     return new SelectionVisibility(this.getState().state).pictureSelectable(
       picture,
     );

@@ -17,6 +17,8 @@ export type WorldRenderVisibility = {
   showPictures: boolean;
   showTextures: boolean;
   showPolygons: boolean;
+  showGroundFill?: boolean;
+  showGrassFill?: boolean;
   showGroundBounds: boolean;
   showGrassBounds: boolean;
 };
