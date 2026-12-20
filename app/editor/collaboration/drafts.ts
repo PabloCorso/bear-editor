@@ -1,3 +1,9 @@
+import {
+  layerKindVisible,
+  layerPictureVisible,
+  type LayerControls,
+  type LayerKind,
+} from "../layer-controls";
 import { compareEditorDrawItems } from "../render/picture-layering";
 import { DRAFT_PREVIEW_OPACITY } from "../constants";
 import type { EditorHistoryContent, EditorState } from "../editor-state";
@@ -21,7 +27,12 @@ const encoder = new TextEncoder();
 
 type DraftEntry = [kind: string, ...data: (number | string)[]];
 export type DraftPayload = DraftEntry[];
-type DraftPath = { points: Position[]; closed: boolean };
+type PolygonLayer = Extract<LayerKind, "groundVertices" | "grassVertices">;
+type DraftPath = {
+  points: Position[];
+  closed: boolean;
+  layer?: PolygonLayer;
+};
 export type RemoteDraft = {
   paths: DraftPath[];
   items: EditorWorldDrawItem[];
@@ -38,11 +49,17 @@ export function captureDraft(
   const draft = tool.getDrafts?.();
   const entries: DraftPayload = [];
   let bytes = 2;
-  const add = (entry: DraftEntry) => {
-    const size = encoder.encode(JSON.stringify(entry)).length + 1;
-    if (entries.length >= maxEntries || bytes + size > maxDraftBytes)
+  const add = (...batch: DraftEntry[]) => {
+    const size = batch.reduce(
+      (sum, entry) => sum + encoder.encode(JSON.stringify(entry)).length + 1,
+      0,
+    );
+    if (
+      entries.length + batch.length > maxEntries ||
+      bytes + size > maxDraftBytes
+    )
       return false;
-    entries.push(entry);
+    entries.push(...batch);
     bytes += size;
     return true;
   };
@@ -54,7 +71,7 @@ export function captureDraft(
     Math.round(point.x * coordinateScale),
     Math.round(point.y * coordinateScale),
   ];
-  const addPath = ({ points, closed }: DraftPath) => {
+  const addPath = ({ points, closed, layer }: DraftPath) => {
     const minimum = closed ? 3 : Math.min(2, points.length);
     if (!minimum || points.length < minimum) return;
     let count = Math.min(points.length, maxPathPoints);
@@ -67,7 +84,9 @@ export function captureDraft(
             : Math.round((index * (points.length - 1)) / (count - 1));
         return coords(points[source]);
       });
-      if (add([closed ? "c" : "l", ...sampled.flat()])) return;
+      const entry: DraftEntry = [closed ? "c" : "l", ...sampled.flat()];
+      // Older clients ignore the optional marker and still read the path.
+      if (layer ? add(["layer", layer], entry) : add(entry)) return;
       if (count === minimum) return;
       count = Math.max(minimum, Math.floor(count / 2));
     }
@@ -107,7 +126,11 @@ export function captureDraft(
     [];
   for (const polygon of polygons) {
     if (entries.length >= maxEntries || bytes + 16 > maxDraftBytes) break;
-    addPath({ points: polygon.vertices, closed: true });
+    addPath({
+      points: polygon.vertices,
+      closed: true,
+      layer: polygon.grass ? "grassVertices" : "groundVertices",
+    });
   }
 
   // Some gestures, including the first vertex of a polygon, only draw guides.
@@ -173,7 +196,19 @@ function isAssetName(value: unknown): value is string {
 export function readDraft(value: unknown): RemoteDraft | undefined {
   if (!Array.isArray(value) || value.length > maxEntries) return;
   const draft: RemoteDraft = { paths: [], items: [], moves: [] };
+  let nextPathLayer: PolygonLayer | undefined;
   for (const entry of value) {
+    const layer = nextPathLayer;
+    nextPathLayer = undefined;
+    if (
+      Array.isArray(entry) &&
+      entry[0] === "layer" &&
+      entry.length === 2 &&
+      (entry[1] === "groundVertices" || entry[1] === "grassVertices")
+    ) {
+      nextPathLayer = entry[1];
+      continue;
+    }
     if (
       Array.isArray(entry) &&
       (entry[0] === "m" || entry[0] === "g" || entry[0] === "v")
@@ -205,7 +240,11 @@ export function readDraft(value: unknown): RemoteDraft | undefined {
         points.length === 1 + options.length / 2 &&
         (kind === "l" || points.length >= 3)
       )
-        draft.paths.push({ points, closed: kind === "c" });
+        draft.paths.push({
+          points,
+          closed: kind === "c",
+          ...(layer && { layer }),
+        });
       continue;
     }
 
@@ -268,6 +307,25 @@ export function readDraft(value: unknown): RemoteDraft | undefined {
     : undefined;
 }
 
+function remoteItemVisible(controls: LayerControls, item: EditorWorldDrawItem) {
+  switch (item.type) {
+    case "picture":
+      return layerPictureVisible(controls, item);
+    case "start":
+    case "bike":
+      return layerKindVisible(controls, "start");
+    case "object":
+      return layerKindVisible(
+        controls,
+        item.objectKind === "apple"
+          ? "apples"
+          : item.objectKind === "killer"
+            ? "killers"
+            : "flowers",
+      );
+  }
+}
+
 export function addRemoteDrafts(scene: EditorWorldScene, state: EditorState) {
   const room = state.collaboration;
   if (room?.status !== "active" || state.isPlayMode) return;
@@ -276,10 +334,12 @@ export function addRemoteDrafts(scene: EditorWorldScene, state: EditorState) {
   for (const { color, draft } of room.participants) {
     if (!draft) continue;
     for (const item of draft.items) {
+      if (!remoteItemVisible(state.layerControls, item)) continue;
       scene.drawItems.push(item.type === "start" ? { ...item, color } : item);
       addedItems = true;
     }
-    for (const { points, closed } of draft.paths) {
+    for (const { points, closed, layer } of draft.paths) {
+      if (layer && !layerKindVisible(state.layerControls, layer)) continue;
       overlays.push(
         points.length === 1
           ? {

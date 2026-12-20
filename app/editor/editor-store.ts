@@ -574,7 +574,6 @@ export function createEditorStore({
         setLayerRule: (mode, scope, enabled, isolate) =>
           set((state) => {
             const layerControls = updateLayerControls(
-              state,
               state.layerControls,
               mode,
               scope,
