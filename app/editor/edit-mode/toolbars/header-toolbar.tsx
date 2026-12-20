@@ -139,8 +139,6 @@ type HeaderToolbarProps = ToolbarProps & {
   isLoading?: boolean;
   engineRef: React.RefObject<EditorEngine | null>;
   fileNameEntrance: ReturnType<typeof useLevelFileNameEntrance>;
-  layersOpen: boolean;
-  onToggleLayers: () => void;
 };
 
 // Keep this state above the toolbars that unmount in play mode or with hidden UI.
@@ -182,8 +180,6 @@ export function HeaderToolbar({
   className,
   isLoading,
   fileNameEntrance,
-  layersOpen,
-  onToggleLayers,
   engineRef,
   ...props
 }: HeaderToolbarProps) {
@@ -425,7 +421,7 @@ export function HeaderToolbar({
             }}
           />
           <LevelVisibilityControl />
-          <LayersControl open={layersOpen} onToggle={onToggleLayers} />
+          <LayersControl />
           <LevelPropertiesControl
             detailsOpen={propertiesOpen}
             onOpenDetails={() => setPropertiesOpen(true)}
@@ -457,7 +453,7 @@ export function HeaderToolbar({
               }}
             />
             <LevelVisibilityControl />
-            <LayersControl open={layersOpen} onToggle={onToggleLayers} />
+            <LayersControl />
           </Toolbar>
 
           <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">

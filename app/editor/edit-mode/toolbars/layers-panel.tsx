@@ -1,4 +1,5 @@
 import {
+  ArrowCounterClockwiseIcon,
   CaretDownIcon,
   CaretRightIcon,
   EyeIcon,
@@ -7,10 +8,15 @@ import {
   LockKeyOpenIcon,
   MinusIcon,
   StackIcon,
-  XIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { useMemo, useState } from "react";
 import { IconButton } from "~/components/ui/button";
+import { Icon } from "~/components/ui/icon";
+import {
+  Popover,
+  PopoverTrigger,
+  ToolbarPopoverContent,
+} from "~/components/ui/popover";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import {
   Tooltip,
@@ -27,7 +33,6 @@ import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import type { Picture } from "~/editor/elma-types";
 import {
   allLayersScope,
-  allArtworkScope,
   layerAssetScope,
   layerDistanceScope,
   layerKindSubject,
@@ -129,42 +134,69 @@ function assetNodes(pictures: Picture[], distance?: number): LayerNode[] {
     );
 }
 
-export function LayersControl({
-  open,
-  onToggle,
-}: {
-  open: boolean;
-  onToggle: () => void;
-}) {
+export function LayersControl() {
   const controls = useEditor((state) => state.layerControls);
+  const assets = useLgrAssets();
   const restricted = [...controls.visibility, ...controls.selection].some(
     (rule) => !rule.enabled,
   );
   return (
-    <Tooltip>
-      <TooltipTrigger>
-        <ToolbarButton
-          aria-label={restricted ? "Layers (restricted)" : "Layers"}
-          aria-expanded={open}
-          onClick={onToggle}
-          className={cn("relative", (open || restricted) && "bg-primary")}
-        >
-          <StackIcon weight={open ? "fill" : "regular"} />
-          {restricted && (
-            <span className="absolute top-1 right-1 size-1.5 rounded-full bg-[#5ec8ff]" />
-          )}
-        </ToolbarButton>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">Layers</TooltipContent>
-    </Tooltip>
+    <Popover modal={false}>
+      <Tooltip>
+        <TooltipTrigger>
+          <PopoverTrigger>
+            <ToolbarButton
+              aria-label={restricted ? "Layers (restricted)" : "Layers"}
+              isLoading={!assets.isLoaded}
+              disabled={!assets.isLoaded}
+              className="relative gap-1 p-2"
+              iconOnly={false}
+              iconBefore={
+                <span className="relative block">
+                  <StackIcon className="size-full" />
+                  {restricted && (
+                    <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[#5ec8ff]" />
+                  )}
+                </span>
+              }
+              iconAfter={
+                <Icon size="xs">
+                  <CaretDownIcon />
+                </Icon>
+              }
+            />
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">Layers</TooltipContent>
+      </Tooltip>
+      <ToolbarPopoverContent
+        aria-label="Layers"
+        side="bottom"
+        align="start"
+        collisionPadding={16}
+        className="z-60 max-h-[var(--available-height)] w-64 bg-screen p-1.5"
+        positionerClassName="z-60"
+      >
+        <LayersPanel />
+      </ToolbarPopoverContent>
+    </Popover>
   );
 }
 
-export function LayersPanel({ onClose }: { onClose: () => void }) {
+function LayersPanel() {
   const [grouping, setGrouping] = useState<"type" | "distance">("type");
   const [expanded, setExpanded] = useState<ReadonlySet<LayerScope>>(new Set());
   const pictures = useEditor((state) => state.pictures);
   const hasImages = useEditor((state) => state.referenceImages.length > 0);
+  const hasGround = useEditor((state) =>
+    state.polygons.some((polygon) => !polygon.grass),
+  );
+  const hasGrass = useEditor((state) =>
+    state.polygons.some((polygon) => polygon.grass),
+  );
+  const hasApples = useEditor((state) => state.apples.length > 0);
+  const hasKillers = useEditor((state) => state.killers.length > 0);
+  const hasFlowers = useEditor((state) => state.flowers.length > 0);
   const controls = useEditor((state) => state.layerControls);
   const { setLayerRule } = useEditorActions();
   const icons = useSelectionGroupIcons();
@@ -172,20 +204,41 @@ export function LayersPanel({ onClose }: { onClose: () => void }) {
 
   const types = useMemo(() => {
     const groups = groupBy(pictures, pictureLayerKind);
-    return typeRows.map(({ kind, label }): LayerNode => {
-      const entries = groups.get(kind) ?? [];
-      const subjects = pictureSubjects(entries);
-      if (!subjects.length || (kind === "pictures" && hasImages))
-        subjects.push(layerKindSubject(kind));
-      return {
-        scope: layerTypeScope(kind),
-        kind,
-        label,
-        subjects,
-        children: entries.length ? assetNodes(entries) : undefined,
-      };
-    });
-  }, [pictures, hasImages]);
+    const present: Partial<Record<LayerKind, boolean>> = {
+      groundVertices: hasGround,
+      grassVertices: hasGrass,
+      apples: hasApples,
+      killers: hasKillers,
+      flowers: hasFlowers,
+      start: true,
+      pictures: hasImages || groups.has("pictures"),
+      textures: groups.has("textures"),
+      colors: groups.has("colors"),
+    };
+    return typeRows
+      .filter(({ kind }) => present[kind])
+      .map(({ kind, label }): LayerNode => {
+        const entries = groups.get(kind) ?? [];
+        const subjects = pictureSubjects(entries);
+        if (!subjects.length || (kind === "pictures" && hasImages))
+          subjects.push(layerKindSubject(kind));
+        return {
+          scope: layerTypeScope(kind),
+          kind,
+          label,
+          subjects,
+          children: entries.length ? assetNodes(entries) : undefined,
+        };
+      });
+  }, [
+    pictures,
+    hasImages,
+    hasGround,
+    hasGrass,
+    hasApples,
+    hasKillers,
+    hasFlowers,
+  ]);
   const distances = useMemo(
     () =>
       [...groupBy(pictures, (picture) => picture.distance)]
@@ -202,11 +255,13 @@ export function LayersPanel({ onClose }: { onClose: () => void }) {
     [pictures],
   );
   const rows = grouping === "type" ? types : distances;
-  const all: LayerNode = {
-    scope: grouping === "type" ? allLayersScope : allArtworkScope,
-    label: "All",
-    subjects: rows.flatMap((row) => row.subjects),
-  };
+  const canReset =
+    controls.selection.length > 0 || controls.visibility.length > 0;
+
+  function resetLayers() {
+    setLayerRule("visibility", allLayersScope, true);
+    setLayerRule("selection", allLayersScope, true);
+  }
 
   function toggleExpanded(scope: LayerScope) {
     setExpanded((current) => {
@@ -229,48 +284,48 @@ export function LayersPanel({ onClose }: { onClose: () => void }) {
             : assets.lgr.getTexturePreview(picture.texture)
           : assets.lgr.getSpritePreview(picture.name)
         : undefined;
+    const rowContent = (
+      <>
+        {node.kind ? (
+          <span className="flex size-5 shrink-0 items-center justify-center [&>*]:block [&>*]:size-full">
+            {icons[node.kind]}
+          </span>
+        ) : picture ? (
+          <PictureIcon className="block size-5 shrink-0" src={preview} />
+        ) : null}
+        <span className="min-w-0 flex-1 truncate" title={node.label}>
+          {node.label}
+        </span>
+        {canExpand && (
+          <Icon size="xs">
+            {isExpanded ? <CaretDownIcon /> : <CaretRightIcon />}
+          </Icon>
+        )}
+      </>
+    );
+    const labelClass =
+      "flex min-w-0 flex-1 items-center gap-2 rounded-xs px-1.5 py-1.5 text-left text-sm";
     return (
       <div key={node.scope}>
         <div
-          className="flex min-h-8 items-center gap-1 rounded-xs pr-0.5 hover:bg-primary"
+          className="flex min-h-9 items-center gap-0.5 rounded-xs"
           style={{ paddingLeft: depth * 12 }}
         >
           {canExpand ? (
-            <IconButton
-              size="sm"
-              iconSize="xs"
-              className="size-6"
+            <button
+              type="button"
+              className={cn(
+                labelClass,
+                "cursor-pointer hover:bg-primary focus-visible:focus-ring active:bg-slate-600/70",
+              )}
               aria-label={`${isExpanded ? "Collapse" : "Expand"} ${node.label}`}
               aria-expanded={isExpanded}
               onClick={() => toggleExpanded(node.scope)}
             >
-              {isExpanded ? <CaretDownIcon /> : <CaretRightIcon />}
-            </IconButton>
-          ) : (
-            <span className="size-6 shrink-0" />
-          )}
-          {node.kind ? (
-            <span className="size-5 shrink-0">{icons[node.kind]}</span>
-          ) : picture ? (
-            <PictureIcon className="size-5 shrink-0" src={preview} />
-          ) : null}
-          {canExpand ? (
-            <button
-              type="button"
-              className="min-w-0 flex-1 cursor-pointer truncate text-left text-xs focus-visible:focus-ring"
-              title={node.label}
-              aria-expanded={isExpanded}
-              onClick={() => toggleExpanded(node.scope)}
-            >
-              {node.label}
+              {rowContent}
             </button>
           ) : (
-            <span
-              className="min-w-0 flex-1 truncate text-xs"
-              title={node.label}
-            >
-              {node.label}
-            </span>
+            <div className={labelClass}>{rowContent}</div>
           )}
           {node.count !== undefined && (
             <span className="text-[10px] text-secondary tabular-nums">
@@ -297,24 +352,29 @@ export function LayersPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <aside
-      aria-label="Layers"
-      className="pointer-events-auto flex max-h-full min-h-0 w-64 max-w-[calc(100%_-_3.75rem)] flex-col rounded-xl border border-default bg-screen/95 p-1.5 shadow-lg"
+    <div
+      className="flex max-h-[calc(var(--available-height)_-_0.75rem)] min-h-0 flex-col"
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") event.stopPropagation();
       }}
     >
       <div className="flex items-center justify-between px-1.5 pb-1">
         <h2 className="text-sm font-medium">Layers</h2>
-        <IconButton
-          size="sm"
-          iconSize="sm"
-          className="size-7"
-          aria-label="Close layers"
-          onClick={onClose}
-        >
-          <XIcon />
-        </IconButton>
+        <Tooltip>
+          <TooltipTrigger>
+            <IconButton
+              type="button"
+              size="sm"
+              iconSize="md"
+              aria-label="Reset layers"
+              disabled={!canReset}
+              onClick={resetLayers}
+            >
+              <ArrowCounterClockwiseIcon />
+            </IconButton>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Reset layers</TooltipContent>
+        </Tooltip>
       </div>
       <SegmentedControl
         value={grouping}
@@ -329,7 +389,6 @@ export function LayersPanel({ onClose }: { onClose: () => void }) {
           Distance
         </SegmentedControlItem>
       </SegmentedControl>
-      <div className="border-b border-separator pb-1">{renderRow(all)}</div>
       <div className="min-h-0 overflow-y-auto overscroll-contain pt-1 [scrollbar-width:thin]">
         {rows.length ? (
           rows.map((node) => renderRow(node))
@@ -337,7 +396,7 @@ export function LayersPanel({ onClose }: { onClose: () => void }) {
           <p className="p-2 text-xs text-secondary">No artwork</p>
         )}
       </div>
-    </aside>
+    </div>
   );
 }
 
@@ -383,10 +442,11 @@ function LayerToggle({
     <Tooltip>
       <TooltipTrigger>
         <IconButton
+          type="button"
           size="sm"
-          iconSize="sm"
+          iconSize="md"
           className={cn(
-            "relative size-7",
+            "relative size-8",
             visibility
               ? !enabled && "text-secondary"
               : enabled
@@ -398,13 +458,15 @@ function LayerToggle({
           disabled={!node.subjects.length}
           onClick={() => onToggle(mode, node.scope, !enabled)}
         >
-          <IconComponent />
-          {mixed && (
-            <MinusIcon
-              weight="bold"
-              className="absolute right-0.5 bottom-0.5 size-2.5 rounded-sm bg-screen text-primary"
-            />
-          )}
+          <span className="relative block">
+            <IconComponent className="size-full" />
+            {mixed && (
+              <MinusIcon
+                weight="bold"
+                className="absolute -right-0.5 -bottom-0.5 size-3 rounded-sm bg-screen text-primary"
+              />
+            )}
+          </span>
         </IconButton>
       </TooltipTrigger>
       <TooltipContent side="left">

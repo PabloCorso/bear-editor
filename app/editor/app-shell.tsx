@@ -11,7 +11,6 @@ import {
 import { TestStartContextMenu } from "~/editor/edit-mode/test-start-controls";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useHotkeys } from "@mantine/hooks";
-import { LayersPanel } from "~/editor/edit-mode/toolbars/layers-panel";
 import { ControlToolbar } from "~/editor/edit-mode/toolbars/control-toolbar";
 import {
   HeaderToolbar,
@@ -212,7 +211,6 @@ function EditorToolbars({
   useHotkeys([["mod + .", () => toggleUIVisibility()]]);
 
   const fileNameEntrance = useLevelFileNameEntrance(isUIVisible && !isPlayMode);
-  const [layersOpen, setLayersOpen] = useState(false);
 
   if (!isUIVisible || isPlayMode) return null;
   return (
@@ -221,16 +219,9 @@ function EditorToolbars({
         engineRef={engineRef}
         isLoading={isLoading}
         fileNameEntrance={fileNameEntrance}
-        layersOpen={layersOpen}
-        onToggleLayers={() => setLayersOpen((open) => !open)}
       />
       <div className="relative col-span-full row-start-2 flex min-h-0 items-center">
         <ControlToolbar />
-        {layersOpen && (
-          <div className="pointer-events-none absolute inset-0 flex items-start justify-end">
-            <LayersPanel onClose={() => setLayersOpen(false)} />
-          </div>
-        )}
       </div>
       <CanvasToolbar
         className="row-start-4 self-end justify-self-end sm:col-start-2 sm:row-start-3"
