@@ -289,25 +289,13 @@ function DisplayOptionsIcon({ className }: { className?: string }) {
           strokeWidth="1"
           strokeLinejoin="round"
         />
-        <path d="M12 2V22" stroke="currentColor" strokeOpacity=".6" />
-        <path
-          d="M12 14 17.5 8 21.8 15"
-          fill="none"
-          stroke={colors.edges}
-          strokeWidth="1.2"
-          strokeLinejoin="round"
-        />
       </g>
-      <rect
-        x="1"
-        y="2"
-        width="22"
-        height="20"
-        rx="2"
+      <path
+        d="M12 14 17.5 8 21.8 15"
         fill="none"
-        stroke="currentColor"
-        strokeOpacity=".5"
-        strokeWidth="1"
+        stroke={colors.edges}
+        strokeWidth="1.2"
+        strokeLinejoin="round"
       />
       {[
         [12, 14],
