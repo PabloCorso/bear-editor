@@ -58,6 +58,7 @@ type LayerNode = {
   kind?: LayerKind;
   picture?: Picture;
   maskPreview?: boolean;
+  distance?: number;
   count?: number;
   children?: LayerNode[];
 };
@@ -249,7 +250,7 @@ function LayersPanel() {
             scope: layerDistanceScope(distance),
             label: String(distance),
             subjects: pictureSubjects(entries),
-            count: entries.length,
+            distance,
             children: assetNodes(entries, distance),
           }),
         ),
@@ -273,18 +274,22 @@ function LayersPanel() {
     });
   }
 
+  function getAssetPreview(node: LayerNode) {
+    const picture = node.picture;
+    if (!picture || !assets.isLoaded) return undefined;
+    if (!picture.texture) return assets.lgr.getSpritePreview(picture.name);
+    return node.maskPreview
+      ? assets.lgr.getMaskedTexturePreview(picture.texture, picture.mask)
+      : assets.lgr.getTexturePreview(picture.texture);
+  }
+
   function renderRow(node: LayerNode, depth = 0) {
     const isExpanded = expanded.has(node.scope);
     const canExpand = Boolean(node.children?.length);
     const picture = node.picture;
-    const preview =
-      picture && assets.isLoaded
-        ? picture.texture
-          ? node.maskPreview
-            ? assets.lgr.getMaskedTexturePreview(picture.texture, picture.mask)
-            : assets.lgr.getTexturePreview(picture.texture)
-          : assets.lgr.getSpritePreview(picture.name)
-        : undefined;
+    const distanceAssets =
+      node.distance !== undefined ? (node.children ?? []) : undefined;
+    const extraAssets = Math.max(0, (distanceAssets?.length ?? 0) - 3);
     const rowContent = (
       <>
         {node.kind ? (
@@ -292,11 +297,34 @@ function LayersPanel() {
             {icons[node.kind]}
           </span>
         ) : picture ? (
-          <PictureIcon className="block size-5 shrink-0" src={preview} />
+          <PictureIcon
+            className="block size-5 shrink-0"
+            src={getAssetPreview(node)}
+          />
         ) : null}
         <span className="min-w-0 flex-1 truncate" title={node.label}>
           {node.label}
         </span>
+        {distanceAssets && (
+          <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
+            {distanceAssets.slice(0, 3).map((asset) => (
+              <PictureIcon
+                key={asset.scope}
+                className="block size-[18px] shrink-0"
+                src={getAssetPreview(asset)}
+                title={asset.label}
+              />
+            ))}
+            {extraAssets > 0 && (
+              <span
+                className="text-[10px] text-secondary tabular-nums"
+                title={`${extraAssets} more assets`}
+              >
+                +{extraAssets}
+              </span>
+            )}
+          </span>
+        )}
         {canExpand && (
           <Icon size="xs">
             {isExpanded ? <CaretDownIcon /> : <CaretRightIcon />}
@@ -477,11 +505,7 @@ function LayerToggle({
   );
 }
 
-function LayersIcon({
-  className = "size-6 shrink-0",
-}: {
-  className?: string;
-}) {
+function LayersIcon({ className = "size-6 shrink-0" }: { className?: string }) {
   const topLayerClip = useId();
 
   return (
