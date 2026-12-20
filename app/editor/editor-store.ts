@@ -22,7 +22,11 @@ import { LevelFolder } from "~/editor/helpers/level-folder";
 import fastDeepEqual from "fast-deep-equal";
 import type { EditorHistoryActionKind } from "./history/editor-history-actions";
 import { trackEvent, trackFirstEdit } from "~/analytics";
-import { emptyLayerControls, updateLayerRule } from "./layer-controls";
+import {
+  emptyLayerControls,
+  layerRulesRestrictContent,
+  updateLayerRule,
+} from "./layer-controls";
 import { defaultLevelVisibility } from "./level-visibility";
 import {
   defaultPlaySettings,
@@ -577,13 +581,17 @@ export function createEditorStore({
 
         setLayerRule: (mode, scope, enabled) =>
           set((state) => {
+            const rules = updateLayerRule(
+              state.layerControls[mode],
+              scope,
+              enabled,
+            );
             const layerControls = {
               ...state.layerControls,
-              [mode]: updateLayerRule(
-                state.layerControls[mode],
-                scope,
-                enabled,
-              ),
+              [mode]:
+                enabled && !layerRulesRestrictContent(state, rules)
+                  ? []
+                  : rules,
             };
             const select =
               state.actions.getToolState<SelectToolState>("select");

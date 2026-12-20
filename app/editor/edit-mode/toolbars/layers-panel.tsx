@@ -34,6 +34,7 @@ import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import type { Picture } from "~/editor/elma-types";
 import {
   allLayersScope,
+  hasLayerRestrictions,
   layerAssetScope,
   layerDistanceScope,
   layerKindSubject,
@@ -139,9 +140,7 @@ function assetNodes(pictures: Picture[], distance?: number): LayerNode[] {
 export function LayersControl() {
   const controls = useEditor((state) => state.layerControls);
   const assets = useLgrAssets();
-  const restricted = [...controls.visibility, ...controls.selection].some(
-    (rule) => !rule.enabled,
-  );
+  const restricted = hasLayerRestrictions(controls);
   return (
     <Popover modal={false}>
       <Tooltip>
@@ -264,8 +263,7 @@ function LayersPanel() {
     [pictures],
   );
   const rows = grouping === "type" ? types : distances;
-  const canReset =
-    controls.selection.length > 0 || controls.visibility.length > 0;
+  const canReset = hasLayerRestrictions(controls);
 
   function resetLayers() {
     setLayerRule("visibility", allLayersScope, true);
@@ -409,7 +407,7 @@ function LayersPanel() {
             <IconButton
               type="button"
               size="sm"
-              iconSize="md"
+              iconSize="sm"
               aria-label="Reset layers"
               disabled={!canReset}
               onClick={resetLayers}

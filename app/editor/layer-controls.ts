@@ -1,5 +1,6 @@
 import { isColorSpriteName } from "~/components/standard-sprites";
 import type { Picture } from "./elma-types";
+import type { EditorState } from "./editor-state";
 
 export type LayerKind =
   | "groundVertices"
@@ -98,7 +99,51 @@ export function updateLayerRule(
   enabled: boolean,
 ): LayerRules {
   if (scope === allLayersScope) return enabled ? [] : [{ scope, enabled }];
-  return [...rules.filter((rule) => rule.scope !== scope), { scope, enabled }];
+  const next = [
+    ...rules.filter((rule) => rule.scope !== scope),
+    { scope, enabled },
+  ];
+  return next.some((rule) => !rule.enabled) ? next : [];
+}
+
+export function hasLayerRestrictions(controls: LayerControls): boolean {
+  return (
+    controls.visibility.some((rule) => !rule.enabled) ||
+    controls.selection.some((rule) => !rule.enabled)
+  );
+}
+
+// Re-enabling the final restricted element restores the default state, even
+// when a broader rule was overridden through the other grouping.
+export function layerRulesRestrictContent(
+  state: Pick<
+    EditorState,
+    | "polygons"
+    | "apples"
+    | "killers"
+    | "flowers"
+    | "referenceImages"
+    | "pictures"
+  >,
+  rules: LayerRules,
+): boolean {
+  if (!rules.some((rule) => !rule.enabled)) return false;
+  const restricted = (kind: LayerKind) =>
+    !layerSubjectEnabled(rules, layerKindSubject(kind));
+  return (
+    restricted("start") ||
+    (state.polygons.some((polygon) => !polygon.grass) &&
+      restricted("groundVertices")) ||
+    (state.polygons.some((polygon) => polygon.grass) &&
+      restricted("grassVertices")) ||
+    (state.apples.length > 0 && restricted("apples")) ||
+    (state.killers.length > 0 && restricted("killers")) ||
+    (state.flowers.length > 0 && restricted("flowers")) ||
+    (state.referenceImages.length > 0 && restricted("pictures")) ||
+    state.pictures.some(
+      (picture) => !layerSubjectEnabled(rules, pictureLayerSubject(picture)),
+    )
+  );
 }
 
 export function layerKindVisible(controls: LayerControls, kind: LayerKind) {
