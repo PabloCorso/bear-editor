@@ -1,5 +1,3 @@
-import { useId } from "react";
-import skyTexture from "~/assets/elma/sky.png";
 import {
   isDefaultLevelVisibility,
   type LevelVisibilitySettings,
@@ -9,6 +7,7 @@ import {
   ArrowCounterClockwiseIcon,
   CaretDownIcon,
   CheckIcon,
+  EyeIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { SpriteIcon } from "~/components/sprite-icon";
 import { useLgrSprite, useLgrAssets } from "~/components/use-lgr-assets";
@@ -28,7 +27,7 @@ import {
 } from "~/components/ui/tooltip";
 import { Icon } from "~/components/ui/icon";
 import { cn } from "~/utils/misc";
-import { colors, OBJECT_FRAME_PX, uiColors } from "~/editor/constants";
+import { colors, OBJECT_FRAME_PX } from "~/editor/constants";
 import { GroundSkyTexturesIcon } from "./ground-sky-textures-icon";
 import { VertexIcon } from "./vertex-tool-control";
 
@@ -50,7 +49,7 @@ export function LevelVisibilityControl() {
               isLoading={!areSpritesReady}
               disabled={!areSpritesReady}
               iconOnly={false}
-              iconBefore={<VisibilityLayersIcon />}
+              iconBefore={<EyeIcon />}
               iconAfter={
                 <Icon size="xs">
                   <CaretDownIcon />
@@ -228,45 +227,6 @@ function VisibilityToggleButton({
     >
       {label}
     </DropdownMenuItem>
-  );
-}
-
-function VisibilityLayersIcon({
-  className = "size-6 shrink-0",
-}: {
-  className?: string;
-}) {
-  const topLayerClip = useId();
-
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-    >
-      <defs>
-        <clipPath id={topLayerClip}>
-          <path d="M12 2 23.5 7.75 12 13.5 .5 7.75Z" />
-        </clipPath>
-      </defs>
-      <path
-        fill={uiColors.boundsIdle}
-        fillRule="evenodd"
-        d="M12 10.5 23.5 16.25 12 22 .5 16.25Z M12 11.618 21.264 16.25 12 20.882 2.736 16.25Z"
-      />
-      <path fill={colors.sky} d="M12 6.25 23.5 12 12 17.75 .5 12Z" />
-      <g clipPath={`url(#${topLayerClip})`}>
-        <image
-          href={skyTexture}
-          width="23"
-          height="23"
-          preserveAspectRatio="xMidYMid slice"
-          transform="matrix(.5 .25 -.5 .25 12 2)"
-        />
-      </g>
-    </svg>
   );
 }
 

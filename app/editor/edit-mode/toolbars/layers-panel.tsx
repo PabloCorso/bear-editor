@@ -7,9 +7,10 @@ import {
   LockKeyIcon,
   LockKeyOpenIcon,
   MinusIcon,
-  StackIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import skyTexture from "~/assets/elma/sky.png";
+import { colors, uiColors } from "~/editor/constants";
 import { IconButton } from "~/components/ui/button";
 import { Icon } from "~/components/ui/icon";
 import {
@@ -153,7 +154,7 @@ export function LayersControl() {
               iconOnly={false}
               iconBefore={
                 <span className="relative block">
-                  <StackIcon className="size-full" />
+                  <LayersIcon className="size-full" />
                   {restricted && (
                     <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[#5ec8ff]" />
                   )}
@@ -451,7 +452,7 @@ function LayerToggle({
               ? !enabled && "text-secondary"
               : enabled
                 ? "text-secondary"
-                : "text-[#5ec8ff]",
+                : "text-primary",
           )}
           aria-label={`${label} ${node.label}`}
           aria-pressed={mixed ? "mixed" : !enabled}
@@ -473,5 +474,44 @@ function LayerToggle({
         {label} {node.label}
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+function LayersIcon({
+  className = "size-6 shrink-0",
+}: {
+  className?: string;
+}) {
+  const topLayerClip = useId();
+
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+    >
+      <defs>
+        <clipPath id={topLayerClip}>
+          <path d="M12 2 23.5 7.75 12 13.5 .5 7.75Z" />
+        </clipPath>
+      </defs>
+      <path
+        fill={uiColors.boundsIdle}
+        fillRule="evenodd"
+        d="M12 10.5 23.5 16.25 12 22 .5 16.25Z M12 11.618 21.264 16.25 12 20.882 2.736 16.25Z"
+      />
+      <path fill={colors.sky} d="M12 6.25 23.5 12 12 17.75 .5 12Z" />
+      <g clipPath={`url(#${topLayerClip})`}>
+        <image
+          href={skyTexture}
+          width="23"
+          height="23"
+          preserveAspectRatio="xMidYMid slice"
+          transform="matrix(.5 .25 -.5 .25 12 2)"
+        />
+      </g>
+    </svg>
   );
 }
