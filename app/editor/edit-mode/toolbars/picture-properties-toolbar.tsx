@@ -1,19 +1,16 @@
 import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
+  SegmentedControl,
+  SegmentedControlItem,
+} from "~/components/ui/segmented-control";
 import { Toolbar, type ToolbarProps } from "~/components/ui/toolbar";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { Clip } from "~/editor/elma-types";
+import type { Clip } from "~/editor/elma-types";
 import { cn } from "~/utils/misc";
 
 import {
@@ -60,27 +57,35 @@ export function PicturePropertiesToolbar({
         "shrink-0 gap-1",
         variant === "compact-inline" &&
           "rounded-md border-0 bg-transparent p-0 shadow-none",
-        tile && "w-24 max-w-full justify-center",
+        tile && "w-24 max-w-full justify-center gap-0",
         selection && "h-10",
         className,
       )}
       {...props}
     >
       <DistanceInput
+        tile={tile}
         selection={selection}
         distance={normalizedDistance}
         onCommit={onDistanceChange}
       />
-      <ClipSelect selection={selection} clip={clip} onChange={onClipChange} />
+      <ClipControl
+        tile={tile}
+        selection={selection}
+        clip={clip}
+        onChange={onClipChange}
+      />
     </Toolbar>
   );
 }
 
 function DistanceInput({
+  tile = false,
   selection = false,
   distance,
   onCommit,
 }: {
+  tile?: boolean;
   selection?: boolean;
   distance: PicturePropertyValue;
   onCommit: (distance: number) => void;
@@ -138,7 +143,10 @@ function DistanceInput({
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
       inputProps={{
-        className: "text-primary placeholder:text-primary",
+        className: cn(
+          "text-primary placeholder:text-primary",
+          tile && "w-7 md:text-xs",
+        ),
         placeholder: distance === MIXED_VALUE ? "Mixed" : undefined,
         inputMode: "numeric",
         onChange: (event) => event.stopPropagation(),
@@ -163,81 +171,48 @@ function DistanceInput({
   );
 }
 
-function ClipSelect({
-  selection = false,
+function ClipControl({
+  tile,
+  selection,
   clip,
   onChange,
 }: {
-  selection?: boolean;
+  tile: boolean;
+  selection: boolean;
   clip: Clip | typeof MIXED_VALUE;
   onChange: (clip: Clip) => void;
 }) {
   return (
-    <Select<Clip>
-      modal={false}
-      items={pictureClipOptions}
-      value={clip === MIXED_VALUE ? null : clip}
+    <SegmentedControl<Clip | typeof MIXED_VALUE>
+      aria-label={
+        clip === MIXED_VALUE ? "Picture clipping: Mixed" : "Picture clipping"
+      }
+      value={clip}
       onValueChange={(value) => {
-        if (value === null) return;
-        onChange(value);
+        if (value !== MIXED_VALUE && value !== clip) onChange(value);
       }}
+      className={cn(
+        "h-8 w-[68px] shrink-0",
+        tile && "w-12 gap-0",
+        selection && "h-10 w-20",
+      )}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
     >
-      <Tooltip>
-        <TooltipTrigger>
-          <SelectTrigger
-            variant="button"
-            aria-label={`Picture clipping: ${getClipLabel(clip)}`}
-            className={cn(
-              "min-w-0 shrink-0 justify-center px-0 py-0 font-normal text-primary",
-              selection ? "h-10 w-7" : "h-8 w-6",
-            )}
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <SelectValue>
-              {clip === MIXED_VALUE ? (
-                getClipCode(clip)
-              ) : (
-                <>
-                  <span className="opacity-65">(</span>
-                  {getClipCode(clip)}
-                  <span className="opacity-65">)</span>
-                </>
-              )}
-            </SelectValue>
-          </SelectTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="top">
-          Clipping · {getClipLabel(clip)}
-        </TooltipContent>
-      </Tooltip>
-      <SelectContent
-        alignItemWithTrigger={false}
-        sideOffset={4}
-        className="min-w-32"
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => event.stopPropagation()}
-      >
-        {pictureClipOptions.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      {pictureClipOptions.map(({ value, label }) => (
+        <Tooltip key={value}>
+          <TooltipTrigger>
+            <SegmentedControlItem
+              value={value}
+              aria-label={label}
+              className={cn("h-full px-0 text-xs", tile && "text-[10px]")}
+            >
+              {label[0]}
+            </SegmentedControlItem>
+          </TooltipTrigger>
+          <TooltipContent side="top">Clipping · {label}</TooltipContent>
+        </Tooltip>
+      ))}
+    </SegmentedControl>
   );
-}
-
-function getClipCode(clip: Clip | typeof MIXED_VALUE) {
-  if (clip === MIXED_VALUE) return "–";
-  if (clip === Clip.Unclipped) return "U";
-  if (clip === Clip.Ground) return "G";
-  return "S";
-}
-
-function getClipLabel(clip: Clip | typeof MIXED_VALUE) {
-  if (clip === MIXED_VALUE) return "Mixed";
-  if (clip === Clip.Unclipped) return "Unclipped";
-  if (clip === Clip.Ground) return "Ground";
-  return "Sky";
 }
