@@ -1956,13 +1956,14 @@ export class EditorEngine {
       const isVisible =
         hitsSilhouette &&
         this.isPicturePixelVisibleInRegion(state, picture, worldPos);
-      // Picture outlines are drawn independently of terrain clipping. Let them
-      // be grabbed even when the sprite is clipped, without hitting transparent
-      // pixels or blocking visible artwork and objects.
-      const hitsPictureBounds =
-        hitsSilhouette &&
-        (state.levelVisibility.showPictureBounds ||
-          toolState?.selectedPictures.includes(picture.position));
+      const isSelected = toolState?.selectedPictures.includes(picture.position);
+      // Outlines are independent of clipping. Once selected, the clipped part
+      // of the picture's bounds is also a drag target, even over transparent
+      // pixels where grabbing the silhouette precisely is difficult on touch.
+      const hitsPictureBounds = hitsSilhouette
+        ? state.levelVisibility.showPictureBounds || isSelected
+        : isSelected &&
+          !this.isPicturePixelVisibleInRegion(state, picture, worldPos);
       if (
         !isVisible &&
         !usesRectangularPictureBounds(picture) &&
