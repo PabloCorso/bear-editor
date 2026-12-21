@@ -138,6 +138,7 @@ const KEYBOARD_PAN_DIRECTIONS = new Map([
   ["ArrowDown", { x: 0, y: -1 }],
 ]);
 const RIGHT_DRAG_THRESHOLD_PX = 4;
+const LEFT_BUTTON_MASK = 1;
 const RIGHT_BUTTON_MASK = 2;
 const KEYBOARD_ZOOM_STEP_DIVISOR = 100;
 const WHEEL_PAN_MULTIPLIER = 0.5;
@@ -243,6 +244,7 @@ export class EditorEngine {
     panning: boolean;
   } | null = null;
   private rightGesturePointerId: number | null = null;
+  private activePrimaryPointerId: number | null = null;
   private keyboardPanKeys = new Set<string>();
   private keyboardPanFrame: number | null = null;
   private keyboardPanTime = 0;
@@ -268,6 +270,7 @@ export class EditorEngine {
       this.store.history.cancelActive();
     this.cancelKeyboardPan();
     this.rightDrag = null;
+    this.activePrimaryPointerId = null;
     this.updateCanvasCursor();
   };
 
@@ -648,24 +651,47 @@ export class EditorEngine {
       return;
     }
 
-    if (event.button === 2) {
-      this.rightDrag = {
-        pointerId: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        panning: false,
-      };
-      this.rightGesturePointerId = event.pointerId;
-      this.trySetPointerCapture(event.pointerId);
-      this.store.getState().actions.setMouseOnCanvas(true);
-      return;
-    }
-
-    if (event.button === 0) {
-      this.trySetPointerCapture(event.pointerId);
-      this.dispatchToolPointerEvent("down", event);
-    }
+    this.handlePointerButton(event, true);
   };
+
+  private handlePointerButton(event: PointerEvent, pressed: boolean) {
+    if (event.button === 2) {
+      if (pressed) {
+        this.rightDrag = {
+          pointerId: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          panning: false,
+        };
+        this.rightGesturePointerId = event.pointerId;
+        this.trySetPointerCapture(event.pointerId);
+        this.store.getState().actions.setMouseOnCanvas(true);
+      } else if (this.rightDrag?.pointerId === event.pointerId) {
+        const drag = this.rightDrag;
+        this.updateRightDrag(event);
+        // Context actions can change the selection or tool state. Complete
+        // any overlapping primary edit before allowing that to happen.
+        this.endPrimaryInteraction(event);
+        this.endRightDrag(event.pointerId, event.buttons === 0);
+        if (!drag.panning) this.openActiveToolContextMenu(event);
+      }
+    } else if (event.button === 0) {
+      if (pressed && !this.rightDrag?.panning) {
+        this.activePrimaryPointerId = event.pointerId;
+        this.trySetPointerCapture(event.pointerId);
+        this.dispatchToolPointerEvent("down", event);
+      } else if (!pressed) {
+        this.endPrimaryInteraction(event);
+        if (event.buttons === 0) this.tryReleasePointerCapture(event.pointerId);
+      }
+    }
+  }
+
+  private endPrimaryInteraction(event: PointerEvent) {
+    if (this.activePrimaryPointerId !== event.pointerId) return;
+    this.activePrimaryPointerId = null;
+    this.dispatchToolPointerEvent("up", event);
+  }
 
   private handlePointerMove = (event: PointerEvent) => {
     if (event.pointerType === "touch") {
@@ -727,11 +753,25 @@ export class EditorEngine {
       return;
     }
 
+    // With a mouse, additional button presses/releases arrive as pointermove
+    // while another button is held. Route them through the same button handler.
+    if (
+      event.pointerType === "mouse" &&
+      (event.button === 0 || event.button === 2)
+    ) {
+      const mask = event.button === 0 ? LEFT_BUTTON_MASK : RIGHT_BUTTON_MASK;
+      const pressed = (event.buttons & mask) !== 0;
+      if (pressed)
+        this.store.setState({ testStartMenu: null, openToolMenuId: null });
+      this.handlePointerButton(event, pressed);
+      return;
+    }
+
     if (this.rightDrag?.pointerId === event.pointerId) {
       if (event.buttons & RIGHT_BUTTON_MASK) {
         this.updateRightDrag(event);
       } else {
-        this.endRightDrag(event.pointerId);
+        this.endRightDrag(event.pointerId, event.buttons === 0);
       }
       return;
     }
@@ -749,6 +789,9 @@ export class EditorEngine {
       return;
     }
 
+    // Finish a primary edit before moving the camera, never move geometry and
+    // the camera as part of the same drag.
+    if (!drag.panning) this.endPrimaryInteraction(event);
     drag.panning = true;
     drag.x = event.clientX;
     drag.y = event.clientY;
@@ -760,9 +803,9 @@ export class EditorEngine {
     this.updateCanvasCursor();
   }
 
-  private endRightDrag(pointerId: number) {
+  private endRightDrag(pointerId: number, releaseCapture = true) {
     this.rightDrag = null;
-    this.tryReleasePointerCapture(pointerId);
+    if (releaseCapture) this.tryReleasePointerCapture(pointerId);
     this.updateCanvasCursor();
   }
 
@@ -790,20 +833,13 @@ export class EditorEngine {
       return;
     }
 
+    this.handlePointerButton(event, false);
+    // pointerup ends the pointer's button sequence, even if a prior chord
+    // transition was missed. Do not leave a gesture or tool edit active.
     if (this.rightDrag?.pointerId === event.pointerId) {
-      const drag = this.rightDrag;
-      if (event.button === 2) this.updateRightDrag(event);
       this.endRightDrag(event.pointerId);
-      if (event.button === 2 && !drag.panning) {
-        this.openActiveToolContextMenu(event);
-      }
-      return;
     }
-
-    if (event.button === 0) {
-      this.dispatchToolPointerEvent("up", event);
-      this.tryReleasePointerCapture(event.pointerId);
-    }
+    this.endPrimaryInteraction(event);
   };
 
   private handleLostPointerCapture = (event: PointerEvent) => {
@@ -813,16 +849,28 @@ export class EditorEngine {
       this.touchPointers.delete(event.pointerId);
       return;
     }
+    const hadPrimaryInteraction =
+      this.activePrimaryPointerId === event.pointerId;
+    if (hadPrimaryInteraction) this.activePrimaryPointerId = null;
     if (this.rightDrag?.pointerId === event.pointerId) {
       this.endRightDrag(event.pointerId);
-      return;
     }
-    // Releasing a camera gesture does not finish a tool's edit.
-    if (this.rightGesturePointerId === event.pointerId) return;
+    // Releasing a camera-only gesture does not finish a tool's edit.
+    if (
+      !hadPrimaryInteraction &&
+      this.rightGesturePointerId === event.pointerId
+    )
+      return;
 
+    let primaryInteractionPending = hadPrimaryInteraction;
     settleLostPointerCapture(event, {
-      active: () => Boolean(this.store.history.state.getState().active),
-      complete: () => this.dispatchToolPointerEvent("up", event),
+      active: () =>
+        primaryInteractionPending ||
+        Boolean(this.store.history.state.getState().active),
+      complete: () => {
+        primaryInteractionPending = false;
+        this.dispatchToolPointerEvent("up", event);
+      },
       cancel: () => {
         this.store.getState().actions.getActiveTool()?.cancelInteraction();
         this.store.history.cancelActive();
@@ -831,10 +879,17 @@ export class EditorEngine {
   };
 
   private handlePointerCancel = (event: PointerEvent) => {
+    const hadPrimaryInteraction =
+      this.activePrimaryPointerId === event.pointerId;
+    if (hadPrimaryInteraction) this.activePrimaryPointerId = null;
     if (this.rightDrag?.pointerId === event.pointerId) {
       this.endRightDrag(event.pointerId);
-      return;
     }
+    if (
+      !hadPrimaryInteraction &&
+      this.rightGesturePointerId === event.pointerId
+    )
+      return;
 
     const activeTool = this.store.getState().actions.getActiveTool();
     if (
@@ -864,6 +919,7 @@ export class EditorEngine {
         this.updateCanvasCursor();
       }
     } else if (
+      hadPrimaryInteraction ||
       this.store.getState().actions.getActiveTool() instanceof SelectTool ||
       this.store.getState().activeToolId === "shape" ||
       this.store.getState().actions.getActiveTool() instanceof VertexTool

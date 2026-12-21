@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-21
 
+- Fix missed right-clicks when editing vertices with rapid left and right clicks ([#153](https://github.com/PabloCorso/bear-editor/issues/153)) @insguy.
 - Sort extended LGR textures alphabetically while keeping grass last in classic texture catalogs ([#140](https://github.com/PabloCorso/bear-editor/issues/140)) @Tarogato.
 - Preserve the selection when right-clicking or long-pressing outside it ([#157](https://github.com/PabloCorso/bear-editor/issues/157)) @Tarogato.
 - Add Layers to hide and lock elements by type or picture distance, with quick isolation and persistent selection filtering @Tarogato.
