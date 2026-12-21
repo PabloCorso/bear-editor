@@ -1,3 +1,4 @@
+import { useLocalStorage } from "@mantine/hooks";
 import {
   ArrowCounterClockwiseIcon,
   CaretDownIcon,
@@ -52,6 +53,8 @@ import {
 import { cn, useAlternateModifier } from "~/utils/misc";
 import { formatMaskTitle, formatSpriteTitle } from "./picture-texture-picker";
 import { useSelectionGroupIcons } from "./selection-filter-items";
+
+type LayerGrouping = "type" | "distance";
 
 type LayerNode = {
   scope: LayerScope;
@@ -139,6 +142,10 @@ function assetNodes(pictures: Picture[], distance?: number): LayerNode[] {
 }
 
 export function LayersControl() {
+  const [grouping, setGrouping] = useLocalStorage<LayerGrouping>({
+    key: "elma-web-layers-grouping",
+    defaultValue: "type",
+  });
   const controls = useEditor((state) => state.layerControls);
   const assets = useLgrAssets();
   const restricted = hasLayerRestrictions(controls);
@@ -179,14 +186,22 @@ export function LayersControl() {
         className="z-60 max-h-[var(--available-height)] w-64 bg-screen p-1.5"
         positionerClassName="z-60"
       >
-        <LayersPanel />
+        <LayersPanel
+          grouping={grouping === "distance" ? "distance" : "type"}
+          setGrouping={setGrouping}
+        />
       </ToolbarPopoverContent>
     </Popover>
   );
 }
 
-function LayersPanel() {
-  const [grouping, setGrouping] = useState<"type" | "distance">("type");
+function LayersPanel({
+  grouping,
+  setGrouping,
+}: {
+  grouping: LayerGrouping;
+  setGrouping: (grouping: LayerGrouping) => void;
+}) {
   const [expanded, setExpanded] = useState<ReadonlySet<LayerScope>>(new Set());
   const pictures = useEditor((state) => state.pictures);
   const imageCount = useEditor((state) => state.referenceImages.length);
