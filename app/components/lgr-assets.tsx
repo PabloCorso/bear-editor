@@ -219,10 +219,12 @@ export class LgrAssets {
   }
 
   getAppleAnimationOptions(): AppleAnimation[] {
-    const animations = this.getAppleSpriteEntries().map(({ animation }) => {
-      return animation;
-    });
-    return animations.length > 0 ? animations : [1, 2];
+    // Animation IDs index the ordered sprite list, including when custom LGRs
+    // skip a QFood filename. Keep both classic animation choices available.
+    return Array.from(
+      { length: Math.max(2, this.getAppleSpriteEntries().length) },
+      (_, index) => (index + 1) as AppleAnimation,
+    );
   }
 
   getKillerSprite() {

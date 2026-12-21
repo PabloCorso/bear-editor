@@ -385,9 +385,7 @@ export function useAppleSprites() {
   return useMemo(() => {
     const animations =
       lgrAssets.lgr?.getAppleAnimationOptions() ?? DEFAULT_APPLE_ANIMATIONS;
-    const visibleAnimations =
-      animations.length > 2 ? animations : DEFAULT_APPLE_ANIMATIONS;
-    return visibleAnimations.map((animation) => ({
+    return animations.map((animation) => ({
       animation,
       src: lgrAssets.lgr?.getAppleSpritePreview(animation),
     }));
