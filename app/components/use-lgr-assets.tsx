@@ -1,3 +1,6 @@
+import barrelIcon from "~/assets/elma/barrel.png";
+import brickIcon from "~/assets/elma/brick.png";
+import appleIcon from "~/assets/elma/qfood1.png";
 import {
   useCallback,
   useEffect,
@@ -392,11 +395,12 @@ export function useAppleSprites() {
   }, [lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
-export function usePictureSprites(enabled = true) {
+export function usePictureSprites(enabled = true, includeMissing = false) {
   const lgrAssets = useLgrAssets();
   return useMemo(() => {
     if (!enabled) return [];
-    const pictureSprites = lgrAssets.lgr?.getPictureSprites() ?? [];
+    const pictureSprites =
+      lgrAssets.lgr?.getPictureSprites(includeMissing) ?? [];
     return pictureSprites.map(({ picture, sprite, src }) => ({
       picture,
       src,
@@ -404,14 +408,18 @@ export function usePictureSprites(enabled = true) {
       height: sprite?.height,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, lgrAssets.lgr, lgrAssets.isLoaded]);
+  }, [enabled, includeMissing, lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
-export function useTextureSprites(includeHiddenGrass = true) {
+export function useTextureSprites(
+  includeHiddenGrass = true,
+  includeMissing = false,
+) {
   const lgrAssets = useLgrAssets();
   return useMemo(() => {
     const textureSprites =
-      lgrAssets.lgr?.getTextureSprites(includeHiddenGrass) ?? [];
+      lgrAssets.lgr?.getTextureSprites(includeHiddenGrass, includeMissing) ??
+      [];
     return textureSprites.map(({ texture, sprite }) => {
       return {
         texture,
@@ -425,14 +433,15 @@ export function useTextureSprites(includeHiddenGrass = true) {
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [includeHiddenGrass, lgrAssets.lgr, lgrAssets.isLoaded]);
+  }, [includeHiddenGrass, includeMissing, lgrAssets.lgr, lgrAssets.isLoaded]);
 }
 
-export function useTextureMaskSprites(enabled = true) {
+export function useTextureMaskSprites(enabled = true, includeMissing = false) {
   const lgrAssets = useLgrAssets();
   return useMemo(() => {
     if (!enabled) return [];
-    const textureSprites = lgrAssets.lgr?.getTextureMaskSprites() ?? [];
+    const textureSprites =
+      lgrAssets.lgr?.getTextureMaskSprites(includeMissing) ?? [];
     return textureSprites.map(
       ({ texture, mask, maskSprite, src, maskedSrc }) => ({
         texture,
@@ -444,5 +453,20 @@ export function useTextureMaskSprites(enabled = true) {
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, lgrAssets.lgr, lgrAssets.isLoaded]);
+  }, [enabled, includeMissing, lgrAssets.lgr, lgrAssets.isLoaded]);
+}
+
+// Tool icons follow the active graphics without requiring a second LGR decode.
+export function useLgrToolIcons() {
+  const { lgr, isLoaded } = useLgrAssets();
+  return useMemo(
+    () => ({
+      picture: lgr.getPicturePreview() ?? barrelIcon,
+      texture: lgr.getTexturePreview(undefined, true) ?? brickIcon,
+      apple: lgr.getAppleSpritePreview(1) ?? appleIcon,
+    }),
+    // The initial assets load into the existing instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lgr, isLoaded],
+  );
 }

@@ -233,8 +233,11 @@ export class LgrAssets {
     return this.getSprite("qexit");
   }
 
-  private getPictures() {
-    const pictures = new Map(standardSprites.pictures.map((p) => [p.name, p]));
+  private getDeclaredPictures() {
+    const pictures = new Map<
+      string,
+      (typeof standardSprites.pictures)[number]
+    >();
     for (const [name, sprite] of Object.entries(this.lgrSprites)) {
       const declaration = sprite.declaration;
       if (
@@ -253,27 +256,35 @@ export class LgrAssets {
     return [...pictures.values()];
   }
 
-  getPicturePreview(preferred: string) {
-    const name =
-      this.getPictures().find(
-        (picture) =>
-          picture.name === preferred && this.lgrSprites[picture.name],
-      )?.name ??
-      this.getPictures().find(
-        (picture) =>
-          !isColorSpriteName(picture.name) && this.lgrSprites[picture.name],
-      )?.name;
+  getPictures(includeMissing = false) {
+    const declared = this.getDeclaredPictures().filter(
+      (picture) => !isColorSpriteName(picture.name),
+    );
+    const pictures = new Map(standardSprites.pictures.map((p) => [p.name, p]));
+    const extended = declared.some((p) => !pictures.has(p.name));
+    for (const picture of declared) pictures.set(picture.name, picture);
+    const entries = [...pictures.values()].filter(
+      (picture) => includeMissing || this.lgrSprites[picture.name],
+    );
+    return extended
+      ? entries.sort((left, right) => left.name.localeCompare(right.name))
+      : entries;
+  }
+
+  getPicturePreview(preferred?: string) {
+    const pictures = this.getPictures();
+    const name = (
+      pictures.find((picture) => picture.name === preferred) ?? pictures[0]
+    )?.name;
     return name ? this.getSpritePreview(name) : undefined;
   }
 
-  getPictureSprites() {
-    return this.getPictures()
-      .filter((p) => !isColorSpriteName(p.name))
-      .map((picture) => ({
-        picture,
-        sprite: this.getSprite(picture.name),
-        src: this.getSpritePreview(picture.name),
-      }));
+  getPictureSprites(includeMissing = false) {
+    return this.getPictures(includeMissing).map((picture) => ({
+      picture,
+      sprite: this.getSprite(picture.name),
+      src: this.getSpritePreview(picture.name),
+    }));
   }
 
   hasExtendedTextureAssets() {
@@ -292,7 +303,7 @@ export class LgrAssets {
     });
   }
 
-  private getTextures(includeHiddenGrass = true) {
+  getTextures(includeHiddenGrass = true, includeMissing = false) {
     const textures = new Map(
       standardSprites.textures.map((t) => [t.texture, t]),
     );
@@ -319,7 +330,9 @@ export class LgrAssets {
         clip: Clip.Ground,
       });
     }
-    const entries = [...textures.values()];
+    const entries = [...textures.values()].filter(
+      (texture) => includeMissing || this.lgrSprites[texture.texture],
+    );
     // Keep the familiar classic texture order, with optional grass last.
     // Extended LGRs use names to organize their larger asset catalogs.
     return this.hasExtendedTextureAssets()
@@ -327,29 +340,31 @@ export class LgrAssets {
       : entries;
   }
 
-  getTexturePreview(preferred: string) {
-    const name =
-      this.getTextures().find(
-        (texture) =>
-          texture.texture === preferred && this.lgrSprites[texture.texture],
-      )?.texture ??
-      this.getTextures().find((texture) => this.lgrSprites[texture.texture])
-        ?.texture;
-    return name
-      ? this.getSpritePreview(name)
-      : this.getSpritePreview(preferred);
+  getTexturePreview(preferred?: string, masked = false) {
+    const textures = this.getTextures();
+    const name = (
+      textures.find((texture) => texture.texture === preferred) ?? textures[0]
+    )?.texture;
+    if (!name) return undefined;
+    const mask = masked ? this.getTextureMasks()[0] : undefined;
+    return (
+      (mask ? this.getMaskedTexturePreview(name, mask) : undefined) ??
+      this.getSpritePreview(name)
+    );
   }
 
-  getTextureSprites(includeHiddenGrass = true) {
-    return this.getTextures(includeHiddenGrass).map((texture) => ({
-      texture,
-      sprite: this.getSprite(texture.texture),
-      src: this.getSpritePreview(texture.texture),
-    }));
+  getTextureSprites(includeHiddenGrass = true, includeMissing = false) {
+    return this.getTextures(includeHiddenGrass, includeMissing).map(
+      (texture) => ({
+        texture,
+        sprite: this.getSprite(texture.texture),
+        src: this.getSpritePreview(texture.texture),
+      }),
+    );
   }
 
-  getTextureMasks(): string[] {
-    return [
+  getTextureMasks(includeMissing = false): string[] {
+    const masks = [
       ...new Set<string>([
         // The classic default has no top mask. Offer it when the LGR includes it.
         ...standardSprites.textureMasks.filter(
@@ -359,25 +374,31 @@ export class LgrAssets {
           .filter(([, sprite]) => sprite.declaration?.pictureType === 102)
           .map(([name]) => name),
       ]),
-    ];
+    ].filter((mask) => includeMissing || this.lgrSprites[mask]);
+    return this.hasExtendedTextureAssets()
+      ? masks.sort((left, right) => left.localeCompare(right))
+      : masks;
   }
 
-  getTextureMaskSprites() {
-    const textureSprites = this.getTextureSprites();
+  getTextureMaskSprites(includeMissing = false) {
+    const textureSprites = this.getTextureSprites(true, includeMissing);
+    const masks = this.getTextureMasks(includeMissing);
 
     return textureSprites.flatMap(({ texture }) =>
-      this.getTextureMasks().map((mask) => ({
+      masks.map((mask) => ({
         texture,
         mask,
         maskSprite: this.getSprite(mask),
-        src: this.getSpritePreview(texture.texture),
+        src: this.lgrSprites[mask]
+          ? this.getSpritePreview(texture.texture)
+          : undefined,
         maskedSrc: this.getMaskedTexturePreview(texture.texture, mask),
       })),
     );
   }
 
   getColorSprites() {
-    return this.getPictures()
+    return this.getDeclaredPictures()
       .filter((picture) => isColorSpriteName(picture.name))
       .map((picture) => {
         const sprite = this.lgrSprites[picture.name];
