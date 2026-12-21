@@ -249,6 +249,7 @@ export class EditorEngine {
   private pinchDistance: number | null = null;
   private pinchCenter: { x: number; y: number } | null = null;
   private activeTouchToolPointerId: number | null = null;
+  private pendingSelectTouch: PointerEvent | null = null;
   private touchPointers = new Map<number, { x: number; y: number }>();
   private touchContextMenuTimer: number | null = null;
   private touchContextMenuPointerId: number | null = null;
@@ -260,6 +261,7 @@ export class EditorEngine {
     this.pressedKeys.clear();
     this.updateModifierPressed(false);
     this.cancelTouchContextMenuTimer();
+    this.pendingSelectTouch = null;
     const tool = this.store.getState().actions.getActiveTool();
     tool?.cancelInteraction();
     if (this.store.history.state.getState().active?.toolId === tool?.meta.id)
@@ -518,6 +520,15 @@ export class EditorEngine {
     } as PointerEvent;
   }
 
+  private beginPendingSelectTouch(pointerId: number) {
+    const pending = this.pendingSelectTouch;
+    if (pending?.pointerId !== pointerId) return;
+    this.pendingSelectTouch = null;
+    if (this.store.getState().activeToolId !== "select") return;
+    this.activeTouchToolPointerId = pointerId;
+    this.dispatchToolPointerEvent("down", pending);
+  }
+
   private endActiveTouchToolInteraction() {
     if (this.activeTouchToolPointerId === null) return;
 
@@ -568,6 +579,7 @@ export class EditorEngine {
       if (this.touchContextMenuPointerId !== event.pointerId) return;
       if (!this.touchPointers.has(event.pointerId)) return;
 
+      this.pendingSelectTouch = null;
       this.endActiveTouchToolInteraction();
       this.cancelTouchContextMenuTimer();
 
@@ -616,6 +628,7 @@ export class EditorEngine {
       const pinch = this.getTouchPinchState();
       if (pinch) {
         this.cancelTouchContextMenuTimer();
+        this.pendingSelectTouch = null;
         this.endActiveTouchToolInteraction();
         this.pinchDistance = pinch.distance;
         this.pinchCenter = pinch.center;
@@ -623,8 +636,14 @@ export class EditorEngine {
       }
 
       this.resetPinchState();
-      this.activeTouchToolPointerId = event.pointerId;
-      this.dispatchToolPointerEvent("down", event);
+      if (this.store.getState().activeToolId === "select") {
+        // Wait until a tap or drag is confirmed. A long press must not change
+        // the selection before opening its context menu.
+        this.pendingSelectTouch = event;
+      } else {
+        this.activeTouchToolPointerId = event.pointerId;
+        this.dispatchToolPointerEvent("down", event);
+      }
       this.scheduleTouchContextMenu(event);
       return;
     }
@@ -662,6 +681,7 @@ export class EditorEngine {
       const pinch = this.getTouchPinchState();
       if (pinch) {
         this.cancelTouchContextMenuTimer();
+        this.pendingSelectTouch = null;
         this.endActiveTouchToolInteraction();
         const previousCenter = this.pinchCenter;
         const previousDistance = this.pinchDistance;
@@ -690,6 +710,17 @@ export class EditorEngine {
       }
 
       this.resetPinchState();
+      const pending = this.pendingSelectTouch;
+      if (
+        pending?.pointerId === event.pointerId &&
+        Math.hypot(
+          event.clientX - pending.clientX,
+          event.clientY - pending.clientY,
+        ) > TOUCH_CONTEXT_MENU_MOVE_TOLERANCE_PX
+      ) {
+        this.cancelTouchContextMenuTimer();
+        this.beginPendingSelectTouch(event.pointerId);
+      }
       if (this.activeTouchToolPointerId === event.pointerId) {
         this.dispatchToolPointerEvent("move", event);
       }
@@ -740,6 +771,7 @@ export class EditorEngine {
       event.preventDefault();
       this.cancelTouchContextMenuTimer();
       this.touchPointers.delete(event.pointerId);
+      this.beginPendingSelectTouch(event.pointerId);
 
       if (this.activeTouchToolPointerId === event.pointerId) {
         this.dispatchToolPointerEvent("up", event);
@@ -775,6 +807,12 @@ export class EditorEngine {
   };
 
   private handleLostPointerCapture = (event: PointerEvent) => {
+    if (this.pendingSelectTouch?.pointerId === event.pointerId) {
+      this.pendingSelectTouch = null;
+      this.cancelTouchContextMenuTimer();
+      this.touchPointers.delete(event.pointerId);
+      return;
+    }
     if (this.rightDrag?.pointerId === event.pointerId) {
       this.endRightDrag(event.pointerId);
       return;
@@ -809,6 +847,9 @@ export class EditorEngine {
     if (event.pointerType === "touch") {
       this.cancelTouchContextMenuTimer();
       this.touchPointers.delete(event.pointerId);
+      if (this.pendingSelectTouch?.pointerId === event.pointerId) {
+        this.pendingSelectTouch = null;
+      }
 
       if (this.activeTouchToolPointerId === event.pointerId) {
         this.dispatchToolPointerEvent("up", event);
@@ -844,6 +885,12 @@ export class EditorEngine {
 
   private handleRightClick = (event: MouseEvent) => {
     event.preventDefault();
+    // Touch menus are resolved by the long-press timer, not by the browser.
+    if (
+      this.touchPointers.size ||
+      ("pointerType" in event && event.pointerType === "touch")
+    )
+      return;
     // Native menus may fire on either pointer-down or pointer-up. The
     // right-button gesture resolves click versus drag on pointer-up.
     if (event.button === 2 && this.rightGesturePointerId !== null) return;
@@ -1705,6 +1752,10 @@ export class EditorEngine {
       const currentTool = state.activeToolId;
       if (currentTool !== lastCurrentTool) {
         lastCurrentTool = currentTool;
+        if (this.pendingSelectTouch) {
+          this.pendingSelectTouch = null;
+          this.cancelTouchContextMenuTimer();
+        }
         this.updateCanvasCursor();
         if (currentTool !== "select") {
           this.clearSelectHoverState(state);

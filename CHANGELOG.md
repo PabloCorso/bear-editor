@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-21
 
+- Preserve the selection when right-clicking or long-pressing outside it ([#157](https://github.com/PabloCorso/bear-editor/issues/157)) @Tarogato.
 - Add Layers to hide and lock elements by type or picture distance, with quick isolation and persistent selection filtering @Tarogato.
 - Fix grid size input losing focus in Canvas options ([#136](https://github.com/PabloCorso/bear-editor/issues/136)) @Tarogato.
 

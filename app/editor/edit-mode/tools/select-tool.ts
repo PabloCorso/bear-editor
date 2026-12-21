@@ -257,23 +257,16 @@ export class SelectTool extends Tool<SelectToolState> {
     );
 
     if (this.hasSelection()) {
+      // A context click should never replace an existing selection.
       if (
-        this.selectionHitTester.isSelectionHit(context.worldPos, hoveredPicture)
+        checkModifierKey(event) &&
+        !this.selectionHitTester.isSelectionHit(context.worldPos, hoveredPicture)
       ) {
-        this.openContextMenu(context);
-        return true;
-      }
-
-      const target = this.resolveContextMenuSelectionTarget(
-        context,
-        hoveredPicture,
-      );
-      if (target) {
-        if (checkModifierKey(event)) {
-          this.addContextMenuSelectionTarget(target);
-        } else {
-          this.replaceSelectionWithContextMenuTarget(target);
-        }
+        const target = this.resolveContextMenuSelectionTarget(
+          context,
+          hoveredPicture,
+        );
+        if (target) this.addContextMenuSelectionTarget(target);
       }
 
       this.openContextMenu(context);
