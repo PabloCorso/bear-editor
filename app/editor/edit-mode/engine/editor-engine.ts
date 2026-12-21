@@ -669,6 +669,9 @@ export class EditorEngine {
       } else if (this.rightDrag?.pointerId === event.pointerId) {
         const drag = this.rightDrag;
         this.updateRightDrag(event);
+        // Context actions can change the selection or tool state. Complete
+        // any overlapping primary edit before allowing that to happen.
+        this.endPrimaryInteraction(event);
         this.endRightDrag(event.pointerId, event.buttons === 0);
         if (!drag.panning) this.openActiveToolContextMenu(event);
       }
@@ -859,9 +862,15 @@ export class EditorEngine {
     )
       return;
 
+    let primaryInteractionPending = hadPrimaryInteraction;
     settleLostPointerCapture(event, {
-      active: () => Boolean(this.store.history.state.getState().active),
-      complete: () => this.dispatchToolPointerEvent("up", event),
+      active: () =>
+        primaryInteractionPending ||
+        Boolean(this.store.history.state.getState().active),
+      complete: () => {
+        primaryInteractionPending = false;
+        this.dispatchToolPointerEvent("up", event);
+      },
       cancel: () => {
         this.store.getState().actions.getActiveTool()?.cancelInteraction();
         this.store.history.cancelActive();
@@ -910,6 +919,7 @@ export class EditorEngine {
         this.updateCanvasCursor();
       }
     } else if (
+      hadPrimaryInteraction ||
       this.store.getState().actions.getActiveTool() instanceof SelectTool ||
       this.store.getState().activeToolId === "shape" ||
       this.store.getState().actions.getActiveTool() instanceof VertexTool
