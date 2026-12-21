@@ -1,47 +1,29 @@
 import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import { MIN_GRID_SIZE, MAX_GRID_SIZE } from "~/editor/grid";
 import { NumberInput } from "~/components/ui/number-input";
-import {
-  DropdownMenuCheckboxItem,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-} from "~/components/ui/dropdown-menu";
+import { Checkbox } from "~/components/ui/checkbox";
 
 export function GridMenuGroup() {
   const grid = useEditor((state) => state.grid);
   const { setGrid } = useEditorActions();
   return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>Grid</DropdownMenuLabel>
-      <DropdownMenuCheckboxItem
+    <div role="group" aria-label="Grid" className="flex flex-col">
+      <span className="px-2 py-0.5 text-sm font-semibold">Grid</span>
+      <Checkbox
+        className="w-full px-2 py-1.5 hover:bg-primary"
         checked={grid.visible}
         onCheckedChange={(visible) => setGrid({ visible })}
       >
         Show grid
-      </DropdownMenuCheckboxItem>
-      <DropdownMenuCheckboxItem
+      </Checkbox>
+      <Checkbox
+        className="w-full px-2 py-1.5 hover:bg-primary"
         checked={grid.snap}
         onCheckedChange={(snap) => setGrid({ snap })}
       >
         Snap to grid
-      </DropdownMenuCheckboxItem>
-      <DropdownMenuItem
-        aria-label="Edit grid size"
-        className="justify-between gap-3"
-        closeOnClick={false}
-        onKeyDownCapture={(event) => {
-          if (
-            event.target === event.currentTarget &&
-            (event.key === "Enter" || event.key === " ")
-          ) {
-            event.preventDefault();
-            event.stopPropagation();
-            const input = event.currentTarget.querySelector("input");
-            requestAnimationFrame(() => input?.focus());
-          }
-        }}
-      >
+      </Checkbox>
+      <div className="flex items-center justify-between gap-3 px-2 py-1.5 text-sm">
         <span>Grid size</span>
         <NumberInput
           aria-label="Grid size"
@@ -57,13 +39,8 @@ export function GridMenuGroup() {
           onValueChange={(size) => {
             if (size !== null && Number.isFinite(size)) setGrid({ size });
           }}
-          inputProps={{
-            onKeyDown: (event) => {
-              if (event.key !== "Escape") event.stopPropagation();
-            },
-          }}
         />
-      </DropdownMenuItem>
-    </DropdownMenuGroup>
+      </div>
+    </div>
   );
 }

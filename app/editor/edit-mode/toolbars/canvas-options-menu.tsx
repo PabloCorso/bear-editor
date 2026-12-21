@@ -5,6 +5,7 @@ import {
   CornersOutIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { useEffect, useState } from "react";
+import { Button } from "~/components/ui/button";
 import { Icon } from "~/components/ui/icon";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import {
@@ -13,12 +14,11 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu";
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+} from "~/components/ui/popover";
 import { useEditorActions } from "~/editor/use-editor-store";
 import { GridMenuGroup } from "./grid-menu";
 import { FIT_TO_VIEW_SHORTCUT } from "./keyboard-shortcuts";
@@ -52,10 +52,10 @@ export function CanvasOptionsMenu() {
   }
 
   return (
-    <DropdownMenu>
+    <Popover modal={true}>
       <Tooltip>
         <TooltipTrigger>
-          <DropdownMenuTrigger>
+          <PopoverTrigger>
             <ToolbarButton
               aria-label="Canvas options"
               className="gap-1 p-2"
@@ -67,38 +67,50 @@ export function CanvasOptionsMenu() {
                 </Icon>
               }
             />
-          </DropdownMenuTrigger>
+          </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="top">Canvas options</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent
+      <PopoverContent
         side="top"
         align="end"
         collisionPadding={16}
-        className="min-w-48"
+        aria-label="Canvas options"
+        positionerClassName="z-60"
+        className="max-h-[var(--available-height)] min-w-48 overflow-y-auto rounded-md border border-default bg-screen p-1 shadow-md outline-hidden"
       >
         <GridMenuGroup />
         {(fullscreenEnabled || fullscreen) && (
           <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              iconBefore={fullscreen ? <ArrowsInIcon /> : <ArrowsOutIcon />}
-              onClick={() => void toggleFullscreen()}
-            >
-              {fullscreen ? "Exit full screen" : "Enter full screen"}
-            </DropdownMenuItem>
+            <div className="-mx-1 my-1 h-px bg-[var(--border-separator)]" />
+            <PopoverClose>
+              <Button
+                type="button"
+                className="h-auto w-full justify-start gap-1.5 rounded-xs px-2 py-1.5 font-normal"
+                iconBefore={fullscreen ? <ArrowsInIcon /> : <ArrowsOutIcon />}
+                onClick={() => void toggleFullscreen()}
+              >
+                {fullscreen ? "Exit full screen" : "Enter full screen"}
+              </Button>
+            </PopoverClose>
           </>
         )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          iconBefore={<CornersOutIcon />}
-          shortcut={FIT_TO_VIEW_SHORTCUT}
-          aria-keyshortcuts={FIT_TO_VIEW_SHORTCUT}
-          onClick={triggerFitToView}
-        >
-          Fit to view
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <div className="-mx-1 my-1 h-px bg-[var(--border-separator)]" />
+        <PopoverClose>
+          <Button
+            type="button"
+            className="h-auto w-full justify-start gap-1.5 rounded-xs px-2 py-1.5 font-normal"
+            iconBefore={<CornersOutIcon />}
+            aria-keyshortcuts={FIT_TO_VIEW_SHORTCUT}
+            onClick={triggerFitToView}
+          >
+            Fit to view
+            <span className="ml-auto pl-2 text-xs text-white/45">
+              {FIT_TO_VIEW_SHORTCUT}
+            </span>
+          </Button>
+        </PopoverClose>
+      </PopoverContent>
+    </Popover>
   );
 }

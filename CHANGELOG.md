@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-21
+
+- Fix grid size input losing focus in Canvas options ([#136](https://github.com/PabloCorso/bear-editor/issues/136)) @Tarogato.
+
 ## 2026-12-18
 
 - Inline distance and clipping controls for pictures, textures and colors @Tarogato.
