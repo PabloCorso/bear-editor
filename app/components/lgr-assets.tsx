@@ -276,6 +276,22 @@ export class LgrAssets {
       }));
   }
 
+  hasExtendedTextureAssets() {
+    return Object.entries(this.lgrSprites).some(([name, sprite]) => {
+      switch (sprite.declaration?.pictureType) {
+        case 101:
+          return (
+            name !== "qgrass" &&
+            !standardSprites.textures.some(({ texture }) => texture === name)
+          );
+        case 102:
+          return !standardSprites.textureMasks.some((mask) => mask === name);
+        default:
+          return false;
+      }
+    });
+  }
+
   private getTextures(includeHiddenGrass = true) {
     const textures = new Map(
       standardSprites.textures.map((t) => [t.texture, t]),
@@ -303,7 +319,12 @@ export class LgrAssets {
         clip: Clip.Ground,
       });
     }
-    return [...textures.values()];
+    const entries = [...textures.values()];
+    // Keep the familiar classic texture order, with optional grass last.
+    // Extended LGRs use names to organize their larger asset catalogs.
+    return this.hasExtendedTextureAssets()
+      ? entries.sort((left, right) => left.texture.localeCompare(right.texture))
+      : entries;
   }
 
   getTexturePreview(preferred: string) {

@@ -53,6 +53,9 @@ export function LevelPropertiesControl({
   const allTextures = [
     ...new Set([...texturePreviews.keys(), groundTexture, skyTexture]),
   ];
+  if (lgrAssets.lgr.hasExtendedTextureAssets()) {
+    allTextures.sort((left, right) => left.localeCompare(right));
+  }
   const missingAssets = lgrAssets.isLoaded
     ? [
         ...new Set(
