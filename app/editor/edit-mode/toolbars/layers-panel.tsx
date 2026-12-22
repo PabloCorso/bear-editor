@@ -443,6 +443,10 @@ function LayersPanel({
     const canExpand = Boolean(node.children?.length);
     const picture = node.picture;
     const distanceAssets = node.previewAssets;
+    const kindPreviews =
+      node.scope === allPolygonsScope || node.scope === allObjectsScope
+        ? node.children?.filter((child) => child.kind && child.count)
+        : undefined;
     const extraAssets = Math.max(0, (distanceAssets?.length ?? 0) - 3);
     const rowContent = (
       <>
@@ -462,26 +466,35 @@ function LayersPanel({
           <span className="flex size-5 shrink-0 items-center justify-center [&>*]:block [&>*]:size-full">
             {node.kind === "pictures" ? <ImageSquareIcon /> : icons[node.kind]}
           </span>
-        ) : node.scope === allPolygonsScope ||
-          node.scope === allObjectsScope ? (
-          <span className="flex size-5 shrink-0 items-center justify-center [&>*]:size-full">
-            {
-              icons[
-                node.scope === allPolygonsScope ? "groundVertices" : "apples"
-              ]
-            }
-          </span>
         ) : null}
         <span
           className={cn(
             "min-w-0 truncate",
-            distanceAssets ? "w-7 shrink-0 tabular-nums" : "flex-1",
+            distanceAssets
+              ? "w-7 shrink-0 tabular-nums"
+              : !kindPreviews && "flex-1",
             depth === 0 && "font-medium",
           )}
           title={node.label}
         >
           {node.label}
         </span>
+        {kindPreviews && (
+          <span
+            className="flex shrink-0 items-center gap-0.5"
+            aria-hidden="true"
+          >
+            {kindPreviews.map((child) => (
+              <span
+                key={child.scope}
+                className="flex size-[18px] shrink-0 items-center justify-center [&>*]:size-full"
+                title={child.label}
+              >
+                {icons[child.kind!]}
+              </span>
+            ))}
+          </span>
+        )}
         {distanceAssets && (
           <span
             className="flex shrink-0 items-center gap-0.5"
@@ -626,9 +639,16 @@ function LayersPanel({
             ) : null;
           })}
         </div>
-        {rows.map((node) =>
-          renderRow(node, node.distance !== undefined ? artwork : all),
-        )}
+        {rows
+          .filter(
+            (node) =>
+              (node.scope !== allPolygonsScope &&
+                node.scope !== allObjectsScope) ||
+              Boolean(node.count),
+          )
+          .map((node) =>
+            renderRow(node, node.distance !== undefined ? artwork : all),
+          )}
       </div>
       <div className="flex shrink-0 flex-col gap-2 border-t border-separator px-1.5 pt-2 pb-1">
         <label className="flex cursor-pointer items-center justify-between gap-4 text-sm">
