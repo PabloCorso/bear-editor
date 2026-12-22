@@ -1969,7 +1969,8 @@ export class EditorEngine {
     // Selection priority:
     // 1) Active selected objects (for bikes/players we intentionally use bounds-only).
     // 2) Objects behind/under visible pictures/textures unless forced.
-    // 3) Picture/texture bounds.
+    // 3) Visible picture/texture pixels, then selectable bounds.
+    const toolState = state.actions.getToolState<SelectToolState>("select");
     const pictureCandidates: Array<{
       picture: Picture;
       width: number;
@@ -2003,10 +2004,29 @@ export class EditorEngine {
         continue;
       }
 
+      const hitsSilhouette = isWorldPointInPictureVisiblePixel(
+        worldPos,
+        picture,
+        this.lgrAssets,
+      );
       const isVisible =
-        isWorldPointInPictureVisiblePixel(worldPos, picture, this.lgrAssets) &&
+        hitsSilhouette &&
         this.isPicturePixelVisibleInRegion(state, picture, worldPos);
-      if (!isVisible && !usesRectangularPictureBounds(picture)) continue;
+      const isSelected = toolState?.selectedPictures.includes(picture.position);
+      // Outlines are independent of clipping. Once selected, the clipped part
+      // of the picture's bounds is also a drag target, even over transparent
+      // pixels where grabbing the silhouette precisely is difficult on touch.
+      const hitsPictureBounds = hitsSilhouette
+        ? state.levelVisibility.showPictureBounds || isSelected
+        : isSelected &&
+          !this.isPicturePixelVisibleInRegion(state, picture, worldPos);
+      if (
+        !isVisible &&
+        !usesRectangularPictureBounds(picture) &&
+        !hitsPictureBounds
+      ) {
+        continue;
+      }
 
       pictureCandidates.push({
         picture,
@@ -2027,7 +2047,6 @@ export class EditorEngine {
       frontmostVisiblePicture !== undefined &&
       frontmostVisiblePicture.picture.distance < DEFAULT_OBJECT_RENDER_DISTANCE;
 
-    const toolState = state.actions.getToolState<SelectToolState>("select");
     if (
       toolState?.selectedObjects.length &&
       (visibility.objectsSelectable() ||
