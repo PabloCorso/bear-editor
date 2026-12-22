@@ -571,7 +571,7 @@ export function createEditorStore({
         toggleShowSprites: () =>
           set((state) => ({ showSprites: !state.showSprites })),
 
-        setLayerRule: (mode, scope, enabled, isolate) =>
+        setLayerRule: (mode, scope, enabled, isolate, parent) =>
           set((state) => {
             const layerControls = updateLayerControls(
               state.layerControls,
@@ -579,6 +579,7 @@ export function createEditorStore({
               scope,
               enabled,
               isolate,
+              parent,
             );
             const select =
               state.actions.getToolState<SelectToolState>("select");
@@ -607,6 +608,14 @@ export function createEditorStore({
               },
             };
           }),
+
+        setFadeLockedLayers: (enabled) =>
+          set((state) => ({
+            layerControls: {
+              ...state.layerControls,
+              fadeLockedLayers: enabled,
+            },
+          })),
 
         setLevelVisibility: (settings) =>
           set((state) => ({

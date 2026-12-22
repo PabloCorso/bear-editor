@@ -5,6 +5,7 @@ import {
   CaretRightIcon,
   EyeIcon,
   EyeSlashIcon,
+  DotsThreeIcon,
   ImageSquareIcon,
   LockKeyIcon,
   LockKeyOpenIcon,
@@ -30,12 +31,27 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "~/components/ui/dropdown-menu";
+import { Checkbox } from "~/components/ui/checkbox";
 import { PictureIcon } from "~/components/sprite-icon";
 import { useLgrAssets } from "~/components/use-lgr-assets";
-import { useEditor, useEditorActions } from "~/editor/use-editor-store";
+import {
+  useEditor,
+  useEditorActions,
+  useEditorStore,
+} from "~/editor/use-editor-store";
 import type { Picture } from "~/editor/elma-types";
 import {
   allLayersScope,
+  allArtworkScope,
+  allPolygonsScope,
+  allObjectsScope,
+  layerDistanceTypeScope,
   hasLayerRestrictions,
   layerAssetScope,
   layerDistanceScope,
@@ -53,6 +69,15 @@ import {
 import { cn, useAlternateModifier } from "~/utils/misc";
 import { formatMaskTitle, formatSpriteTitle } from "./picture-texture-picker";
 import { useSelectionGroupIcons } from "./selection-filter-items";
+import {
+  defaultPictureState,
+  type PictureToolState,
+} from "../tools/picture-tool";
+import {
+  defaultTextureState,
+  type TextureToolState,
+} from "../tools/texture-tool";
+import type { SelectTool } from "../tools/select-tool";
 
 type LayerGrouping = "type" | "distance";
 
@@ -66,15 +91,10 @@ type LayerNode = {
   distance?: number;
   count?: number;
   children?: LayerNode[];
+  previewAssets?: LayerNode[];
 };
 
 const typeRows: { kind: LayerKind; label: string }[] = [
-  { kind: "groundVertices", label: "Ground polygons" },
-  { kind: "grassVertices", label: "Grass polygons" },
-  { kind: "apples", label: "Apples" },
-  { kind: "killers", label: "Killers" },
-  { kind: "flowers", label: "Flowers" },
-  { kind: "start", label: "Start" },
   { kind: "pictures", label: "Pictures" },
   { kind: "textures", label: "Textures" },
   { kind: "colors", label: "Colors" },
@@ -144,7 +164,7 @@ function assetNodes(pictures: Picture[], distance?: number): LayerNode[] {
 export function LayersControl() {
   const [grouping, setGrouping] = useLocalStorage<LayerGrouping>({
     key: "elma-web-layers-grouping",
-    defaultValue: "type",
+    defaultValue: "distance",
   });
   const controls = useEditor((state) => state.layerControls);
   const assets = useLgrAssets();
@@ -183,7 +203,7 @@ export function LayersControl() {
         side="bottom"
         align="start"
         collisionPadding={16}
-        className="z-60 max-h-[var(--available-height)] w-64 bg-screen p-1.5"
+        className="z-60 max-h-[var(--available-height)] w-80 max-w-[calc(100vw-2rem)] bg-screen p-1.5"
         positionerClassName="z-60"
       >
         <LayersPanel
@@ -205,87 +225,144 @@ function LayersPanel({
   const [expanded, setExpanded] = useState<ReadonlySet<LayerScope>>(new Set());
   const pictures = useEditor((state) => state.pictures);
   const imageCount = useEditor((state) => state.referenceImages.length);
-  const hasGround = useEditor((state) =>
-    state.polygons.some((polygon) => !polygon.grass),
+  const groundCount = useEditor(
+    (state) => state.polygons.filter((p) => !p.grass).length,
   );
-  const hasGrass = useEditor((state) =>
-    state.polygons.some((polygon) => polygon.grass),
+  const grassCount = useEditor(
+    (state) => state.polygons.filter((p) => p.grass).length,
   );
   const appleCount = useEditor((state) => state.apples.length);
   const killerCount = useEditor((state) => state.killers.length);
   const flowerCount = useEditor((state) => state.flowers.length);
   const startCount = useEditor((state) => state.testStarts.items.length + 1);
   const controls = useEditor((state) => state.layerControls);
-  const { setLayerRule } = useEditorActions();
+  const { setLayerRule, setFadeLockedLayers, setToolState } =
+    useEditorActions();
+  const store = useEditorStore();
   const icons = useSelectionGroupIcons();
   const assets = useLgrAssets();
 
-  const types = useMemo(() => {
-    const groups = groupBy(pictures, pictureLayerKind);
+  const { permanent, rows, artwork } = useMemo(() => {
+    const typeGroup = groupBy(pictures, pictureLayerKind);
     const counts: Partial<Record<LayerKind, number>> = {
+      groundVertices: groundCount,
+      grassVertices: grassCount,
       apples: appleCount,
       killers: killerCount,
       flowers: flowerCount,
       start: startCount,
-      pictures: (groups.get("pictures")?.length ?? 0) + imageCount,
-      textures: groups.get("textures")?.length ?? 0,
-      colors: groups.get("colors")?.length ?? 0,
+      referenceImages: imageCount,
     };
-    return typeRows
-      .filter(({ kind }) =>
-        kind === "groundVertices"
-          ? hasGround
-          : kind === "grassVertices"
-            ? hasGrass
-            : Boolean(counts[kind]),
-      )
-      .map(({ kind, label }): LayerNode => {
-        const entries = groups.get(kind) ?? [];
-        const subjects = pictureSubjects(entries);
-        if (!subjects.length || (kind === "pictures" && imageCount > 0))
-          subjects.push(layerKindSubject(kind));
-        return {
-          scope: layerTypeScope(kind),
-          kind,
-          label,
-          subjects,
-          picture: entries[0],
-          count: counts[kind],
-          children: entries.length ? assetNodes(entries) : undefined,
-        };
-      });
+    const kindNode = (kind: LayerKind, label: string): LayerNode => ({
+      scope: layerTypeScope(kind),
+      kind,
+      label,
+      count: counts[kind] ?? 0,
+      subjects: [layerKindSubject(kind)],
+    });
+    const parentNode = (
+      scope: LayerScope,
+      label: string,
+      children: LayerNode[],
+    ): LayerNode => ({
+      scope,
+      label,
+      count: children.reduce((sum, node) => sum + (node.count ?? 0), 0),
+      subjects: children.flatMap((node) => node.subjects),
+      children,
+    });
+    const permanent: LayerNode[] = [
+      parentNode(allPolygonsScope, "Polygons", [
+        kindNode("groundVertices", "Ground polygons"),
+        kindNode("grassVertices", "Grass polygons"),
+      ]),
+      parentNode(allObjectsScope, "Objects", [
+        kindNode("apples", "Apples"),
+        kindNode("killers", "Killers"),
+        kindNode("flowers", "Flowers"),
+        kindNode("start", "Start"),
+      ]),
+      ...(imageCount ? [kindNode("referenceImages", "Reference images")] : []),
+    ];
+    const intersectionNode = (
+      kind: LayerKind,
+      distance: number,
+      entries: Picture[],
+      label: string,
+    ): LayerNode => ({
+      scope: layerDistanceTypeScope(distance, kind),
+      label,
+      kind,
+      distance,
+      subjects: pictureSubjects(entries),
+      count: entries.length,
+      children: assetNodes(entries, distance),
+    });
+    const rows: LayerNode[] =
+      grouping === "distance"
+        ? [...groupBy(pictures, (picture) => picture.distance)]
+            .sort(([a], [b]) => a - b)
+            .map(([distance, entries]) => ({
+              scope: layerDistanceScope(distance),
+              label: String(distance),
+              distance,
+              subjects: pictureSubjects(entries),
+              count: entries.length,
+              previewAssets: assetNodes(entries, distance),
+              children: typeRows.flatMap(({ kind, label }) => {
+                const matching = entries.filter(
+                  (picture) => pictureLayerKind(picture) === kind,
+                );
+                return matching.length
+                  ? [intersectionNode(kind, distance, matching, label)]
+                  : [];
+              }),
+            }))
+        : typeRows.map(({ kind, label }) => {
+            const entries = typeGroup.get(kind) ?? [];
+            return {
+              scope: layerTypeScope(kind),
+              label,
+              kind,
+              subjects: entries.length
+                ? pictureSubjects(entries)
+                : [layerKindSubject(kind)],
+              count: entries.length,
+              children: [...groupBy(entries, (picture) => picture.distance)]
+                .sort(([a], [b]) => a - b)
+                .map(([distance, matching]) =>
+                  intersectionNode(kind, distance, matching, String(distance)),
+                ),
+            };
+          });
+    const artwork = parentNode(
+      allArtworkScope,
+      "pictures, textures and colors",
+      rows,
+    );
+    artwork.subjects = pictures.length
+      ? pictureSubjects(pictures)
+      : typeRows.map(({ kind }) => layerKindSubject(kind));
+    return { permanent, rows, artwork };
   }, [
     pictures,
     imageCount,
-    hasGround,
-    hasGrass,
+    groundCount,
+    grassCount,
     appleCount,
     killerCount,
     flowerCount,
     startCount,
+    grouping,
   ]);
-  const distances = useMemo(
-    () =>
-      [...groupBy(pictures, (picture) => picture.distance)]
-        .sort(([a], [b]) => a - b)
-        .map(
-          ([distance, entries]): LayerNode => ({
-            scope: layerDistanceScope(distance),
-            label: String(distance),
-            subjects: pictureSubjects(entries),
-            distance,
-            count: entries.length,
-            children: assetNodes(entries, distance),
-          }),
-        ),
-    [pictures],
-  );
-  const rows = grouping === "type" ? types : distances;
   const alternateModifier = useAlternateModifier() || "Alt";
   const all: LayerNode = {
     scope: allLayersScope,
     label: "all layers",
-    subjects: types.flatMap((row) => row.subjects),
+    subjects: [
+      ...permanent.flatMap((row) => row.subjects),
+      ...artwork.subjects,
+    ],
   };
   const canReset = hasLayerRestrictions(controls);
 
@@ -303,6 +380,84 @@ function LayersPanel({
     });
   }
 
+  function selectLayer(scope: LayerScope) {
+    const state = store.getState();
+    if (state.activeToolId !== "select") state.actions.activateTool("select");
+    state.actions
+      .getTool<SelectTool>("select")
+      ?.selectAllVisible(undefined, scope);
+  }
+  function setPlacementDistance(distance: number) {
+    const { actions } = store.getState();
+    setToolState<PictureToolState>("picture", {
+      ...(actions.getToolState<PictureToolState>("picture") ??
+        defaultPictureState),
+      distance,
+    });
+    setToolState<TextureToolState>("texture", {
+      ...(actions.getToolState<TextureToolState>("texture") ??
+        defaultTextureState),
+      distance,
+    });
+    setToolState<PictureToolState>("color", { distance });
+    for (const toolId of ["textureFill", "pictureFill", "colorFill"]) {
+      if (actions.getToolState<PictureToolState>(toolId))
+        setToolState<PictureToolState>(toolId, { distance });
+    }
+  }
+  function renderActions(node: LayerNode, parent: LayerNode) {
+    return (
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger>
+          <IconButton
+            type="button"
+            size="sm"
+            iconSize="sm"
+            className="size-7 text-secondary"
+            aria-label={`Actions for ${node.label}`}
+          >
+            <DotsThreeIcon weight="bold" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" sideOffset={4}>
+          <DropdownMenuItem
+            onClick={() =>
+              setLayerRule("visibility", node.scope, true, true, parent.scope)
+            }
+          >
+            {isolationLabel(controls, "visibility", node, parent)}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() =>
+              setLayerRule("selection", node.scope, true, true, parent.scope)
+            }
+          >
+            {isolationLabel(controls, "selection", node, parent)}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={
+              !node.count ||
+              !node.subjects.some(
+                (subject) =>
+                  layerSubjectEnabled(controls.visibility, subject) &&
+                  layerSubjectEnabled(controls.selection, subject),
+              )
+            }
+            onClick={() => selectLayer(node.scope)}
+          >
+            Select all editable items
+          </DropdownMenuItem>
+          {node.distance !== undefined && (
+            <DropdownMenuItem
+              onClick={() => setPlacementDistance(node.distance!)}
+            >
+              Set placement distance to {node.distance}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
   function getAssetPreview(node: LayerNode) {
     const picture = node.picture;
     if (!picture || !assets.isLoaded) return undefined;
@@ -312,12 +467,11 @@ function LayersPanel({
       : assets.lgr.getTexturePreview(picture.texture);
   }
 
-  function renderRow(node: LayerNode, depth = 0) {
+  function renderRow(node: LayerNode, parent: LayerNode, depth = 0) {
     const isExpanded = expanded.has(node.scope);
     const canExpand = Boolean(node.children?.length);
     const picture = node.picture;
-    const distanceAssets =
-      node.distance !== undefined ? (node.children ?? []) : undefined;
+    const distanceAssets = node.previewAssets;
     const extraAssets = Math.max(0, (distanceAssets?.length ?? 0) - 3);
     const rowContent = (
       <>
@@ -336,6 +490,15 @@ function LayersPanel({
         ) : node.kind ? (
           <span className="flex size-5 shrink-0 items-center justify-center [&>*]:block [&>*]:size-full">
             {node.kind === "pictures" ? <ImageSquareIcon /> : icons[node.kind]}
+          </span>
+        ) : node.scope === allPolygonsScope ||
+          node.scope === allObjectsScope ? (
+          <span className="flex size-5 shrink-0 items-center justify-center [&>*]:size-full">
+            {
+              icons[
+                node.scope === allPolygonsScope ? "groundVertices" : "apples"
+              ]
+            }
           </span>
         ) : null}
         <span
@@ -402,8 +565,10 @@ function LayersPanel({
               {node.count}
             </span>
           )}
+          {renderActions(node, parent)}
           <LayerToggle
             node={node}
+            parent={parent}
             mode="visibility"
             controls={controls}
             onToggle={setLayerRule}
@@ -411,6 +576,7 @@ function LayersPanel({
           />
           <LayerToggle
             node={node}
+            parent={parent}
             mode="selection"
             controls={controls}
             onToggle={setLayerRule}
@@ -418,7 +584,7 @@ function LayersPanel({
           />
         </div>
         {isExpanded &&
-          node.children?.map((child) => renderRow(child, depth + 1))}
+          node.children?.map((child) => renderRow(child, node, depth + 1))}
       </div>
     );
   }
@@ -430,8 +596,8 @@ function LayersPanel({
         if (event.key === "Enter" || event.key === " ") event.stopPropagation();
       }}
     >
-      <div className="flex items-center justify-between px-1.5 pb-1">
-        <h2 className="text-sm font-medium">Layers</h2>
+      <div className="flex items-center gap-0.5 px-1.5 pb-1">
+        <h2 className="flex-1 text-sm font-medium">Layers</h2>
         <Tooltip>
           <TooltipTrigger>
             <IconButton
@@ -447,57 +613,132 @@ function LayersPanel({
           </TooltipTrigger>
           <TooltipContent side="bottom">Reset layers</TooltipContent>
         </Tooltip>
+        <LayerToggle
+          node={all}
+          mode="visibility"
+          controls={controls}
+          onToggle={setLayerRule}
+          alternateModifier={alternateModifier}
+        />
+        <LayerToggle
+          node={all}
+          mode="selection"
+          controls={controls}
+          onToggle={setLayerRule}
+          alternateModifier={alternateModifier}
+        />
       </div>
-      <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
-        <div className="sticky top-0 z-10 mb-1 flex items-center gap-0.5 border-b border-separator bg-screen pb-1.5">
-          <SegmentedControl
-            value={grouping}
-            onValueChange={setGrouping}
-            aria-label="Group layers by"
-            className="min-w-0 flex-1"
+      {(["visibility", "selection"] as const).map((mode) => {
+        const isolated = controls.isolation?.[mode];
+        return isolated ? (
+          <button
+            key={mode}
+            type="button"
+            className="mx-1.5 mb-1 rounded-xs bg-primary px-2 py-1 text-left text-xs hover:bg-primary-hover"
+            onClick={() =>
+              setLayerRule(mode, isolated.scope, true, true, isolated.parent)
+            }
           >
-            <SegmentedControlItem value="type" className="h-6 text-xs">
-              Type
-            </SegmentedControlItem>
-            <SegmentedControlItem value="distance" className="h-6 text-xs">
-              Distance
-            </SegmentedControlItem>
-          </SegmentedControl>
-          <LayerToggle
-            node={all}
-            mode="visibility"
-            controls={controls}
-            onToggle={setLayerRule}
-            alternateModifier={alternateModifier}
-          />
-          <LayerToggle
-            node={all}
-            mode="selection"
-            controls={controls}
-            onToggle={setLayerRule}
-            alternateModifier={alternateModifier}
-          />
+            {mode === "visibility" ? "Restore visibility" : "Restore locks"}
+          </button>
+        ) : null;
+      })}
+      <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
+        {permanent.map((node) => renderRow(node, all))}
+        <div className="sticky top-0 z-10 mt-1 border-t border-separator bg-screen pt-1">
+          <div className="flex min-h-8 items-center gap-0.5 px-1.5">
+            <span className="flex-1 text-xs font-medium text-secondary">
+              Pictures, textures and colors
+            </span>
+            {renderActions(artwork, all)}
+            <LayerToggle
+              node={artwork}
+              parent={all}
+              mode="visibility"
+              controls={controls}
+              onToggle={setLayerRule}
+              alternateModifier={alternateModifier}
+            />
+            <LayerToggle
+              node={artwork}
+              parent={all}
+              mode="selection"
+              controls={controls}
+              onToggle={setLayerRule}
+              alternateModifier={alternateModifier}
+            />
+          </div>
+          <div className="flex items-center gap-2 px-1.5 pb-1.5">
+            <span className="text-xs text-secondary">Group by</span>
+            <SegmentedControl
+              value={grouping}
+              onValueChange={setGrouping}
+              aria-label="Group pictures, textures and colors by"
+              className="min-w-0 flex-1"
+            >
+              <SegmentedControlItem value="type" className="h-6 text-xs">
+                Type
+              </SegmentedControlItem>
+              <SegmentedControlItem value="distance" className="h-6 text-xs">
+                Distance
+              </SegmentedControlItem>
+            </SegmentedControl>
+          </div>
         </div>
         {rows.length ? (
-          rows.map((node) => renderRow(node))
+          rows.map((node) => renderRow(node, artwork))
         ) : (
           <p className="px-2 py-4 text-center text-xs text-secondary">
             No pictures, textures or colors.
           </p>
         )}
       </div>
+      <div className="border-t border-separator px-1.5 pt-2 pb-1">
+        <Checkbox
+          checked={Boolean(controls.fadeLockedLayers)}
+          onCheckedChange={setFadeLockedLayers}
+        >
+          Fade locked layers
+        </Checkbox>
+      </div>
     </div>
   );
 }
 
+function isolationLabel(
+  controls: LayerControls,
+  mode: LayerControlMode,
+  node: LayerNode,
+  parent: LayerNode,
+) {
+  const current = controls.isolation?.[mode];
+  if (current?.scope === node.scope && current.parent === parent.scope)
+    return mode === "visibility" ? "Restore visibility" : "Restore locks";
+  const siblings =
+    parent.scope === allArtworkScope
+      ? node.distance !== undefined
+        ? "other distances"
+        : "other types"
+      : parent.scope === allLayersScope
+        ? "other layers"
+        : parent.previewAssets
+          ? "other types at " + parent.label
+          : parent.scope === allPolygonsScope ||
+              parent.scope === allObjectsScope
+            ? "other " + parent.label.toLowerCase()
+            : "other layers in " + parent.label;
+  return (mode === "visibility" ? "Hide " : "Lock ") + siblings;
+}
 function LayerToggle({
   node,
+  parent,
   mode,
   controls,
   onToggle,
   alternateModifier,
 }: {
   node: LayerNode;
+  parent?: LayerNode;
   mode: LayerControlMode;
   controls: LayerControls;
   alternateModifier: string;
@@ -506,6 +747,7 @@ function LayerToggle({
     scope: LayerScope,
     enabled: boolean,
     isolate?: boolean,
+    parent?: LayerScope,
   ) => void;
 }) {
   const enabled = node.subjects.every((subject) =>
@@ -517,8 +759,7 @@ function LayerToggle({
       layerSubjectEnabled(controls[mode], subject),
     );
   const visibility = mode === "visibility";
-  const bulk = node.scope === allLayersScope;
-  const isolated = controls.isolation?.[mode]?.scope === node.scope;
+  const bulk = !parent;
   const label = visibility
     ? enabled
       ? "Hide"
@@ -530,11 +771,9 @@ function LayerToggle({
       : bulk
         ? "Unlock"
         : "Unlock selection of";
-  const isolateHint = isolated
-    ? "Restore"
-    : visibility
-      ? "Show only this layer"
-      : "Lock other layers";
+  const isolateHint = parent
+    ? isolationLabel(controls, mode, node, parent)
+    : "";
   const IconComponent = visibility
     ? enabled || mixed
       ? EyeIcon
@@ -561,7 +800,13 @@ function LayerToggle({
           aria-pressed={mixed ? "mixed" : !enabled}
           disabled={!node.subjects.length}
           onClick={(event) =>
-            onToggle(mode, node.scope, !enabled, !bulk && event.altKey)
+            onToggle(
+              mode,
+              node.scope,
+              !enabled,
+              !bulk && event.altKey,
+              parent?.scope,
+            )
           }
         >
           <span className="relative block">

@@ -10,15 +10,21 @@ export type LayerKind =
   | "start"
   | "pictures"
   | "textures"
-  | "colors";
+  | "colors"
+  | "referenceImages";
 
 export type LayerScope = string;
 export type LayerRule = { scope: LayerScope; enabled: boolean };
 export type LayerRules = readonly LayerRule[];
 export type LayerControlMode = "visibility" | "selection";
-type LayerIsolation = { scope: LayerScope; previous: LayerRules };
+type LayerIsolation = {
+  scope: LayerScope;
+  parent: LayerScope;
+  previous: LayerRules;
+};
 export type LayerControls = Record<LayerControlMode, LayerRules> & {
   isolation?: Partial<Record<LayerControlMode, LayerIsolation>>;
+  fadeLockedLayers?: boolean;
 };
 
 export const emptyLayerControls: LayerControls = {
@@ -28,10 +34,17 @@ export const emptyLayerControls: LayerControls = {
 
 export const allLayersScope = "all";
 export const allArtworkScope = "artwork";
+export const allPolygonsScope = "polygons";
+export const allObjectsScope = "objects";
+const artworkKinds: LayerKind[] = ["pictures", "textures", "colors"];
+const polygonKinds: LayerKind[] = ["groundVertices", "grassVertices"];
+const objectKinds: LayerKind[] = ["apples", "killers", "flowers", "start"];
 export const layerTypeScope = (kind: LayerKind) =>
   JSON.stringify(["type", kind]);
 export const layerDistanceScope = (distance: number) =>
   JSON.stringify(["distance", distance]);
+export const layerDistanceTypeScope = (distance: number, kind: LayerKind) =>
+  JSON.stringify(["distanceType", distance, kind]);
 export const layerAssetScope = (
   kind: LayerKind,
   name: string,
@@ -50,7 +63,13 @@ export const layerMaskScope = (name: string, mask: string, distance?: number) =>
   );
 
 export function layerKindSubject(kind: LayerKind): LayerScope[] {
-  return [allLayersScope, layerTypeScope(kind)];
+  return [
+    allLayersScope,
+    ...(polygonKinds.includes(kind) ? [allPolygonsScope] : []),
+    ...(objectKinds.includes(kind) ? [allObjectsScope] : []),
+    ...(artworkKinds.includes(kind) ? [allArtworkScope] : []),
+    layerTypeScope(kind),
+  ];
 }
 
 export function pictureLayerKind(
@@ -80,8 +99,8 @@ export function pictureLayerSubject(picture: PictureLayerInput): LayerScope[] {
   const name = picture.texture || picture.name || "";
   const subject = [
     ...layerKindSubject(kind),
-    allArtworkScope,
     layerDistanceScope(picture.distance),
+    layerDistanceTypeScope(picture.distance, kind),
     layerAssetScope(kind, name),
     layerAssetScope(kind, name, picture.distance),
     ...(picture.texture && picture.mask
@@ -128,6 +147,7 @@ export function layerPictureEnabled(
 type ScopedLayer =
   | ["type", LayerKind]
   | ["distance", number]
+  | ["distanceType", number, LayerKind]
   | ["asset", LayerKind, string]
   | ["distanceAsset", number, LayerKind, string]
   | ["mask", string, string]
@@ -136,16 +156,31 @@ type ScopedLayer =
 // A newer rule supersedes an older rule only if it covers its entire scope.
 function layerScopeContains(parent: LayerScope, child: LayerScope): boolean {
   if (parent === child || parent === allLayersScope) return true;
-  if (child === allLayersScope || child === allArtworkScope) return false;
+  if (
+    [
+      allLayersScope,
+      allArtworkScope,
+      allPolygonsScope,
+      allObjectsScope,
+    ].includes(child)
+  )
+    return false;
   const scope = JSON.parse(child) as ScopedLayer;
   switch (scope[0]) {
     case "type":
       return (
-        parent === allArtworkScope &&
-        ["pictures", "textures", "colors"].includes(scope[1])
+        (parent === allArtworkScope && artworkKinds.includes(scope[1])) ||
+        (parent === allPolygonsScope && polygonKinds.includes(scope[1])) ||
+        (parent === allObjectsScope && objectKinds.includes(scope[1]))
       );
     case "distance":
       return parent === allArtworkScope;
+    case "distanceType":
+      return (
+        parent === allArtworkScope ||
+        parent === layerTypeScope(scope[2]) ||
+        parent === layerDistanceScope(scope[1])
+      );
     case "asset":
       return parent === allArtworkScope || parent === layerTypeScope(scope[1]);
     case "distanceAsset": {
@@ -154,6 +189,7 @@ function layerScopeContains(parent: LayerScope, child: LayerScope): boolean {
         parent === allArtworkScope ||
         parent === layerTypeScope(kind) ||
         parent === layerDistanceScope(distance) ||
+        parent === layerDistanceTypeScope(distance, kind) ||
         parent === layerAssetScope(kind, name)
       );
     }
@@ -169,6 +205,7 @@ function layerScopeContains(parent: LayerScope, child: LayerScope): boolean {
         parent === allArtworkScope ||
         parent === layerTypeScope("textures") ||
         parent === layerDistanceScope(distance) ||
+        parent === layerDistanceTypeScope(distance, "textures") ||
         parent === layerAssetScope("textures", name) ||
         parent === layerAssetScope("textures", name, distance) ||
         parent === layerMaskScope(name, mask)
@@ -203,28 +240,54 @@ export function updateLayerControls(
   scope: LayerScope,
   enabled: boolean,
   isolate = false,
+  parent = allLayersScope,
 ): LayerControls {
   const isolation = { ...controls.isolation };
   const current = isolation[mode];
   let rules: LayerRules;
   if (isolate && scope !== allLayersScope) {
-    if (current?.scope === scope) {
+    if (current?.scope === scope && current.parent === parent) {
       rules = current.previous;
       delete isolation[mode];
     } else {
       // Apply both rules atomically so selection in the target is preserved.
-      rules = [
-        { scope: allLayersScope, enabled: false },
-        { scope, enabled: true },
-      ];
+      const previous = current?.previous ?? controls[mode];
+      rules = updateLayerRule(
+        updateLayerRule(previous, parent, false),
+        scope,
+        true,
+      );
       isolation[mode] = {
         scope,
+        parent,
         previous: current?.previous ?? controls[mode],
       };
     }
   } else {
     rules = updateLayerRule(controls[mode], scope, enabled);
-    delete isolation[mode];
+    // Independent top-level changes survive restoration of a scoped isolation.
+    const rootGroup = (value: LayerScope) =>
+      [
+        allArtworkScope,
+        allPolygonsScope,
+        allObjectsScope,
+        layerTypeScope("referenceImages"),
+      ].find((group) => layerScopeContains(group, value));
+    const isolatedGroup = current && rootGroup(current.parent);
+    const changedGroup = rootGroup(scope);
+    if (
+      current &&
+      isolatedGroup &&
+      changedGroup &&
+      isolatedGroup !== changedGroup
+    ) {
+      isolation[mode] = {
+        ...current,
+        previous: updateLayerRule(current.previous, scope, enabled),
+      };
+    } else {
+      delete isolation[mode];
+    }
   }
   return {
     ...controls,
@@ -242,4 +305,21 @@ export function layerPictureVisible(
   picture: PictureLayerInput,
 ) {
   return layerPictureEnabled(controls.visibility, picture);
+}
+
+export const LOCKED_LAYER_OPACITY = 0.3;
+export function layerKindOpacity(controls: LayerControls, kind: LayerKind) {
+  return controls.fadeLockedLayers &&
+    !layerSubjectEnabled(controls.selection, layerKindSubject(kind))
+    ? LOCKED_LAYER_OPACITY
+    : 1;
+}
+export function layerPictureOpacity(
+  controls: LayerControls,
+  picture: PictureLayerInput,
+) {
+  return controls.fadeLockedLayers &&
+    !layerPictureEnabled(controls.selection, picture)
+    ? LOCKED_LAYER_OPACITY
+    : 1;
 }
