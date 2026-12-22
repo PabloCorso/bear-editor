@@ -442,9 +442,8 @@ function LayersPanel({
     const isExpanded = expanded.has(node.scope);
     const canExpand = Boolean(node.children?.length);
     const picture = node.picture;
-    const distanceAssets = isExpanded ? undefined : node.previewAssets;
+    const distanceAssets = node.previewAssets;
     const kindPreviews =
-      !isExpanded &&
       (node.scope === allPolygonsScope || node.scope === allObjectsScope)
         ? node.children?.filter((child) => child.kind && child.count)
         : undefined;
@@ -536,7 +535,7 @@ function LayersPanel({
           depth === 0 &&
             isExpanded &&
             canExpand &&
-            "my-0.5 rounded-md bg-primary/35",
+            "rounded-md bg-primary/35",
         )}
       >
         <div className={cn(rowClass, depth > 0 && "min-h-8")}>
