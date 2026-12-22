@@ -20,12 +20,7 @@ import {
 } from "~/components/ui/collapsible";
 import { Icon } from "~/components/ui/icon";
 import { PictureIcon, SpriteIcon } from "~/components/sprite-icon";
-import {
-  useAppleSprites,
-  useLgrSprite,
-  usePictureSprites,
-  useTextureMaskSprites,
-} from "~/components/use-lgr-assets";
+import { useLgrToolIcons, useLgrSprite } from "~/components/use-lgr-assets";
 import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
 import { ColorToolIcon } from "./color-tool-control";
 import {
@@ -66,18 +61,14 @@ type Shortcut = string | string[];
 export function KeyboardShortcutsDialog(props: DialogProps) {
   const modifier = useModifier();
   const alternateModifier = useAlternateModifier() || "Alt";
-  const appleDefaultSprite = useLgrSprite("qfood1");
   const killerSprite = useLgrSprite("qkiller");
   const flowerSprite = useLgrSprite("qexit");
-  const appleSprites = useAppleSprites();
-  const pictureSprites = usePictureSprites();
-  const textureMaskSprites = useTextureMaskSprites();
+  const icons = useLgrToolIcons();
   const playSettings = usePlaySettings();
   const vertexEdgeClickBehavior = useVertexEdgeClickPreference();
-  const appleSprite = appleSprites[0]?.src ?? appleDefaultSprite.src;
-  const pictureSprite = pictureSprites[0]?.src;
-  const textureSprite =
-    textureMaskSprites[0]?.maskedSrc ?? textureMaskSprites[0]?.src;
+  const appleSprite = icons.apple;
+  const pictureSprite = icons.picture;
+  const textureSprite = icons.texture;
   const shortcutGroups = getShortcutGroups(
     { modifier, alternateModifier },
     {

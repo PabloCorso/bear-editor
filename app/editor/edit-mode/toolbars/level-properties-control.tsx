@@ -23,6 +23,7 @@ import {
   FloatingToolbarTrigger,
 } from "./floating-toolbar";
 import { LgrSelect } from "~/components/lgr-select";
+import { MissingAssetsSwitch } from "./missing-assets-switch";
 import { GroundSkyTexturesIcon } from "./ground-sky-textures-icon";
 import { formatSpriteTitle } from "./picture-texture-picker";
 
@@ -38,7 +39,15 @@ export function LevelPropertiesControl({
   const { setGround, setLgr, setSky } = useEditorActions();
   const lgrAssets = useLgrAssets();
 
-  const textureSprites = useTextureSprites(false);
+  const [showMissing, setShowMissing] = useState(false);
+  const { lgr, isLoaded } = lgrAssets;
+  const hasMissingTextures =
+    isLoaded &&
+    lgr.getTextures(false, true).length > lgr.getTextures(false).length;
+  const textureSprites = useTextureSprites(
+    false,
+    showMissing && hasMissingTextures,
+  );
   const groundTexture = useEditor((state) => state.ground);
   const levelLgrName = useEditor((state) => state.lgr);
   const skyTexture = useEditor((state) => state.sky);
@@ -49,7 +58,8 @@ export function LevelPropertiesControl({
       maskedSrc ?? src,
     ]),
   );
-  texturePreviews.set("qgrass", lgrAssets.lgr.getSpritePreview("qgrass"));
+  const grassPreview = lgr.getSpritePreview("qgrass");
+  if (grassPreview) texturePreviews.set("qgrass", grassPreview);
   const allTextures = [
     ...new Set([...texturePreviews.keys(), groundTexture, skyTexture]),
   ];
@@ -136,6 +146,12 @@ export function LevelPropertiesControl({
               Details
             </Button>
           </div>
+          {hasMissingTextures && (
+            <MissingAssetsSwitch
+              checked={showMissing}
+              onCheckedChange={setShowMissing}
+            />
+          )}
           <TexturePickerRow
             label="Sky"
             selectedTexture={skyTexture}

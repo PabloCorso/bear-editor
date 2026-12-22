@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-21
 
+- Hide missing LGR assets in pickers by default, sort extended catalogs independently, and use the first available picture, texture and apple as tool icons ([#146](https://github.com/PabloCorso/bear-editor/issues/146)) @Tarogato.
 - Fix missed right-clicks when editing vertices with rapid left and right clicks ([#153](https://github.com/PabloCorso/bear-editor/issues/153)) @insguy.
 - Sort extended LGR textures alphabetically while keeping grass last in classic texture catalogs ([#140](https://github.com/PabloCorso/bear-editor/issues/140)) @Tarogato.
 - Allow selecting and moving clipped pictures by their bounds ([#125](https://github.com/PabloCorso/bear-editor/issues/125)) @Tarogato.

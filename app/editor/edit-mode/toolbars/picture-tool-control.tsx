@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useEditorActions,
   useEditor,
@@ -6,6 +6,7 @@ import {
   useEditorActiveTool,
 } from "~/editor/use-editor-store";
 import { isColorSpriteName } from "~/components/standard-sprites";
+import { MissingAssetsSwitch } from "./missing-assets-switch";
 import { PictureIcon } from "~/components/sprite-icon";
 import {
   ToolControlButton,
@@ -15,7 +16,7 @@ import {
 import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
 import {
   useLgrAssets,
-  useLgrSprite,
+  useLgrToolIcons,
   usePictureSprites,
 } from "~/components/use-lgr-assets";
 import {
@@ -36,17 +37,69 @@ export function PictureToolControl(props: ToolControlButtonProps) {
   const isActive = activeTool?.meta.id === defaultTools.picture.id;
   const pictures = useEditor((state) => state.pictures);
   const lgrAssets = useLgrAssets();
+  const icons = useLgrToolIcons();
   const [pictureSettings, setPictureSettings] = useState<
     Record<string, Pick<PictureToolState, "distance" | "clip">>
   >({});
 
   const selectedPictureName = pictureTool?.name ?? defaultPictureState.name;
-  const defaultSprite = useLgrSprite(defaultPictureState.name);
+  const [showMissing, setShowMissing] = useState(false);
+  const { lgr, isLoaded } = lgrAssets;
   const menuOpen = useEditor(
     (state) => state.openToolMenuId === defaultTools.picture.id,
   );
-  const pictureSprites = [...usePictureSprites(menuOpen)];
-  for (const picture of menuOpen ? pictures : []) {
+  const { available, all } = useMemo(
+    () => ({
+      available: isLoaded ? lgr.getPictures() : [],
+      all: isLoaded ? lgr.getPictures(true) : [],
+    }),
+    [lgr, isLoaded],
+  );
+  const missingReferences = useMemo(
+    () =>
+      isLoaded && (menuOpen || showMissing)
+        ? pictures.filter(
+            (picture) =>
+              picture.name &&
+              !isColorSpriteName(picture.name) &&
+              !lgr.getSpritePixels(picture.name),
+          )
+        : [],
+    [isLoaded, menuOpen, showMissing, pictures, lgr],
+  );
+  const hasMissing =
+    all.length > available.length || missingReferences.length > 0;
+  useEffect(
+    function synchronizePictureSelection() {
+      if (!isLoaded || !pictureTool) return;
+      const choices = showMissing ? all : available;
+      if (
+        choices.some((picture) => picture.name === pictureTool.name) ||
+        (showMissing &&
+          missingReferences.some(
+            (picture) => picture.name === pictureTool.name,
+          ))
+      )
+        return;
+      const next = available[0];
+      if (next) setToolState<PictureToolState>(defaultTools.picture.id, next);
+      else if (pictureTool.name)
+        setToolState<PictureToolState>(defaultTools.picture.id, { name: "" });
+    },
+    [
+      isLoaded,
+      pictureTool,
+      showMissing,
+      all,
+      available,
+      missingReferences,
+      setToolState,
+    ],
+  );
+  const pictureSprites = [
+    ...usePictureSprites(menuOpen, showMissing && hasMissing),
+  ];
+  for (const picture of menuOpen && showMissing ? missingReferences : []) {
     if (
       !picture.name ||
       isColorSpriteName(picture.name) ||
@@ -129,11 +182,19 @@ export function PictureToolControl(props: ToolControlButtonProps) {
             if (!isActive) activateTool(defaultTools.picture.id);
           }}
         >
-          <PictureIcon src={defaultSprite.src} />
+          <PictureIcon src={icons.picture} />
         </ToolControlButton>
       }
     >
       <PictureTexturePicker
+        header={
+          hasMissing && (
+            <MissingAssetsSwitch
+              checked={showMissing}
+              onCheckedChange={setShowMissing}
+            />
+          )
+        }
         items={pickerItems}
         maxSpriteDimension={maxPictureSpriteDimension}
       />

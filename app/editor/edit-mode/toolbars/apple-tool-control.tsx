@@ -11,7 +11,12 @@ import {
   type ToolControlButtonProps,
 } from "./tool";
 import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
-import { useAppleSprites, useLgrSprite } from "~/components/use-lgr-assets";
+import {
+  useAppleSprites,
+  useLgrSprite,
+  useLgrToolIcons,
+  useLgrAssets,
+} from "~/components/use-lgr-assets";
 import {
   defaultAppleState,
   type AppleToolState,
@@ -42,7 +47,8 @@ export function AppleToolControl(props: ToolControlButtonProps) {
     setToolState<AppleToolState>(defaultTools.apple.id, { gravity });
   };
 
-  const apple = useLgrSprite("qfood1");
+  const { apple } = useLgrToolIcons();
+  const { isLoaded } = useLgrAssets();
 
   return (
     <ToolControlMenu
@@ -51,7 +57,7 @@ export function AppleToolControl(props: ToolControlButtonProps) {
       button={
         <ToolControlButton
           isActive={["apple", "killer", "flower"].includes(activeToolId)}
-          isLoading={!apple.src}
+          isLoading={!isLoaded}
           {...defaultTools.apple}
           id={
             ["apple", "killer", "flower"].includes(activeToolId)
@@ -62,7 +68,7 @@ export function AppleToolControl(props: ToolControlButtonProps) {
           shortcut="A / K / F"
           {...props}
         >
-          <SpriteIcon src={apple.src} />
+          <SpriteIcon src={apple} />
         </ToolControlButton>
       }
     >
@@ -108,7 +114,7 @@ export function AppleToolbar({
     defaultTools.apple.id,
   );
   const appleSprites = useAppleSprites();
-  const apple = useLgrSprite("qfood1");
+  const { apple } = useLgrToolIcons();
   const currentAnimation =
     controlledAnimation === undefined
       ? (appleToolState?.animation ?? defaultAppleState.animation)
@@ -135,35 +141,35 @@ export function AppleToolbar({
         shortcut={withShortcuts ? "N" : undefined}
         aria-label="No gravity"
         isActive={isSelected && currentGravity === Gravity.None}
-        iconBefore={<SpriteIcon src={apple.src} />}
+        iconBefore={<SpriteIcon src={apple} />}
         onClick={() => onGravityChange(Gravity.None)}
       />
       <AppleButton
         aria-label="Gravity down"
         isActive={isSelected && currentGravity === Gravity.Down}
         onClick={() => onGravityChange(Gravity.Down)}
-        iconBefore={<SpriteIcon src={apple.src} />}
+        iconBefore={<SpriteIcon src={apple} />}
         iconAfter={<AppleArrowIcon gravity={Gravity.Down} />}
       />
       <AppleButton
         aria-label="Gravity left"
         isActive={isSelected && currentGravity === Gravity.Left}
         onClick={() => onGravityChange(Gravity.Left)}
-        iconBefore={<SpriteIcon src={apple.src} />}
+        iconBefore={<SpriteIcon src={apple} />}
         iconAfter={<AppleArrowIcon gravity={Gravity.Left} />}
       />
       <AppleButton
         aria-label="Gravity up"
         isActive={isSelected && currentGravity === Gravity.Up}
         onClick={() => onGravityChange(Gravity.Up)}
-        iconBefore={<SpriteIcon src={apple.src} />}
+        iconBefore={<SpriteIcon src={apple} />}
         iconAfter={<AppleArrowIcon gravity={Gravity.Up} />}
       />
       <AppleButton
         aria-label="Gravity right"
         isActive={isSelected && currentGravity === Gravity.Right}
         onClick={() => onGravityChange(Gravity.Right)}
-        iconBefore={<SpriteIcon src={apple.src} />}
+        iconBefore={<SpriteIcon src={apple} />}
         iconAfter={<AppleArrowIcon gravity={Gravity.Right} />}
       />
     </Toolbar>

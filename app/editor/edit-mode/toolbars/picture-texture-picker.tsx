@@ -231,7 +231,11 @@ export function PictureTexturePicker({
             )}
           </div>
         )}
-        {rowHeaders ? (
+        {items.length === 0 ? (
+          <p className="text-xs text-secondary">
+            No assets available in this LGR.
+          </p>
+        ) : rowHeaders ? (
           <div className="flex flex-col gap-3">
             {groups.map((group, index) => (
               <section key={group.key} className="flex flex-col gap-3">

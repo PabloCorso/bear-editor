@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
+import { MissingAssetsSwitch } from "./missing-assets-switch";
 import { PictureIcon } from "~/components/sprite-icon";
 import {
   useEditor,
@@ -14,6 +15,7 @@ import {
 import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
 import {
   useLgrAssets,
+  useLgrToolIcons,
   useTextureMaskSprites,
 } from "~/components/use-lgr-assets";
 import { useEditorActiveTool } from "~/editor/use-editor-store";
@@ -39,8 +41,66 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const menuOpen = useEditor(
     (state) => state.openToolMenuId === defaultTools.texture.id,
   );
-  const textureSprites = useTextureMaskSprites(menuOpen);
   const { lgr, isLoaded } = useLgrAssets();
+  const icons = useLgrToolIcons();
+  const [showMissing, setShowMissing] = useState(false);
+  const { textures, masks, allTextures, allMasks } = useMemo(
+    () => ({
+      textures: isLoaded ? lgr.getTextures() : [],
+      masks: isLoaded ? lgr.getTextureMasks() : [],
+      allTextures: isLoaded ? lgr.getTextures(true, true) : [],
+      allMasks: isLoaded ? lgr.getTextureMasks(true) : [],
+    }),
+    [lgr, isLoaded],
+  );
+  const hasMissing =
+    allTextures.length > textures.length || allMasks.length > masks.length;
+  const textureSprites = useTextureMaskSprites(
+    menuOpen,
+    showMissing && hasMissing,
+  );
+  useEffect(
+    function synchronizeTextureSelection() {
+      if (!isLoaded || !textureTool) return;
+      const visibleTextures = showMissing ? allTextures : textures;
+      const visibleMasks = showMissing ? allMasks : masks;
+      if (
+        visibleTextures.some((item) => item.texture === textureTool.texture) &&
+        visibleMasks.includes(textureTool.mask)
+      )
+        return;
+      const texture = textures.find(
+        (item) => item.texture === textureTool.texture,
+      );
+      const mask = masks.includes(textureTool.mask)
+        ? textureTool.mask
+        : masks[0];
+      const next = texture ?? textures[0];
+      if (next && mask) {
+        setToolState<TextureToolState>(defaultTools.texture.id, {
+          ...next,
+          mask,
+          ...(texture
+            ? { distance: textureTool.distance, clip: textureTool.clip }
+            : {}),
+        });
+      } else if (textureTool.texture) {
+        setToolState<TextureToolState>(defaultTools.texture.id, {
+          texture: "",
+        });
+      }
+    },
+    [
+      isLoaded,
+      textureTool,
+      showMissing,
+      textures,
+      masks,
+      allTextures,
+      allMasks,
+      setToolState,
+    ],
+  );
   const [rowSettings, setRowSettings] = useState<
     Record<string, Pick<TextureToolState, "distance" | "clip">>
   >({});
@@ -52,12 +112,6 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   );
   const selectedTexture = textureTool?.texture ?? defaultTextureState.texture;
   const selectedMask = textureTool?.mask ?? standardSprites.textureMasks[0];
-  const textureSrc = isLoaded
-    ? (lgr.getMaskedTexturePreview(
-        defaultTextureState.texture,
-        defaultTextureState.mask,
-      ) ?? lgr.getSpritePreview(defaultTextureState.texture))
-    : undefined;
   const selectedDistance =
     textureTool?.distance ?? defaultTextureState.distance;
   const selectedClip = textureTool?.clip ?? defaultTextureState.clip;
@@ -144,7 +198,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       id={defaultTools.texture.id}
       button={
         <ToolControlButton
-          isLoading={!textureSrc}
+          isLoading={!isLoaded}
           {...defaultTools.texture}
           {...props}
           id={undefined}
@@ -153,11 +207,19 @@ export function TextureToolControl(props: ToolControlButtonProps) {
             if (!isActive) activateTool(defaultTools.texture.id);
           }}
         >
-          <PictureIcon src={textureSrc} />
+          <PictureIcon src={icons.texture} />
         </ToolControlButton>
       }
     >
       <PictureTexturePicker
+        header={
+          hasMissing && (
+            <MissingAssetsSwitch
+              checked={showMissing}
+              onCheckedChange={setShowMissing}
+            />
+          )
+        }
         maxColumns={4}
         rowHeaders={rowHeaders}
         items={pickerItems}

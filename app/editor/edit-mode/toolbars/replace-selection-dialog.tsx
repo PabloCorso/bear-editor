@@ -8,6 +8,7 @@ import {
 } from "~/components/ui/select";
 import { SpriteIcon } from "~/components/sprite-icon";
 import { AppleToolbar } from "./apple-tool-control";
+import { MissingAssetsSwitch } from "./missing-assets-switch";
 import { ColorPaletteSwitch } from "./color-palette-switch";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -19,7 +20,11 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
-import { Toolbar, ToolbarButton, ToolbarSeparator } from "~/components/ui/toolbar";
+import {
+  Toolbar,
+  ToolbarButton,
+  ToolbarSeparator,
+} from "~/components/ui/toolbar";
 import { cn } from "~/utils/misc";
 import {
   usePictureSprites,
@@ -83,9 +88,23 @@ export function ReplaceSelectionDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
-  const pictureSprites = usePictureSprites();
-  const textureSprites = useTextureMaskSprites();
   const { lgr, isLoaded } = useLgrAssets();
+  const [showMissingPictures, setShowMissingPictures] = useState(false);
+  const [showMissingTextures, setShowMissingTextures] = useState(false);
+  const hasMissingPictures =
+    isLoaded && lgr.getPictures(true).length > lgr.getPictures().length;
+  const hasMissingTextures =
+    isLoaded &&
+    (lgr.getTextures(true, true).length > lgr.getTextures().length ||
+      lgr.getTextureMasks(true).length > lgr.getTextureMasks().length);
+  const pictureSprites = usePictureSprites(
+    true,
+    !isFill && showMissingPictures,
+  );
+  const textureSprites = useTextureMaskSprites(
+    true,
+    !isFill && showMissingTextures,
+  );
   const [showAllColors, setShowAllColors] = useState(false);
   const killerIcon = useLgrSprite("qkiller");
   const flowerIcon = useLgrSprite("qexit");
@@ -190,12 +209,7 @@ export function ReplaceSelectionDialog({
       const result = needsPicture
         ? picture
           ? isFill
-            ? tool.fillSelectedPolygons(
-                kind,
-                picture,
-                fillDistance,
-                fillClip,
-              )
+            ? tool.fillSelectedPolygons(kind, picture, fillDistance, fillClip)
             : tool.replaceSelectionWithPicture(picture, replacementOverrides)
           : "Choose a material."
         : kind === "copied"
@@ -249,7 +263,7 @@ export function ReplaceSelectionDialog({
             </SelectContent>
           </Select>
           {kind === "object" && (
-            <Toolbar aria-label="Objects" className="self-start flex-wrap">
+            <Toolbar aria-label="Objects" className="flex-wrap self-start">
               <AppleToolbar
                 orientation="horizontal"
                 withShortcuts={false}
@@ -268,10 +282,12 @@ export function ReplaceSelectionDialog({
                   setError(null);
                 }}
               />
-              {([
-                { kind: "killers", label: "Killer", src: killerIcon.src },
-                { kind: "flowers", label: "Flower", src: flowerIcon.src },
-              ] as const).map(({ kind, label, src }) => (
+              {(
+                [
+                  { kind: "killers", label: "Killer", src: killerIcon.src },
+                  { kind: "flowers", label: "Flower", src: flowerIcon.src },
+                ] as const
+              ).map(({ kind, label, src }) => (
                 <Fragment key={kind}>
                   <ToolbarSeparator />
                   <ToolbarButton
@@ -294,6 +310,18 @@ export function ReplaceSelectionDialog({
           {needsPicture && (
             <>
               <div className="flex items-center gap-2">
+                {!isFill && kind === "pictures" && hasMissingPictures && (
+                  <MissingAssetsSwitch
+                    checked={showMissingPictures}
+                    onCheckedChange={setShowMissingPictures}
+                  />
+                )}
+                {!isFill && kind === "textures" && hasMissingTextures && (
+                  <MissingAssetsSwitch
+                    checked={showMissingTextures}
+                    onCheckedChange={setShowMissingTextures}
+                  />
+                )}
                 {kind === "colors" && ordered.length > baseNames.size && (
                   <ColorPaletteSwitch
                     count={ordered.length}
@@ -309,12 +337,18 @@ export function ReplaceSelectionDialog({
                   onDistanceChange={(distance) => {
                     if (isFill) setFillDistance(distance);
                     else
-                      setReplacementOverrides((current) => ({ ...current, distance }));
+                      setReplacementOverrides((current) => ({
+                        ...current,
+                        distance,
+                      }));
                   }}
                   onClipChange={(clip) => {
                     if (isFill) setFillClip(clip);
                     else
-                      setReplacementOverrides((current) => ({ ...current, clip }));
+                      setReplacementOverrides((current) => ({
+                        ...current,
+                        clip,
+                      }));
                   }}
                 />
               </div>
