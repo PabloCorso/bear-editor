@@ -295,6 +295,7 @@ function LayersPanel({
     const rows =
       grouping === "distance"
         ? [
+            polygons,
             ...artworkRows.filter(
               (row) => row.distance! < DEFAULT_OBJECT_RENDER_DISTANCE,
             ),
@@ -303,7 +304,6 @@ function LayersPanel({
               (row) => row.distance! >= DEFAULT_OBJECT_RENDER_DISTANCE,
             ),
             ...references,
-            polygons,
           ]
         : [polygons, objects, ...artworkRows, ...references];
     return { rows, artwork };
@@ -383,7 +383,7 @@ function LayersPanel({
             type="button"
             size="sm"
             iconSize="sm"
-            className="size-8 text-secondary"
+            className="size-8 text-secondary/75 hover:text-primary focus-visible:text-primary aria-expanded:text-primary"
             aria-label={`Actions for ${node.label}`}
           >
             <DotsThreeVerticalIcon weight="bold" />
@@ -442,9 +442,10 @@ function LayersPanel({
     const isExpanded = expanded.has(node.scope);
     const canExpand = Boolean(node.children?.length);
     const picture = node.picture;
-    const distanceAssets = node.previewAssets;
+    const distanceAssets = isExpanded ? undefined : node.previewAssets;
     const kindPreviews =
-      node.scope === allPolygonsScope || node.scope === allObjectsScope
+      !isExpanded &&
+      (node.scope === allPolygonsScope || node.scope === allObjectsScope)
         ? node.children?.filter((child) => child.kind && child.count)
         : undefined;
     const extraAssets = Math.max(0, (distanceAssets?.length ?? 0) - 3);
@@ -452,7 +453,7 @@ function LayersPanel({
       <>
         <span className="flex size-3 shrink-0 items-center justify-center">
           {canExpand && (
-            <Icon size="xs">
+            <Icon size="xs" className="text-secondary">
               {isExpanded ? <CaretDownIcon /> : <CaretRightIcon />}
             </Icon>
           )}
@@ -470,12 +471,16 @@ function LayersPanel({
         <span
           className={cn(
             "min-w-0 truncate",
-            distanceAssets
+            node.distance !== undefined
               ? "w-7 shrink-0 tabular-nums"
               : !kindPreviews && "flex-1",
             depth === 0 && "font-medium",
           )}
-          title={node.label}
+          title={
+            node.count === undefined
+              ? node.label
+              : `${node.label} (${node.count})`
+          }
         >
           {node.label}
         </span>
@@ -520,11 +525,21 @@ function LayersPanel({
         )}
       </>
     );
-    const labelClass =
-      "flex min-w-0 flex-1 items-center gap-1.5 rounded-xs px-1.5 py-1.5 text-left text-sm overflow-hidden";
+    const labelClass = cn(
+      "flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-xs px-1.5 text-left",
+      depth === 0 ? "py-1.5 text-sm" : "py-1 text-xs",
+    );
     return (
-      <div key={node.scope}>
-        <div className={rowClass}>
+      <div
+        key={node.scope}
+        className={cn(
+          depth === 0 &&
+            isExpanded &&
+            canExpand &&
+            "my-0.5 rounded-md bg-primary/35",
+        )}
+      >
+        <div className={cn(rowClass, depth > 0 && "min-h-8")}>
           <LayerToggle
             node={node}
             parent={parent}
@@ -552,11 +567,6 @@ function LayersPanel({
               </button>
             ) : (
               <div className={labelClass}>{rowContent}</div>
-            )}
-            {node.count !== undefined && (
-              <span className="text-[10px] text-secondary tabular-nums">
-                {node.count}
-              </span>
             )}
           </div>
           <LayerToggle
@@ -749,14 +759,10 @@ function LayerToggle({
         <IconButton
           type="button"
           size="sm"
-          iconSize="md"
+          iconSize={bulk ? "md" : "sm"}
           className={cn(
-            "relative size-8",
-            visibility
-              ? !enabled && "text-secondary"
-              : enabled
-                ? "text-secondary"
-                : "text-primary",
+            "relative size-8 hover:text-primary focus-visible:text-primary",
+            enabled && !bulk ? "text-secondary" : "text-primary",
           )}
           aria-label={`${label} ${node.label}`}
           aria-pressed={mixed ? "mixed" : !enabled}
