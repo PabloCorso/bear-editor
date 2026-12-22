@@ -33,7 +33,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "~/components/ui/dropdown-menu";
-import { Checkbox } from "~/components/ui/checkbox";
+import { Switch } from "~/components/ui/switch";
 import { PictureIcon } from "~/components/sprite-icon";
 import { useLgrAssets } from "~/components/use-lgr-assets";
 import {
@@ -546,7 +546,6 @@ function LayersPanel({
               </span>
             )}
           </div>
-          {renderActions(node, parent)}
           <LayerToggle
             node={node}
             parent={parent}
@@ -555,6 +554,7 @@ function LayersPanel({
             onToggle={setLayerRule}
             alternateModifier={alternateModifier}
           />
+          {renderActions(node, parent)}
         </div>
         {isExpanded &&
           node.children?.map((child) => renderRow(child, node, depth + 1))}
@@ -570,7 +570,7 @@ function LayersPanel({
       }}
     >
       <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
-        <div className="sticky top-0 z-10 bg-screen pb-1">
+        <div className="sticky top-0 z-10 border-b border-separator bg-screen pb-1">
           <div className={rowClass}>
             <LayerToggle
               node={all}
@@ -580,6 +580,13 @@ function LayersPanel({
               alternateModifier={alternateModifier}
             />
             <h2 className="pl-6 text-sm font-medium">Layers</h2>
+            <LayerToggle
+              node={all}
+              mode="selection"
+              controls={controls}
+              onToggle={setLayerRule}
+              alternateModifier={alternateModifier}
+            />
             <Tooltip>
               <TooltipTrigger>
                 <IconButton
@@ -596,23 +603,6 @@ function LayersPanel({
               </TooltipTrigger>
               <TooltipContent side="bottom">Reset layers</TooltipContent>
             </Tooltip>
-            <LayerToggle
-              node={all}
-              mode="selection"
-              controls={controls}
-              onToggle={setLayerRule}
-              alternateModifier={alternateModifier}
-            />
-          </div>
-          <div className="px-1.5 py-1">
-            <Checkbox
-              checked={grouping === "distance"}
-              onCheckedChange={(checked) =>
-                setGrouping(checked ? "distance" : "type")
-              }
-            >
-              Sort by distance
-            </Checkbox>
           </div>
           {(["visibility", "selection"] as const).map((mode) => {
             const isolated = controls.isolation?.[mode];
@@ -640,13 +630,23 @@ function LayersPanel({
           renderRow(node, node.distance !== undefined ? artwork : all),
         )}
       </div>
-      <div className="border-t border-separator px-1.5 pt-2 pb-1">
-        <Checkbox
-          checked={Boolean(controls.fadeLockedLayers)}
-          onCheckedChange={setFadeLockedLayers}
-        >
-          Fade locked layers
-        </Checkbox>
+      <div className="flex shrink-0 flex-col gap-2 border-t border-separator px-1.5 pt-2 pb-1">
+        <label className="flex cursor-pointer items-center justify-between gap-4 text-sm">
+          <span>Sort by distance</span>
+          <Switch
+            checked={grouping === "distance"}
+            onCheckedChange={(checked) =>
+              setGrouping(checked ? "distance" : "type")
+            }
+          />
+        </label>
+        <label className="flex cursor-pointer items-center justify-between gap-4 text-sm">
+          <span>Fade locked layers</span>
+          <Switch
+            checked={Boolean(controls.fadeLockedLayers)}
+            onCheckedChange={setFadeLockedLayers}
+          />
+        </label>
       </div>
     </div>
   );
