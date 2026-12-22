@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { MissingAssetsSwitch } from "./missing-assets-switch";
 import { PictureIcon } from "~/components/sprite-icon";
@@ -44,26 +44,37 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const { lgr, isLoaded } = useLgrAssets();
   const icons = useLgrToolIcons();
   const [showMissing, setShowMissing] = useState(false);
+  const { textures, masks, allTextures, allMasks } = useMemo(
+    () => ({
+      textures: isLoaded ? lgr.getTextures() : [],
+      masks: isLoaded ? lgr.getTextureMasks() : [],
+      allTextures: isLoaded ? lgr.getTextures(true, true) : [],
+      allMasks: isLoaded ? lgr.getTextureMasks(true) : [],
+    }),
+    [lgr, isLoaded],
+  );
   const hasMissing =
-    isLoaded &&
-    (lgr.getTextures(true, true).length > lgr.getTextures().length ||
-      lgr.getTextureMasks(true).length > lgr.getTextureMasks().length);
+    allTextures.length > textures.length || allMasks.length > masks.length;
   const textureSprites = useTextureMaskSprites(
     menuOpen,
     showMissing && hasMissing,
   );
   useEffect(
     function synchronizeTextureSelection() {
-      if (!isLoaded || !textureTool || (showMissing && hasMissing)) return;
-      const textures = lgr.getTextures();
-      const masks = lgr.getTextureMasks();
+      if (!isLoaded || !textureTool) return;
+      const visibleTextures = showMissing ? allTextures : textures;
+      const visibleMasks = showMissing ? allMasks : masks;
+      if (
+        visibleTextures.some((item) => item.texture === textureTool.texture) &&
+        visibleMasks.includes(textureTool.mask)
+      )
+        return;
       const texture = textures.find(
         (item) => item.texture === textureTool.texture,
       );
       const mask = masks.includes(textureTool.mask)
         ? textureTool.mask
         : masks[0];
-      if (texture && mask === textureTool.mask) return;
       const next = texture ?? textures[0];
       if (next && mask) {
         setToolState<TextureToolState>(defaultTools.texture.id, {
@@ -79,7 +90,16 @@ export function TextureToolControl(props: ToolControlButtonProps) {
         });
       }
     },
-    [isLoaded, lgr, textureTool, showMissing, hasMissing, setToolState],
+    [
+      isLoaded,
+      textureTool,
+      showMissing,
+      textures,
+      masks,
+      allTextures,
+      allMasks,
+      setToolState,
+    ],
   );
   const [rowSettings, setRowSettings] = useState<
     Record<string, Pick<TextureToolState, "distance" | "clip">>

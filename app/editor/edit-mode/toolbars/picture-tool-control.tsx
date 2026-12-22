@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useEditorActions,
   useEditor,
@@ -45,35 +45,61 @@ export function PictureToolControl(props: ToolControlButtonProps) {
   const selectedPictureName = pictureTool?.name ?? defaultPictureState.name;
   const [showMissing, setShowMissing] = useState(false);
   const { lgr, isLoaded } = lgrAssets;
-  const available = lgr.getPictures();
+  const menuOpen = useEditor(
+    (state) => state.openToolMenuId === defaultTools.picture.id,
+  );
+  const { available, all } = useMemo(
+    () => ({
+      available: isLoaded ? lgr.getPictures() : [],
+      all: isLoaded ? lgr.getPictures(true) : [],
+    }),
+    [lgr, isLoaded],
+  );
+  const missingReferences = useMemo(
+    () =>
+      isLoaded && (menuOpen || showMissing)
+        ? pictures.filter(
+            (picture) =>
+              picture.name &&
+              !isColorSpriteName(picture.name) &&
+              !lgr.getSpritePixels(picture.name),
+          )
+        : [],
+    [isLoaded, menuOpen, showMissing, pictures, lgr],
+  );
   const hasMissing =
-    isLoaded &&
-    (lgr.getPictures(true).length > available.length ||
-      pictures.some(
-        (picture) =>
-          picture.name &&
-          !isColorSpriteName(picture.name) &&
-          !lgr.getSpritePixels(picture.name),
-      ));
+    all.length > available.length || missingReferences.length > 0;
   useEffect(
     function synchronizePictureSelection() {
-      if (!isLoaded || !pictureTool || (showMissing && hasMissing)) return;
-      const choices = lgr.getPictures();
-      if (choices.some((picture) => picture.name === pictureTool.name)) return;
-      const next = choices[0];
+      if (!isLoaded || !pictureTool) return;
+      const choices = showMissing ? all : available;
+      if (
+        choices.some((picture) => picture.name === pictureTool.name) ||
+        (showMissing &&
+          missingReferences.some(
+            (picture) => picture.name === pictureTool.name,
+          ))
+      )
+        return;
+      const next = available[0];
       if (next) setToolState<PictureToolState>(defaultTools.picture.id, next);
       else if (pictureTool.name)
         setToolState<PictureToolState>(defaultTools.picture.id, { name: "" });
     },
-    [isLoaded, lgr, pictureTool, showMissing, hasMissing, setToolState],
-  );
-  const menuOpen = useEditor(
-    (state) => state.openToolMenuId === defaultTools.picture.id,
+    [
+      isLoaded,
+      pictureTool,
+      showMissing,
+      all,
+      available,
+      missingReferences,
+      setToolState,
+    ],
   );
   const pictureSprites = [
     ...usePictureSprites(menuOpen, showMissing && hasMissing),
   ];
-  for (const picture of menuOpen && showMissing && hasMissing ? pictures : []) {
+  for (const picture of menuOpen && showMissing ? missingReferences : []) {
     if (
       !picture.name ||
       isColorSpriteName(picture.name) ||
