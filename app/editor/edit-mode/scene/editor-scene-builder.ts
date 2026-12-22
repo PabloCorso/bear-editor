@@ -120,10 +120,11 @@ export function buildEditorWorldScene({
           isGrass: Boolean(polygon.grass),
           grassEdgeIndices,
           grassDepth: polygon.grassDepth,
-          opacity:
+          opacity: polygon.opacity,
+          layerFade:
             polygon.grass && polygon.opacity === undefined
               ? layerKindOpacity(layers, "grassVertices")
-              : polygon.opacity,
+              : undefined,
         };
       }),
     drawItems: getDrawItemQueue(
@@ -223,7 +224,7 @@ function getDrawItemQueue(
             distance: picture.distance,
             clip: picture.clip,
             cacheKey: picture,
-            opacity: layerPictureOpacity(layers, picture),
+            layerFade: layerPictureOpacity(layers, picture),
             showBounds:
               picture.texture && picture.mask
                 ? showTextureBounds
@@ -260,7 +261,7 @@ function getDrawItemQueue(
             objectKind: "killer" as const,
             ...DEFAULT_DISTANCE_AND_CLIP,
             position: killer,
-            opacity: layerKindOpacity(layers, "killers"),
+            layerFade: layerKindOpacity(layers, "killers"),
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
@@ -293,7 +294,7 @@ function getDrawItemQueue(
             position: apple.position,
             animation: apple.animation,
             gravity: apple.gravity,
-            opacity: layerKindOpacity(layers, "apples"),
+            layerFade: layerKindOpacity(layers, "apples"),
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
@@ -325,7 +326,7 @@ function getDrawItemQueue(
             objectKind: "flower" as const,
             ...DEFAULT_DISTANCE_AND_CLIP,
             position: flower,
-            opacity: layerKindOpacity(layers, "flowers"),
+            layerFade: layerKindOpacity(layers, "flowers"),
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
@@ -355,8 +356,10 @@ function getDrawItemQueue(
             position: drafts.start ?? state.start,
             opacity: drafts.start
               ? DRAFT_PREVIEW_OPACITY
-              : (state.testStarts.activeId ? testStartGhostOpacity.editor : 1) *
-                layerKindOpacity(layers, "start"),
+              : state.testStarts.activeId
+                ? testStartGhostOpacity.editor
+                : 1,
+            layerFade: drafts.start ? 1 : layerKindOpacity(layers, "start"),
             color: state.testStarts.levelColor,
             forceVisible: !!drafts.start,
             showBounds: showObjectBounds,
@@ -373,10 +376,10 @@ function getDrawItemQueue(
           const appearance = {
             color: item.color,
             opacity:
-              (item.id === state.testStarts.activeId
+              item.id === state.testStarts.activeId
                 ? 1
-                : testStartGhostOpacity.editor) *
-              layerKindOpacity(layers, "start"),
+                : testStartGhostOpacity.editor,
+            layerFade: layerKindOpacity(layers, "start"),
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,

@@ -27,6 +27,8 @@ uniform bool u_useMaskTexture;
 uniform bool u_repeatTexture;
 uniform highp vec2 u_repeatTileSize;
 uniform vec4 u_color;
+uniform vec3 u_fadeColor;
+uniform float u_layerFade;
 uniform bool u_recolorKuski;
 uniform bool u_spriteSilhouette;
 uniform sampler2D u_texture;
@@ -70,6 +72,9 @@ void main() {
       color.a *= step(0.001, maskAlpha);
     }
   }
+  // Dim the visible color, not its coverage. Locked artwork must still
+  // occlude the layers behind it, including at overlapping masks.
+  color.rgb = mix(u_fadeColor, color.rgb, u_layerFade);
   fragColor = color;
 }
 `;
@@ -80,6 +85,8 @@ type ProgramInfo = {
   positionAttribute: number;
   texCoordAttribute: number;
   colorUniform: WebGLUniformLocation;
+  fadeColorUniform: WebGLUniformLocation;
+  layerFadeUniform: WebGLUniformLocation;
   recolorKuskiUniform: WebGLUniformLocation;
   spriteSilhouetteUniform: WebGLUniformLocation;
   maskTextureUniform: WebGLUniformLocation;
@@ -173,8 +180,24 @@ export class WebGLRenderContext {
   clear(color: string, alpha = 1) {
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     this.resetDrawState();
-    this.gl.clearColor(...hexToRgb(color), alpha);
+    const rgb = hexToRgb(color);
+    this.gl.uniform3fv(this.programInfo.fadeColorUniform, rgb);
+    this.gl.clearColor(...rgb, alpha);
     this.gl.clear(this.gl.COLOR_BUFFER_BIT | this.gl.STENCIL_BUFFER_BIT);
+  }
+
+  withLayerFade(fade: number | undefined, draw: () => void) {
+    if (fade === undefined || fade === 1) {
+      draw();
+      return;
+    }
+    const { gl, programInfo } = this;
+    gl.uniform1f(programInfo.layerFadeUniform, fade);
+    try {
+      draw();
+    } finally {
+      gl.uniform1f(programInfo.layerFadeUniform, 1);
+    }
   }
 
   destroy() {
@@ -191,6 +214,7 @@ export class WebGLRenderContext {
   resetDrawState() {
     const gl = this.gl;
     gl.useProgram(this.programInfo.program);
+    gl.uniform1f(this.programInfo.layerFadeUniform, 1);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.SCISSOR_TEST);
@@ -465,6 +489,8 @@ function createProgramInfo(gl: WebGL2RenderingContext): ProgramInfo {
     "u_spriteSilhouette",
   );
   const colorUniform = gl.getUniformLocation(program, "u_color");
+  const fadeColorUniform = gl.getUniformLocation(program, "u_fadeColor");
+  const layerFadeUniform = gl.getUniformLocation(program, "u_layerFade");
   const maskTextureUniform = gl.getUniformLocation(program, "u_maskTexture");
   const repeatTextureUniform = gl.getUniformLocation(
     program,
@@ -485,6 +511,8 @@ function createProgramInfo(gl: WebGL2RenderingContext): ProgramInfo {
     !recolorKuskiUniform ||
     !spriteSilhouetteUniform ||
     !colorUniform ||
+    !fadeColorUniform ||
+    !layerFadeUniform ||
     !maskTextureUniform ||
     !repeatTextureUniform ||
     !repeatTileSizeUniform ||
@@ -502,6 +530,8 @@ function createProgramInfo(gl: WebGL2RenderingContext): ProgramInfo {
     positionAttribute: gl.getAttribLocation(program, "a_position"),
     texCoordAttribute: gl.getAttribLocation(program, "a_texCoord"),
     colorUniform,
+    fadeColorUniform,
+    layerFadeUniform,
     recolorKuskiUniform,
     spriteSilhouetteUniform,
     maskTextureUniform,

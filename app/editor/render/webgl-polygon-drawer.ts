@@ -241,7 +241,9 @@ export class WebGLPolygonDrawer {
   drawGrassPolygons(scene: WorldRenderScene) {
     for (const polygon of scene.polygons) {
       if (!polygon.isGrass || polygon.vertices.length < 3) continue;
-      this.drawGrassPolygon(polygon, scene);
+      this.context.withLayerFade(polygon.layerFade, () => {
+        this.drawGrassPolygon(polygon, scene);
+      });
     }
   }
 
@@ -261,7 +263,9 @@ export class WebGLPolygonDrawer {
       const idlePolygonBoundsOpacity = 0.5;
       const boundsOpacity =
         (polygon.opacity ??
-          (polygon.isGrass ? 1 : (scene.visibility.groundOpacity ?? 1))) *
+          (polygon.isGrass
+            ? (polygon.layerFade ?? 1)
+            : (scene.visibility.groundOpacity ?? 1))) *
         idlePolygonBoundsOpacity;
       if (polygon.isGrass) {
         if (!scene.visibility.showGrassBounds) continue;

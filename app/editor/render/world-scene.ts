@@ -38,6 +38,7 @@ export type WorldRenderPolygonItem = {
   grassEdgeIndices: number[];
   grassDepth?: number;
   opacity?: number;
+  layerFade?: number;
 };
 
 export type WorldRenderPictureItem = {
@@ -49,6 +50,7 @@ export type WorldRenderPictureItem = {
   distance: number;
   clip: number;
   opacity?: number;
+  layerFade?: number;
   showBounds?: boolean;
   boundsLineWidth?: number;
   boundsColor?: string;
@@ -67,6 +69,7 @@ export type WorldRenderObjectItem = {
   animation?: number;
   gravity?: Gravity;
   opacity?: number;
+  layerFade?: number;
   showBounds?: boolean;
   boundsLineWidth?: number;
   boundsColor?: string;
@@ -81,6 +84,7 @@ export type WorldRenderStartItem = {
   distance: number;
   clip: number;
   opacity?: number;
+  layerFade?: number;
   showBounds?: boolean;
   boundsLineWidth?: number;
   boundsColor?: string;
@@ -92,6 +96,7 @@ export type WorldRenderBikeItem = {
   outlineColor?: string;
   color?: string;
   opacity?: number;
+  layerFade?: number;
   forceVisible?: boolean;
   showBounds?: boolean;
   boundsLineWidth?: number;

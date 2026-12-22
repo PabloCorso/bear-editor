@@ -65,13 +65,15 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
     this.polygonDrawer.writeSkyStencil(scene);
     if (fadeGround) {
       // Preserve the ground/sky stencil for clipped pictures and textures.
-      this.polygonDrawer.drawGroundFillFromStencil(
-        scene,
-        scene.ground,
-        this.lgrAssets,
-        colors.ground,
-        groundOpacity,
-      );
+      this.renderContext.withLayerFade(groundOpacity, () => {
+        this.polygonDrawer.drawGroundFillFromStencil(
+          scene,
+          scene.ground,
+          this.lgrAssets,
+          colors.ground,
+          1,
+        );
+      });
     } else {
       this.polygonDrawer.drawWorldFill(
         scene,
@@ -91,13 +93,14 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
       scene.visibility.showPolygons &&
       scene.visibility.showGroundFill !== false
     ) {
-      this.polygonDrawer.drawSkyFillFromStencil(
-        scene,
-        scene.sky,
-        this.lgrAssets,
-        colors.sky,
-        fadeGround ? groundOpacity : 1,
-      );
+      this.renderContext.withLayerFade(fadeGround ? groundOpacity : 1, () => {
+        this.polygonDrawer.drawSkyFillFromStencil(
+          scene,
+          scene.sky,
+          this.lgrAssets,
+          colors.sky,
+        );
+      });
       this.polygonDrawer.drawDraftGroundSkyPolygons(
         scene,
         scene.ground,
