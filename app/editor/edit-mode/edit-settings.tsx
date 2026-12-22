@@ -1159,6 +1159,7 @@ function LevelPresetPreview({
               checkTopologyOnSave: false,
               customShapes: [],
               animateSprites: false,
+              fadeLockedLayers: true,
               isUIVisible: true,
               levelVisibility: {
                 ...defaultLevelVisibility,

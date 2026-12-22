@@ -506,9 +506,13 @@ export class RoomSession {
       if (!this.loaded) {
         this.store.setState({
           fileSession: new FileSession(this.store),
-          layerControls: this.created
-            ? this.previous.layerControls
-            : emptyLayerControls,
+          layerControls: {
+            ...(this.created
+              ? this.previous.layerControls
+              : emptyLayerControls),
+            fadeLockedLayers:
+              this.store.getState().layerControls.fadeLockedLayers,
+          },
           testStarts: this.created
             ? this.previous.testStarts
             : emptyTestStarts(),

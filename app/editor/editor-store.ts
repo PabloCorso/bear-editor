@@ -240,7 +240,10 @@ export function createEditorStore({
       // Fit to view trigger
       fitToViewTrigger: 0,
 
-      layerControls: emptyLayerControls,
+      layerControls: {
+        ...emptyLayerControls,
+        fadeLockedLayers: initialPreferences?.fadeLockedLayers ?? true,
+      },
 
       // Tool state
       toolsMap: new Map<string, Tool>(),
@@ -699,7 +702,10 @@ export function createEditorStore({
           );
           set({
             referenceImages: [],
-            layerControls: emptyLayerControls,
+            layerControls: {
+              ...emptyLayerControls,
+              fadeLockedLayers: get().layerControls.fadeLockedLayers,
+            },
             ...normalizedLevel,
             testStarts: emptyTestStarts(),
             testStartRename: null,

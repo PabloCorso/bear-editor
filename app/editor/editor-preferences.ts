@@ -77,6 +77,7 @@ const defaultEditorPreferences: EditorPreferences = {
   checkTopologyOnSave: false,
   customShapes: [],
   animateSprites: true,
+  fadeLockedLayers: true,
   isUIVisible: true,
   levelVisibility: defaultLevelVisibility,
   playModeZoom: DEFAULT_PLAY_MODE_ZOOM,
@@ -121,6 +122,10 @@ export function loadEditorPreferences(): EditorPreferences {
         : defaultEditorPreferences.defaultLevelTitle,
     animateSprites:
       preferences?.animateSprites ?? defaultEditorPreferences.animateSprites,
+    fadeLockedLayers:
+      typeof preferences?.fadeLockedLayers === "boolean"
+        ? preferences.fadeLockedLayers
+        : defaultEditorPreferences.fadeLockedLayers,
     isUIVisible:
       preferences?.isUIVisible ?? defaultEditorPreferences.isUIVisible,
     levelVisibility: loadLevelVisibilityPreferences(
@@ -202,6 +207,7 @@ function getComparableEditorPreferences(state: EditorState): EditorPreferences {
     checkTopologyOnSave: state.checkTopologyOnSave,
     customShapes: state.customShapes,
     animateSprites: state.animateSprites,
+    fadeLockedLayers: state.layerControls.fadeLockedLayers ?? true,
     isUIVisible: state.isUIVisible,
     levelVisibility: state.levelVisibility,
     playModeZoom: state.playModeZoom,
