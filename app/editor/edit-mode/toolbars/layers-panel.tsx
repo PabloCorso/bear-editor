@@ -746,6 +746,7 @@ function LayerToggle({
   const isolateHint = parent
     ? isolationLabel(controls, mode, node, parent)
     : "";
+  const active = visibility ? enabled || mixed : !enabled;
   const IconComponent = visibility
     ? enabled || mixed
       ? EyeIcon
@@ -759,10 +760,10 @@ function LayerToggle({
         <IconButton
           type="button"
           size="sm"
-          iconSize={bulk ? "md" : "sm"}
+          iconSize="sm"
           className={cn(
-            "relative size-8 hover:text-primary focus-visible:text-primary",
-            enabled && !bulk ? "text-secondary" : "text-primary",
+            "relative size-8",
+            active ? "text-primary" : "text-secondary",
           )}
           aria-label={`${label} ${node.label}`}
           aria-pressed={mixed ? "mixed" : !enabled}
