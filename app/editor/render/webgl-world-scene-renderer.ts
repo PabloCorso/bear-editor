@@ -57,13 +57,31 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
     if (this.renderContext.gl.isContextLost()) return;
     this.renderContext.clear(scene.clearColor);
 
-    this.polygonDrawer.drawWorldFill(
-      scene,
-      scene.ground,
-      this.lgrAssets,
-      colors.ground,
-    );
+    const groundOpacity = scene.visibility.groundOpacity ?? 1;
+    const fadeGround =
+      groundOpacity < 1 &&
+      scene.visibility.showPolygons &&
+      scene.visibility.showGroundFill !== false;
     this.polygonDrawer.writeSkyStencil(scene);
+    if (fadeGround) {
+      // Preserve the ground/sky stencil for clipped pictures and textures.
+      this.renderContext.withLayerFade(groundOpacity, () => {
+        this.polygonDrawer.drawGroundFillFromStencil(
+          scene,
+          scene.ground,
+          this.lgrAssets,
+          colors.ground,
+          1,
+        );
+      });
+    } else {
+      this.polygonDrawer.drawWorldFill(
+        scene,
+        scene.ground,
+        this.lgrAssets,
+        colors.ground,
+      );
+    }
 
     const showGrass =
       scene.visibility.showPolygons &&
@@ -75,12 +93,14 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
       scene.visibility.showPolygons &&
       scene.visibility.showGroundFill !== false
     ) {
-      this.polygonDrawer.drawSkyFillFromStencil(
-        scene,
-        scene.sky,
-        this.lgrAssets,
-        colors.sky,
-      );
+      this.renderContext.withLayerFade(fadeGround ? groundOpacity : 1, () => {
+        this.polygonDrawer.drawSkyFillFromStencil(
+          scene,
+          scene.sky,
+          this.lgrAssets,
+          colors.sky,
+        );
+      });
       this.polygonDrawer.drawDraftGroundSkyPolygons(
         scene,
         scene.ground,

@@ -31,4 +31,6 @@ export type EditorPreferences = Pick<
   | "autoGrassOptions"
   | "grid"
   | "cameraNavigation"
->;
+> & {
+  fadeLockedLayers: boolean;
+};

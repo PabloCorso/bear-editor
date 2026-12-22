@@ -1,6 +1,8 @@
 import {
   emptyLayerControls,
   layerKindVisible,
+  layerKindOpacity,
+  layerPictureOpacity,
   layerPictureVisible,
 } from "~/editor/layer-controls";
 import { compareEditorDrawItems } from "~/editor/render/picture-layering";
@@ -11,6 +13,7 @@ import {
   uiStrokeWidths,
 } from "~/editor/constants";
 import type { EditorState } from "~/editor/editor-state";
+import { DEFAULT_REFERENCE_IMAGE_OPACITY } from "~/editor/reference-images";
 import { testStartGhostOpacity } from "~/editor/test-starts";
 import { Clip, type Picture } from "~/editor/elma-types";
 import type { VertexToolState } from "~/editor/edit-mode/tools/vertex-tool";
@@ -66,8 +69,15 @@ export function buildEditorWorldScene({
 
   return {
     referenceImages:
-      includeDrafts && layerKindVisible(layers, "pictures")
-        ? state.referenceImages
+      includeDrafts && layerKindVisible(layers, "referenceImages")
+        ? layerKindOpacity(layers, "referenceImages") === 1
+          ? state.referenceImages
+          : state.referenceImages.map((image) => ({
+              ...image,
+              opacity:
+                (image.opacity ?? DEFAULT_REFERENCE_IMAGE_OPACITY) *
+                layerKindOpacity(layers, "referenceImages"),
+            }))
         : undefined,
     clearColor: "#1a1a2e",
     backgroundOverlays: buildGridOverlays(state.grid, viewportRect, state.zoom),
@@ -84,6 +94,9 @@ export function buildEditorWorldScene({
       showTextures: state.levelVisibility.showTextures,
       showPolygons: state.levelVisibility.showPolygons,
       showGroundFill: groundVisible,
+      groundOpacity: groundVisible
+        ? layerKindOpacity(layers, "groundVertices")
+        : 1,
       showGrassFill: grassVisible,
       showGroundBounds: state.levelVisibility.showGroundBounds && groundVisible,
       showGrassBounds: state.levelVisibility.showGrassBounds && grassVisible,
@@ -108,6 +121,10 @@ export function buildEditorWorldScene({
           grassEdgeIndices,
           grassDepth: polygon.grassDepth,
           opacity: polygon.opacity,
+          layerFade:
+            polygon.grass && polygon.opacity === undefined
+              ? layerKindOpacity(layers, "grassVertices")
+              : undefined,
         };
       }),
     drawItems: getDrawItemQueue(
@@ -207,13 +224,15 @@ function getDrawItemQueue(
             distance: picture.distance,
             clip: picture.clip,
             cacheKey: picture,
+            layerFade: layerPictureOpacity(layers, picture),
             showBounds:
               picture.texture && picture.mask
                 ? showTextureBounds
                 : showPictureBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
-            boundsOpacity: idleBoundsOpacity,
+            boundsOpacity:
+              idleBoundsOpacity * layerPictureOpacity(layers, picture),
           }))
       : []),
     ...(drafts.pictures ?? []).map((picture) => ({
@@ -242,10 +261,12 @@ function getDrawItemQueue(
             objectKind: "killer" as const,
             ...DEFAULT_DISTANCE_AND_CLIP,
             position: killer,
+            layerFade: layerKindOpacity(layers, "killers"),
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
-            boundsOpacity: idleBoundsOpacity,
+            boundsOpacity:
+              idleBoundsOpacity * layerKindOpacity(layers, "killers"),
           }))
       : []),
     ...(drafts.killers ?? []).map((killer) => ({
@@ -273,10 +294,12 @@ function getDrawItemQueue(
             position: apple.position,
             animation: apple.animation,
             gravity: apple.gravity,
+            layerFade: layerKindOpacity(layers, "apples"),
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
-            boundsOpacity: idleBoundsOpacity,
+            boundsOpacity:
+              idleBoundsOpacity * layerKindOpacity(layers, "apples"),
           }))
       : []),
     ...(drafts.apples ?? []).map((apple) => ({
@@ -303,10 +326,12 @@ function getDrawItemQueue(
             objectKind: "flower" as const,
             ...DEFAULT_DISTANCE_AND_CLIP,
             position: flower,
+            layerFade: layerKindOpacity(layers, "flowers"),
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
-            boundsOpacity: idleBoundsOpacity,
+            boundsOpacity:
+              idleBoundsOpacity * layerKindOpacity(layers, "flowers"),
           }))
       : []),
     ...(drafts.flowers ?? []).map((flower) => ({
@@ -334,12 +359,15 @@ function getDrawItemQueue(
               : state.testStarts.activeId
                 ? testStartGhostOpacity.editor
                 : 1,
+            layerFade: drafts.start ? 1 : layerKindOpacity(layers, "start"),
             color: state.testStarts.levelColor,
             forceVisible: !!drafts.start,
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
-            boundsOpacity: idleBoundsOpacity,
+            boundsOpacity:
+              idleBoundsOpacity *
+              (drafts.start ? 1 : layerKindOpacity(layers, "start")),
           },
         ]
       : []),
@@ -351,10 +379,12 @@ function getDrawItemQueue(
               item.id === state.testStarts.activeId
                 ? 1
                 : testStartGhostOpacity.editor,
+            layerFade: layerKindOpacity(layers, "start"),
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
-            boundsOpacity: idleBoundsOpacity,
+            boundsOpacity:
+              idleBoundsOpacity * layerKindOpacity(layers, "start"),
           };
           return item.ride
             ? {

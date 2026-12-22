@@ -3,6 +3,8 @@ import {
   layerKindSubject,
   layerSubjectEnabled,
   pictureLayerKind,
+  pictureLayerSubject,
+  type LayerScope,
   layerPictureEnabled,
 } from "~/editor/layer-controls";
 import { rebindSelectedVertices } from "./selection-identity";
@@ -37,11 +39,7 @@ export class SelectionVisibility {
 
   kindEnabled(kind: SelectSelectionKind): boolean {
     const subject = layerKindSubject(
-      kind === "sessionArtifacts"
-        ? "start"
-        : kind === "referenceImages"
-          ? "pictures"
-          : kind,
+      kind === "sessionArtifacts" ? "start" : kind,
     );
     return (
       layerSubjectEnabled(this.state.layerControls.visibility, subject) &&
@@ -206,6 +204,32 @@ export class SelectionVisibility {
             this.pictureSelectable(picture) && pictureFilter(picture),
         )
         .map((picture) => picture.position),
+    };
+  }
+
+  selectLayer(scope: LayerScope): SelectionSnapshot {
+    const selection = this.selectAll((picture) =>
+      pictureLayerSubject(picture).includes(scope),
+    );
+    return {
+      ...selection,
+      selectedVertices: selection.selectedVertices.filter(({ polygon }) =>
+        layerKindSubject(
+          polygon.grass ? "grassVertices" : "groundVertices",
+        ).includes(scope),
+      ),
+      selectedObjects: selection.selectedObjects.filter((object) => {
+        const artifact = findSessionArtifact(this.state, object);
+        const kind = artifact
+          ? artifactKind(artifact)
+          : this.objectKind(object);
+        return (
+          kind !== undefined &&
+          layerKindSubject(
+            kind === "sessionArtifacts" ? "start" : kind,
+          ).includes(scope)
+        );
+      }),
     };
   }
 

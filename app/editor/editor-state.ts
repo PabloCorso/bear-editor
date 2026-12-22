@@ -210,7 +210,9 @@ export type EditorState = EditorHistoryContent & {
       scope: LayerScope,
       enabled: boolean,
       isolate?: boolean,
+      parent?: LayerScope,
     ) => void;
+    setFadeLockedLayers: (enabled: boolean) => void;
     setLevelVisibility: (settings: Partial<LevelVisibilitySettings>) => void;
     setPlaySettings: (
       settings: Partial<Omit<PlaySettings, "keyBindings">> & {

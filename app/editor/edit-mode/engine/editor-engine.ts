@@ -1,4 +1,4 @@
-import { layerKindVisible } from "~/editor/layer-controls";
+import { layerKindVisible, layerKindOpacity } from "~/editor/layer-controls";
 import { SelectionVisibility } from "../tools/selection-visibility";
 import {
   nextPictureClip,
@@ -1728,6 +1728,7 @@ export class EditorEngine {
             showGrassBounds: false,
             showPolygons: true,
             showGroundFill: true,
+            groundOpacity: 1,
             showGrassFill: true,
           };
           scene.drawItems = [];
@@ -2419,6 +2420,10 @@ export class EditorEngine {
               fillColor: uiColors.selectionHandleFill,
               strokeColor: uiColors.selectionHandleStroke,
               lineWidth,
+              opacity: layerKindOpacity(
+                state.layerControls,
+                polygon.grass ? "grassVertices" : "groundVertices",
+              ),
               layer: "top" as const,
             })),
         ),

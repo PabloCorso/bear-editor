@@ -260,7 +260,10 @@ export class SelectTool extends Tool<SelectToolState> {
       // A context click should never replace an existing selection.
       if (
         checkModifierKey(event) &&
-        !this.selectionHitTester.isSelectionHit(context.worldPos, hoveredPicture)
+        !this.selectionHitTester.isSelectionHit(
+          context.worldPos,
+          hoveredPicture,
+        )
       ) {
         const target = this.resolveContextMenuSelectionTarget(
           context,
@@ -1841,9 +1844,14 @@ export class SelectTool extends Tool<SelectToolState> {
 
   public selectAllVisible(
     pictureFilter: (picture: Picture) => boolean = () => true,
+    layerScope?: string,
   ): boolean {
     const { state, setToolState } = this.getState();
-    const selection = new SelectionVisibility(state).selectAll(pictureFilter);
+    const visibility = new SelectionVisibility(state);
+    const selection =
+      layerScope === undefined
+        ? visibility.selectAll(pictureFilter)
+        : visibility.selectLayer(layerScope);
 
     this.isDragging = false;
     this.isMarqueeSelecting = false;

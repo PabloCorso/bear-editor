@@ -134,17 +134,33 @@ export class WebGLPolygonDrawer {
     gl.disable(gl.STENCIL_TEST);
   }
 
+  drawGroundFillFromStencil(
+    scene: WorldRenderScene,
+    textureName: string,
+    lgrAssets: LgrAssets | null,
+    fallbackColor: string,
+    opacity: number,
+  ) {
+    const gl = this.context.gl;
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilMask(0x00);
+    gl.stencilFunc(gl.EQUAL, 0, 0x01);
+    this.drawWorldFill(scene, textureName, lgrAssets, fallbackColor, opacity);
+    gl.disable(gl.STENCIL_TEST);
+  }
+
   drawSkyFillFromStencil(
     scene: WorldRenderScene,
     textureName: string,
     lgrAssets: LgrAssets | null,
     fallbackColor: string,
+    opacity = 1,
   ) {
     const gl = this.context.gl;
     gl.enable(gl.STENCIL_TEST);
     gl.stencilMask(0x00);
     gl.stencilFunc(gl.NOTEQUAL, 0, 0xff);
-    this.drawWorldFill(scene, textureName, lgrAssets, fallbackColor);
+    this.drawWorldFill(scene, textureName, lgrAssets, fallbackColor, opacity);
     gl.disable(gl.STENCIL_TEST);
   }
 
@@ -225,7 +241,9 @@ export class WebGLPolygonDrawer {
   drawGrassPolygons(scene: WorldRenderScene) {
     for (const polygon of scene.polygons) {
       if (!polygon.isGrass || polygon.vertices.length < 3) continue;
-      this.drawGrassPolygon(polygon, scene);
+      this.context.withLayerFade(polygon.layerFade, () => {
+        this.drawGrassPolygon(polygon, scene);
+      });
     }
   }
 
@@ -243,7 +261,12 @@ export class WebGLPolygonDrawer {
       const lineWidth =
         uiStrokeWidths.boundsIdleScreen / Math.max(scene.viewport.zoom, 1);
       const idlePolygonBoundsOpacity = 0.5;
-      const boundsOpacity = (polygon.opacity ?? 1) * idlePolygonBoundsOpacity;
+      const boundsOpacity =
+        (polygon.opacity ??
+          (polygon.isGrass
+            ? (polygon.layerFade ?? 1)
+            : (scene.visibility.groundOpacity ?? 1))) *
+        idlePolygonBoundsOpacity;
       if (polygon.isGrass) {
         if (!scene.visibility.showGrassBounds) continue;
 

@@ -599,12 +599,12 @@ function getShortcutGroups(
       items: [
         {
           shortcut: `${alternateModifier} + Click`,
-          label: "Show only this layer / restore",
+          label: "Isolate within group / restore",
           icon: <EyeIcon />,
         },
         {
           shortcut: `${alternateModifier} + Click`,
-          label: "Lock other layers / restore",
+          label: "Lock other layers in group / restore",
           icon: <LockKeyIcon />,
         },
       ],

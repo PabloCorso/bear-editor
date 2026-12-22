@@ -80,8 +80,10 @@ export class WebGLWorldItemDrawer {
     for (const item of scene.drawItems) {
       if (shouldDraw && !shouldDraw(item)) continue;
 
-      this.withItemClip(item, scene, () => {
-        this.drawItem(item, scene, { drawBounds: false });
+      this.context.withLayerFade(item.layerFade, () => {
+        this.withItemClip(item, scene, () => {
+          this.drawItem(item, scene, { drawBounds: false });
+        });
       });
     }
   }
