@@ -172,7 +172,6 @@ export type WorldRenderDrawItem =
   | WorldRenderBikeItem;
 
 export type WorldRenderScene = {
-  skyStencilRects?: readonly WorldRect[];
   referenceImages?: ReferenceImage[];
   clearColor: string;
   ground: string;
