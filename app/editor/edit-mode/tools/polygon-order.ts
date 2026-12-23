@@ -2,7 +2,7 @@ import type { Polygon } from "~/editor/elma-types";
 import { correctPolygonWinding } from "~/editor/helpers/polygon-helpers";
 import type { SelectToolState } from "./select-tool";
 
-export const POLYGON_ORDER_SHORTCUT = "O";
+export const POLYGON_ORDER_SHORTCUT = "E";
 
 export function getSelectedPolygonForOrdering(
   polygons: Polygon[],
