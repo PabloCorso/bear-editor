@@ -7,7 +7,6 @@ import {
   type LayerKind,
 } from "../layer-controls";
 import { compareEditorDrawItems } from "../render/picture-layering";
-import { DRAFT_PREVIEW_OPACITY } from "../constants";
 import type { EditorHistoryContent, EditorState } from "../editor-state";
 import { Clip, Gravity, type Position } from "../elma-types";
 import type {
@@ -268,7 +267,7 @@ export function readDraft(value: unknown): RemoteDraft | undefined {
       position,
       clip: Clip.Unclipped,
       distance: DEFAULT_OBJECT_RENDER_DISTANCE,
-      opacity: DRAFT_PREVIEW_OPACITY,
+      layerFade: 0.5,
     };
     if (kind === "s" && !options.length) {
       draft.items.push({ ...appearance, type: "start" });
@@ -314,7 +313,6 @@ export function readDraft(value: unknown): RemoteDraft | undefined {
           mask: mask || undefined,
           clip,
           distance,
-          draft: true,
         });
     }
   }
@@ -347,12 +345,15 @@ export function addRemoteDrafts(scene: EditorWorldScene, state: EditorState) {
   if (room?.status !== "active" || state.isPlayMode) return;
   const overlays = (scene.overlays ??= []);
   const access = new SelectionVisibility(state);
+  const remotePictures: EditorWorldDrawItem[] = [];
   let addedItems = false;
   for (const { color, draft } of room.participants) {
     if (!draft) continue;
     for (const item of draft.items) {
       if (!remoteItemVisible(state.layerControls, item)) continue;
-      scene.drawItems.push(item.type === "start" ? { ...item, color } : item);
+      if (item.type === "picture") remotePictures.push(item);
+      else
+        scene.drawItems.push(item.type === "start" ? { ...item, color } : item);
       addedItems = true;
     }
     for (const { points, closed, layer } of draft.paths) {
@@ -378,5 +379,9 @@ export function addRemoteDrafts(scene: EditorWorldScene, state: EditorState) {
       );
     }
   }
-  if (addedItems) scene.drawItems.sort(compareEditorDrawItems);
+  if (addedItems) {
+    // New pictures go behind existing pictures of the same distance and clip.
+    scene.drawItems.unshift(...remotePictures.reverse());
+    scene.drawItems.sort(compareEditorDrawItems);
+  }
 }

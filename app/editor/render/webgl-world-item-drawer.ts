@@ -130,20 +130,7 @@ export class WebGLWorldItemDrawer {
     { drawBounds = true }: { drawBounds?: boolean } = {},
   ) {
     if (item.type === "picture") {
-      if (item.draft && item.clip !== Clip.Unclipped) {
-        this.drawPicture(
-          item,
-          scene,
-          item.opacity != null ? item.opacity * 0.35 : 0.35,
-          drawBounds,
-        );
-        this.withItemClip({ ...item, draft: false }, scene, () => {
-          this.drawPicture(item, scene, undefined, drawBounds);
-        });
-        return;
-      }
-
-      this.drawPicture(item, scene, undefined, drawBounds);
+      this.drawPicture(item, scene, drawBounds);
       return;
     }
 
@@ -205,7 +192,6 @@ export class WebGLWorldItemDrawer {
   drawPicture(
     item: WorldRenderPictureItem,
     scene: WorldRenderScene,
-    opacityOverride?: number,
     drawBounds = true,
     placement?: {
       width: number;
@@ -214,7 +200,7 @@ export class WebGLWorldItemDrawer {
     },
   ) {
     if (!this.lgrAssets) return;
-    const opacity = opacityOverride ?? item.opacity ?? 1;
+    const opacity = item.opacity ?? 1;
     const picture = this.getPictureSprite(item, scene);
     const dimensions = placement ?? this.getPictureWorldDimensions(item);
     if (!picture && (!drawBounds || !item.showBounds || !dimensions)) return;
