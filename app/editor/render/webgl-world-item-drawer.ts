@@ -325,7 +325,7 @@ export class WebGLWorldItemDrawer {
     if (!this.lgrAssets) return null;
 
     if (item.texture && item.mask) {
-      if (!scene.visibility.showTextures && !item.forceVisible) return null;
+      if (!scene.visibility.showTextures) return null;
 
       const textureSprite = this.lgrAssets.getSprite(item.texture);
       const maskSprite = this.lgrAssets.getSprite(item.mask);
@@ -338,7 +338,7 @@ export class WebGLWorldItemDrawer {
       };
     }
 
-    if (!scene.visibility.showPictures && !item.forceVisible) return null;
+    if (!scene.visibility.showPictures) return null;
     const sprite = item.name ? this.lgrAssets.getSprite(item.name) : null;
     if (!sprite) return null;
 
@@ -356,11 +356,7 @@ export class WebGLWorldItemDrawer {
   ) {
     if (!this.lgrAssets) return;
     const shouldShowBounds = item.showBounds ?? false;
-    if (
-      !scene.visibility.showObjects &&
-      !shouldShowBounds &&
-      !item.forceVisible
-    ) {
+    if (!scene.visibility.showObjects && !shouldShowBounds) {
       return;
     }
 
@@ -368,7 +364,7 @@ export class WebGLWorldItemDrawer {
       kind: item.objectKind,
       animation: item.animation,
     });
-    if (scene.visibility.showObjects || item.forceVisible) {
+    if (scene.visibility.showObjects) {
       if (!sprite) return;
 
       const frame =
@@ -392,14 +388,10 @@ export class WebGLWorldItemDrawer {
       });
 
       if (item.gravity != null && item.gravity !== Gravity.None) {
-        const gravityArrowOpacity =
-          item.objectKind === "apple" && item.forceVisible
-            ? 1
-            : (item.opacity ?? 1);
         this.drawGravityArrow(
           item.position,
           item.gravity,
-          gravityArrowOpacity,
+          item.opacity ?? 1,
           scene,
         );
       }

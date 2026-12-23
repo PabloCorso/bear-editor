@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-21
 
+- Preview new pictures, textures, colors and objects with their actual appearance, layering, clipping and visibility settings.
+
 - Group consecutive distance or clipping changes to the same selection into a single undo step in standalone editing.
 
 - Match Classic polygon intersection checks and preserve winding when exporting touching polygons.
