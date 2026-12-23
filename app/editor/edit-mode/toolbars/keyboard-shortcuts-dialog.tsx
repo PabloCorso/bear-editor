@@ -33,6 +33,7 @@ import {
   getNewLevelShortcut,
   formatShortcutCode,
   FIT_TO_VIEW_SHORTCUT,
+  HIDE_BOUNDS_SHORTCUT,
   getGoToPlayStartShortcut,
   AI_GUIDE_SHORTCUT,
   OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
@@ -685,6 +686,10 @@ function getShortcutGroups(
         {
           shortcut: "Alt",
           label: "Hold to bypass grid snapping while placing or moving",
+        },
+        {
+          shortcut: HIDE_BOUNDS_SHORTCUT,
+          label: "Hold to hide bounds and outlines",
         },
         {
           shortcut: "Enter",

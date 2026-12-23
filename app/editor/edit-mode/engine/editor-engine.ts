@@ -113,6 +113,7 @@ import { comparePictureLayers } from "~/editor/render/picture-layering";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
 import {
   FIT_TO_VIEW_SHORTCUT,
+  HIDE_BOUNDS_SHORTCUT,
   isGoToPlayStartShortcut,
 } from "../toolbars/keyboard-shortcuts";
 
@@ -260,10 +261,12 @@ export class EditorEngine {
   private touchContextMenuPointerId: number | null = null;
   private touchContextMenuStart: { x: number; y: number } | null = null;
   private modifierPressed = false;
+  private boundsHidden = false;
   private pressedKeys = new Set<string>();
   private handleWindowBlur = () => {
     this.store.getState().actions.setGridSnapBypassed(false);
     this.pressedKeys.clear();
+    this.setBoundsHidden(false);
     this.updateModifierPressed(false);
     this.cancelTouchContextMenuTimer();
     this.pendingSelectTouch = null;
@@ -1129,6 +1132,12 @@ export class EditorEngine {
     this.requestRender();
   }
 
+  private setBoundsHidden(hidden: boolean) {
+    if (this.boundsHidden === hidden) return;
+    this.boundsHidden = hidden;
+    this.requestRender();
+  }
+
   private handleKeyDown = (event: KeyboardEvent) => {
     this.store.getState().actions.setGridSnapBypassed(event.altKey);
     this.updateModifierPressed(checkModifierKey(event));
@@ -1178,6 +1187,24 @@ export class EditorEngine {
     const keyboardContext = this.getKeyboardEventContext(state);
     const key = event.key.toUpperCase();
     const modifier = checkModifierKey(event);
+
+    if (
+      key === HIDE_BOUNDS_SHORTCUT &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !event.isComposing &&
+      !event.defaultPrevented &&
+      !(
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"]')
+      )
+    ) {
+      if (!event.repeat) this.setBoundsHidden(true);
+      event.preventDefault();
+      return;
+    }
 
     const vertexVariantShortcuts: Partial<Record<string, VertexToolVariant>> =
       event.shiftKey
@@ -1504,6 +1531,9 @@ export class EditorEngine {
   }
 
   private handleKeyUp = (event: KeyboardEvent) => {
+    if (event.key.toUpperCase() === HIDE_BOUNDS_SHORTCUT) {
+      this.setBoundsHidden(false);
+    }
     if (
       this.keyboardPanKeys.delete(event.key) &&
       this.keyboardPanKeys.size === 0
@@ -1806,6 +1836,9 @@ export class EditorEngine {
     let lastCurrentTool = state.activeToolId;
 
     this.unsubscribeStore = this.store.subscribe((state) => {
+      if (state.isPlayMode || getSpectatedRider(state.collaboration)) {
+        this.boundsHidden = false;
+      }
       const currentTrigger = state.fitToViewTrigger;
       if (currentTrigger !== lastFitToViewTrigger) {
         lastFitToViewTrigger = currentTrigger;
@@ -1836,6 +1869,7 @@ export class EditorEngine {
     state = this.store.getState(),
     includeEditor = true,
     viewportSize = { width: this.canvas.width, height: this.canvas.height },
+    hideBounds = false,
   ) {
     const viewportRect = getViewportWorldRectFromOffset({
       width: viewportSize.width,
@@ -1853,14 +1887,23 @@ export class EditorEngine {
         getPictureWorldDimensions(picture, this.lgrAssets),
     });
     const activeTool = state.actions.getActiveTool();
+    if (hideBounds) {
+      // Only change the render scene, not visibility preferences or hit testing.
+      scene.visibility.showGroundBounds = false;
+      scene.visibility.showGrassBounds = false;
+      for (const item of scene.drawItems) item.showBounds = false;
+    }
     const overlays = includeEditor
       ? [
-          ...this.getEditorOverlays(state, viewportRect),
+          ...(hideBounds ? [] : this.getEditorOverlays(state, viewportRect)),
           ...getTopologyOverlays(state, this.lgrAssets),
-          ...(activeTool?.getWorldOverlays?.({
-            viewportRect,
-            modifierPressed: this.modifierPressed,
-          }) ?? []),
+          ...(!hideBounds || state.activeToolId === "select"
+            ? (activeTool?.getWorldOverlays?.({
+                viewportRect,
+                modifierPressed: this.modifierPressed,
+                hideBounds,
+              }) ?? [])
+            : []),
         ]
       : [];
     scene.overlays = [
@@ -1872,7 +1915,12 @@ export class EditorEngine {
 
   private render() {
     const state = this.store.getState();
-    const scene = this.buildScene(withRemoteMoves(state));
+    const scene = this.buildScene(
+      withRemoteMoves(state),
+      true,
+      undefined,
+      this.boundsHidden,
+    );
     addRemoteDrafts(scene, state);
     const riders = this.remoteRiders.sample(
       state.collaboration?.participants,

@@ -17,6 +17,8 @@ All notable changes to this project will be documented in this file.
 - Add Layers to hide and lock elements by type or picture distance, with quick isolation and persistent selection filtering @Tarogato.
 - Fix grid size input losing focus in Canvas options ([#136](https://github.com/PabloCorso/bear-editor/issues/136)) @Tarogato.
 
+- Hold Q to temporarily hide bounds and outlines without changing selection or visibility ([#165](https://github.com/PabloCorso/bear-editor/issues/165)) @Tarogato.
+
 ## 2026-12-18
 
 - Inline distance and clipping controls for pictures, textures and colors @Tarogato.
