@@ -36,19 +36,29 @@ it.each([
     ).toEqual(flagged ? ["polygon-intersection"] : []);
 
     const store = createEditorStore();
-    store.getState().actions.replaceDocument({
-      level: original,
-      origin: { kind: "builtin", label: name, canOverwrite: false },
-    });
-    const exported = await levelToBlob(
-      elmaLevelFromEditorState(store.getState()),
-    ).arrayBuffer();
+    const save = async (level: typeof original) => {
+      store.getState().actions.replaceDocument({
+        level,
+        origin: { kind: "builtin", label: name, canOverwrite: false },
+      });
+      return levelToBlob(
+        elmaLevelFromEditorState(store.getState()),
+      ).arrayBuffer();
+    };
+    const exported = await save(original);
     const header = new DataView(exported);
     expect(
       header.getFloat64(11, true) + header.getFloat64(27, true) > 20000,
     ).toBe(flagged);
 
     const roundTrip = await editorLevelFromBuffer(exported);
+    if (name !== "icross") {
+      expect(roundTrip.polygons).toEqual(original.polygons);
+      const savedAgain = await editorLevelFromBuffer(await save(roundTrip));
+      expect(savedAgain.polygons).toEqual(original.polygons);
+      return;
+    }
+
     expect(roundTrip.polygons).toHaveLength(original.polygons.length);
     for (const [index, polygon] of original.polygons.entries()) {
       // The exporter can reverse the whole ring. Every edge, including both
