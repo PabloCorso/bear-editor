@@ -21,6 +21,7 @@ import {
 import {
   useEditorToolState,
   useEditorActions,
+  useEditorHistory,
   useEditorActiveTool,
 } from "~/editor/use-editor-store";
 import {
@@ -162,6 +163,7 @@ function SelectionContextToolbar({
   onConvertPicture: () => void;
 }) {
   const { setApples, setPictures, setPolygons, getTool } = useEditorActions();
+  const history = useEditorHistory();
   const selectToolState = useEditorToolState<SelectToolState>(
     defaultTools.select.id,
   );
@@ -397,22 +399,32 @@ function SelectionContextToolbar({
         distance={commonPictureDistance}
         clip={commonPictureClip}
         onDistanceChange={(distance) => {
-          setPictures(
-            pictures.map((picture) =>
-              selectedPicturePositions.has(picture.position)
-                ? { ...picture, distance }
-                : picture,
-            ),
+          history.execute(
+            { kind: "pictures.edit" },
+            () =>
+              setPictures(
+                pictures.map((picture) =>
+                  selectedPicturePositions.has(picture.position)
+                    ? { ...picture, distance }
+                    : picture,
+                ),
+              ),
+            "picture-distance",
           );
           selectTool?.pruneHiddenSelection();
         }}
         onClipChange={(clip) => {
-          setPictures(
-            pictures.map((picture) =>
-              selectedPicturePositions.has(picture.position)
-                ? { ...picture, clip }
-                : picture,
-            ),
+          history.execute(
+            { kind: "pictures.edit" },
+            () =>
+              setPictures(
+                pictures.map((picture) =>
+                  selectedPicturePositions.has(picture.position)
+                    ? { ...picture, clip }
+                    : picture,
+                ),
+              ),
+            "picture-clip",
           );
         }}
       />,
