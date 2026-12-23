@@ -1,5 +1,6 @@
 import { isColorSpriteName } from "~/components/standard-sprites";
 import type { Picture } from "./elma-types";
+import type { EditorState } from "./editor-state";
 
 export type LayerKind =
   | "groundVertices"
@@ -153,89 +154,61 @@ type ScopedLayer =
   | ["mask", string, string]
   | ["distanceMask", number, string, string];
 
-/** Keep a restricted scope reachable even after its last element is removed. */
-export function layerRuleSubject(scope: LayerScope): LayerScope[] {
-  if (scope === allLayersScope) return [allLayersScope];
-  if ([allArtworkScope, allPolygonsScope, allObjectsScope].includes(scope))
-    return [allLayersScope, scope];
-  const parsed = JSON.parse(scope) as ScopedLayer;
-  switch (parsed[0]) {
-    case "type":
-      return layerKindSubject(parsed[1]);
-    case "distance":
-      return [allLayersScope, allArtworkScope, scope];
-    case "distanceType":
-      return [
-        ...layerKindSubject(parsed[2]),
-        layerDistanceScope(parsed[1]),
-        scope,
-      ];
-    case "asset":
-      return [...layerKindSubject(parsed[1]), scope];
-    case "distanceAsset":
-      return [
-        ...layerKindSubject(parsed[2]),
-        layerDistanceScope(parsed[1]),
-        layerDistanceTypeScope(parsed[1], parsed[2]),
-        layerAssetScope(parsed[2], parsed[3]),
-        scope,
-      ];
-    case "mask":
-      return [
-        ...layerKindSubject("textures"),
-        layerAssetScope("textures", parsed[1]),
-        scope,
-      ];
-    case "distanceMask":
-      return [
-        ...layerKindSubject("textures"),
-        layerDistanceScope(parsed[1]),
-        layerDistanceTypeScope(parsed[1], "textures"),
-        layerAssetScope("textures", parsed[2]),
-        layerAssetScope("textures", parsed[2], parsed[1]),
-        layerMaskScope(parsed[2], parsed[3]),
-        scope,
-      ];
+/** Layers are derived from the current content, so an empty scope loses its rules. */
+export function pruneEmptyLayerRules(state: EditorState): LayerControls {
+  const controls = state.layerControls;
+  if (!hasLayerRestrictions(controls) && !controls.isolation) return controls;
+  const scopes = new Set<LayerScope>();
+  const addSubject = (subject: LayerScope[]) => {
+    for (const scope of subject) scopes.add(scope);
+  };
+  for (const picture of state.pictures)
+    addSubject(pictureLayerSubject(picture));
+  const counts: Partial<Record<LayerKind, boolean>> = {
+    groundVertices: state.polygons.some((polygon) => !polygon.grass),
+    grassVertices: state.polygons.some((polygon) => polygon.grass),
+    apples: Boolean(state.apples.length),
+    killers: Boolean(state.killers.length),
+    flowers: Boolean(state.flowers.length),
+    start: true,
+    referenceImages: Boolean(state.referenceImages.length),
+  };
+  for (const kind of [
+    ...polygonKinds,
+    ...objectKinds,
+    "referenceImages" as const,
+  ]) {
+    if (counts[kind]) addSubject(layerKindSubject(kind));
   }
-}
-
-export function retainedLayerSubjects(
-  controls: LayerControls,
-  subjects: readonly LayerScope[][],
-): LayerScope[][] {
-  const restrictions = [...controls.visibility, ...controls.selection].filter(
-    (rule) => !rule.enabled,
-  );
-  const scopes = new Set(restrictions.map((rule) => rule.scope));
-  scopes.delete(allLayersScope);
-  scopes.delete(allArtworkScope);
-  scopes.delete(allPolygonsScope);
-  scopes.delete(allObjectsScope);
-  return [...scopes]
-    .filter((scope) => !subjects.some((subject) => subject.includes(scope)))
-    .map(layerRuleSubject);
-}
-
-export function retainedLayerDistances(
-  subjects: readonly LayerScope[][],
-): number[] {
-  const distances = new Set<number>();
-  for (const subject of subjects) {
-    for (const scope of subject) {
-      if (
-        [
-          allLayersScope,
-          allArtworkScope,
-          allPolygonsScope,
-          allObjectsScope,
-        ].includes(scope)
-      )
-        continue;
-      const parsed = JSON.parse(scope) as ScopedLayer;
-      if (parsed[0] === "distance") distances.add(parsed[1]);
+  const prune = (rules: LayerRules): LayerRules => {
+    if (rules.every((rule) => scopes.has(rule.scope))) return rules;
+    const remaining = rules.filter((rule) => scopes.has(rule.scope));
+    return remaining.some((rule) => !rule.enabled) ? remaining : [];
+  };
+  let next = controls;
+  for (const mode of ["visibility", "selection"] as const) {
+    const isolated = controls.isolation?.[mode];
+    const expired =
+      isolated && (!scopes.has(isolated.scope) || !scopes.has(isolated.parent));
+    const rules = prune(expired ? isolated.previous : controls[mode]);
+    const previous = isolated && prune(isolated.previous);
+    if (
+      rules !== controls[mode] ||
+      expired ||
+      (isolated && previous !== isolated.previous)
+    ) {
+      const isolation = { ...next.isolation };
+      if (expired) delete isolation[mode];
+      else if (isolated && previous)
+        isolation[mode] = { ...isolated, previous };
+      next = {
+        ...next,
+        [mode]: rules,
+        isolation: Object.keys(isolation).length ? isolation : undefined,
+      };
     }
   }
-  return [...distances];
+  return next;
 }
 
 // A newer rule supersedes an older rule only if it covers its entire scope.

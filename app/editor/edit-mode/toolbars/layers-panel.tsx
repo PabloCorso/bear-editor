@@ -56,8 +56,6 @@ import {
   layerTypeScope,
   pictureLayerKind,
   pictureLayerSubject,
-  retainedLayerSubjects,
-  retainedLayerDistances,
   type LayerControlMode,
   type LayerControls,
   type LayerKind,
@@ -222,10 +220,6 @@ function LayersPanel({
   const icons = useSelectionGroupIcons();
   const assets = useLgrAssets();
 
-  const retainedSubjects = useMemo(
-    () => retainedLayerSubjects(controls, pictureSubjects(pictures)),
-    [controls, pictures],
-  );
   const { rows, artwork } = useMemo(() => {
     const typeGroup = groupBy(pictures, pictureLayerKind);
     const counts: Partial<Record<LayerKind, number>> = {
@@ -255,30 +249,30 @@ function LayersPanel({
       subjects: children.flatMap((node) => node.subjects),
       children,
     });
-    const polygons = parentNode(allPolygonsScope, "Polygons", [
-      kindNode("groundVertices", "Ground polygons"),
-      kindNode("grassVertices", "Grass polygons"),
-    ]);
-    const objects = parentNode(allObjectsScope, "Objects", [
-      kindNode("apples", "Apples"),
-      kindNode("killers", "Killers"),
-      kindNode("flowers", "Flowers"),
-      kindNode("start", "Start"),
-    ]);
-    const references =
-      imageCount ||
-      retainedSubjects.some((subject) =>
-        subject.includes(layerTypeScope("referenceImages")),
-      )
-        ? [kindNode("referenceImages", "Reference images")]
-        : [];
-    const distanceGroup = groupBy(pictures, (picture) => picture.distance);
-    for (const distance of retainedLayerDistances(retainedSubjects)) {
-      if (!distanceGroup.has(distance)) distanceGroup.set(distance, []);
-    }
+    const polygons = parentNode(
+      allPolygonsScope,
+      "Polygons",
+      [
+        kindNode("groundVertices", "Ground polygons"),
+        kindNode("grassVertices", "Grass polygons"),
+      ].filter((node) => node.count),
+    );
+    const objects = parentNode(
+      allObjectsScope,
+      "Objects",
+      [
+        kindNode("apples", "Apples"),
+        kindNode("killers", "Killers"),
+        kindNode("flowers", "Flowers"),
+        kindNode("start", "Start"),
+      ].filter((node) => node.count),
+    );
+    const references = imageCount
+      ? [kindNode("referenceImages", "Reference images")]
+      : [];
     const artworkRows: LayerNode[] =
       grouping === "distance"
-        ? [...distanceGroup]
+        ? [...groupBy(pictures, (picture) => picture.distance)]
             .sort(([a], [b]) => a - b)
             .map(([distance, entries]) => {
               const children = assetNodes(entries, distance);
@@ -286,35 +280,25 @@ function LayersPanel({
                 scope: layerDistanceScope(distance),
                 label: String(distance),
                 distance,
-                subjects: [
-                  ...pictureSubjects(entries),
-                  ...retainedSubjects.filter((subject) =>
-                    subject.includes(layerDistanceScope(distance)),
-                  ),
-                ],
+                subjects: pictureSubjects(entries),
                 count: entries.length,
                 previewAssets: children,
                 children,
               };
             })
-        : typeRows.map(({ kind, label }) => {
-            const entries = typeGroup.get(kind) ?? [];
-            return {
-              scope: layerTypeScope(kind),
-              label,
-              kind,
-              subjects: [
-                ...(entries.length
-                  ? pictureSubjects(entries)
-                  : [layerKindSubject(kind)]),
-                ...retainedSubjects.filter((subject) =>
-                  subject.includes(layerTypeScope(kind)),
-                ),
-              ],
-              count: entries.length,
-              children: assetNodes(entries),
-            };
-          });
+        : typeRows
+            .map(({ kind, label }) => {
+              const entries = typeGroup.get(kind) ?? [];
+              return {
+                scope: layerTypeScope(kind),
+                label,
+                kind,
+                subjects: pictureSubjects(entries),
+                count: entries.length,
+                children: assetNodes(entries),
+              };
+            })
+            .filter((node) => node.count);
     const artwork = parentNode(allArtworkScope, "", artworkRows);
     const rows =
       grouping === "distance"
@@ -341,24 +325,12 @@ function LayersPanel({
     flowerCount,
     startCount,
     grouping,
-    retainedSubjects,
   ]);
   const alternateModifier = useAlternateModifier() || "Alt";
   const all: LayerNode = {
     scope: allLayersScope,
     label: "all layers",
-    subjects: [
-      ...rows.flatMap((row) => row.subjects),
-      ...retainedSubjects,
-      ...(grouping === "distance"
-        ? typeRows
-            .filter(
-              ({ kind }) =>
-                !pictures.some((picture) => pictureLayerKind(picture) === kind),
-            )
-            .map(({ kind }) => layerKindSubject(kind))
-        : []),
-    ],
+    subjects: rows.flatMap((row) => row.subjects),
   };
   const canReset = hasLayerRestrictions(controls);
 
@@ -672,17 +644,7 @@ function LayersPanel({
           })}
         </div>
         {rows
-          .filter(
-            (node) =>
-              (node.scope !== allPolygonsScope &&
-                node.scope !== allObjectsScope) ||
-              Boolean(node.count) ||
-              node.subjects.some((subject) =>
-                [...controls.visibility, ...controls.selection].some(
-                  (rule) => !rule.enabled && subject.includes(rule.scope),
-                ),
-              ),
-          )
+          .filter((node) => node.count)
           .map((node) =>
             renderRow(node, node.distance !== undefined ? artwork : all),
           )}

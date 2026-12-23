@@ -22,7 +22,11 @@ import { LevelFolder } from "~/editor/helpers/level-folder";
 import fastDeepEqual from "fast-deep-equal";
 import type { EditorHistoryActionKind } from "./history/editor-history-actions";
 import { trackEvent, trackFirstEdit } from "~/analytics";
-import { emptyLayerControls, updateLayerControls } from "./layer-controls";
+import {
+  emptyLayerControls,
+  pruneEmptyLayerRules,
+  updateLayerControls,
+} from "./layer-controls";
 import { defaultLevelVisibility } from "./level-visibility";
 import {
   defaultPlaySettings,
@@ -860,6 +864,22 @@ export function createEditorStore({
     });
   };
 
+  editorStore.subscribe((state, previous) => {
+    if (
+      state.layerControls === previous.layerControls &&
+      state.polygons === previous.polygons &&
+      state.pictures === previous.pictures &&
+      state.apples === previous.apples &&
+      state.killers === previous.killers &&
+      state.flowers === previous.flowers &&
+      state.referenceImages === previous.referenceImages
+    )
+      return;
+    const current = editorStore.getState();
+    const layerControls = pruneEmptyLayerRules(current);
+    if (layerControls !== current.layerControls)
+      editorStore.setState({ layerControls });
+  });
   editorStore.subscribe(syncDocumentSession);
   editorStore.subscribe((state, previous) => {
     if (state.isPlayMode && !previous.isPlayMode) {
