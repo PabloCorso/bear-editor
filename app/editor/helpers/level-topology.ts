@@ -13,6 +13,7 @@ import {
 export const VERTEX_OVERLAP_EPSILON = 0.0000002;
 const MIN_SOLID_EDGE_LENGTH = 1e-8;
 const POSITION_EPSILON = 1e-10;
+const CLASSIC_INTERSECTION_EPSILON = 1e-8;
 const MAX_FINDINGS = 200;
 const MAX_EDGE_COMPARISONS = 2_000_000;
 
@@ -358,33 +359,51 @@ export function validateLevelTopology(
   let intersectionScanIncomplete = false;
   intersectionScan: for (let i = 0; i < edges.length; i++) {
     const a = edges[i];
-    for (
-      let j = i + 1;
-      j < edges.length && edges[j].minX <= a.maxX + POSITION_EPSILON;
-      j++
-    ) {
+    for (let j = i + 1; j < edges.length && edges[j].minX <= a.maxX; j++) {
       if (++comparisons > MAX_EDGE_COMPARISONS) {
         intersectionScanIncomplete = true;
         break intersectionScan;
       }
       const b = edges[j];
-      if (
-        b.minY > a.maxY + POSITION_EPSILON ||
-        a.minY > b.maxY + POSITION_EPSILON
-      )
-        continue;
-      const contacts = segmentContacts(a.start, a.end, b.start, b.end);
-      if (!contacts.length) continue;
-      const shared = [a.start, a.end].filter(
-        (p) => samePoint(p, b.start) || samePoint(p, b.end),
-      );
-      // A common endpoint is allowed; overlapping segments beyond it are not.
-      if (
-        contacts.length === 1 &&
-        shared.some((p) => samePoint(p, contacts[0]))
-      )
-        continue;
+      if (b.minY > a.maxY || a.minY > b.maxY) continue;
       const self = a.polygon === b.polygon;
+      // Classic ignores only adjacent edges in the same ring, including the
+      // closing edge. Shared endpoints between other edges are intersections.
+      const indexDistance = Math.abs(a.index - b.index);
+      if (
+        self &&
+        (indexDistance === 1 || indexDistance === a.polygon.vertices.length - 1)
+      )
+        continue;
+      if (!classicSegmentsIntersect(a.start, a.end, b.start, b.end)) continue;
+      const contacts = segmentContacts(a.start, a.end, b.start, b.end);
+      // Classic's tolerant side test can report a contact even if no exact
+      // intersection exists. Mark the closest endpoint in that case.
+      if (!contacts.length) {
+        const candidates = [
+          {
+            point: a.start,
+            distance: pointSegmentDistance(a.start, b.start, b.end),
+          },
+          {
+            point: a.end,
+            distance: pointSegmentDistance(a.end, b.start, b.end),
+          },
+          {
+            point: b.start,
+            distance: pointSegmentDistance(b.start, a.start, a.end),
+          },
+          {
+            point: b.end,
+            distance: pointSegmentDistance(b.end, a.start, a.end),
+          },
+        ];
+        contacts.push(
+          candidates.reduce((nearest, candidate) =>
+            candidate.distance < nearest.distance ? candidate : nearest,
+          ).point,
+        );
+      }
       const intersections = self ? selfIntersections : polygonIntersections;
       const ids = [identity(a.polygon), identity(b.polygon)].sort(
         (x, y) => x - y,
@@ -893,6 +912,35 @@ export function pointSegmentDistance(p: Position, a: Position, b: Position) {
     ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length2))
     : 0;
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+// Classic's vektormetszes3: after an exact bounding-box rejection, neither
+// segment may have both endpoints strictly on the same side of the other.
+function classicSegmentsIntersect(
+  a: Position,
+  b: Position,
+  c: Position,
+  d: Position,
+) {
+  const sameSide = (
+    start: Position,
+    end: Position,
+    p: Position,
+    q: Position,
+  ) => {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const side = (point: Position) =>
+      dx * (point.y - start.y) - dy * (point.x - start.x);
+    const first = side(p),
+      second = side(q);
+    return (
+      (first > CLASSIC_INTERSECTION_EPSILON &&
+        second > CLASSIC_INTERSECTION_EPSILON) ||
+      (first < -CLASSIC_INTERSECTION_EPSILON &&
+        second < -CLASSIC_INTERSECTION_EPSILON)
+    );
+  };
+  return !sameSide(a, b, c, d) && !sameSide(c, d, a, b);
 }
 function segmentContacts(
   a: Position,
