@@ -61,7 +61,7 @@ export function TestStartPicker({ mobile = false }: { mobile?: boolean }) {
   const rename = useEditor((state) => state.testStartRename);
   const store = useEditorStore();
   const session = useEditor((state) => state.testStarts);
-  const turnKey = useEditor((state) => state.playSettings.keyBindings.turn);
+  const keyBindings = useEditor((state) => state.playSettings.keyBindings);
   const start = useEditor((state) => state.start);
   const active = activeTestStart({ start, testStarts: session });
   const items = [
@@ -156,7 +156,7 @@ export function TestStartPicker({ mobile = false }: { mobile?: boolean }) {
                 name={`Go to ${item.name}`}
                 shortcut={
                   active.id === item.id
-                    ? getGoToPlayStartShortcut(turnKey)
+                    ? getGoToPlayStartShortcut(keyBindings)
                     : undefined
                 }
                 size="sm"
@@ -306,7 +306,7 @@ function TestStartActions({
 }) {
   const store = useEditorStore();
   const session = useEditor((state) => state.testStarts);
-  const turnKey = useEditor((state) => state.playSettings.keyBindings.turn);
+  const keyBindings = useEditor((state) => state.playSettings.keyBindings);
   const start = useEditor((state) => state.start);
   const item =
     id === null
@@ -383,7 +383,7 @@ function TestStartActions({
       <DropdownMenuItem
         shortcut={
           session.activeId === id
-            ? getGoToPlayStartShortcut(turnKey)
+            ? getGoToPlayStartShortcut(keyBindings)
             : undefined
         }
         onClick={() => run(() => goToTestStart(store, item.position))}

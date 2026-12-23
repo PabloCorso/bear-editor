@@ -1216,7 +1216,7 @@ export class EditorEngine {
     if (
       isGoToPlayStartShortcut(
         event,
-        state.playSettings.keyBindings.turn,
+        state.playSettings.keyBindings,
         this.pressedKeys,
       )
     ) {

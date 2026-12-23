@@ -1,34 +1,37 @@
-// A Shift key assigned to turning must be available when entering play mode.
-function getGoToPlayStartShift(turnKey: string) {
-  if (turnKey === "ShiftRight") return "ShiftLeft";
-  if (turnKey === "ShiftLeft") return "ShiftRight";
-  return undefined;
+import type { PlayKeyBindings } from "~/editor/play-mode/play-settings";
+
+function isRightShiftRideKey(bindings: PlayKeyBindings) {
+  return [
+    bindings.throttle,
+    bindings.brake,
+    bindings.brakeAlias,
+    bindings.turn,
+    bindings.voltLeft,
+    bindings.voltRight,
+    bindings.aloVolt,
+  ].includes("ShiftRight");
 }
 
-export function getGoToPlayStartShortcut(turnKey: string) {
-  const shift = getGoToPlayStartShift(turnKey);
-  const label =
-    shift === "ShiftLeft"
-      ? "Left Shift"
-      : shift === "ShiftRight"
-        ? "Right Shift"
-        : "Shift";
-  return `${label} + Enter`;
+export function getGoToPlayStartShortcut(bindings: PlayKeyBindings) {
+  return isRightShiftRideKey(bindings) ? "Left Shift + Enter" : "Shift + Enter";
 }
+
 export function isGoToPlayStartShortcut(
   event: KeyboardEvent,
-  turnKey: string,
+  bindings: PlayKeyBindings,
   pressedKeys: ReadonlySet<string>,
 ) {
-  const navigationShift = getGoToPlayStartShift(turnKey);
   return (
     event.key === "Enter" &&
     event.shiftKey &&
-    (!navigationShift || pressedKeys.has(navigationShift)) &&
     !event.metaKey &&
     !event.ctrlKey &&
     !event.altKey &&
-    !event.isComposing
+    !event.isComposing &&
+    // Left Shift stays an editor modifier, including when both keys are held.
+    (pressedKeys.has("ShiftLeft") ||
+      !pressedKeys.has("ShiftRight") ||
+      !isRightShiftRideKey(bindings))
   );
 }
 

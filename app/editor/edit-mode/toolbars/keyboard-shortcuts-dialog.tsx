@@ -772,7 +772,7 @@ function getShortcutGroups(
           label: "Hold to pan when nothing is selected",
         },
         {
-          shortcut: getGoToPlayStartShortcut(toolIcons.playKeyBindings.turn),
+          shortcut: getGoToPlayStartShortcut(toolIcons.playKeyBindings),
           label: "Go to active play start (in edit mode)",
         },
       ],
