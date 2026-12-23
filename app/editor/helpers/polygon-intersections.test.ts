@@ -28,15 +28,15 @@ function exportLevel(level: EditorLevel) {
 }
 
 it.each([
-  ["ipoint", false],
-  ["iself", false],
-  ["itee", true],
-  ["ioverlap", true],
-  ["icross", true],
-  ["inear", false],
+  ["ipoint", "polygon-intersection"],
+  ["iself", "self-intersection"],
+  ["itee", "polygon-intersection"],
+  ["ioverlap", "polygon-intersection"],
+  ["icross", "polygon-intersection"],
+  ["inear", null],
 ] as const)(
-  "%s preserves edges and reproduces Bear’s current LEV flag",
-  async (name, flagged) => {
+  "%s preserves edges and matches Classic’s intersection check and LEV flag",
+  async (name, expectedCheck) => {
     const original = await readFixture(name);
 
     const topology = validateLevelTopology(original);
@@ -44,13 +44,13 @@ it.each([
       topology.checks
         .filter((check) => check.status === "failed")
         .map((check) => check.id),
-    ).toEqual(flagged ? ["polygon-intersection"] : []);
+    ).toEqual(expectedCheck ? [expectedCheck] : []);
 
     const exported = await exportLevel(original);
     const header = new DataView(exported);
     expect(
       header.getFloat64(11, true) + header.getFloat64(27, true) > 20000,
-    ).toBe(flagged);
+    ).toBe(expectedCheck !== null);
 
     const roundTrip = await editorLevelFromBuffer(exported);
     if (name !== "icross") {
@@ -98,7 +98,7 @@ it.each(["separate", "nested"] as const)(
     const header = new DataView(exported);
     expect(
       header.getFloat64(11, true) + header.getFloat64(27, true),
-    ).toBeLessThan(20000);
+    ).toBeGreaterThan(20000);
 
     const saved = await editorLevelFromBuffer(exported);
     for (const [index, { vertices }] of original.polygons.entries()) {
