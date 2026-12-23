@@ -1,3 +1,4 @@
+import { POLYGON_ORDER_SHORTCUT } from "../tools/polygon-order";
 import type { DialogProps } from "~/components/ui/dialog";
 import {
   CursorIcon,
@@ -302,6 +303,18 @@ function getShortcutGroups(
             {
               shortcut: "Shift + ← ↑ → ↓",
               label: "Move selection by 1 unit or 10 grid steps",
+            },
+            {
+              shortcut: `Hold ${POLYGON_ORDER_SHORTCUT}`,
+              label: "Show the selected polygon’s LEV order",
+            },
+            {
+              shortcut: `${POLYGON_ORDER_SHORTCUT} + ← / →`,
+              label: "Change the polygon’s first edge",
+            },
+            {
+              shortcut: `${POLYGON_ORDER_SHORTCUT} + ↑ / ↓`,
+              label: "Move the polygon earlier or later in the LEV",
             },
             {
               shortcut: "R",
