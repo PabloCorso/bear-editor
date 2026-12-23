@@ -1,3 +1,4 @@
+import { SelectionVisibility } from "./selection-visibility";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
 import type { LgrAssets } from "~/components/lgr-assets";
 import { standardSprites } from "~/components/standard-sprites";
@@ -55,11 +56,8 @@ export class TextureFillTool extends Tool<TextureFillToolState> {
   getFillPreview(position?: Position): FillPreview | null {
     const { state, toolState } = this.getState();
     if ((!position && !state.mouseOnCanvas) || !toolState) return null;
-    if (
-      !state.levelVisibility.showPolygons &&
-      !state.levelVisibility.showGroundBounds
-    )
-      return null;
+    const access = new SelectionVisibility(state);
+    if (!access.polygonKindVisible(false)) return null;
     const point = position ?? state.mousePosition;
     const candidates = state.polygons.filter(
       (p) => !p.grass && p.vertices.length >= 3,

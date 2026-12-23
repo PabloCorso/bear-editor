@@ -29,7 +29,7 @@ import {
   DEFAULT_PLAY_MODE_ZOOM,
 } from "./play-mode/play-settings";
 import { defaultAutoGrassOptions } from "./helpers/auto-grass";
-import { SelectionVisibility } from "./edit-mode/tools/selection-visibility";
+import { reconcileLayerSelection } from "./edit-mode/tools/selection-visibility";
 import type { SelectToolState } from "./edit-mode/tools/select-tool";
 import {
   defaultCameraNavigation,
@@ -474,13 +474,7 @@ export function createEditorStore({
         addPicture: (picture) =>
           set({ pictures: [...(get().pictures || []), picture] }),
         removePicture: (picture) =>
-          set({
-            pictures: (get().pictures || []).filter(
-              (p) =>
-                p.position.x !== picture.position.x ||
-                p.position.y !== picture.position.y,
-            ),
-          }),
+          set({ pictures: get().pictures.filter((item) => item !== picture) }),
         setApples: (apples) => set({ apples }),
         setKillers: (killers) => set({ killers }),
         setFlowers: (flowers) => set({ flowers }),
@@ -574,7 +568,13 @@ export function createEditorStore({
         toggleShowSprites: () =>
           set((state) => ({ showSprites: !state.showSprites })),
 
-        setLayerRule: (mode, scope, enabled, isolate, parent) =>
+        setLayerRule: (mode, scope, enabled, isolate, parent) => {
+          const active = get().actions.getActiveTool();
+          if (
+            (active?.meta.id === "select" && active.isInteracting?.()) ||
+            (store as EditorStore).history.state.getState().active
+          )
+            active?.cancelInteraction();
           set((state) => {
             const layerControls = updateLayerControls(
               state.layerControls,
@@ -584,33 +584,12 @@ export function createEditorStore({
               isolate,
               parent,
             );
-            const select =
-              state.actions.getToolState<SelectToolState>("select");
-            if (!select) return { layerControls };
-            const reconciled = new SelectionVisibility({
-              ...state,
-              layerControls,
-            }).reconcile(select);
             return {
               layerControls,
-              toolState: {
-                ...state.toolState,
-                select: {
-                  ...select,
-                  ...reconciled,
-                  ...(reconciled
-                    ? {
-                        transformMode: false,
-                        skewMode: false,
-                        contextMenuType: undefined,
-                      }
-                    : {}),
-                  hoveredObject: undefined,
-                  hoveredPictureBounds: undefined,
-                },
-              },
+              toolState: reconcileLayerSelection({ ...state, layerControls }),
             };
-          }),
+          });
+        },
 
         setFadeLockedLayers: (enabled) =>
           set((state) => ({
@@ -620,10 +599,39 @@ export function createEditorStore({
             },
           })),
 
-        setLevelVisibility: (settings) =>
-          set((state) => ({
-            levelVisibility: { ...state.levelVisibility, ...settings },
-          })),
+        setLevelVisibility: (settings) => {
+          const active = get().actions.getActiveTool();
+          const interactionSettings = [
+            "showPolygons",
+            "showGroundBounds",
+            "showGrassBounds",
+            "showPolygonHandles",
+            "showObjects",
+            "showObjectBounds",
+            "showPictures",
+            "showPictureBounds",
+            "showTextures",
+            "showTextureBounds",
+          ] as const;
+          const affectsEditing = interactionSettings.some(
+            (key) =>
+              settings[key] !== undefined &&
+              settings[key] !== get().levelVisibility[key],
+          );
+          if (
+            affectsEditing &&
+            ((active?.meta.id === "select" && active.isInteracting?.()) ||
+              (store as EditorStore).history.state.getState().active)
+          )
+            active?.cancelInteraction();
+          set((state) => {
+            const levelVisibility = { ...state.levelVisibility, ...settings };
+            return {
+              levelVisibility,
+              toolState: reconcileLayerSelection({ ...state, levelVisibility }),
+            };
+          });
+        },
 
         setPlaySettings: (settings) =>
           set((state) => ({
@@ -659,15 +667,12 @@ export function createEditorStore({
           })),
 
         toggleLevelVisibility: (key) =>
-          set((state) => ({
-            levelVisibility: {
-              ...state.levelVisibility,
-              [key]: !state.levelVisibility[key],
-            },
-          })),
+          get().actions.setLevelVisibility({
+            [key]: !get().levelVisibility[key],
+          }),
 
         resetLevelVisibility: () =>
-          set({ levelVisibility: defaultLevelVisibility }),
+          get().actions.setLevelVisibility(defaultLevelVisibility),
 
         setUIVisible: (isUIVisible) => set({ isUIVisible }),
 
@@ -677,10 +682,17 @@ export function createEditorStore({
         startPlayMode: (seedKeys = []) =>
           set({ isPlayMode: true, playModeSeedKeys: seedKeys }),
 
-        stopPlayMode: () => set({ isPlayMode: false, playModeSeedKeys: [] }),
+        stopPlayMode: () =>
+          set((state) => ({
+            isPlayMode: false,
+            playModeSeedKeys: [],
+            toolState: reconcileLayerSelection(state),
+          })),
 
         togglePlayMode: () =>
-          set((state) => ({ isPlayMode: !state.isPlayMode })),
+          get().isPlayMode
+            ? get().actions.stopPlayMode()
+            : get().actions.startPlayMode(),
 
         replaceDocument: (document) => {
           if (get().collaboration) {

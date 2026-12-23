@@ -1,3 +1,4 @@
+import { SelectionVisibility } from "./selection-visibility";
 import { preserveRoomId } from "~/editor/collaboration/identity";
 import { Tool } from "./tool-interface";
 import type { EventContext } from "~/editor/helpers/event-handler";
@@ -331,7 +332,7 @@ export class VertexTool extends Tool<VertexToolState> {
       return null;
     const source = findPolygonEdgeNearPosition(
       position ?? state.mousePosition,
-      state.polygons,
+      new SelectionVisibility(state).selectablePolygons(),
       selectionThresholds.polygonEdge / state.zoom,
     );
     if (!source) return null;
@@ -390,7 +391,10 @@ export class VertexTool extends Tool<VertexToolState> {
           .sort((a, b) => frameTargetArea(a) - frameTargetArea(b)),
       };
     }
-    const { candidates } = this.frameCandidatesCache;
+    const access = new SelectionVisibility(state);
+    const candidates = this.frameCandidatesCache.candidates.filter((polygon) =>
+      access.polygonSelectable(polygon),
+    );
     return (
       findPolygonEdgeNearPosition(
         position,
@@ -409,7 +413,12 @@ export class VertexTool extends Tool<VertexToolState> {
     const target = state.mouseOnCanvas
       ? this.findFrameTarget(state.mousePosition)
       : this.frameTarget;
-    if (!target || !state.polygons.includes(target)) return undefined;
+    if (
+      !target ||
+      !state.polygons.includes(target) ||
+      !new SelectionVisibility(state).polygonSelectable(target)
+    )
+      return undefined;
     const width =
       (toolState?.frameWidthPx ?? DEFAULT_FRAME_WIDTH_PX) /
       ELMA_PIXELS_PER_WORLD_UNIT;
@@ -539,6 +548,8 @@ export class VertexTool extends Tool<VertexToolState> {
 
   private getCutPreview(end?: Position): CutConnectResult | undefined {
     const { state, toolState } = this.getState();
+    if (!new SelectionVisibility(state).polygonKindEditable(false))
+      return undefined;
     const start = toolState?.drawingPolygon.vertices[0];
     if (!start || (!end && !state.mouseOnCanvas)) return undefined;
     end ??= this.snapPosition(state.mousePosition);
@@ -759,7 +770,11 @@ export class VertexTool extends Tool<VertexToolState> {
       return {
         polygons: generateAutoGrassPolygons({
           polygons: state.polygons,
-          sourcePolygons: state.polygons.filter((polygon) => !polygon.grass),
+          sourcePolygons: state.polygons.filter(
+            (polygon) =>
+              !polygon.grass &&
+              new SelectionVisibility(state).polygonVisible(polygon),
+          ),
           options: state.autoGrassOptions,
         }),
       };
@@ -805,7 +820,9 @@ export class VertexTool extends Tool<VertexToolState> {
     ) {
       const polygon = findPolygonEdgeNearPosition(
         state.mousePosition,
-        state.polygons,
+        state.polygons.filter((polygon) =>
+          new SelectionVisibility(state).polygonVisible(polygon),
+        ),
         selectionThresholds.polygonEdge / state.zoom,
         (candidate) => !candidate.grass,
       );
@@ -841,6 +858,11 @@ export class VertexTool extends Tool<VertexToolState> {
   onPointerDown(event: PointerEvent, context: EventContext): boolean {
     const { state, toolState, setToolState } = this.getState();
     if (!toolState) return false;
+    if (
+      toolState.variant === "cutConnect" &&
+      !new SelectionVisibility(state).polygonKindEditable(false)
+    )
+      return true;
 
     if (toolState.variant === "smooth") {
       const preview = this.getSmoothPreview(context.worldPos);
@@ -893,7 +915,9 @@ export class VertexTool extends Tool<VertexToolState> {
     ) {
       const polygon = findPolygonEdgeNearPosition(
         context.worldPos,
-        state.polygons,
+        state.polygons.filter((polygon) =>
+          new SelectionVisibility(state).polygonVisible(polygon),
+        ),
         selectionThresholds.polygonEdge / state.zoom,
         (candidate) => !candidate.grass,
       );
@@ -1253,7 +1277,7 @@ export class VertexTool extends Tool<VertexToolState> {
 
     const polygon = findPolygonEdgeNearPosition(
       context.worldPos,
-      state.polygons,
+      new SelectionVisibility(state).selectablePolygons(),
       selectionThresholds.polygonEdge / state.zoom,
     );
     if (polygon) {
@@ -1276,8 +1300,10 @@ export class VertexTool extends Tool<VertexToolState> {
 
   autoGrassPolygons(polygons: Polygon[]): boolean {
     const { state } = this.getState();
-    const sourcePolygons = polygons.filter((polygon) =>
-      state.polygons.includes(polygon),
+    const access = new SelectionVisibility(state);
+    const sourcePolygons = polygons.filter(
+      (polygon) =>
+        state.polygons.includes(polygon) && access.polygonVisible(polygon),
     );
     if (sourcePolygons.length === 0) return false;
 
@@ -1303,9 +1329,10 @@ export class VertexTool extends Tool<VertexToolState> {
     position: Position,
     modifierPressed: boolean,
   ) {
+    const polygons = new SelectionVisibility(state).selectablePolygons();
     const vertex = findPolygonVertexForEditing(
       position,
-      state.polygons,
+      polygons,
       selectionThresholds.vertex,
       state.zoom,
     );
@@ -1314,7 +1341,7 @@ export class VertexTool extends Tool<VertexToolState> {
     if (state.vertexEdgeClickBehavior === "default" || modifierPressed) {
       const edge = findPolygonLineForEditing(
         position,
-        state.polygons,
+        polygons,
         selectionThresholds.polygonEdge,
         state.zoom,
       );
@@ -1608,8 +1635,9 @@ export class VertexTool extends Tool<VertexToolState> {
   }
 
   private finalizeDrawingOrRestore(): boolean {
-    const { toolState } = this.getState();
+    const { state, toolState } = this.getState();
     if (!toolState) return false;
+    const access = new SelectionVisibility(state);
 
     if (toolState.variant === "cutConnect") {
       const pending = toolState.drawingPolygon.vertices.length > 0;
@@ -1670,6 +1698,13 @@ export class VertexTool extends Tool<VertexToolState> {
         vertices: [...toolState.drawingPolygon.vertices],
         grass: toolState.drawingPolygon.grass,
       };
+      if (
+        toolState.editingPolygon &&
+        !access.polygonSelectable(toolState.editingPolygon)
+      ) {
+        this.clear();
+        return true;
+      }
       this.runEdit(() => {
         if (toolState.editingPolygon) {
           this.replacePolygon(toolState.editingPolygon, finalizedPolygon);

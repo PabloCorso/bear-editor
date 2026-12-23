@@ -1,3 +1,5 @@
+import { SelectionVisibility } from "../edit-mode/tools/selection-visibility";
+import type { VertexToolState } from "../edit-mode/tools/vertex-tool";
 import {
   layerKindVisible,
   layerPictureVisible,
@@ -146,7 +148,21 @@ export function captureDraft(
     for (const overlay of overlays) {
       if (entries.length >= maxEntries || bytes + 16 > maxDraftBytes) break;
       const path = overlayPath(overlay);
-      if (path) addPath(path);
+      if (path) {
+        const vertex = state.actions.getToolState<VertexToolState>("vertex");
+        const layer =
+          state.activeToolId === "vertex" &&
+          vertex?.drawingPolygon.vertices.length
+            ? vertex.drawingPolygon.grass
+              ? "grassVertices"
+              : "groundVertices"
+            : ["union", "subtract", "intersect", "exclude", "text"].includes(
+                  state.activeToolId,
+                )
+              ? "groundVertices"
+              : undefined;
+        addPath({ ...path, layer });
+      }
     }
   }
 
@@ -330,6 +346,7 @@ export function addRemoteDrafts(scene: EditorWorldScene, state: EditorState) {
   const room = state.collaboration;
   if (room?.status !== "active" || state.isPlayMode) return;
   const overlays = (scene.overlays ??= []);
+  const access = new SelectionVisibility(state);
   let addedItems = false;
   for (const { color, draft } of room.participants) {
     if (!draft) continue;
@@ -339,7 +356,8 @@ export function addRemoteDrafts(scene: EditorWorldScene, state: EditorState) {
       addedItems = true;
     }
     for (const { points, closed, layer } of draft.paths) {
-      if (layer && !layerKindVisible(state.layerControls, layer)) continue;
+      if (layer && !access.polygonKindVisible(layer === "grassVertices"))
+        continue;
       overlays.push(
         points.length === 1
           ? {

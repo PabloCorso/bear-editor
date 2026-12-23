@@ -374,6 +374,7 @@ function SelectionContextToolbar({
                 : polygon,
             ),
           );
+          selectTool?.pruneHiddenSelection();
         }}
       />,
     );
@@ -403,6 +404,7 @@ function SelectionContextToolbar({
                 : picture,
             ),
           );
+          selectTool?.pruneHiddenSelection();
         }}
         onClipChange={(clip) => {
           setPictures(

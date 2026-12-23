@@ -56,6 +56,8 @@ import {
   layerTypeScope,
   pictureLayerKind,
   pictureLayerSubject,
+  retainedLayerSubjects,
+  retainedLayerDistances,
   type LayerControlMode,
   type LayerControls,
   type LayerKind,
@@ -220,6 +222,10 @@ function LayersPanel({
   const icons = useSelectionGroupIcons();
   const assets = useLgrAssets();
 
+  const retainedSubjects = useMemo(
+    () => retainedLayerSubjects(controls, pictureSubjects(pictures)),
+    [controls, pictures],
+  );
   const { rows, artwork } = useMemo(() => {
     const typeGroup = groupBy(pictures, pictureLayerKind);
     const counts: Partial<Record<LayerKind, number>> = {
@@ -259,12 +265,20 @@ function LayersPanel({
       kindNode("flowers", "Flowers"),
       kindNode("start", "Start"),
     ]);
-    const references = imageCount
-      ? [kindNode("referenceImages", "Reference images")]
-      : [];
+    const references =
+      imageCount ||
+      retainedSubjects.some((subject) =>
+        subject.includes(layerTypeScope("referenceImages")),
+      )
+        ? [kindNode("referenceImages", "Reference images")]
+        : [];
+    const distanceGroup = groupBy(pictures, (picture) => picture.distance);
+    for (const distance of retainedLayerDistances(retainedSubjects)) {
+      if (!distanceGroup.has(distance)) distanceGroup.set(distance, []);
+    }
     const artworkRows: LayerNode[] =
       grouping === "distance"
-        ? [...groupBy(pictures, (picture) => picture.distance)]
+        ? [...distanceGroup]
             .sort(([a], [b]) => a - b)
             .map(([distance, entries]) => {
               const children = assetNodes(entries, distance);
@@ -272,7 +286,12 @@ function LayersPanel({
                 scope: layerDistanceScope(distance),
                 label: String(distance),
                 distance,
-                subjects: pictureSubjects(entries),
+                subjects: [
+                  ...pictureSubjects(entries),
+                  ...retainedSubjects.filter((subject) =>
+                    subject.includes(layerDistanceScope(distance)),
+                  ),
+                ],
                 count: entries.length,
                 previewAssets: children,
                 children,
@@ -284,9 +303,14 @@ function LayersPanel({
               scope: layerTypeScope(kind),
               label,
               kind,
-              subjects: entries.length
-                ? pictureSubjects(entries)
-                : [layerKindSubject(kind)],
+              subjects: [
+                ...(entries.length
+                  ? pictureSubjects(entries)
+                  : [layerKindSubject(kind)]),
+                ...retainedSubjects.filter((subject) =>
+                  subject.includes(layerTypeScope(kind)),
+                ),
+              ],
               count: entries.length,
               children: assetNodes(entries),
             };
@@ -317,6 +341,7 @@ function LayersPanel({
     flowerCount,
     startCount,
     grouping,
+    retainedSubjects,
   ]);
   const alternateModifier = useAlternateModifier() || "Alt";
   const all: LayerNode = {
@@ -324,6 +349,7 @@ function LayersPanel({
     label: "all layers",
     subjects: [
       ...rows.flatMap((row) => row.subjects),
+      ...retainedSubjects,
       ...(grouping === "distance"
         ? typeRows
             .filter(
@@ -444,7 +470,7 @@ function LayersPanel({
     const picture = node.picture;
     const distanceAssets = node.previewAssets;
     const kindPreviews =
-      (node.scope === allPolygonsScope || node.scope === allObjectsScope)
+      node.scope === allPolygonsScope || node.scope === allObjectsScope
         ? node.children?.filter((child) => child.kind && child.count)
         : undefined;
     const extraAssets = Math.max(0, (distanceAssets?.length ?? 0) - 3);
@@ -532,10 +558,7 @@ function LayersPanel({
       <div
         key={node.scope}
         className={cn(
-          depth === 0 &&
-            isExpanded &&
-            canExpand &&
-            "rounded-md bg-primary/35",
+          depth === 0 && isExpanded && canExpand && "rounded-md bg-primary/35",
         )}
       >
         <div className={cn(rowClass, depth > 0 && "min-h-8")}>
@@ -653,7 +676,12 @@ function LayersPanel({
             (node) =>
               (node.scope !== allPolygonsScope &&
                 node.scope !== allObjectsScope) ||
-              Boolean(node.count),
+              Boolean(node.count) ||
+              node.subjects.some((subject) =>
+                [...controls.visibility, ...controls.selection].some(
+                  (rule) => !rule.enabled && subject.includes(rule.scope),
+                ),
+              ),
           )
           .map((node) =>
             renderRow(node, node.distance !== undefined ? artwork : all),

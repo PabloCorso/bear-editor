@@ -1,3 +1,4 @@
+import { SelectionVisibility } from "../edit-mode/tools/selection-visibility";
 import type { EditorStore } from "../editor-store";
 import type { SelectToolState } from "../edit-mode/tools/select-tool";
 import {
@@ -19,7 +20,11 @@ export function applyTopologyRepair(
   );
   if (!issue) return false;
   const polygons = getTopologyRepairPolygons(state.polygons, issue);
-  if (!polygons) return false;
+  if (
+    !polygons ||
+    !new SelectionVisibility(state).polygonsChangeAllowed(polygons)
+  )
+    return false;
   store.history.execute({ kind: "topology.repair" }, () => {
     state.actions.setPolygons(polygons);
     state.actions.setToolState<SelectToolState>("select", {

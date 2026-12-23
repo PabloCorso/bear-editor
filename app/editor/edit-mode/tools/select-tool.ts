@@ -1409,6 +1409,7 @@ export class SelectTool extends Tool<SelectToolState> {
       contextMenuType: undefined,
       transformMode: false,
     });
+    this.pruneHiddenSelection();
     return null;
   }
 
@@ -1471,7 +1472,10 @@ export class SelectTool extends Tool<SelectToolState> {
   private getFillPolygons() {
     const { state, toolState } = this.getState();
     return getCompleteSelectedPolygons(toolState, state.polygons).filter(
-      (polygon) => !polygon.grass && polygon.vertices.length >= 3,
+      (polygon) =>
+        !polygon.grass &&
+        polygon.vertices.length >= 3 &&
+        new SelectionVisibility(state).polygonVisible(polygon),
     );
   }
 
@@ -1767,6 +1771,7 @@ export class SelectTool extends Tool<SelectToolState> {
       contextMenuType: undefined,
       transformMode: false,
     });
+    this.pruneHiddenSelection();
     return null;
   }
 
@@ -1778,6 +1783,7 @@ export class SelectTool extends Tool<SelectToolState> {
   public arrangeSelectedPictures(
     direction: ArrangeSelectionDirection,
   ): boolean {
+    this.pruneHiddenSelection();
     const { state, toolState } = this.getState();
     if (!toolState || toolState.selectedPictures.length === 0) return false;
 
@@ -1792,6 +1798,7 @@ export class SelectTool extends Tool<SelectToolState> {
     this.edit("selection.arrange-pictures", () => {
       state.actions.setPictures(nextPictures);
     });
+    this.pruneHiddenSelection();
     this.closeContextMenu();
     return true;
   }
@@ -2117,11 +2124,18 @@ export class SelectTool extends Tool<SelectToolState> {
     );
   }
 
-  private pruneHiddenSelection(): void {
+  public pruneHiddenSelection(): void {
     const { state, toolState, setToolState } = this.getState();
     if (!toolState) return;
     const selection = new SelectionVisibility(state).reconcile(toolState);
-    if (selection) setToolState(selection);
+    if (!selection) return;
+    setToolState(selection);
+    if (!this.hasSelection())
+      setToolState({
+        transformMode: false,
+        skewMode: false,
+        contextMenuType: undefined,
+      });
   }
 
   private beginDragEdit(kind: EditorHistoryActionKind) {
@@ -2218,6 +2232,7 @@ export class SelectTool extends Tool<SelectToolState> {
       });
     });
 
+    this.pruneHiddenSelection();
     return true;
   }
 

@@ -153,6 +153,91 @@ type ScopedLayer =
   | ["mask", string, string]
   | ["distanceMask", number, string, string];
 
+/** Keep a restricted scope reachable even after its last element is removed. */
+export function layerRuleSubject(scope: LayerScope): LayerScope[] {
+  if (scope === allLayersScope) return [allLayersScope];
+  if ([allArtworkScope, allPolygonsScope, allObjectsScope].includes(scope))
+    return [allLayersScope, scope];
+  const parsed = JSON.parse(scope) as ScopedLayer;
+  switch (parsed[0]) {
+    case "type":
+      return layerKindSubject(parsed[1]);
+    case "distance":
+      return [allLayersScope, allArtworkScope, scope];
+    case "distanceType":
+      return [
+        ...layerKindSubject(parsed[2]),
+        layerDistanceScope(parsed[1]),
+        scope,
+      ];
+    case "asset":
+      return [...layerKindSubject(parsed[1]), scope];
+    case "distanceAsset":
+      return [
+        ...layerKindSubject(parsed[2]),
+        layerDistanceScope(parsed[1]),
+        layerDistanceTypeScope(parsed[1], parsed[2]),
+        layerAssetScope(parsed[2], parsed[3]),
+        scope,
+      ];
+    case "mask":
+      return [
+        ...layerKindSubject("textures"),
+        layerAssetScope("textures", parsed[1]),
+        scope,
+      ];
+    case "distanceMask":
+      return [
+        ...layerKindSubject("textures"),
+        layerDistanceScope(parsed[1]),
+        layerDistanceTypeScope(parsed[1], "textures"),
+        layerAssetScope("textures", parsed[2]),
+        layerAssetScope("textures", parsed[2], parsed[1]),
+        layerMaskScope(parsed[2], parsed[3]),
+        scope,
+      ];
+  }
+}
+
+export function retainedLayerSubjects(
+  controls: LayerControls,
+  subjects: readonly LayerScope[][],
+): LayerScope[][] {
+  const restrictions = [...controls.visibility, ...controls.selection].filter(
+    (rule) => !rule.enabled,
+  );
+  const scopes = new Set(restrictions.map((rule) => rule.scope));
+  scopes.delete(allLayersScope);
+  scopes.delete(allArtworkScope);
+  scopes.delete(allPolygonsScope);
+  scopes.delete(allObjectsScope);
+  return [...scopes]
+    .filter((scope) => !subjects.some((subject) => subject.includes(scope)))
+    .map(layerRuleSubject);
+}
+
+export function retainedLayerDistances(
+  subjects: readonly LayerScope[][],
+): number[] {
+  const distances = new Set<number>();
+  for (const subject of subjects) {
+    for (const scope of subject) {
+      if (
+        [
+          allLayersScope,
+          allArtworkScope,
+          allPolygonsScope,
+          allObjectsScope,
+        ].includes(scope)
+      )
+        continue;
+      const parsed = JSON.parse(scope) as ScopedLayer;
+      if (parsed[0] === "distance") distances.add(parsed[1]);
+    }
+  }
+  return [...distances];
+}
+
 // A newer rule supersedes an older rule only if it covers its entire scope.
 function layerScopeContains(parent: LayerScope, child: LayerScope): boolean {
   if (parent === child || parent === allLayersScope) return true;
