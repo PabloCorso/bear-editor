@@ -158,12 +158,21 @@ type ScopedLayer =
 export function pruneEmptyLayerRules(state: EditorState): LayerControls {
   const controls = state.layerControls;
   if (!hasLayerRestrictions(controls) && !controls.isolation) return controls;
-  const scopes = new Set<LayerScope>();
+  // Only look for scopes referenced by current or saved rules. Most locks
+  // can be resolved without scanning the whole level on each geometry update.
+  const missing = new Set<LayerScope>();
+  for (const mode of ["visibility", "selection"] as const) {
+    for (const rule of controls[mode]) missing.add(rule.scope);
+    const isolated = controls.isolation?.[mode];
+    if (isolated) {
+      missing.add(isolated.scope);
+      missing.add(isolated.parent);
+      for (const rule of isolated.previous) missing.add(rule.scope);
+    }
+  }
   const addSubject = (subject: LayerScope[]) => {
-    for (const scope of subject) scopes.add(scope);
+    for (const scope of subject) missing.delete(scope);
   };
-  for (const picture of state.pictures)
-    addSubject(pictureLayerSubject(picture));
   const counts: Partial<Record<LayerKind, boolean>> = {
     groundVertices: state.polygons.some((polygon) => !polygon.grass),
     grassVertices: state.polygons.some((polygon) => polygon.grass),
@@ -180,16 +189,21 @@ export function pruneEmptyLayerRules(state: EditorState): LayerControls {
   ]) {
     if (counts[kind]) addSubject(layerKindSubject(kind));
   }
+  if (!missing.size) return controls;
+  for (const picture of state.pictures) {
+    addSubject(pictureLayerSubject(picture));
+    if (!missing.size) return controls;
+  }
   const prune = (rules: LayerRules): LayerRules => {
-    if (rules.every((rule) => scopes.has(rule.scope))) return rules;
-    const remaining = rules.filter((rule) => scopes.has(rule.scope));
+    if (rules.every((rule) => !missing.has(rule.scope))) return rules;
+    const remaining = rules.filter((rule) => !missing.has(rule.scope));
     return remaining.some((rule) => !rule.enabled) ? remaining : [];
   };
   let next = controls;
   for (const mode of ["visibility", "selection"] as const) {
     const isolated = controls.isolation?.[mode];
     const expired =
-      isolated && (!scopes.has(isolated.scope) || !scopes.has(isolated.parent));
+      isolated && (missing.has(isolated.scope) || missing.has(isolated.parent));
     const rules = prune(expired ? isolated.previous : controls[mode]);
     const previous = isolated && prune(isolated.previous);
     if (

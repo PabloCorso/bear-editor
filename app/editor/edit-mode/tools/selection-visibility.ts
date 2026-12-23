@@ -66,7 +66,7 @@ export class SelectionVisibility {
     );
   }
 
-  polygonKindEditable(grass: boolean): boolean {
+  private polygonKindSelectable(grass: boolean): boolean {
     return (
       this.polygonKindVisible(grass) &&
       this.kindEnabled(grass ? "grassVertices" : "groundVertices")
@@ -78,27 +78,16 @@ export class SelectionVisibility {
   }
 
   polygonSelectable(polygon: Polygon): boolean {
-    return this.polygonKindEditable(Boolean(polygon.grass));
+    return this.polygonKindSelectable(Boolean(polygon.grass));
   }
 
   selectablePolygons(): Polygon[] {
-    const ground = this.polygonKindEditable(false);
-    const grass = this.polygonKindEditable(true);
+    const ground = this.polygonKindSelectable(false);
+    const grass = this.polygonKindSelectable(true);
     if (ground && grass) return this.state.polygons;
     if (!ground && !grass) return [];
     return this.state.polygons.filter((polygon) =>
       polygon.grass ? grass : ground,
-    );
-  }
-
-  /** Topology repair may replace existing polygons, but newly created ones
-   * are never restricted by their destination layer. */
-  polygonsChangeAllowed(next: Polygon[]): boolean {
-    if (this.polygonKindEditable(false) && this.polygonKindEditable(true))
-      return true;
-    const retained = new Set(next);
-    return this.state.polygons.every(
-      (polygon) => retained.has(polygon) || this.polygonSelectable(polygon),
     );
   }
 
@@ -140,7 +129,9 @@ export class SelectionVisibility {
   }
 
   polygonsSelectable(): boolean {
-    return this.polygonKindEditable(false) || this.polygonKindEditable(true);
+    return (
+      this.polygonKindSelectable(false) || this.polygonKindSelectable(true)
+    );
   }
 
   objectsSelectable(): boolean {

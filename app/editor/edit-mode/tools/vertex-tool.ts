@@ -548,7 +548,7 @@ export class VertexTool extends Tool<VertexToolState> {
 
   private getCutPreview(end?: Position): CutConnectResult | undefined {
     const { state, toolState } = this.getState();
-    if (!new SelectionVisibility(state).polygonKindEditable(false))
+    if (!new SelectionVisibility(state).polygonKindVisible(false))
       return undefined;
     const start = toolState?.drawingPolygon.vertices[0];
     if (!start || (!end && !state.mouseOnCanvas)) return undefined;
@@ -860,7 +860,7 @@ export class VertexTool extends Tool<VertexToolState> {
     if (!toolState) return false;
     if (
       toolState.variant === "cutConnect" &&
-      !new SelectionVisibility(state).polygonKindEditable(false)
+      !new SelectionVisibility(state).polygonKindVisible(false)
     )
       return true;
 
