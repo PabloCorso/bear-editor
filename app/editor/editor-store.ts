@@ -880,6 +880,24 @@ export function createEditorStore({
     if (layerControls !== current.layerControls)
       editorStore.setState({ layerControls });
   });
+  // Close an opt-in history group at the actual selection/context boundary,
+  // even if React has not rendered again yet.
+  editorStore.subscribe((state, previous) => {
+    const select = state.toolState.select as SelectToolState | undefined;
+    const before = previous.toolState.select as SelectToolState | undefined;
+    if (
+      state.activeToolId !== previous.activeToolId ||
+      state.isPlayMode !== previous.isPlayMode ||
+      state.documentSession.clipboardSessionId !==
+        previous.documentSession.clipboardSessionId ||
+      select?.contextMenuType !== before?.contextMenuType ||
+      select?.contextMenuPosition !== before?.contextMenuPosition ||
+      select?.selectedPictures !== before?.selectedPictures ||
+      select?.selectedObjects !== before?.selectedObjects ||
+      select?.selectedVertices !== before?.selectedVertices
+    )
+      history.endGroup();
+  });
   editorStore.subscribe(syncDocumentSession);
   editorStore.subscribe((state, previous) => {
     if (state.isPlayMode && !previous.isPlayMode) {

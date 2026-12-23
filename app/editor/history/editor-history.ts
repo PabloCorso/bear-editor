@@ -154,6 +154,7 @@ export function createEditorHistory(
     history: {
       ...publicHistory,
       setCollaborationBridge: (next?: CollaborationHistoryBridge) => {
+        history.endGroup();
         bridge = next;
       },
       undo: () => {
@@ -168,10 +169,19 @@ export function createEditorHistory(
         bridge && !bridge.allowEdit(action)
           ? blocked
           : history.begin(describeEditorHistoryAction(action)),
-      execute: <R>(action: EditorHistoryAction, mutate: () => R) =>
+      execute: <R>(
+        action: EditorHistoryAction,
+        mutate: () => R,
+        groupKey?: string,
+      ) =>
         bridge && !bridge.allowEdit(action)
           ? (undefined as R)
-          : history.execute(describeEditorHistoryAction(action), mutate),
+          : history.execute(
+              describeEditorHistoryAction(action),
+              mutate,
+              // Shared edits have their own acknowledged undo/redo history.
+              bridge ? undefined : groupKey,
+            ),
     },
     /** Store wiring only: tools must define actions through begin/execute. */
     record: <R>(action: EditorHistoryAction, mutate: () => R) =>

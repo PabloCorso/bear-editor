@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-21
 
+- Group consecutive distance or clipping changes to the same selection into a single undo step in standalone editing.
+
 - Match Classic polygon intersection checks and preserve winding when exporting touching polygons.
 
 - Hide missing LGR assets in pickers by default, sort extended catalogs independently, and use the first available picture, texture and apple as tool icons ([#146](https://github.com/PabloCorso/bear-editor/issues/146)) @Tarogato.
