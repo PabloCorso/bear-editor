@@ -118,7 +118,6 @@ export type EditorState = EditorHistoryContent & {
   autoGrassOptions: AutoGrassOptions;
   isUIVisible: boolean;
   isPlayMode: boolean;
-  playModeSeedKeys: string[];
 
   // Fit to view trigger
   fitToViewTrigger: number;
@@ -228,7 +227,7 @@ export type EditorState = EditorHistoryContent & {
     resetLevelVisibility: () => void;
     setUIVisible: (visible: boolean) => void;
     toggleUIVisibility: () => void;
-    startPlayMode: (seedKeys?: string[]) => void;
+    startPlayMode: () => void;
     stopPlayMode: () => void;
     togglePlayMode: () => void;
     replaceDocument: (document: EditorDocumentInput) => void;

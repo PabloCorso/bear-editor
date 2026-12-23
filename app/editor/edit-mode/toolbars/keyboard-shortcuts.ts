@@ -1,4 +1,40 @@
-export const GO_TO_PLAY_START_SHORTCUT = "Shift + Enter";
+import type { PlayKeyBindings } from "~/editor/play-mode/play-settings";
+
+function isRightShiftRideKey(bindings: PlayKeyBindings) {
+  return [
+    bindings.throttle,
+    bindings.brake,
+    bindings.brakeAlias,
+    bindings.turn,
+    bindings.voltLeft,
+    bindings.voltRight,
+    bindings.aloVolt,
+  ].includes("ShiftRight");
+}
+
+export function getGoToPlayStartShortcut(bindings: PlayKeyBindings) {
+  return isRightShiftRideKey(bindings) ? "Left Shift + Enter" : "Shift + Enter";
+}
+
+export function isGoToPlayStartShortcut(
+  event: KeyboardEvent,
+  bindings: PlayKeyBindings,
+  pressedKeys: ReadonlySet<string>,
+) {
+  return (
+    event.key === "Enter" &&
+    event.shiftKey &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.isComposing &&
+    // Left Shift stays an editor modifier, including when both keys are held.
+    (pressedKeys.has("ShiftLeft") ||
+      !pressedKeys.has("ShiftRight") ||
+      !isRightShiftRideKey(bindings))
+  );
+}
+
 export const FIT_TO_VIEW_SHORTCUT = "Z";
 export const AI_GUIDE_SHORTCUT = "Shift + A";
 export const OPEN_KEYBOARD_SHORTCUTS_SHORTCUT = "?";

@@ -239,7 +239,6 @@ export function createEditorStore({
         initialPreferences?.autoGrassOptions ?? defaultAutoGrassOptions,
       isUIVisible: initialPreferences?.isUIVisible ?? true,
       isPlayMode: false,
-      playModeSeedKeys: [],
 
       // Fit to view trigger
       fitToViewTrigger: 0,
@@ -683,13 +682,11 @@ export function createEditorStore({
         toggleUIVisibility: () =>
           set((state) => ({ isUIVisible: !state.isUIVisible })),
 
-        startPlayMode: (seedKeys = []) =>
-          set({ isPlayMode: true, playModeSeedKeys: seedKeys }),
+        startPlayMode: () => set({ isPlayMode: true }),
 
         stopPlayMode: () =>
           set((state) => ({
             isPlayMode: false,
-            playModeSeedKeys: [],
             toolState: reconcileLayerSelection(state),
           })),
 
@@ -732,7 +729,6 @@ export function createEditorStore({
               defaultLevelTitle,
             ),
             isPlayMode: false,
-            playModeSeedKeys: [],
             mouseOnCanvas: false,
           });
           get().actions.setToolState("select", {

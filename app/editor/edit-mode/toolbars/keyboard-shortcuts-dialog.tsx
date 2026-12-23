@@ -33,7 +33,7 @@ import {
   getNewLevelShortcut,
   formatShortcutCode,
   FIT_TO_VIEW_SHORTCUT,
-  GO_TO_PLAY_START_SHORTCUT,
+  getGoToPlayStartShortcut,
   AI_GUIDE_SHORTCUT,
   OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
 } from "./keyboard-shortcuts";
@@ -772,7 +772,7 @@ function getShortcutGroups(
           label: "Hold to pan when nothing is selected",
         },
         {
-          shortcut: GO_TO_PLAY_START_SHORTCUT,
+          shortcut: getGoToPlayStartShortcut(toolIcons.playKeyBindings),
           label: "Go to active play start (in edit mode)",
         },
       ],
