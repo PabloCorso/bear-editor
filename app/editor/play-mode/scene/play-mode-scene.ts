@@ -2,6 +2,8 @@ import type { LgrAssets } from "~/components/lgr-assets";
 import { Clip, Gravity } from "~/editor/elma-types";
 import type { LevelData, GameObject } from "~/editor/play-mode/engine/level";
 import { PLAY_MODE_PIXELS_PER_METER } from "~/editor/play-mode/play-settings";
+import { getScanlineDemoSky } from "~/editor/scanline-demo";
+import { appendRectVertices } from "~/editor/render/webgl-geometry";
 import { comparePictureLayers } from "~/editor/render/picture-layering";
 import { getPictureWorldDimensions } from "~/editor/render/picture-metrics";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
@@ -45,6 +47,20 @@ export function getPlayfield(level: LevelData, assets: LgrAssets) {
       const a = vertices[i];
       const b = vertices[i + 1];
       polygonFans.push(first.x, first.y, 0, 0, a.x, a.y, 0, 0, b.x, b.y, 0, 0);
+    }
+  }
+
+  const demoSky = getScanlineDemoSky(level.polygons);
+  if (demoSky) {
+    polygonFans.length = 0;
+    for (const rect of demoSky) {
+      appendRectVertices(
+        polygonFans,
+        rect.minX,
+        rect.minY,
+        rect.maxX - rect.minX,
+        rect.maxY - rect.minY,
+      );
     }
   }
 
