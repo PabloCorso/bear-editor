@@ -306,15 +306,15 @@ function getShortcutGroups(
             },
             {
               shortcut: `Hold ${POLYGON_ORDER_SHORTCUT}`,
-              label: "Show the selected polygon’s LEV order",
+              label: "Show polygon and edge order",
             },
             {
               shortcut: `${POLYGON_ORDER_SHORTCUT} + ← / →`,
-              label: "Change the polygon’s first edge",
+              label: "Change the first edge",
             },
             {
               shortcut: `${POLYGON_ORDER_SHORTCUT} + ↑ / ↓`,
-              label: "Move the polygon earlier or later in the LEV",
+              label: "Move the polygon earlier or later",
             },
             {
               shortcut: "R",
