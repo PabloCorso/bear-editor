@@ -27,43 +27,44 @@ function PolygonOrderLabels({ polygon }: { polygon: Polygon }) {
     () => getLevVertexOrder(polygon, polygons),
     [polygon, polygons],
   );
-  const { minX, minY } = getPolygonBounds(polygon.vertices);
-  const label = worldToScreen({ x: minX, y: minY }, offset, zoom);
+  const { minX, minY, maxX, maxY } = getPolygonBounds(polygon.vertices);
+  const center = worldToScreen(
+    { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
+    offset,
+    zoom,
+  );
+  const polygonNumber = polygons.indexOf(polygon) + 1;
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden select-none">
       <span
-        className="absolute -translate-y-full rounded border border-white/40 bg-slate-950 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white shadow-sm"
-        style={{ left: label.x, top: label.y - 20 }}
+        role="img"
+        aria-label={`Polygon ${polygonNumber}`}
+        className="absolute min-w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-2 py-1 text-center text-base font-semibold text-slate-950 tabular-nums shadow-sm"
+        style={{ left: center.x, top: center.y }}
       >
-        Polygon {polygons.indexOf(polygon) + 1} / {polygons.length}
+        {polygonNumber}
       </span>
       {vertices.map((vertex, index) => {
         const next = vertices[(index + 1) % vertices.length];
         const dx = next.x - vertex.x;
         const dy = next.y - vertex.y;
-        const angle = Math.atan2(dy, dx);
-        const center = worldToScreen(
+        const length = Math.hypot(dx, dy) || 1;
+        const midpoint = worldToScreen(
           { x: (vertex.x + next.x) / 2, y: (vertex.y + next.y) / 2 },
           offset,
           zoom,
         );
         // Put the badges on opposite sides of antiparallel edges, even when the
         // edges are close enough to appear as one line.
-        const left = center.x - Math.sin(angle) * 15;
-        const top = center.y + Math.cos(angle) * 15;
+        const left = midpoint.x - (dy / length) * 15;
+        const top = midpoint.y + (dx / length) * 15;
         return (
           <span
             key={index}
-            className={`absolute inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded border border-white/40 px-1.5 py-0.5 text-xs font-semibold tabular-nums shadow-sm ${index === 0 ? "bg-sky-700 text-white" : "bg-slate-950 text-white"}`}
+            className={`absolute min-w-5 -translate-x-1/2 -translate-y-1/2 rounded border border-white/40 px-1 py-0.5 text-center text-xs font-semibold tabular-nums shadow-sm ${index === 0 ? "bg-sky-700 text-white" : "bg-slate-950 text-white"}`}
             style={{ left, top }}
           >
             {index + 1}
-            <span
-              aria-hidden="true"
-              style={{ transform: `rotate(${angle}rad)` }}
-            >
-              →
-            </span>
           </span>
         );
       })}
