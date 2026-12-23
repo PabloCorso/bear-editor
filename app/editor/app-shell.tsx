@@ -146,7 +146,7 @@ export function EditorShell({
         )}
         {isPlayMode ? (
           <Suspense fallback={<PlayModeOverlayFallback />}>
-            <LazyPlayModeOverlay />
+            <LazyPlayModeOverlay engineRef={engineRef} />
           </Suspense>
         ) : null}
       </div>

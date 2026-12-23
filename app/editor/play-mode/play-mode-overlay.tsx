@@ -72,6 +72,7 @@ import {
 import { PlayModeSceneRenderer } from "~/editor/play-mode/scene/play-mode-scene-renderer";
 import { WebGLInitializationError } from "~/editor/render/webgl-render-context";
 import { ToolButton } from "~/components/tool-button";
+import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 
 const PLAY_MODE_WHEEL_ZOOM_STEP = 420;
 const PLAY_MODE_TOUCHPAD_ZOOM_STEP = 100;
@@ -133,7 +134,11 @@ function getActiveMobileControlState(
   };
 }
 
-export function PlayModeOverlay() {
+export function PlayModeOverlay({
+  engineRef,
+}: {
+  engineRef: React.RefObject<EditorEngine | null>;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const activeMobilePointersRef = useRef<Map<number, PlayModeMobileControlId>>(
@@ -441,12 +446,19 @@ export function PlayModeOverlay() {
         return;
       }
 
+      const keyBindings = keyBindingsRef.current;
+      const rideKeys = new Set([
+        ...RIDE_CONTROL_IDS.map((control) => keyBindings[control]),
+        keyBindings.brakeAlias,
+      ]);
+      const heldRideKeys = engineRef.current
+        ?.getPressedKeys()
+        .filter((code) => code !== "Enter" && rideKeys.has(code));
       const input = new InputManager(
         getPlayInputKeys(store.getState().playSettings),
-        store.getState().playModeSeedKeys,
+        heldRideKeys,
       );
       inputRef.current = input;
-      const keyBindings = keyBindingsRef.current;
 
       let gameState: GameState = createGame(levelData, input, keyBindings);
       let rideApples: RideApples | undefined;
@@ -789,7 +801,14 @@ export function PlayModeOverlay() {
         input.destroy();
       };
     },
-    [lgr, releaseMobileControls, store, stopPlayMode, syncStoredZoom],
+    [
+      engineRef,
+      lgr,
+      releaseMobileControls,
+      store,
+      stopPlayMode,
+      syncStoredZoom,
+    ],
   );
 
   return (

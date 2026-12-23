@@ -111,7 +111,10 @@ import { isWorldPointInGroundRegion } from "~/editor/helpers/polygon-helpers";
 import type { Polygon } from "~/editor/elma-types";
 import { comparePictureLayers } from "~/editor/render/picture-layering";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
-import { FIT_TO_VIEW_SHORTCUT } from "../toolbars/keyboard-shortcuts";
+import {
+  FIT_TO_VIEW_SHORTCUT,
+  isGoToPlayStartShortcut,
+} from "../toolbars/keyboard-shortcuts";
 
 type EditorEngineOptions = {
   initialDocument?: EditorDocumentInput;
@@ -1211,12 +1214,11 @@ export class EditorEngine {
     if (event.repeat && key === "ENTER") return;
 
     if (
-      key === "ENTER" &&
-      event.shiftKey &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.altKey &&
-      !event.isComposing
+      isGoToPlayStartShortcut(
+        event,
+        state.playSettings.keyBindings.turn,
+        this.pressedKeys,
+      )
     ) {
       const screenPoint = this.getCurrentMouseScreenPoint(state);
       goToTestStart(this.store, activeTestStart(state).position, this.canvas);
@@ -1441,9 +1443,8 @@ export class EditorEngine {
             }
           }
         }
-        state.actions.startPlayMode(
-          Array.from(this.pressedKeys).filter((code) => code !== "Enter"),
-        );
+        state.actions.startPlayMode();
+        event.preventDefault();
       },
       Escape: () => state.actions.activateTool("select"),
       "+": () => this.zoomInOut(this.zoomStep),
@@ -1494,6 +1495,12 @@ export class EditorEngine {
       cancelAnimationFrame(this.keyboardPanFrame);
     this.keyboardPanFrame = null;
     this.keyboardPanKeys.clear();
+  }
+
+  // Read the live key state when the lazy play overlay actually initializes,
+  // rather than the snapshot from the Enter keydown.
+  public getPressedKeys(): string[] {
+    return Array.from(this.pressedKeys);
   }
 
   private handleKeyUp = (event: KeyboardEvent) => {
