@@ -1,5 +1,13 @@
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import {
+  SelectTool,
+  type SelectToolState,
+} from "../edit-mode/tools/select-tool";
+import {
+  getLevVertexOrder,
+  POLYGON_ORDER_SHORTCUT,
+} from "../edit-mode/tools/polygon-order";
 import { createEditorStore } from "../editor-store";
 import type { EditorLevel } from "../elma-types";
 import { levelToBlob } from "./download-level";
@@ -113,5 +121,85 @@ it.each(["separate", "nested"] as const)(
     }
     const savedAgain = await editorLevelFromBuffer(await exportLevel(saved));
     expect(savedAgain.polygons).toEqual(saved.polygons);
+  },
+);
+
+it.each([false, true])(
+  "orders exported edges and polygons (reversed input: %s)",
+  async (reverse) => {
+    const bytes = Uint8Array.from(
+      readFileSync(
+        new URL(
+          "../../../docs/investigations/scanline-fixtures/seam.lev",
+          import.meta.url,
+        ),
+      ),
+    ).buffer;
+    const level = await editorLevelFromBuffer(bytes);
+    if (reverse) level.polygons[1].vertices.reverse();
+    const store = createEditorStore();
+    store.getState().actions.replaceDocument({
+      level,
+      origin: { kind: "builtin", label: level.levelName, canOverwrite: false },
+    });
+    const tool = new SelectTool(store);
+    const { actions, polygons } = store.getState();
+    actions.registerTool(tool);
+    actions.activateTool("select");
+    const polygon = polygons[1];
+    actions.setToolState<SelectToolState>("select", {
+      selectedVertices: polygon.vertices.map((vertex) => ({ polygon, vertex })),
+      selectedObjects: [],
+      selectedPictures: [],
+      isDragging: false,
+    });
+    const originalOrder = getLevVertexOrder(polygon, polygons);
+    const key = (key: string) =>
+      Object.assign(new Event("keydown", { cancelable: true }), {
+        key,
+      }) as KeyboardEvent;
+    const press = (value: string) =>
+      tool.onKeyDown(key(value), {
+        worldPos: { x: 0, y: 0 },
+        screenX: 0,
+        screenY: 0,
+      });
+    vi.stubGlobal("Element", class {});
+    try {
+      expect(press(POLYGON_ORDER_SHORTCUT)).toBe(true);
+      expect(press("ArrowRight")).toBe(true);
+      expect(press("ArrowUp")).toBe(true);
+      expect(tool.onKeyUp(key(POLYGON_ORDER_SHORTCUT))).toBe(true);
+      const reordered = store.getState();
+      const expected = [...originalOrder.slice(1), originalOrder[0]];
+      expect(
+        getLevVertexOrder(reordered.polygons[0], reordered.polygons),
+      ).toEqual(expected);
+      expect(reordered.polygons[1]).toEqual(polygons[0]);
+      expect(
+        reordered.actions.getToolState<SelectToolState>("select")
+          ?.showPolygonOrder,
+      ).toBe(false);
+      const exported = await levelToBlob(
+        elmaLevelFromEditorState(reordered),
+      ).arrayBuffer();
+      expect(
+        (await editorLevelFromBuffer(exported)).polygons[0].vertices,
+      ).toEqual(expected);
+      const header = new DataView(exported);
+      expect(
+        header.getFloat64(11, true) + header.getFloat64(27, true),
+      ).toBeLessThan(20000);
+      store.history.undo();
+      expect(store.getState().polygons).toEqual(polygons);
+      store.history.redo();
+      expect(store.getState().polygons).toEqual(reordered.polygons);
+      expect(press(POLYGON_ORDER_SHORTCUT)).toBe(true);
+      expect(press("ArrowLeft")).toBe(true);
+      expect(press("Escape")).toBe(true);
+      expect(store.getState().polygons).toEqual(reordered.polygons);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   },
 );
