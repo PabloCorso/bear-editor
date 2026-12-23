@@ -1,3 +1,4 @@
+import { reconcileLayerSelection } from "../edit-mode/tools/selection-visibility";
 import type { CollaborationHistoryBridge } from "../collaboration/types";
 import type { HistoryTransaction } from "./transaction-history";
 import { rebindSelectedVertices } from "../edit-mode/tools/selection-identity";
@@ -100,27 +101,33 @@ export function createEditorHistory(
           image.bitmap === b.content.referenceImages[index]?.bitmap,
       ),
     restore: ({ content, selection }) => {
-      store.setState((state) => ({
-        ...content,
-        testStartMenu: null,
-        testStartRename: null,
-        topologyInspection: null,
-        toolState: {
-          ...state.toolState,
-          select: {
-            ...(state.toolState.select as SelectToolState | undefined),
-            ...selection,
-            isDragging: false,
-            isMarqueeSelecting: false,
-            transformMode: false,
-            skewMode: false,
-            hoveredObject: undefined,
-            hoveredPictureBounds: undefined,
-            contextMenuType: undefined,
-            contextMenuPosition: undefined,
+      store.setState((state) => {
+        const restored = {
+          ...content,
+          testStartMenu: null,
+          testStartRename: null,
+          topologyInspection: null,
+          toolState: {
+            ...state.toolState,
+            select: {
+              ...(state.toolState.select as SelectToolState | undefined),
+              ...selection,
+              isDragging: false,
+              isMarqueeSelecting: false,
+              transformMode: false,
+              skewMode: false,
+              hoveredObject: undefined,
+              hoveredPictureBounds: undefined,
+              contextMenuType: undefined,
+              contextMenuPosition: undefined,
+            },
           },
-        },
-      }));
+        };
+        return {
+          ...restored,
+          toolState: reconcileLayerSelection({ ...state, ...restored }),
+        };
+      });
     },
     prepareRestore: () =>
       store.getState().actions.getActiveTool()?.cancelInteraction(),

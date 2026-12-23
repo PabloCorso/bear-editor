@@ -1,3 +1,4 @@
+import { SelectionVisibility } from "./selection-visibility";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
 import type { LgrAssets } from "~/components/lgr-assets";
 import { ELMA_PIXEL_SCALE } from "~/editor/constants";
@@ -59,11 +60,8 @@ export abstract class SceneryFillTool extends Tool<SceneryFillToolState> {
   getFillPreview(position?: Position): FillPreview | null {
     const { state, toolState } = this.getState();
     if ((!position && !state.mouseOnCanvas) || !toolState) return null;
-    if (
-      !state.levelVisibility.showPolygons &&
-      !state.levelVisibility.showGroundBounds
-    )
-      return null;
+    const access = new SelectionVisibility(state);
+    if (!access.polygonKindVisible(false)) return null;
     if (!toolState.name)
       return { pictures: [], error: "Choose a picture or color." };
     const point = position ?? state.mousePosition;

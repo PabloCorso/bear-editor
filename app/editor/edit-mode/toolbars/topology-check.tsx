@@ -1,3 +1,4 @@
+import { SelectionVisibility } from "../tools/selection-visibility";
 import { applyTopologyRepair } from "~/editor/helpers/topology-repair";
 import { useRef, useState } from "react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
@@ -89,10 +90,23 @@ export function TopologyResultPanel() {
     const currentIssues = currentCheck.issueIds
       .map((id) => currentResult.issues.find((issue) => issue.id === id))
       .filter((issue): issue is TopologyIssue => Boolean(issue));
+    const access = new SelectionVisibility(state);
     state.actions.setToolState<SelectToolState>("select", {
-      selectedVertices: getTopologySelection(state.polygons, currentIssues),
-      selectedObjects: currentIssues.flatMap((issue) => issue.objects),
-      selectedPictures: currentIssues.flatMap((issue) => issue.pictures),
+      selectedVertices: getTopologySelection(
+        state.polygons,
+        currentIssues,
+      ).filter(({ polygon }) => access.polygonSelectable(polygon)),
+      selectedObjects: currentIssues
+        .flatMap((issue) => issue.objects)
+        .filter((object) => access.objectSelectable(object)),
+      selectedPictures: currentIssues
+        .flatMap((issue) => issue.pictures)
+        .filter((position) => {
+          const picture = state.pictures.find(
+            (item) => item.position === position,
+          );
+          return picture && access.pictureSelectable(picture);
+        }),
       hoveredObject: undefined,
       hoveredPictureBounds: undefined,
       contextMenuType: undefined,

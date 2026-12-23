@@ -1,3 +1,4 @@
+import { reconcileLayerSelection } from "../edit-mode/tools/selection-visibility";
 import { emptyLayerControls } from "~/editor/layer-controls";
 import { rideLevelRevision } from "./ride-view";
 import { getSpectatedRider } from "./follow-camera";
@@ -470,9 +471,13 @@ export class RoomSession {
         if (active) return;
         const state = this.store.getState();
         const starts = this.readTestStarts(state);
-        this.store.setState({
+        const updated = {
           ...starts.update,
           toolState: remapRoomSelection(state.toolState, starts.positions),
+        };
+        this.store.setState({
+          ...updated,
+          toolState: reconcileLayerSelection({ ...state, ...updated }),
         });
         this.remotePending = undefined;
         this.refreshStatus();
@@ -551,7 +556,7 @@ export class RoomSession {
       identifyRoomObjectPositions(level);
       this.store.setState((state) => {
         const starts = this.readTestStarts(state);
-        return {
+        const updated = {
           ...level,
           ...starts.update,
           topologyInspection: null,
@@ -560,6 +565,10 @@ export class RoomSession {
             starts.positions,
             level,
           ),
+        };
+        return {
+          ...updated,
+          toolState: reconcileLayerSelection({ ...state, ...updated }),
         };
       });
       this.remotePending = undefined;
