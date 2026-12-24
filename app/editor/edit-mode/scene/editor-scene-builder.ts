@@ -202,46 +202,45 @@ function getDrawItemQueue(
   const idleBoundsOpacity = 0.5;
   // Placement tools append their items when committed. Use the same ordering
   // and visibility rules for the preview, including ties between pictures.
-  const pictures = withDraftItems(state.pictures, drafts.pictures);
-  // Fill tools deliberately omit individual preview bounds.
-  const picturesWithoutBounds =
-    drafts.showPictureBounds === false ? new Set(drafts.pictures) : undefined;
+  const pictureItems: EditorWorldDrawItem[] = [];
+  if (showAnyPictures) {
+    const pictures = withDraftItems(state.pictures, drafts.pictures);
+    // Draw earlier level entries last when their distances tie.
+    for (let index = pictures.length - 1; index >= 0; index--) {
+      const picture = pictures[index]!;
+      if (
+        !layerPictureVisible(layers, picture) ||
+        (viewportRect &&
+          !isPictureVisible(picture, viewportRect, resolvePictureDimensions))
+      )
+        continue;
+      // Fill tools can reuse committed picture instances in their drafts.
+      // Suppress bounds only for entries appended for the preview.
+      const isDraft = index >= state.pictures.length;
+      const layerFade = layerPictureOpacity(layers, picture);
+      pictureItems.push({
+        type: "picture",
+        name: picture.name || undefined,
+        texture: picture.texture || undefined,
+        mask: picture.mask || undefined,
+        position: picture.position,
+        distance: picture.distance,
+        clip: picture.clip,
+        cacheKey: picture,
+        layerFade,
+        showBounds:
+          !(isDraft && drafts.showPictureBounds === false) &&
+          (picture.texture && picture.mask
+            ? showTextureBounds
+            : showPictureBounds),
+        boundsLineWidth: idleBoundsLineWidth,
+        boundsColor: idleBoundsColor,
+        boundsOpacity: idleBoundsOpacity * layerFade,
+      });
+    }
+  }
   return [
-    ...(showAnyPictures
-      ? pictures
-          .filter(
-            (picture) =>
-              layerPictureVisible(layers, picture) &&
-              (!viewportRect ||
-                isPictureVisible(
-                  picture,
-                  viewportRect,
-                  resolvePictureDimensions,
-                )),
-          )
-          // Draw earlier level entries last when their distances tie.
-          .reverse()
-          .map((picture) => ({
-            type: "picture" as const,
-            name: picture.name || undefined,
-            texture: picture.texture || undefined,
-            mask: picture.mask || undefined,
-            position: picture.position,
-            distance: picture.distance,
-            clip: picture.clip,
-            cacheKey: picture,
-            layerFade: layerPictureOpacity(layers, picture),
-            showBounds:
-              !picturesWithoutBounds?.has(picture) &&
-              (picture.texture && picture.mask
-                ? showTextureBounds
-                : showPictureBounds),
-            boundsLineWidth: idleBoundsLineWidth,
-            boundsColor: idleBoundsColor,
-            boundsOpacity:
-              idleBoundsOpacity * layerPictureOpacity(layers, picture),
-          }))
-      : []),
+    ...pictureItems,
     ...(showAnyObjects && layerKindVisible(layers, "killers")
       ? withDraftItems(state.killers, drafts.killers)
           .filter(
