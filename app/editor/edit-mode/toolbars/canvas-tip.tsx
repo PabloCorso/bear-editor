@@ -83,6 +83,8 @@ export function CanvasTipNumberControl({
   label,
   accessibleLabel,
   value,
+  unit,
+  description,
   min,
   max,
   decreaseKey = "-",
@@ -94,6 +96,8 @@ export function CanvasTipNumberControl({
   label: string;
   accessibleLabel: string;
   value: number;
+  unit?: string;
+  description?: string;
   min: number;
   max: number;
   decreaseKey?: string;
@@ -104,8 +108,9 @@ export function CanvasTipNumberControl({
 }) {
   return (
     <CanvasTipSegment>
-      <span className="mr-1 whitespace-nowrap tabular-nums">
+      <span className="mr-1 whitespace-nowrap tabular-nums" title={description}>
         {label}: {value}
+        {unit ? ` ${unit}` : ""}
       </span>
       <CanvasTipKeyButton
         className="size-5 p-0"

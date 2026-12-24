@@ -2,7 +2,7 @@ import type { EditorStore } from "~/editor/editor-store";
 import type { Picture, Position } from "~/editor/elma-types";
 import type { EventContext } from "~/editor/helpers/event-handler";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
-import { uiColors } from "~/editor/constants";
+import { ELMA_PIXEL_SCALE, uiColors } from "~/editor/constants";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { Tool, type PlacementPropertiesMenuState } from "./tool-interface";
 import type { EditorHistoryActionKind } from "~/editor/history/editor-history-actions";
@@ -10,6 +10,7 @@ import {
   type ArtworkAlignment,
   cycleArtworkAlignment,
   getAlignedArtworkPosition,
+  getArtworkStrokeInterior,
   isClosedArtworkStroke,
   sampleArtworkStroke,
   strokeDistance as distance,
@@ -21,13 +22,17 @@ export const artworkModes = [
   { value: "line", label: "Line" },
   { value: "draw", label: "Draw" },
 ] as const;
-export const DEFAULT_ARTWORK_SPACING = 50;
-export const MIN_ARTWORK_SPACING = 5;
-export const MAX_ARTWORK_SPACING = 200;
+export const DEFAULT_ARTWORK_SPACING = 8;
+export const MIN_ARTWORK_SPACING = 1;
+export const MAX_ARTWORK_SPACING = 2000;
+export const DEFAULT_ARTWORK_OFFSET = 0;
+export const MIN_ARTWORK_OFFSET = -2000;
+export const MAX_ARTWORK_OFFSET = 2000;
 
 export type ArtworkPlacementState = PlacementPropertiesMenuState & {
   mode?: ArtworkMode;
   spacing?: number;
+  offset?: number;
   alignment?: ArtworkAlignment;
   stroke?: Position[];
 };
@@ -38,10 +43,14 @@ export function adjustArtworkSpacing(
 ) {
   return Math.max(
     MIN_ARTWORK_SPACING,
-    Math.min(
-      MAX_ARTWORK_SPACING,
-      (spacing ?? DEFAULT_ARTWORK_SPACING) + delta * 5,
-    ),
+    Math.min(MAX_ARTWORK_SPACING, (spacing ?? DEFAULT_ARTWORK_SPACING) + delta),
+  );
+}
+
+export function adjustArtworkOffset(offset: number | undefined, delta: number) {
+  return Math.max(
+    MIN_ARTWORK_OFFSET,
+    Math.min(MAX_ARTWORK_OFFSET, (offset ?? DEFAULT_ARTWORK_OFFSET) + delta),
   );
 }
 
@@ -222,6 +231,13 @@ export abstract class ArtworkPlacementTool<
           event.key === "[" ? -1 : 1,
         ),
       } as Partial<T>);
+    else if ([",", "."].includes(event.key))
+      setToolState({
+        offset: adjustArtworkOffset(
+          toolState.offset,
+          event.key === "," ? -1 : 1,
+        ),
+      } as Partial<T>);
     else return false;
     event.preventDefault();
     return true;
@@ -235,9 +251,12 @@ export abstract class ArtworkPlacementTool<
     if (!picture || !size)
       return { pictures: [], error: "Artwork is unavailable" };
     const step =
-      (Math.min(size.width, size.height) *
-        (toolState.spacing ?? DEFAULT_ARTWORK_SPACING)) /
-      100;
+      (toolState.spacing ?? DEFAULT_ARTWORK_SPACING) * ELMA_PIXEL_SCALE;
+    const offset =
+      (toolState.offset ?? DEFAULT_ARTWORK_OFFSET) * ELMA_PIXEL_SCALE;
+    // Centered strokes offset to the right when open, or outside when closed.
+    const centerSide =
+      getArtworkStrokeInterior(toolState.stroke) === "right" ? "left" : "right";
     const remaining = Math.max(
       0,
       EOL_LEVEL_LIMITS.pictures - state.pictures.length,
@@ -250,7 +269,13 @@ export abstract class ArtworkPlacementTool<
     );
     const pictures = points.slice(0, remaining).map((sample) => ({
       ...picture,
-      position: getAlignedArtworkPosition(sample, size, toolState.alignment),
+      position: getAlignedArtworkPosition(
+        sample,
+        size,
+        toolState.alignment,
+        offset,
+        centerSide,
+      ),
     }));
     return {
       pictures,

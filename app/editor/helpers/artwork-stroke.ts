@@ -23,28 +23,29 @@ export function isClosedArtworkStroke(points: Position[]) {
   );
 }
 
+export function getArtworkStrokeInterior(
+  points: Position[],
+): "left" | "right" | null {
+  if (!isClosedArtworkStroke(points)) return null;
+  const origin = points[0];
+  let area = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    area +=
+      (a.x - origin.x) * (b.y - origin.y) - (b.x - origin.x) * (a.y - origin.y);
+  }
+  // World Y increases downwards, so positive area has its interior on the right.
+  return Math.abs(area) <= EPSILON ? null : area > 0 ? "right" : "left";
+}
+
 export function getArtworkAlignmentLabel(
   alignment: ArtworkAlignment = DEFAULT_ARTWORK_ALIGNMENT,
   points: Position[] = [],
 ) {
   if (alignment === "center") return "Center";
-  if (isClosedArtworkStroke(points)) {
-    const origin = points[0];
-    let area = 0;
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1],
-        b = points[i];
-      area +=
-        (a.x - origin.x) * (b.y - origin.y) -
-        (b.x - origin.x) * (a.y - origin.y);
-    }
-    // World Y increases downwards, so positive area has its interior on the right.
-    if (Math.abs(area) > EPSILON) {
-      return (area > 0 ? alignment === "right" : alignment === "left")
-        ? "Inside"
-        : "Outside";
-    }
-  }
+  const interior = getArtworkStrokeInterior(points);
+  if (interior) return alignment === interior ? "Inside" : "Outside";
   return alignment === "left" ? "Left" : "Right";
 }
 
@@ -118,22 +119,29 @@ export function getAlignedArtworkPosition(
   sample: Sample,
   size: Dimensions,
   alignment: ArtworkAlignment = DEFAULT_ARTWORK_ALIGNMENT,
+  offset = 0,
+  centerSide: "left" | "right" = "right",
 ): Position {
   const { point, incoming, outgoing } = sample;
   const centered = {
     x: point.x - size.width / 2,
     y: point.y - size.height / 2,
   };
-  if (alignment === "center" || (!incoming && !outgoing)) return centered;
+  if ((!incoming && !outgoing) || (alignment === "center" && offset === 0))
+    return centered;
 
-  const side = alignment === "left" ? 1 : -1;
+  const offsetSide = alignment === "center" ? centerSide : alignment;
+  const side = offsetSide === "left" ? 1 : -1;
   // Screen/world Y grows downwards, so left of an eastbound stroke is above it.
   const normal = (direction: Position) => ({
     x: side * direction.y,
     y: -side * direction.x,
   });
   const support = (n: Position) =>
-    (Math.abs(n.x) * size.width + Math.abs(n.y) * size.height) / 2;
+    (alignment === "center"
+      ? 0
+      : (Math.abs(n.x) * size.width + Math.abs(n.y) * size.height) / 2) +
+    offset;
   const n1 = normal(incoming ?? outgoing!);
   const n2 = normal(outgoing ?? incoming!);
   const r1 = support(n1),
@@ -149,7 +157,10 @@ export function getAlignedArtworkPosition(
       y: (n1.x * r2 - n2.x * r1) / determinant,
     };
     // Avoid distant objects at near reversals / tight turns.
-    if (Math.hypot(join.x, join.y) <= 2 * Math.hypot(size.width, size.height))
+    if (
+      Math.hypot(join.x, join.y) <=
+      2 * (Math.hypot(size.width, size.height) + Math.abs(offset))
+    )
       shift = join;
   }
   return { x: centered.x + shift.x, y: centered.y + shift.y };
