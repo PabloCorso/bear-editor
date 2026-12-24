@@ -622,8 +622,8 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
             {
-              shortcut: ["-", "+"],
-              label: "Adjust distance (Stamp) or spacing (Line / Draw)",
+              shortcut: "+ / -",
+              label: "Adjust distance (Single) or spacing (Line / Draw)",
             },
             { shortcut: "[ / ]", label: "Cycle stroke alignment" },
             { shortcut: ", / .", label: "Adjust stroke offset" },
@@ -643,8 +643,8 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
             {
-              shortcut: ["-", "+"],
-              label: "Adjust distance (Stamp) or spacing (Line / Draw)",
+              shortcut: "+ / -",
+              label: "Adjust distance (Single) or spacing (Line / Draw)",
             },
             { shortcut: "[ / ]", label: "Cycle stroke alignment" },
             { shortcut: ", / .", label: "Adjust stroke offset" },
@@ -659,8 +659,8 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
             {
-              shortcut: ["-", "+"],
-              label: "Adjust distance (Stamp) or spacing (Line / Draw)",
+              shortcut: "+ / -",
+              label: "Adjust distance (Single) or spacing (Line / Draw)",
             },
             { shortcut: "[ / ]", label: "Cycle stroke alignment" },
             { shortcut: ", / .", label: "Adjust stroke offset" },

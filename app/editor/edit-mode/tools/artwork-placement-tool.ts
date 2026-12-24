@@ -18,7 +18,7 @@ import {
 
 export type ArtworkMode = "stamp" | "line" | "draw";
 export const artworkModes = [
-  { value: "stamp", label: "Stamp" },
+  { value: "stamp", label: "Single" },
   { value: "line", label: "Line" },
   { value: "draw", label: "Draw" },
 ] as const;
