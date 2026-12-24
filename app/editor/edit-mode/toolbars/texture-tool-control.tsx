@@ -42,6 +42,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const menuOpen = useEditor(
     (state) => state.openToolMenuId === defaultTools.texture.id,
   );
+  const isFill = textureTool?.mode === "fill";
   const { lgr, isLoaded } = useLgrAssets();
   const icons = useLgrToolIcons();
   const [showMissing, setShowMissing] = useState(false);
@@ -57,7 +58,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const hasMissing =
     allTextures.length > textures.length || allMasks.length > masks.length;
   const textureSprites = useTextureMaskSprites(
-    menuOpen,
+    menuOpen && !isFill,
     showMissing && hasMissing,
   );
   useEffect(
@@ -194,6 +195,25 @@ export function TextureToolControl(props: ToolControlButtonProps) {
     },
   );
 
+  const fillItems = (menuOpen && isFill ? lgr.getTextureSprites() : []).map(
+    ({ texture, src, sprite }) => ({
+      key: texture.texture,
+      label: formatSpriteTitle(texture.texture),
+      previewSrc: src,
+      previewClassName: "size-16",
+      width: sprite?.width,
+      height: sprite?.height,
+      isSelected: texture.texture === selectedTexture,
+      onActivate: () =>
+        activate(
+          texture,
+          texture.texture === selectedTexture
+            ? selectedMask
+            : texture.mask || standardSprites.textureMasks[0],
+        ),
+    }),
+  );
+
   return (
     <ToolControlMenu
       id={defaultTools.texture.id}
@@ -225,8 +245,22 @@ export function TextureToolControl(props: ToolControlButtonProps) {
           </>
         }
         maxColumns={4}
-        rowHeaders={rowHeaders}
-        items={pickerItems}
+        compact={isFill}
+        placementSettings={
+          isFill ? (
+            <PicturePropertiesToolbar
+              variant="compact-inline"
+              distance={selectedDistance}
+              onDistanceChange={(distance) =>
+                setToolState<TextureToolState>(defaultTools.texture.id, {
+                  distance,
+                })
+              }
+            />
+          ) : undefined
+        }
+        rowHeaders={isFill ? undefined : rowHeaders}
+        items={isFill ? fillItems : pickerItems}
         maxSpriteDimension={maxTextureSpriteDimension}
       />
     </ToolControlMenu>

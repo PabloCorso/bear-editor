@@ -1,3 +1,5 @@
+import type { TextureFillTool } from "./texture-fill-tool";
+import type { SceneryFillTool } from "./scenery-fill-tool";
 import type { EditorStore } from "~/editor/editor-store";
 import type { Picture, Position } from "~/editor/elma-types";
 import type { EventContext } from "~/editor/helpers/event-handler";
@@ -16,11 +18,12 @@ import {
   strokeDistance as distance,
 } from "~/editor/helpers/artwork-stroke";
 
-export type ArtworkMode = "stamp" | "line" | "draw";
+export type ArtworkMode = "stamp" | "line" | "draw" | "fill";
 export const artworkModes = [
   { value: "stamp", label: "Single" },
   { value: "line", label: "Line" },
   { value: "draw", label: "Draw" },
+  { value: "fill", label: "Fill" },
 ] as const;
 export const DEFAULT_ARTWORK_SPACING = 8;
 export const MIN_ARTWORK_SPACING = 1;
@@ -91,6 +94,38 @@ export abstract class ArtworkPlacementTool<
     return !!this.getState().toolState?.stroke?.length;
   }
 
+  private getFillContext() {
+    const { state, toolState } = this.getState();
+    if (toolState?.mode !== "fill") return null;
+    const id =
+      this.meta.id === "texture"
+        ? "textureFill"
+        : this.meta.id === "color"
+          ? "colorFill"
+          : undefined;
+    const fill =
+      id && state.actions.getTool<TextureFillTool | SceneryFillTool>(id);
+    const picture = this.createPicture(toolState, state.mousePosition);
+    return fill && picture ? { fill, picture } : null;
+  }
+
+  getFillPreview() {
+    const context = this.getFillContext();
+    if (!context) return null;
+    return context.fill.previewArea(
+      context.picture,
+      this.getState().toolState?.propertiesMenu?.worldPosition,
+    );
+  }
+
+  getCursor() {
+    if (this.getState().toolState?.mode === "fill")
+      return this.getFillPreview()?.pictures.length
+        ? "crosshair"
+        : "not-allowed";
+    return undefined;
+  }
+
   onRightClick(event: MouseEvent, context: EventContext) {
     const { state, toolState, setToolState } = this.getState();
     if (toolState?.stroke?.length) {
@@ -117,6 +152,10 @@ export abstract class ArtworkPlacementTool<
       return true;
     }
     if (!toolState) return false;
+    if (toolState.mode === "fill") {
+      const fill = this.getFillContext();
+      return fill?.fill.commitArea(fill.picture, context.worldPos) ?? false;
+    }
     const point =
       toolState.mode === "draw"
         ? context.worldPos
@@ -153,7 +192,8 @@ export abstract class ArtworkPlacementTool<
   onPointerMove(event: PointerEvent, context: EventContext) {
     const { state, toolState, setToolState } = this.getState();
     const stroke = toolState?.stroke;
-    if (!this.dragging || !stroke?.length) return false;
+    if (!this.dragging || !stroke?.length || toolState?.mode === "fill")
+      return false;
     const mode = toolState?.mode;
     const point =
       mode === "draw"
@@ -214,6 +254,12 @@ export abstract class ArtworkPlacementTool<
       event.isComposing
     )
       return false;
+    if (toolState.mode === "fill") {
+      // Clipping is derived from the region; +/- continue to change distance.
+      if (event.key !== " ") return false;
+      event.preventDefault();
+      return true;
+    }
     if (event.key === "Escape" && this.isInteracting()) this.clear();
     else if (event.key === "Enter" && this.isInteracting() && !event.shiftKey)
       this.commitStroke();
@@ -245,7 +291,7 @@ export abstract class ArtworkPlacementTool<
 
   getStrokePreview() {
     const { state, toolState } = this.getState();
-    if (!toolState?.stroke?.length) return null;
+    if (!toolState?.stroke?.length || toolState.mode === "fill") return null;
     const picture = this.createPicture(toolState, toolState.stroke[0]);
     const size = picture && this.resolveDimensions(picture);
     if (!picture || !size)
@@ -296,6 +342,11 @@ export abstract class ArtworkPlacementTool<
   getDrafts() {
     const { state, toolState } = this.getState();
     if (!toolState) return {};
+    if (toolState.mode === "fill")
+      return {
+        pictures: this.getFillPreview()?.pictures ?? [],
+        showPictureBounds: false,
+      };
     if (toolState.stroke?.length)
       return {
         pictures: this.getStrokePreview()?.pictures ?? [],
@@ -318,6 +369,15 @@ export abstract class ArtworkPlacementTool<
 
   getWorldOverlays(): WorldRenderOverlayItem[] {
     const { state, toolState } = this.getState();
+    if (toolState?.mode === "fill") {
+      const context = this.getFillContext();
+      return (
+        context?.fill.areaOverlays(
+          context.picture,
+          toolState.propertiesMenu?.worldPosition,
+        ) ?? []
+      );
+    }
     const stroke = toolState?.stroke;
     if (!stroke?.length) return [];
     return [

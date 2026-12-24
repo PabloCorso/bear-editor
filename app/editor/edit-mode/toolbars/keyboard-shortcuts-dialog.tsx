@@ -641,10 +641,10 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            { shortcut: "Space", label: "Change clipping" },
+            { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
               shortcut: "+ / -",
-              label: "Adjust distance (Single) or spacing (Line / Draw)",
+              label: "Adjust distance (Single / Fill) or spacing (Line / Draw)",
             },
             { shortcut: "[ / ]", label: "Cycle stroke alignment" },
             { shortcut: ", / .", label: "Adjust stroke offset" },
@@ -657,10 +657,10 @@ function getShortcutGroups(
           label: defaultTools.color.name,
           icon: <ColorToolIcon className="h-5 w-5" />,
           subItems: [
-            { shortcut: "Space", label: "Change clipping" },
+            { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
               shortcut: "+ / -",
-              label: "Adjust distance (Single) or spacing (Line / Draw)",
+              label: "Adjust distance (Single / Fill) or spacing (Line / Draw)",
             },
             { shortcut: "[ / ]", label: "Cycle stroke alignment" },
             { shortcut: ", / .", label: "Adjust stroke offset" },

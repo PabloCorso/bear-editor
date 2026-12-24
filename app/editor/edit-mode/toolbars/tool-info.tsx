@@ -16,10 +16,6 @@ import {
   MAX_ARTWORK_OFFSET,
   adjustArtworkOffset,
 } from "../tools/artwork-placement-tool";
-import {
-  ArtworkFillTool,
-  type ArtworkFillState,
-} from "../tools/artwork-fill-tool";
 import type { PictureToolState } from "../tools/picture-tool";
 import {
   MAX_PICTURE_DISTANCE,
@@ -124,9 +120,7 @@ export function ToolInfo() {
   const activeToolId = useEditor((state) => state.activeToolId);
   const hasPictures = useEditor((state) => state.pictures.length > 0);
   const registeredTools = useEditorRegisteredTools();
-  const placement = useEditorToolState<PictureToolState & ArtworkFillState>(
-    activeToolId,
-  );
+  const placement = useEditorToolState<PictureToolState>(activeToolId);
   const { activateTool } = useEditorActions();
   const nextObjectId =
     activeToolId === "apple"
@@ -232,34 +226,36 @@ export function ToolInfo() {
 
   if (materialToolIds.includes(activeToolId) && placement) {
     const artwork = getActiveTool<ArtworkPlacementTool<PictureToolState>>();
+    const fillMode =
+      artwork instanceof ArtworkPlacementTool && placement.mode === "fill";
     const strokeMode =
       artwork instanceof ArtworkPlacementTool &&
-      placement.mode &&
-      placement.mode !== "stamp";
+      (placement.mode === "line" || placement.mode === "draw");
     const strokePreview = strokeMode ? artwork.getStrokePreview() : null;
-    const fill = getActiveTool<ArtworkFillTool<ArtworkFillState>>();
-    const fillPreview =
-      fill instanceof ArtworkFillTool ? fill.getFillPreview() : null;
+    const fillPreview = fillMode ? artwork.getFillPreview() : null;
     const artworkProperties = (
       <>
-        <CanvasTipSegment>
-          Clip:{" "}
-          {
-            pictureClipOptions.find((option) => option.value === placement.clip)
-              ?.label
-          }
-          <CanvasTipKeyButton
-            aria-label="Change clipping"
-            title="Change clipping (Space)"
-            onClick={() =>
-              setToolState(activeToolId, {
-                clip: nextPictureClip(placement.clip),
-              })
+        {!fillMode && (
+          <CanvasTipSegment>
+            Clip:{" "}
+            {
+              pictureClipOptions.find(
+                (option) => option.value === placement.clip,
+              )?.label
             }
-          >
-            space
-          </CanvasTipKeyButton>
-        </CanvasTipSegment>
+            <CanvasTipKeyButton
+              aria-label="Change clipping"
+              title="Change clipping (Space)"
+              onClick={() =>
+                setToolState(activeToolId, {
+                  clip: nextPictureClip(placement.clip),
+                })
+              }
+            >
+              space
+            </CanvasTipKeyButton>
+          </CanvasTipSegment>
+        )}
         <CanvasTipNumberControl
           label="Distance"
           accessibleLabel="distance"
@@ -361,7 +357,10 @@ export function ToolInfo() {
       );
     }
     return (
-      <CanvasTipGroup title={toolName} aria-label="Active tool info">
+      <CanvasTipGroup
+        title={fillMode ? `${toolName} · Fill` : toolName}
+        aria-label="Active tool info"
+      >
         {artworkProperties}
         {fillPreview && (
           <CanvasTipSegment>

@@ -5,9 +5,60 @@ import polygonClipping, {
 import { Clip, type Polygon, type Position } from "~/editor/elma-types";
 import { isPointInPolygon } from "./polygon-helpers";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
+import { polygonArea } from "./texture-fill";
 import type { WorldRect } from "~/editor/render/world-geometry";
 
 export type FillArea = Position[][][];
+export type FillRegion = { source: Polygon; area: FillArea; clip: Clip };
+
+export function areaContains(area: FillArea, point: Position) {
+  return area.some(
+    ([outer, ...holes]) =>
+      isPointInPolygon(point, outer) &&
+      !holes.some((hole) => isPointInPolygon(point, hole)),
+  );
+}
+
+function toClipping(area: FillArea): MultiPolygon {
+  return area.map((polygon) =>
+    polygon.map((ring) => ring.map(({ x, y }) => [x, y])),
+  );
+}
+
+/** The bounded connected cell of the terrain under the pointer. */
+export function resolveFillRegion(
+  point: Position,
+  polygons: Polygon[],
+  previous?: FillRegion,
+): FillRegion | null {
+  if (previous && areaContains(previous.area, point)) return previous;
+  const candidates = polygons.filter((p) => !p.grass && p.vertices.length >= 3);
+  const containing = candidates.filter((p) =>
+    isPointInPolygon(point, p.vertices),
+  );
+  if (!containing.length) return null;
+  const source = containing.reduce((a, b) =>
+    polygonArea(a.vertices) <= polygonArea(b.vertices) ? a : b,
+  );
+  const bounds = getPolygonBounds(source.vertices);
+  let region: MultiPolygon = [asRing(source)];
+  for (const p of candidates) {
+    if (p === source || !overlaps(bounds, getPolygonBounds(p.vertices)))
+      continue;
+    region = containing.includes(p)
+      ? polygonClipping.intersection(region, asRing(p))
+      : polygonClipping.difference(region, asRing(p));
+    if (!region.length) return null;
+  }
+  const area = fromClipping(region).find((part) => areaContains([part], point));
+  return area
+    ? {
+        source,
+        area: [area],
+        clip: containing.length % 2 === 0 ? Clip.Ground : Clip.Sky,
+      }
+    : null;
+}
 
 function asRing(polygon: Polygon): ClippingPolygon {
   return [polygon.vertices.map(({ x, y }) => [x, y])];
@@ -29,8 +80,9 @@ export function buildFillPenalty(
   polygons: Polygon[],
   clip: Clip,
   padding: number,
+  area: FillArea = [[target.vertices]],
 ): FillArea {
-  const bounds = getPolygonBounds(target.vertices);
+  const bounds = getPolygonBounds(area.flat(2));
   const expanded = {
     minX: bounds.minX - padding,
     minY: bounds.minY - padding,
@@ -51,7 +103,7 @@ export function buildFillPenalty(
       p.vertices.length >= 3 &&
       overlaps(expanded, getPolygonBounds(p.vertices)),
   );
-  const outside = polygonClipping.difference(domain, asRing(target));
+  const outside = polygonClipping.difference(domain, toClipping(area));
   let penalty: MultiPolygon = [];
   // Enclosing outer rings are not neighbors; nested and nearby rings are.
   const neighbors = nearby.filter(

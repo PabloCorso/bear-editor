@@ -64,6 +64,7 @@ function ColorListControl({
     [colors],
   );
   const state = useEditorToolState<ColorToolState>(defaultTools.color.id);
+  const isFill = state?.mode === "fill";
   const activeTool = useEditorActiveTool();
   const isActive = activeTool?.meta.id === defaultTools.color.id;
   const { setToolState, activateTool, setToolMenuOpen } = useEditorActions();
@@ -177,9 +178,11 @@ function ColorListControl({
                 className="w-auto"
                 variant="compact-inline"
                 distance={distance}
-                clip={clip}
+                clip={isFill ? undefined : clip}
                 onDistanceChange={(distance) => updateColor({ distance })}
-                onClipChange={(clip) => updateColor({ clip })}
+                onClipChange={
+                  isFill ? undefined : (clip) => updateColor({ clip })
+                }
               />
             }
             header={
