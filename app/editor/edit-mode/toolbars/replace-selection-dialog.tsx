@@ -40,11 +40,7 @@ import {
 import { Clip, type Picture } from "~/editor/elma-types";
 import type { SelectTool, SelectToolState } from "../tools/select-tool";
 import { useEditor } from "~/editor/use-editor-store";
-import {
-  resolveSelectionFillRegions,
-  type SelectionFillRegion,
-} from "~/editor/helpers/smart-fill";
-import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
+import { resolveSelectionFillRegions } from "~/editor/helpers/smart-fill";
 import {
   PictureTexturePicker,
   formatMaskTitle,
@@ -71,7 +67,7 @@ const replacementKinds: { value: ReplacementKind; label: string }[] = [
   { value: "copied", label: "Clipboard" },
 ];
 
-/** Local settings remain drafts until Fill or Replace is clicked. */
+/** Local settings remain drafts until Apply or Replace is clicked. */
 export function ReplaceSelectionDialog({
   tool,
   mode = "replace",
@@ -293,25 +289,7 @@ export function ReplaceSelectionDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DialogBody className="gap-3">
-          {isFill ? (
-            <SegmentedControl<ReplacementKind>
-              aria-label="Type"
-              value={kind}
-              onValueChange={changeKind}
-              disabled={busy}
-              className="self-start"
-            >
-              {fillKinds.map(({ value, label }) => (
-                <SegmentedControlItem
-                  key={value}
-                  value={value}
-                  className="h-7 min-w-[3.25rem] px-2 text-xs font-medium whitespace-nowrap"
-                >
-                  {label}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-          ) : (
+          {!isFill && (
             <Select
               items={replacementKinds}
               value={kind}
@@ -378,7 +356,26 @@ export function ReplaceSelectionDialog({
           )}
           {needsPicture && (
             <>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {isFill && (
+                  <SegmentedControl<ReplacementKind>
+                    aria-label="Type"
+                    value={kind}
+                    onValueChange={changeKind}
+                    disabled={busy}
+                    className="shrink-0"
+                  >
+                    {fillKinds.map(({ value, label }) => (
+                      <SegmentedControlItem
+                        key={value}
+                        value={value}
+                        className="h-7 min-w-[3.25rem] px-2 text-xs font-medium whitespace-nowrap"
+                      >
+                        {label}
+                      </SegmentedControlItem>
+                    ))}
+                  </SegmentedControl>
+                )}
                 {!isFill && kind === "pictures" && hasMissingPictures && (
                   <MissingAssetsSwitch
                     checked={showMissingPictures}
@@ -443,9 +440,6 @@ export function ReplaceSelectionDialog({
               </div>
             </>
           )}
-          {isFill && regions.length > 0 && (
-            <FillAreaPreview regions={regions} />
-          )}
           {(error ||
             (isFill &&
               (!regions.length
@@ -470,72 +464,14 @@ export function ReplaceSelectionDialog({
             }
             onClick={() => void replace()}
           >
-            {busy && kind === "copied" ? "Reading clipboard…" : title}
+            {busy && kind === "copied"
+              ? "Reading clipboard…"
+              : isFill
+                ? "Apply"
+                : title}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** A small geometry preview remains visible even if the dialog covers the canvas. */
-function FillAreaPreview({ regions }: { regions: SelectionFillRegion[] }) {
-  const bounds = getPolygonBounds(
-    regions.flatMap(({ source }) => source.vertices),
-  );
-  const width = bounds.maxX - bounds.minX;
-  const height = bounds.maxY - bounds.minY;
-  const padding = Math.max(width, height) * 0.08;
-  return (
-    <svg
-      role="img"
-      aria-label="Fill areas"
-      viewBox={`${bounds.minX - padding} ${bounds.minY - padding} ${width + 2 * padding} ${height + 2 * padding}`}
-      className="h-24 w-full rounded-md border border-default text-primary"
-    >
-      {regions.map((region, index) => {
-        const path = region.area
-          .flatMap((polygon) =>
-            polygon.map(
-              (ring) =>
-                ring
-                  .map(({ x, y }, i) => `${i === 0 ? "M" : "L"}${x} ${y}`)
-                  .join(" ") + " Z",
-            ),
-          )
-          .join(" ");
-        const outline = region.source.vertices
-          .map(({ x, y }) => `${x},${y}`)
-          .join(" ");
-        return (
-          <g key={index}>
-            <path
-              d={path}
-              fill="currentColor"
-              fillOpacity={0.18}
-              fillRule="evenodd"
-            />
-            <path
-              d={path}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
-            {region.protectBoundary && (
-              <polygon
-                points={outline}
-                fill="none"
-                stroke="currentColor"
-                strokeOpacity={0.45}
-                strokeDasharray="3 3"
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-          </g>
-        );
-      })}
-    </svg>
   );
 }
