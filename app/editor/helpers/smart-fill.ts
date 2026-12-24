@@ -213,14 +213,13 @@ function overlaps(a: WorldRect, b: WorldRect) {
   );
 }
 
-/** Smart fill prioritizes visible spill into nearby polygons instead of every boundary. */
+/** Protect every visible part of the terrain outside the chosen fill area. */
 export function buildFillPenalty(
   target: Polygon,
   polygons: Polygon[],
   clip: Clip,
   padding: number,
   area: FillArea = [[target.vertices]],
-  protectBoundary = false,
 ): FillArea {
   const bounds = getPolygonBounds(area.flat(2));
   const expanded = {
@@ -244,28 +243,19 @@ export function buildFillPenalty(
       overlaps(expanded, getPolygonBounds(p.vertices)),
   );
   const outside = polygonClipping.difference(domain, toClipping(area));
-  let penalty: MultiPolygon = protectBoundary ? outside : [];
-  // Enclosing outer rings are not neighbors; nested and nearby rings are.
-  const neighbors = nearby.filter(
-    (p) =>
-      p !== target &&
-      !target.vertices.every((point) => isPointInPolygon(point, p.vertices)),
+  if (clip === Clip.Unclipped) return fromClipping(outside);
+
+  // Clipping is a global terrain parity test, not a per-polygon mask.
+  // Enclosing sky regions and the unbounded ground can be visible too.
+  // Only overflow hidden by the actual clip mode is harmless.
+  let sky: MultiPolygon = [];
+  for (const polygon of nearby) {
+    const piece = polygonClipping.intersection(domain, asRing(polygon));
+    if (piece.length) sky = polygonClipping.xor(sky, piece);
+  }
+  return fromClipping(
+    clip === Clip.Sky
+      ? polygonClipping.intersection(outside, sky)
+      : polygonClipping.difference(outside, sky),
   );
-  for (const polygon of protectBoundary ? [] : neighbors) {
-    const spill = polygonClipping.intersection(outside, asRing(polygon));
-    if (spill.length) penalty = polygonClipping.union(penalty, spill);
-  }
-  if (clip !== Clip.Unclipped && penalty.length) {
-    // Elma ground is even parity; sky is odd parity. Clipping hides spill across opposing regions.
-    let sky: MultiPolygon = [];
-    for (const polygon of nearby) {
-      const piece = polygonClipping.intersection(domain, asRing(polygon));
-      if (piece.length) sky = polygonClipping.xor(sky, piece);
-    }
-    penalty =
-      clip === Clip.Sky
-        ? polygonClipping.intersection(penalty, sky)
-        : polygonClipping.difference(penalty, sky);
-  }
-  return fromClipping(penalty);
 }

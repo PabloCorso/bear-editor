@@ -412,85 +412,86 @@ export function generateTextureFill(
       { ...rect, minY: middle },
     ];
   }
-  function refineBoundary(
-    rect: WorldRect,
-    candidate: Candidate,
-    depth = 0,
-  ): Candidate[] {
-    let best = [candidate],
-      bestSpill = candidate.spill;
-    if (
-      depth >= 2 ||
-      bestSpill <= EPSILON ||
-      refinementWork >= MAX_REFINEMENT_WORK
-    )
-      return best;
-    // Compare a local split with the original placement. Never add masks unless
-    // the combined spill improves, and retain full coverage of the target.
-    for (const alongX of [true, false]) {
-      if ((alongX ? rect.maxX - rect.minX : rect.maxY - rect.minY) <= PIXEL)
-        continue;
-      const trial: Candidate[] = [];
-      let total = 0,
-        valid = true;
-      for (const part of split(rect, alongX)) {
-        if (alreadyCovered(part)) continue;
-        const coverage = intersection(part, area, true);
-        if (!Number.isFinite(coverage)) {
-          valid = false;
-          break;
-        }
-        if (coverage <= EPSILON) continue;
-        const fit = choose(part, true);
-        if (!fit) {
-          valid = false;
-          break;
-        }
-        const refined = refineBoundary(part, fit, depth + 1);
-        trial.push(...refined);
-        total += refined.reduce((sum, placement) => sum + placement.spill, 0);
-        if (total >= bestSpill - EPSILON) {
-          valid = false;
-          break;
-        }
-      }
-      if (
-        valid &&
-        total < bestSpill - EPSILON &&
-        placements.length + trial.length <= MAX_PLACEMENTS
-      ) {
-        best = trial;
-        bestSpill = total;
-        if (bestSpill <= EPSILON) break;
-      }
+  function tighten(rect: WorldRect): WorldRect {
+    // Cover the actual target within a boundary cell rather than demanding
+    // coverage of empty space. Outer rings give a conservative bounding box.
+    let clippedBounds: WorldRect | undefined;
+    for (const [outer] of area) {
+      refinementWork += outer.length;
+      if (refinementWork >= MAX_REFINEMENT_WORK) return rect;
+      const clipped = clipToRect(outer, rect);
+      if (polygonArea(clipped) <= EPSILON) continue;
+      const b = getPolygonBounds(clipped);
+      clippedBounds = clippedBounds
+        ? {
+            minX: Math.min(clippedBounds.minX, b.minX),
+            minY: Math.min(clippedBounds.minY, b.minY),
+            maxX: Math.max(clippedBounds.maxX, b.maxX),
+            maxY: Math.max(clippedBounds.maxY, b.maxY),
+          }
+        : b;
     }
-    return best;
+    return clippedBounds ?? rect;
   }
-  function cover(rect: WorldRect, depth = 0): void {
-    if (error || alreadyCovered(rect) || intersection(rect) <= EPSILON) return;
-    const chosen = choose(rect);
+  function add(candidate: Candidate) {
+    const { mask, position } = candidate;
+    placements.push({ mask: mask.mask, position });
+    const core = translate(mask.core, position.x, position.y);
+    for (const key of buckets(core))
+      covered.set(key, [...(covered.get(key) ?? []), core]);
+    if (placements.length > MAX_PLACEMENTS)
+      error = "This fill would need too many textures.";
+  }
+  function cover(rect: WorldRect, depth = 0, boundaryDepth = 0): void {
+    if (error || alreadyCovered(rect)) return;
+    const refining = boundaryDepth > 0;
+    const coverage = intersection(rect, area, refining);
+    if (!Number.isFinite(coverage) || coverage <= EPSILON) return;
+    if (refining) rect = tighten(rect);
+    const chosen = choose(rect, refining);
     if (error) return;
-    if (chosen) {
-      const plan = penalty ? refineBoundary(rect, chosen) : [chosen];
-      for (const placement of plan) {
-        const { mask, position } = placement;
-        placements.push({ mask: mask.mask, position });
-        const core = translate(mask.core, position.x, position.y);
-        for (const key of buckets(core))
-          covered.set(key, [...(covered.get(key) ?? []), core]);
+    if (chosen && (!penalty || chosen.spill <= EPSILON)) {
+      add(chosen);
+      return;
+    }
+    if (penalty && chosen && !refining) {
+      const tight = tighten(rect);
+      if (
+        tight.minX !== rect.minX ||
+        tight.minY !== rect.minY ||
+        tight.maxX !== rect.maxX ||
+        tight.maxY !== rect.maxY
+      ) {
+        rect = tight;
+        const fit = choose(rect, true);
+        if (fit && fit.spill <= EPSILON) {
+          add(fit);
+          return;
+        }
       }
-      if (placements.length > MAX_PLACEMENTS)
-        error = "This fill would need too many textures.";
-      return;
     }
+    // A leaking fallback must never be committed. Split the affected cell
+    // further and leave only the unfillable edge uncovered if no mask fits.
+    const boundary = refining || !!chosen;
+    const width = rect.maxX - rect.minX;
+    const height = rect.maxY - rect.minY;
+    if (
+      boundary &&
+      (boundaryDepth >= 6 ||
+        Math.max(width, height) <= PIXEL ||
+        refinementWork >= MAX_REFINEMENT_WORK)
+    )
+      return;
     if (depth >= 40) {
-      error = "Could not cover this polygon with the available masks.";
+      if (!boundary)
+        error = "Could not cover this polygon with the available masks.";
       return;
     }
-    const alongX =
-      (rect.maxX - rect.minX) / smallWidth >=
-      (rect.maxY - rect.minY) / smallHeight;
-    for (const part of split(rect, alongX)) cover(part, depth + 1);
+    const alongX = boundary
+      ? width >= height
+      : width / smallWidth >= height / smallHeight;
+    for (const part of split(rect, alongX))
+      cover(part, depth + 1, boundary ? boundaryDepth + 1 : 0);
   }
   for (let row = 0; row < rows && !error; row++) {
     for (let col = 0; col < cols && !error; col++) {
@@ -504,6 +505,8 @@ export function generateTextureFill(
       });
     }
   }
+  if (!error && penalty && !placements.length)
+    return fail("Cannot fill this area without spilling.");
   return error ? fail(error) : { placements };
 }
 

@@ -136,7 +136,6 @@ export abstract class ArtworkFillTool<
         clip,
         padding,
         area,
-        protectBoundary,
       );
       const result = generateTextureFill(target, masks, penalty, area);
       preview = {
