@@ -6,10 +6,7 @@ import {
   type ArtworkPlacementState,
 } from "./artwork-placement-tool";
 
-export type TextureToolState = Pick<
-  Picture,
-  "texture" | "mask" | "distance" | "clip"
-> &
+export type TextureToolState = Pick<Picture, "texture" | "mask"> &
   ArtworkPlacementState;
 export const defaultTextureState: TextureToolState = {
   ...standardSprites.textures[0],

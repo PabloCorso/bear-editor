@@ -1,26 +1,10 @@
 import type { Position } from "~/editor/elma-types";
 
-import {
-  artworkAnchors,
-  normalizeArtworkAnchor,
-  type ArtworkAnchor,
-} from "./artwork-anchor";
+import { artworkAnchors, type ArtworkAnchor } from "./artwork-anchor";
 const EPSILON = 1e-8;
 
 export const strokeDistance = (a: Position, b: Position) =>
   Math.hypot(b.x - a.x, b.y - a.y);
-
-export function cycleArtworkAlignment(
-  alignment: ArtworkAnchor | undefined,
-  delta: number,
-) {
-  const index = artworkAnchors.findIndex(
-    (anchor) => anchor.value === normalizeArtworkAnchor(alignment),
-  );
-  return artworkAnchors[
-    (index + delta + artworkAnchors.length) % artworkAnchors.length
-  ].value;
-}
 
 export function isClosedArtworkStroke(points: Position[]) {
   return (

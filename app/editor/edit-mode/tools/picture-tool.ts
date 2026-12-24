@@ -6,8 +6,7 @@ import {
   type ArtworkPlacementState,
 } from "./artwork-placement-tool";
 
-export type PictureToolState = Pick<Picture, "name" | "distance" | "clip"> &
-  ArtworkPlacementState;
+export type PictureToolState = Pick<Picture, "name"> & ArtworkPlacementState;
 export const defaultPictureState: PictureToolState =
   standardSprites.pictures[0];
 

@@ -38,6 +38,7 @@ import {
   getGoToPlayStartShortcut,
   AI_GUIDE_SHORTCUT,
   OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
+  getAdjustmentShortcutKeys,
 } from "./keyboard-shortcuts";
 
 type ShortcutGroup = {
@@ -256,7 +257,10 @@ function getShortcutGroups(
 ): ShortcutGroup[] {
   const pipeAppleShortcuts: ShortcutSubItem[] = [
     { shortcut: "Space", label: "Cycle apple mode (none / distance / count)" },
-    { shortcut: ["[", "]"], label: "Adjust apple distance or count" },
+    {
+      shortcut: getAdjustmentShortcutKeys("secondary"),
+      label: "Adjust apple distance or count",
+    },
     {
       shortcut: "0–9",
       label: "Type apple count (0–250; pause between counts)",
@@ -323,7 +327,7 @@ function getShortcutGroups(
           label: "Zoom around the pointer",
         },
         {
-          shortcut: ["+", "-"],
+          shortcut: getAdjustmentShortcutKeys("primary").reverse(),
           label: "Zoom in / out",
         },
         {
@@ -484,11 +488,11 @@ function getShortcutGroups(
           ),
           subItems: [
             {
-              shortcut: ["-", "+"],
+              shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust height",
             },
             {
-              shortcut: ["[", "]"],
+              shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust end inset",
             },
           ],
@@ -500,7 +504,10 @@ function getShortcutGroups(
             <VertexIcon {...getVertexIconProps("pipe")} className="h-6 w-6" />
           ),
           subItems: [
-            { shortcut: ["-", "+"], label: "Adjust width" },
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust width",
+            },
             ...pipeAppleShortcuts,
           ],
         },
@@ -512,7 +519,7 @@ function getShortcutGroups(
           ),
           subItems: [
             {
-              shortcut: ["-", "+"],
+              shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust edge length",
             },
           ],
@@ -524,9 +531,12 @@ function getShortcutGroups(
             <VertexIcon {...getVertexIconProps("brush")} className="h-6 w-6" />
           ),
           subItems: [
-            { shortcut: ["-", "+"], label: "Adjust width" },
             {
-              shortcut: [",", "."],
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust width",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
               label: "Adjust centerline edge length",
             },
             ...pipeAppleShortcuts,
@@ -542,7 +552,10 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            { shortcut: ["-", "+"], label: "Adjust width" },
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust width",
+            },
             { shortcut: "Enter", label: "Apply at cursor" },
           ],
         },
@@ -554,12 +567,12 @@ function getShortcutGroups(
           ),
           subItems: [
             {
-              shortcut: ["-", "+"],
+              shortcut: getAdjustmentShortcutKeys("primary"),
               label:
                 "Adjust amount: negative simplifies, positive rounds corners",
             },
             {
-              shortcut: ["[", "]"],
+              shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust offset",
             },
           ],
@@ -571,7 +584,10 @@ function getShortcutGroups(
             <VertexIcon {...getVertexIconProps("frame")} className="h-6 w-6" />
           ),
           subItems: [
-            { shortcut: ["-", "+"], label: "Adjust frame width" },
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust frame width",
+            },
             {
               shortcut: "Space",
               label: "Cycle mode: Inside / Outside / Centered",
@@ -622,11 +638,17 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
             {
-              shortcut: ["-", "+"],
-              label: "Adjust distance (Single) or spacing (Line / Draw)",
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust distance",
             },
-            { shortcut: ["[", "]"], label: "Cycle stroke anchor" },
-            { shortcut: [",", "."], label: "Adjust stroke offset" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust spacing (Line / Draw)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust offset (Line / Draw)",
+            },
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
           ],
@@ -643,11 +665,17 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
-              shortcut: ["-", "+"],
-              label: "Adjust distance (Single / Fill) or spacing (Line / Draw)",
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust distance",
             },
-            { shortcut: ["[", "]"], label: "Cycle stroke anchor" },
-            { shortcut: [",", "."], label: "Adjust stroke offset" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust spacing (Line / Draw)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust offset (Line / Draw)",
+            },
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
           ],
@@ -659,11 +687,17 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
-              shortcut: ["-", "+"],
-              label: "Adjust distance (Single / Fill) or spacing (Line / Draw)",
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust distance",
             },
-            { shortcut: ["[", "]"], label: "Cycle stroke anchor" },
-            { shortcut: [",", "."], label: "Adjust stroke offset" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust spacing (Line / Draw)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust offset (Line / Draw)",
+            },
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
           ],
@@ -682,8 +716,14 @@ function getShortcutGroups(
               label:
                 "Constrain proportions (saved polygons keep their original ratio)",
             },
-            { shortcut: ["-", "+"], label: "Ellipse vertices / star points" },
-            { shortcut: ["[", "]"], label: "Star inner radius (%)" },
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Ellipse vertices / star points",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Star inner radius (%)",
+            },
           ],
         },
         {

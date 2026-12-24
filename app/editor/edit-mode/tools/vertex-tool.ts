@@ -1,3 +1,4 @@
+import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
 import { SelectionVisibility } from "./selection-visibility";
 import { preserveRoomId } from "~/editor/collaboration/identity";
 import { Tool } from "./tool-interface";
@@ -1003,17 +1004,19 @@ export class VertexTool extends Tool<VertexToolState> {
     const { toolState, setToolState } = this.getState();
     if (!toolState) return false;
 
+    const primary = getAdjustmentDelta(event.key, "primary");
+    const secondary = getAdjustmentDelta(event.key, "secondary");
+    const tertiary = getAdjustmentDelta(event.key, "tertiary");
+
     if (toolState.variant === "cutConnect") {
       if (
         !event.metaKey &&
         !event.ctrlKey &&
         !event.altKey &&
         !event.isComposing &&
-        ["+", "=", "-", "_"].includes(event.key)
+        primary
       ) {
-        this.adjustCutConnectWidth(
-          event.key === "+" || event.key === "=" ? 1 : -1,
-        );
+        this.adjustCutConnectWidth(primary);
         event.preventDefault();
         return true;
       }
@@ -1096,8 +1099,8 @@ export class VertexTool extends Tool<VertexToolState> {
       !event.metaKey &&
       (!event.ctrlKey || event.getModifierState("AltGraph"))
     ) {
-      if (["+", "=", "-", "_"].includes(event.key)) {
-        this.adjustFrameWidth(event.key === "+" || event.key === "=" ? 1 : -1);
+      if (primary) {
+        this.adjustFrameWidth(primary);
         event.preventDefault();
         return true;
       }
@@ -1110,13 +1113,11 @@ export class VertexTool extends Tool<VertexToolState> {
 
     if (
       toolState.variant === "draw" &&
-      ["+", "=", "-", "_"].includes(event.key) &&
+      primary &&
       !event.metaKey &&
       (!event.ctrlKey || event.getModifierState("AltGraph"))
     ) {
-      this.adjustDrawEdgeLength(
-        event.key === "+" || event.key === "=" ? 1 : -1,
-      );
+      this.adjustDrawEdgeLength(primary);
       event.preventDefault();
       return true;
     }
@@ -1124,12 +1125,12 @@ export class VertexTool extends Tool<VertexToolState> {
     if (
       toolState.variant === "smooth" &&
       !toolState.previewAutoGrassAll &&
-      ["+", "=", "-", "_"].includes(event.key) &&
+      primary &&
       !event.isComposing &&
       !event.metaKey &&
       (!event.ctrlKey || event.getModifierState("AltGraph"))
     ) {
-      this.adjustSmoothAmount(event.key === "+" || event.key === "=" ? 1 : -1);
+      this.adjustSmoothAmount(primary);
       event.preventDefault();
       return true;
     }
@@ -1137,26 +1138,26 @@ export class VertexTool extends Tool<VertexToolState> {
     if (
       toolState.variant === "smooth" &&
       !toolState.previewAutoGrassAll &&
-      ["[", "]"].includes(event.key) &&
+      secondary &&
       !event.isComposing &&
       !event.metaKey &&
       (!event.ctrlKey || event.getModifierState("AltGraph"))
     ) {
-      this.adjustSmoothVertexOffset(event.key === "]" ? 1 : -1);
+      this.adjustSmoothVertexOffset(secondary);
       event.preventDefault();
       return true;
     }
 
     if (
       toolState.variant === "brush" &&
-      [",", "."].includes(event.key) &&
+      tertiary &&
       !event.metaKey &&
       !event.ctrlKey &&
       !event.altKey &&
       !event.shiftKey &&
       !event.isComposing
     ) {
-      this.adjustDrawEdgeLength(event.key === "." ? 1 : -1);
+      this.adjustDrawEdgeLength(tertiary);
       event.preventDefault();
       return true;
     }
@@ -1164,14 +1165,14 @@ export class VertexTool extends Tool<VertexToolState> {
     // Hovering All makes AutoGrass the target of shared size shortcuts.
     if (
       (toolState.variant === "autoGrass" || toolState.previewAutoGrassAll) &&
-      ["+", "=", "-", "_", "[", "]"].includes(event.key) &&
+      (primary || secondary) &&
       !event.metaKey &&
       // Option/AltGr may be required to type these characters on some layouts.
       (!event.ctrlKey || event.getModifierState("AltGraph"))
     ) {
       this.adjustAutoGrassOption(
-        event.key === "[" || event.key === "]" ? "endInset" : "depth",
-        event.key === "]" || event.key === "+" || event.key === "=" ? 1 : -1,
+        secondary ? "endInset" : "depth",
+        secondary || primary,
       );
       event.preventDefault();
       return true;
@@ -1179,24 +1180,24 @@ export class VertexTool extends Tool<VertexToolState> {
 
     if (
       isPipeVariant(toolState.variant) &&
-      ["[", "]"].includes(event.key) &&
+      secondary &&
       getPipeToolSettings(toolState).pipeAppleMode &&
       getPipeToolSettings(toolState).pipeAppleMode !== "none" &&
       !event.metaKey &&
       (!event.ctrlKey || event.getModifierState("AltGraph"))
     ) {
-      this.adjustPipeApples(event.key === "]" ? 1 : -1);
+      this.adjustPipeApples(secondary);
       event.preventDefault();
       return true;
     }
 
     if (
       isPipeVariant(toolState.variant) &&
-      ["+", "=", "-", "_"].includes(event.key) &&
+      primary &&
       !event.metaKey &&
       (!event.ctrlKey || event.getModifierState("AltGraph"))
     ) {
-      this.adjustPipeWidth(event.key === "+" || event.key === "=" ? 1 : -1);
+      this.adjustPipeWidth(primary);
       event.preventDefault();
       return true;
     }

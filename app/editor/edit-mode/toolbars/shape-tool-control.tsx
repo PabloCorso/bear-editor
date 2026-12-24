@@ -365,9 +365,7 @@ export function ShapeToolInfo() {
           min={1}
           max={99}
           value={state.starInnerRadius}
-          decreaseKey="["
-          increaseKey="]"
-          increaseShortcut="]"
+          priority="secondary"
           onAdjust={(delta) => adjust("starInnerRadius", delta)}
         />
       )}

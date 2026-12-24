@@ -260,7 +260,6 @@ export function ToolInfo() {
           value={placement.distance}
           min={MIN_PICTURE_DISTANCE}
           max={MAX_PICTURE_DISTANCE}
-          keyboardShortcuts={!strokeMode}
           onAdjust={(delta) =>
             setToolState(activeToolId, {
               distance: normalizeDistance(
@@ -281,7 +280,7 @@ export function ToolInfo() {
           <CanvasTipNumberControl
             label="Spacing"
             accessibleLabel="spacing"
-            unit="px"
+            priority="secondary"
             value={placement.spacing ?? DEFAULT_ARTWORK_SPACING}
             min={MIN_ARTWORK_SPACING}
             max={MAX_ARTWORK_SPACING}
@@ -306,14 +305,11 @@ export function ToolInfo() {
           <CanvasTipNumberControl
             label="Offset"
             accessibleLabel="offset"
-            unit="px"
             description="Moves the anchor to the right of the drawn path (negative: left)."
             value={placement.offset ?? DEFAULT_ARTWORK_OFFSET}
             min={MIN_ARTWORK_OFFSET}
             max={MAX_ARTWORK_OFFSET}
-            decreaseKey=","
-            increaseKey="."
-            increaseShortcut="."
+            priority="tertiary"
             onAdjust={(delta) =>
               setToolState(activeToolId, {
                 offset: adjustArtworkOffset(placement.offset, delta),
@@ -500,9 +496,7 @@ export function ToolInfo() {
           value={vertexOffset}
           min={MIN_SMOOTH_VERTEX_OFFSET}
           max={MAX_SMOOTH_VERTEX_OFFSET}
-          decreaseKey="["
-          increaseKey="]"
-          increaseShortcut="]"
+          priority="secondary"
           onAdjust={(delta) =>
             getActiveTool<VertexTool>()?.adjustSmoothVertexOffset(delta)
           }
@@ -540,9 +534,7 @@ export function ToolInfo() {
               value={getDrawEdgeLength(vertex) ?? DEFAULT_DRAW_EDGE_LENGTH_PX}
               min={MIN_DRAW_EDGE_LENGTH_PX}
               max={MAX_DRAW_EDGE_LENGTH_PX}
-              decreaseKey=","
-              increaseKey="."
-              increaseShortcut="."
+              priority="tertiary"
               onAdjust={(delta) =>
                 getActiveTool<VertexTool>()?.adjustDrawEdgeLength(delta)
               }
@@ -581,9 +573,7 @@ export function ToolInfo() {
                   ? MAX_PIPE_APPLE_DISTANCE
                   : MAX_PIPE_APPLE_COUNT
               }
-              decreaseKey="["
-              increaseKey="]"
-              increaseShortcut="]"
+              priority="secondary"
               onAdjust={(delta) =>
                 getActiveTool<VertexTool>()?.adjustPipeApples(delta)
               }
@@ -640,18 +630,16 @@ export function ToolInfo() {
                 field: "depth",
                 label: "Height",
                 min: 1,
-                decrease: "-",
-                increase: "+",
+                priority: "primary",
               },
               {
                 field: "endInset",
                 label: "End inset",
                 min: 0,
-                decrease: "[",
-                increase: "]",
+                priority: "secondary",
               },
             ] as const
-          ).map(({ field, label, min, decrease, increase }) => {
+          ).map(({ field, label, min, priority }) => {
             const value = Math.round(
               options[field] * ELMA_PIXELS_PER_WORLD_UNIT,
             );
@@ -663,9 +651,7 @@ export function ToolInfo() {
                 value={value}
                 min={min}
                 max={200}
-                decreaseKey={decrease}
-                increaseKey={increase}
-                increaseShortcut={field === "depth" ? "+ or =" : increase}
+                priority={priority}
                 onAdjust={(delta) =>
                   getActiveTool<VertexTool>()?.adjustAutoGrassOption(
                     field,

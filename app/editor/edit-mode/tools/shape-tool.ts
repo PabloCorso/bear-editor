@@ -1,3 +1,4 @@
+import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
 import { SelectionVisibility } from "./selection-visibility";
 import { isPointInPolygon } from "~/editor/helpers/polygon-helpers";
 import { Tool } from "./tool-interface";
@@ -195,16 +196,15 @@ export class ShapeTool extends Tool<ShapeToolState> {
       toolState.capturing
     )
       return false;
-    if (
-      ["+", "=", "-", "_"].includes(event.key) &&
-      ["ellipse", "star"].includes(toolState.shapeId)
-    ) {
+    const primary = getAdjustmentDelta(event.key, "primary");
+    const secondary = getAdjustmentDelta(event.key, "secondary");
+    if (primary && ["ellipse", "star"].includes(toolState.shapeId)) {
       this.adjustOption(
         toolState.shapeId === "ellipse" ? "ellipseVertices" : "starPoints",
-        ["+", "="].includes(event.key) ? 1 : -1,
+        primary,
       );
-    } else if (["[", "]"].includes(event.key) && toolState.shapeId === "star") {
-      this.adjustOption("starInnerRadius", event.key === "]" ? 1 : -1);
+    } else if (secondary && toolState.shapeId === "star") {
+      this.adjustOption("starInnerRadius", secondary);
     } else return false;
     event.preventDefault();
     return true;

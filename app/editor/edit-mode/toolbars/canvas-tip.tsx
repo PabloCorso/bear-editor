@@ -1,3 +1,7 @@
+import {
+  adjustmentShortcuts,
+  type AdjustmentPriority,
+} from "./keyboard-shortcuts";
 import { InfoIcon } from "@phosphor-icons/react/dist/ssr";
 import { cn } from "~/utils/misc";
 import { Button, type ButtonProps } from "~/components/ui/button";
@@ -83,52 +87,44 @@ export function CanvasTipNumberControl({
   label,
   accessibleLabel,
   value,
-  unit,
   description,
   min,
   max,
-  decreaseKey = "-",
-  increaseKey = "+",
-  increaseShortcut = "+ or =",
-  keyboardShortcuts = true,
+  priority = "primary",
   onAdjust,
 }: {
   label: string;
   accessibleLabel: string;
   value: number;
-  unit?: string;
   description?: string;
   min: number;
   max: number;
-  decreaseKey?: string;
-  increaseKey?: string;
-  increaseShortcut?: string;
-  keyboardShortcuts?: boolean;
+  priority?: AdjustmentPriority;
   onAdjust: (delta: number) => void;
 }) {
+  const { decrease, increase } = adjustmentShortcuts[priority];
   return (
     <CanvasTipSegment>
       <span className="mr-1 whitespace-nowrap tabular-nums" title={description}>
         {label}: {value}
-        {unit ? ` ${unit}` : ""}
       </span>
       <CanvasTipKeyButton
         className="size-5 p-0"
         aria-label={`Decrease ${accessibleLabel}`}
-        title={`Decrease ${label.toLowerCase()}${keyboardShortcuts ? ` (${decreaseKey})` : ""}`}
+        title={`Decrease ${label.toLowerCase()} (${decrease.join(" or ")})`}
         disabled={value <= min}
         onClick={() => onAdjust(-1)}
       >
-        {decreaseKey}
+        {decrease[0]}
       </CanvasTipKeyButton>
       <CanvasTipKeyButton
         className="size-5 p-0"
         aria-label={`Increase ${accessibleLabel}`}
-        title={`Increase ${label.toLowerCase()}${keyboardShortcuts ? ` (${increaseShortcut})` : ""}`}
+        title={`Increase ${label.toLowerCase()} (${increase.join(" or ")})`}
         disabled={value >= max}
         onClick={() => onAdjust(1)}
       >
-        {increaseKey}
+        {increase[0]}
       </CanvasTipKeyButton>
     </CanvasTipSegment>
   );

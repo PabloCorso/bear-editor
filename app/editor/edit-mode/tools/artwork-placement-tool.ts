@@ -9,13 +9,18 @@ import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { Tool, type PlacementPropertiesMenuState } from "./tool-interface";
 import type { EditorHistoryActionKind } from "~/editor/history/editor-history-actions";
 import {
-  cycleArtworkAlignment,
   getAlignedArtworkPosition,
   isClosedArtworkStroke,
   sampleArtworkStroke,
   strokeDistance as distance,
 } from "~/editor/helpers/artwork-stroke";
 import type { ArtworkAnchor } from "~/editor/helpers/artwork-anchor";
+import {
+  nextPictureClip,
+  normalizeDistance,
+  PICTURE_DISTANCE_STEP,
+} from "~/editor/helpers/picture-properties";
+import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
 
 export type ArtworkMode = "stamp" | "line" | "draw" | "fill";
 export const artworkModes = [
@@ -31,13 +36,14 @@ export const DEFAULT_ARTWORK_OFFSET = 0;
 export const MIN_ARTWORK_OFFSET = -2000;
 export const MAX_ARTWORK_OFFSET = 2000;
 
-export type ArtworkPlacementState = PlacementPropertiesMenuState & {
-  mode?: ArtworkMode;
-  spacing?: number;
-  offset?: number;
-  alignment?: ArtworkAnchor;
-  stroke?: Position[];
-};
+export type ArtworkPlacementState = PlacementPropertiesMenuState &
+  Pick<Picture, "distance" | "clip"> & {
+    mode?: ArtworkMode;
+    spacing?: number;
+    offset?: number;
+    alignment?: ArtworkAnchor;
+    stroke?: Position[];
+  };
 
 export function adjustArtworkSpacing(
   spacing: number | undefined,
@@ -245,45 +251,48 @@ export abstract class ArtworkPlacementTool<
   onKeyDown(event: KeyboardEvent) {
     const { toolState, setToolState } = this.getState();
     if (
-      !toolState?.mode ||
-      toolState.mode === "stamp" ||
+      !toolState ||
       event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
+      (event.ctrlKey && !event.getModifierState("AltGraph")) ||
       event.isComposing
     )
       return false;
-    if (toolState.mode === "fill") {
-      // Clipping is derived from the region; +/- continue to change distance.
-      if (event.key !== " ") return false;
-      event.preventDefault();
-      return true;
-    }
-    if (event.key === "Escape" && this.isInteracting()) this.clear();
-    else if (event.key === "Enter" && this.isInteracting() && !event.shiftKey)
+
+    const primary = getAdjustmentDelta(event.key, "primary");
+    const secondary = getAdjustmentDelta(event.key, "secondary");
+    const tertiary = getAdjustmentDelta(event.key, "tertiary");
+    const strokeMode = toolState.mode === "line" || toolState.mode === "draw";
+
+    if (primary) {
+      setToolState({
+        distance: normalizeDistance(
+          toolState.distance + primary * PICTURE_DISTANCE_STEP,
+        ),
+      } as Partial<T>);
+    } else if (strokeMode && secondary) {
+      setToolState({
+        spacing: adjustArtworkSpacing(toolState.spacing, secondary),
+      } as Partial<T>);
+    } else if (strokeMode && tertiary) {
+      setToolState({
+        offset: adjustArtworkOffset(toolState.offset, tertiary),
+      } as Partial<T>);
+    } else if (event.altKey || event.ctrlKey) {
+      return false;
+    } else if (event.key === " ") {
+      // Fill derives clipping from the region.
+      if (toolState.mode !== "fill" && !event.repeat && !event.shiftKey)
+        setToolState({ clip: nextPictureClip(toolState.clip) } as Partial<T>);
+    } else if (strokeMode && event.key === "Escape" && this.isInteracting()) {
+      this.clear();
+    } else if (
+      strokeMode &&
+      event.key === "Enter" &&
+      this.isInteracting() &&
+      !event.shiftKey
+    ) {
       this.commitStroke();
-    else if (["+", "=", "-", "_"].includes(event.key))
-      setToolState({
-        spacing: adjustArtworkSpacing(
-          toolState.spacing,
-          ["-", "_"].includes(event.key) ? -1 : 1,
-        ),
-      } as Partial<T>);
-    else if (["[", "]"].includes(event.key))
-      setToolState({
-        alignment: cycleArtworkAlignment(
-          toolState.alignment,
-          event.key === "[" ? -1 : 1,
-        ),
-      } as Partial<T>);
-    else if ([",", "."].includes(event.key))
-      setToolState({
-        offset: adjustArtworkOffset(
-          toolState.offset,
-          event.key === "," ? -1 : 1,
-        ),
-      } as Partial<T>);
-    else return false;
+    } else return false;
     event.preventDefault();
     return true;
   }
