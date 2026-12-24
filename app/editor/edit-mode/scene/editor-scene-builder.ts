@@ -7,11 +7,7 @@ import {
 } from "~/editor/layer-controls";
 import { compareEditorDrawItems } from "~/editor/render/picture-layering";
 import { buildGridOverlays } from "~/editor/grid";
-import {
-  DRAFT_PREVIEW_OPACITY,
-  uiColors,
-  uiStrokeWidths,
-} from "~/editor/constants";
+import { uiColors, uiStrokeWidths } from "~/editor/constants";
 import type { EditorState } from "~/editor/editor-state";
 import { DEFAULT_REFERENCE_IMAGE_OPACITY } from "~/editor/reference-images";
 import { testStartGhostOpacity } from "~/editor/test-starts";
@@ -173,6 +169,10 @@ export function getEditorHoverableItems(
   return hoverableItems;
 }
 
+function withDraftItems<T>(items: T[], drafts?: T[]): T[] {
+  return drafts?.length ? items.concat(drafts) : items;
+}
+
 function getDrawItemQueue(
   state: EditorState,
   viewportRect?: WorldRect,
@@ -200,59 +200,49 @@ function getDrawItemQueue(
   const idleBoundsLineWidth = uiStrokeWidths.boundsIdleScreen / state.zoom;
   const idleBoundsColor = uiColors.boundsIdle;
   const idleBoundsOpacity = 0.5;
+  // Placement tools append their items when committed. Use the same ordering
+  // and visibility rules for the preview, including ties between pictures.
+  const pictureItems: EditorWorldDrawItem[] = [];
+  if (showAnyPictures) {
+    const pictures = withDraftItems(state.pictures, drafts.pictures);
+    // Draw earlier level entries last when their distances tie.
+    for (let index = pictures.length - 1; index >= 0; index--) {
+      const picture = pictures[index]!;
+      if (
+        !layerPictureVisible(layers, picture) ||
+        (viewportRect &&
+          !isPictureVisible(picture, viewportRect, resolvePictureDimensions))
+      )
+        continue;
+      // Fill tools can reuse committed picture instances in their drafts.
+      // Suppress bounds only for entries appended for the preview.
+      const isDraft = index >= state.pictures.length;
+      const layerFade = layerPictureOpacity(layers, picture);
+      pictureItems.push({
+        type: "picture",
+        name: picture.name || undefined,
+        texture: picture.texture || undefined,
+        mask: picture.mask || undefined,
+        position: picture.position,
+        distance: picture.distance,
+        clip: picture.clip,
+        cacheKey: picture,
+        layerFade,
+        showBounds:
+          !(isDraft && drafts.showPictureBounds === false) &&
+          (picture.texture && picture.mask
+            ? showTextureBounds
+            : showPictureBounds),
+        boundsLineWidth: idleBoundsLineWidth,
+        boundsColor: idleBoundsColor,
+        boundsOpacity: idleBoundsOpacity * layerFade,
+      });
+    }
+  }
   return [
-    ...(showAnyPictures
-      ? state.pictures
-          .filter(
-            (picture) =>
-              layerPictureVisible(layers, picture) &&
-              (!viewportRect ||
-                isPictureVisible(
-                  picture,
-                  viewportRect,
-                  resolvePictureDimensions,
-                )),
-          )
-          // Draw earlier level entries last when their distances tie.
-          .reverse()
-          .map((picture) => ({
-            type: "picture" as const,
-            name: picture.name || undefined,
-            texture: picture.texture || undefined,
-            mask: picture.mask || undefined,
-            position: picture.position,
-            distance: picture.distance,
-            clip: picture.clip,
-            cacheKey: picture,
-            layerFade: layerPictureOpacity(layers, picture),
-            showBounds:
-              picture.texture && picture.mask
-                ? showTextureBounds
-                : showPictureBounds,
-            boundsLineWidth: idleBoundsLineWidth,
-            boundsColor: idleBoundsColor,
-            boundsOpacity:
-              idleBoundsOpacity * layerPictureOpacity(layers, picture),
-          }))
-      : []),
-    ...(drafts.pictures ?? []).map((picture) => ({
-      type: "picture" as const,
-      name: picture.name || undefined,
-      texture: picture.texture || undefined,
-      mask: picture.mask || undefined,
-      position: picture.position,
-      distance: picture.distance,
-      clip: picture.clip,
-      draft: true,
-      opacity: DRAFT_PREVIEW_OPACITY,
-      showBounds: drafts.showPictureBounds ?? true,
-      boundsLineWidth: idleBoundsLineWidth,
-      boundsColor: idleBoundsColor,
-      boundsOpacity: idleBoundsOpacity,
-      forceVisible: true,
-    })),
+    ...pictureItems,
     ...(showAnyObjects && layerKindVisible(layers, "killers")
-      ? state.killers
+      ? withDraftItems(state.killers, drafts.killers)
           .filter(
             (killer) => !viewportRect || isPointVisible(killer, viewportRect),
           )
@@ -269,20 +259,8 @@ function getDrawItemQueue(
               idleBoundsOpacity * layerKindOpacity(layers, "killers"),
           }))
       : []),
-    ...(drafts.killers ?? []).map((killer) => ({
-      type: "object" as const,
-      objectKind: "killer" as const,
-      ...DEFAULT_DISTANCE_AND_CLIP,
-      position: killer,
-      opacity: DRAFT_PREVIEW_OPACITY,
-      forceVisible: true,
-      showBounds: showObjectBounds,
-      boundsLineWidth: idleBoundsLineWidth,
-      boundsColor: idleBoundsColor,
-      boundsOpacity: idleBoundsOpacity,
-    })),
     ...(showAnyObjects && layerKindVisible(layers, "apples")
-      ? state.apples
+      ? withDraftItems(state.apples, drafts.apples)
           .filter(
             (apple) =>
               !viewportRect || isPointVisible(apple.position, viewportRect),
@@ -302,22 +280,8 @@ function getDrawItemQueue(
               idleBoundsOpacity * layerKindOpacity(layers, "apples"),
           }))
       : []),
-    ...(drafts.apples ?? []).map((apple) => ({
-      type: "object" as const,
-      objectKind: "apple" as const,
-      ...DEFAULT_DISTANCE_AND_CLIP,
-      position: apple.position,
-      animation: apple.animation,
-      gravity: apple.gravity,
-      opacity: DRAFT_PREVIEW_OPACITY,
-      forceVisible: true,
-      showBounds: showObjectBounds,
-      boundsLineWidth: idleBoundsLineWidth,
-      boundsColor: idleBoundsColor,
-      boundsOpacity: idleBoundsOpacity,
-    })),
     ...(showAnyObjects && layerKindVisible(layers, "flowers")
-      ? state.flowers
+      ? withDraftItems(state.flowers, drafts.flowers)
           .filter(
             (flower) => !viewportRect || isPointVisible(flower, viewportRect),
           )
@@ -334,40 +298,24 @@ function getDrawItemQueue(
               idleBoundsOpacity * layerKindOpacity(layers, "flowers"),
           }))
       : []),
-    ...(drafts.flowers ?? []).map((flower) => ({
-      type: "object" as const,
-      objectKind: "flower" as const,
-      ...DEFAULT_DISTANCE_AND_CLIP,
-      position: flower,
-      opacity: DRAFT_PREVIEW_OPACITY,
-      forceVisible: true,
-      showBounds: showObjectBounds,
-      boundsLineWidth: idleBoundsLineWidth,
-      boundsColor: idleBoundsColor,
-      boundsOpacity: idleBoundsOpacity,
-    })),
     ...(showAnyObjects &&
-    (drafts.start || layerKindVisible(layers, "start")) &&
+    layerKindVisible(layers, "start") &&
     (!viewportRect || isPointVisible(drafts.start ?? state.start, viewportRect))
       ? [
           {
             type: "start" as const,
             ...DEFAULT_DISTANCE_AND_CLIP,
             position: drafts.start ?? state.start,
-            opacity: drafts.start
-              ? DRAFT_PREVIEW_OPACITY
-              : state.testStarts.activeId
-                ? testStartGhostOpacity.editor
-                : 1,
-            layerFade: drafts.start ? 1 : layerKindOpacity(layers, "start"),
+            opacity: state.testStarts.activeId
+              ? testStartGhostOpacity.editor
+              : 1,
+            layerFade: layerKindOpacity(layers, "start"),
             color: state.testStarts.levelColor,
-            forceVisible: !!drafts.start,
             showBounds: showObjectBounds,
             boundsLineWidth: idleBoundsLineWidth,
             boundsColor: idleBoundsColor,
             boundsOpacity:
-              idleBoundsOpacity *
-              (drafts.start ? 1 : layerKindOpacity(layers, "start")),
+              idleBoundsOpacity * layerKindOpacity(layers, "start"),
           },
         ]
       : []),

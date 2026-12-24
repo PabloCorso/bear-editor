@@ -422,7 +422,7 @@ export class PlayModeSceneRenderer {
       gl.enable(gl.STENCIL_TEST);
       gl.stencilFunc(gl.EQUAL, item.clip === Clip.Sky ? 1 : 0, 1);
     }
-    this.items.drawPicture(item, scene, undefined, false, placement);
+    this.items.drawPicture(item, scene, false, placement);
     gl.disable(gl.STENCIL_TEST);
   }
 

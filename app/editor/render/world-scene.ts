@@ -55,8 +55,6 @@ export type WorldRenderPictureItem = {
   boundsLineWidth?: number;
   boundsColor?: string;
   boundsOpacity?: number;
-  forceVisible?: boolean;
-  draft?: boolean;
   cacheKey?: object;
 };
 
@@ -74,7 +72,6 @@ export type WorldRenderObjectItem = {
   boundsLineWidth?: number;
   boundsColor?: string;
   boundsOpacity?: number;
-  forceVisible?: boolean;
 };
 
 export type WorldRenderStartItem = {
