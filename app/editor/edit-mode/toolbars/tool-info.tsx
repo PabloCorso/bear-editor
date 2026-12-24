@@ -1,13 +1,14 @@
 import {
+  cycleArtworkAlignment,
+  getArtworkAlignmentLabel,
+} from "~/editor/helpers/artwork-stroke";
+import {
   ArtworkPlacementTool,
   artworkModes,
-  artworkAnchors,
-  DEFAULT_ARTWORK_ANCHOR,
   DEFAULT_ARTWORK_SPACING,
   MIN_ARTWORK_SPACING,
   MAX_ARTWORK_SPACING,
   adjustArtworkSpacing,
-  cycleArtworkAnchor,
 } from "../tools/artwork-placement-tool";
 import { TextureFillTool } from "../tools/texture-fill-tool";
 import { SceneryFillTool } from "../tools/scenery-fill-tool";
@@ -274,17 +275,20 @@ export function ToolInfo() {
               }
             />
             <CanvasTipSegment>
-              Anchor
+              Alignment
               <CanvasTipKeyButton
-                aria-label="Cycle anchor"
-                title="Cycle anchor ([ / ])"
+                aria-label="Cycle alignment"
+                title="Cycle alignment ([ / ])"
                 onClick={() =>
                   setToolState(activeToolId, {
-                    anchor: cycleArtworkAnchor(placement.anchor, 1),
+                    alignment: cycleArtworkAlignment(placement.alignment, 1),
                   })
                 }
               >
-                {artworkAnchors[placement.anchor ?? DEFAULT_ARTWORK_ANCHOR]}
+                {getArtworkAlignmentLabel(
+                  placement.alignment,
+                  placement.stroke,
+                )}
               </CanvasTipKeyButton>
             </CanvasTipSegment>
             {strokePreview && (

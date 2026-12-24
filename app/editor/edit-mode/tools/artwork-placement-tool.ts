@@ -6,6 +6,14 @@ import { uiColors } from "~/editor/constants";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { Tool, type PlacementPropertiesMenuState } from "./tool-interface";
 import type { EditorHistoryActionKind } from "~/editor/history/editor-history-actions";
+import {
+  type ArtworkAlignment,
+  cycleArtworkAlignment,
+  getAlignedArtworkPosition,
+  isClosedArtworkStroke,
+  sampleArtworkStroke,
+  strokeDistance as distance,
+} from "~/editor/helpers/artwork-stroke";
 
 export type ArtworkMode = "stamp" | "line" | "draw";
 export const artworkModes = [
@@ -13,18 +21,6 @@ export const artworkModes = [
   { value: "line", label: "Line" },
   { value: "draw", label: "Draw" },
 ] as const;
-export const artworkAnchors = [
-  "Top left",
-  "Top",
-  "Top right",
-  "Left",
-  "Center",
-  "Right",
-  "Bottom left",
-  "Bottom",
-  "Bottom right",
-] as const;
-export const DEFAULT_ARTWORK_ANCHOR = 4;
 export const DEFAULT_ARTWORK_SPACING = 50;
 export const MIN_ARTWORK_SPACING = 5;
 export const MAX_ARTWORK_SPACING = 200;
@@ -32,7 +28,7 @@ export const MAX_ARTWORK_SPACING = 200;
 export type ArtworkPlacementState = PlacementPropertiesMenuState & {
   mode?: ArtworkMode;
   spacing?: number;
-  anchor?: number;
+  alignment?: ArtworkAlignment;
   stroke?: Position[];
 };
 
@@ -49,61 +45,7 @@ export function adjustArtworkSpacing(
   );
 }
 
-export function cycleArtworkAnchor(anchor: number | undefined, delta: number) {
-  return (
-    ((anchor ?? DEFAULT_ARTWORK_ANCHOR) + delta + artworkAnchors.length) %
-    artworkAnchors.length
-  );
-}
-
 type Dimensions = { width: number; height: number };
-const distance = (a: Position, b: Position) => Math.hypot(b.x - a.x, b.y - a.y);
-
-// Sample by world distance rather than pointer event frequency. Preserve
-// explicit line vertices; freehand samples follow the accumulated arc length.
-export function sampleArtworkStroke(
-  points: Position[],
-  step: number,
-  mode: ArtworkMode,
-  limit: number,
-): Position[] {
-  if (!points.length || limit <= 0 || !Number.isFinite(step) || step <= 0)
-    return [];
-  const result = [points[0]];
-  let untilNext = step;
-  const append = (point: Position) => {
-    if (distance(result[result.length - 1], point) > 1e-8) result.push(point);
-  };
-  for (let i = 1; i < points.length && result.length < limit; i++) {
-    const a = points[i - 1],
-      b = points[i];
-    const length = distance(a, b);
-    if (!length) continue;
-    for (
-      let offset = untilNext;
-      offset <= length && result.length < limit;
-      offset += step
-    ) {
-      append({
-        x: a.x + ((b.x - a.x) * offset) / length,
-        y: a.y + ((b.y - a.y) * offset) / length,
-      });
-    }
-    untilNext =
-      mode === "line"
-        ? step
-        : step - ((((length - untilNext) % step) + step) % step);
-    if (mode === "line" && result.length < limit) append(b);
-  }
-  if (result.length < limit) append(points[points.length - 1]);
-  // A closed outline should not stamp its starting point twice.
-  if (
-    result.length > 1 &&
-    distance(result[0], result[result.length - 1]) < 1e-8
-  )
-    result.pop();
-  return result;
-}
 
 export abstract class ArtworkPlacementTool<
   T extends ArtworkPlacementState,
@@ -182,9 +124,7 @@ export abstract class ArtworkPlacementTool<
     if (stroke?.length) {
       if (mode === "line") {
         const first = stroke[0];
-        const closed =
-          stroke.length >= 3 &&
-          distance(stroke[stroke.length - 1], first) < 1e-8;
+        const closed = isClosedArtworkStroke(stroke);
         if (!closed) {
           const next =
             stroke.length >= 3 && distance(first, point) * state.zoom <= 8
@@ -231,9 +171,22 @@ export abstract class ArtworkPlacementTool<
     const { toolState, setToolState } = this.getState();
     const stroke = toolState?.stroke;
     if (toolState?.mode === "draw" && stroke?.length) {
+      const { zoom } = this.getState().state;
+      const first = stroke[0];
       const end = context.worldPos;
-      if (distance(stroke[stroke.length - 1], end) > 1e-8)
+      const shouldClose =
+        stroke.length >= 3 &&
+        distance(first, end) * zoom <= 8 &&
+        stroke.some((point) => distance(first, point) * zoom > 8);
+      if (shouldClose) {
+        const points =
+          distance(stroke[stroke.length - 1], end) < 1e-8
+            ? stroke.slice(0, -1)
+            : stroke;
+        setToolState({ stroke: [...points, first] } as Partial<T>);
+      } else if (distance(stroke[stroke.length - 1], end) > 1e-8) {
         setToolState({ stroke: [...stroke, end] } as Partial<T>);
+      }
     } else if (stroke?.length === 2 && distance(stroke[0], stroke[1]) < 1e-8) {
       setToolState({ stroke: [stroke[0]] } as Partial<T>);
     }
@@ -264,8 +217,8 @@ export abstract class ArtworkPlacementTool<
       } as Partial<T>);
     else if (["[", "]"].includes(event.key))
       setToolState({
-        anchor: cycleArtworkAnchor(
-          toolState.anchor,
+        alignment: cycleArtworkAlignment(
+          toolState.alignment,
           event.key === "[" ? -1 : 1,
         ),
       } as Partial<T>);
@@ -281,7 +234,6 @@ export abstract class ArtworkPlacementTool<
     const size = picture && this.resolveDimensions(picture);
     if (!picture || !size)
       return { pictures: [], error: "Artwork is unavailable" };
-    const anchor = toolState.anchor ?? DEFAULT_ARTWORK_ANCHOR;
     const step =
       (Math.min(size.width, size.height) *
         (toolState.spacing ?? DEFAULT_ARTWORK_SPACING)) /
@@ -296,12 +248,9 @@ export abstract class ArtworkPlacementTool<
       toolState.mode ?? "line",
       remaining + 2,
     );
-    const pictures = points.slice(0, remaining).map((point) => ({
+    const pictures = points.slice(0, remaining).map((sample) => ({
       ...picture,
-      position: {
-        x: point.x - (size.width * (anchor % 3)) / 2,
-        y: point.y - (size.height * Math.floor(anchor / 3)) / 2,
-      },
+      position: getAlignedArtworkPosition(sample, size, toolState.alignment),
     }));
     return {
       pictures,
@@ -337,11 +286,7 @@ export abstract class ArtworkPlacementTool<
     if (toolState.mode && toolState.mode !== "stamp") {
       const size = this.resolveDimensions(picture);
       if (!size) return {};
-      const anchor = toolState.anchor ?? DEFAULT_ARTWORK_ANCHOR;
-      picture.position = {
-        x: point.x - (size.width * (anchor % 3)) / 2,
-        y: point.y - (size.height * Math.floor(anchor / 3)) / 2,
-      };
+      picture.position = getAlignedArtworkPosition({ point }, size);
     }
     return { pictures: [picture] };
   }
