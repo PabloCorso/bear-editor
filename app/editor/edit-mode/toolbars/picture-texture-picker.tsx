@@ -21,6 +21,16 @@ const spriteTitles: Record<string, string> = {
   suspup: "Suspension up",
 };
 
+export function getTextureFillPreviewProps(width?: number, height?: number) {
+  return {
+    previewClassName: "aspect-square w-16 max-w-full bg-repeat",
+    previewStyle: {
+      backgroundSize:
+        width && height ? `${width / 2}px ${height / 2}px` : undefined,
+    },
+  };
+}
+
 type PictureTexturePickerItem = {
   key: string;
   label: string;

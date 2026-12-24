@@ -34,11 +34,18 @@ import {
   useLgrSprite,
 } from "~/components/use-lgr-assets";
 import { Clip, type Picture } from "~/editor/elma-types";
-import type { SelectTool } from "../tools/select-tool";
+import type { SelectTool, SelectToolState } from "../tools/select-tool";
+import { useEditor } from "~/editor/use-editor-store";
+import {
+  resolveVertexFillRegion,
+  type FillRegion,
+} from "~/editor/helpers/smart-fill";
+import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import {
   PictureTexturePicker,
   formatMaskTitle,
   formatSpriteTitle,
+  getTextureFillPreviewProps,
 } from "./picture-texture-picker";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { defaultAppleState } from "../tools/apple-tools";
@@ -53,6 +60,7 @@ const materialKinds = [
   { value: "textures", label: "Texture" },
   { value: "colors", label: "Color" },
 ] as const;
+const fillKinds = materialKinds.filter(({ value }) => value !== "pictures");
 const replacementKinds: { value: ReplacementKind; label: string }[] = [
   { value: "object", label: "Object" },
   ...materialKinds,
@@ -71,9 +79,9 @@ export function ReplaceSelectionDialog({
 }) {
   const isFill = mode === "fill";
   const title = isFill ? "Fill" : "Replace";
-  const kinds = isFill ? materialKinds : replacementKinds;
+  const kinds = isFill ? fillKinds : replacementKinds;
   const [kind, setKind] = useState<ReplacementKind>(
-    isFill ? "pictures" : "object",
+    isFill ? "textures" : "object",
   );
   const [objectKind, setObjectKind] = useState<ObjectKind>("apples");
   const [apple, setApple] = useState(defaultAppleState);
@@ -81,7 +89,6 @@ export function ReplaceSelectionDialog({
     null,
   );
   const [fillDistance, setFillDistance] = useState(750);
-  const [fillClip, setFillClip] = useState<Clip>();
   const [replacementOverrides, setReplacementOverrides] = useState<
     Partial<Pick<Picture, "distance" | "clip">>
   >({});
@@ -102,7 +109,7 @@ export function ReplaceSelectionDialog({
     !isFill && showMissingPictures,
   );
   const textureSprites = useTextureMaskSprites(
-    true,
+    !isFill,
     !isFill && showMissingTextures,
   );
   const [showAllColors, setShowAllColors] = useState(false);
@@ -115,6 +122,35 @@ export function ReplaceSelectionDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lgr, isLoaded],
   );
+  const polygons = useEditor((state) => state.polygons);
+  const vertices = useEditor(
+    (state) =>
+      state.actions.getToolState<SelectToolState>("select")?.selectedVertices,
+  );
+  const pictureCount = useEditor((state) => state.pictures.length);
+  const region = useMemo(() => {
+    if (!isFill || !vertices) return null;
+    try {
+      return resolveVertexFillRegion(vertices, polygons);
+    } catch {
+      return null;
+    }
+  }, [isFill, vertices, polygons]);
+  const fillPreview = useMemo(() => {
+    if (!region || !picture || (kind !== "textures" && kind !== "colors"))
+      return null;
+    return tool.previewSelectedFill(region, kind, picture, fillDistance);
+    // Asset readiness and the existing picture count invalidate the preview.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool, region, kind, picture, fillDistance, lgr, isLoaded, pictureCount]);
+  useEffect(() => {
+    if (!isFill) return;
+    tool.setSelectedFillDraft(
+      region ?? undefined,
+      fillPreview?.error ? [] : fillPreview?.pictures,
+    );
+    return () => tool.setSelectedFillDraft();
+  }, [isFill, region, fillPreview, tool]);
   useEffect(function cancelPendingClipboardOnUnmount() {
     return () => pending.current?.abort();
   }, []);
@@ -143,7 +179,7 @@ export function ReplaceSelectionDialog({
         ? (colorSprites[0]?.picture ?? { distance: 0, clip: Clip.Unclipped })
         : (pictureSprites[0]?.picture ?? defaultPictureState));
   const properties = isFill
-    ? { distance: fillDistance, clip: fillClip ?? tool.getSelectedFillClip() }
+    ? { distance: fillDistance, clip: undefined }
     : {
         ...tool.getReplacementPictureDefaults(assetDefaults),
         ...replacementOverrides,
@@ -156,6 +192,7 @@ export function ReplaceSelectionDialog({
             key: texture.texture,
             label: formatSpriteTitle(texture.texture),
             previewSrc: src,
+            ...getTextureFillPreviewProps(width, height),
             width,
             height,
             isSelected: picture?.texture === texture.texture,
@@ -209,7 +246,9 @@ export function ReplaceSelectionDialog({
       const result = needsPicture
         ? picture
           ? isFill
-            ? tool.fillSelectedPolygons(kind, picture, fillDistance, fillClip)
+            ? kind === "textures" || kind === "colors"
+              ? tool.fillSelectedVertices(kind, picture, fillDistance)
+              : "Choose a texture or color."
             : tool.replaceSelectionWithPicture(picture, replacementOverrides)
           : "Choose a material."
         : kind === "copied"
@@ -342,20 +381,21 @@ export function ReplaceSelectionDialog({
                         distance,
                       }));
                   }}
-                  onClipChange={(clip) => {
-                    if (isFill) setFillClip(clip);
-                    else
-                      setReplacementOverrides((current) => ({
-                        ...current,
-                        clip,
-                      }));
-                  }}
+                  onClipChange={
+                    isFill
+                      ? undefined
+                      : (clip) =>
+                          setReplacementOverrides((current) => ({
+                            ...current,
+                            clip,
+                          }))
+                  }
                 />
               </div>
               <div className="max-h-64 overflow-y-auto">
                 <PictureTexturePicker
                   embedded
-                  compact={kind === "colors"}
+                  compact={isFill || kind === "colors"}
                   maxColumns={showAllColors && kind === "colors" ? 6 : 4}
                   items={pickerItems}
                   maxSpriteDimension={Math.max(
@@ -373,9 +413,17 @@ export function ReplaceSelectionDialog({
               </div>
             </>
           )}
-          {error && (
+          {isFill && region && <FillAreaPreview region={region} />}
+          {(error ||
+            (isFill &&
+              (!region
+                ? "The selected vertices do not enclose a fill area."
+                : fillPreview?.error))) && (
             <p role="alert" className="text-sm">
-              {error}
+              {error ||
+                (!region
+                  ? "The selected vertices do not enclose a fill area."
+                  : fillPreview?.error)}
             </p>
           )}
         </DialogBody>
@@ -383,7 +431,10 @@ export function ReplaceSelectionDialog({
           <Button
             variant="accent"
             disabled={
-              busy || (!isFill && count === 0) || (needsPicture && !picture)
+              busy ||
+              (isFill
+                ? !fillPreview?.pictures.length || !!fillPreview.error
+                : count === 0 || (needsPicture && !picture))
             }
             onClick={() => void replace()}
           >
@@ -392,5 +443,59 @@ export function ReplaceSelectionDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A small geometry preview remains visible even if the dialog covers the canvas. */
+function FillAreaPreview({ region }: { region: FillRegion }) {
+  const bounds = getPolygonBounds(region.source.vertices);
+  const width = bounds.maxX - bounds.minX;
+  const height = bounds.maxY - bounds.minY;
+  const padding = Math.max(width, height) * 0.08;
+  const path = region.area
+    .flatMap((polygon) =>
+      polygon.map(
+        (ring) =>
+          ring
+            .map(({ x, y }, index) => `${index === 0 ? "M" : "L"}${x} ${y}`)
+            .join(" ") + " Z",
+      ),
+    )
+    .join(" ");
+  const outline = region.source.vertices
+    .map(({ x, y }) => `${x},${y}`)
+    .join(" ");
+  return (
+    <svg
+      role="img"
+      aria-label={
+        region.clip === Clip.Sky ? "Sky fill area" : "Ground fill area"
+      }
+      viewBox={`${bounds.minX - padding} ${bounds.minY - padding} ${width + 2 * padding} ${height + 2 * padding}`}
+      className="h-24 w-full rounded-md border border-default text-primary"
+    >
+      <path
+        d={path}
+        fill="currentColor"
+        fillOpacity={0.18}
+        fillRule="evenodd"
+      />
+      <path
+        d={path}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+      />
+      <polygon
+        points={outline}
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity={0.45}
+        strokeDasharray="3 3"
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }

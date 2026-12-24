@@ -18,7 +18,7 @@ import {
 import { Tool } from "./tool-interface";
 
 export type ArtworkFillState = Pick<Picture, "distance" | "clip">;
-type FillPreview = { pictures: Picture[]; error?: string };
+export type FillPreview = { pictures: Picture[]; error?: string };
 
 export abstract class ArtworkFillTool<
   T extends ArtworkFillState,
@@ -29,6 +29,7 @@ export abstract class ArtworkFillTool<
   private cached?: {
     target: Polygon;
     area?: FillArea;
+    protectBoundary: boolean;
     polygons: Polygon[];
     assets: LgrAssets;
     material: string;
@@ -95,7 +96,12 @@ export abstract class ArtworkFillTool<
     }
   }
 
-  previewPolygon(target: Polygon, settings: T, area?: FillArea): FillPreview {
+  previewPolygon(
+    target: Polygon,
+    settings: T,
+    area?: FillArea,
+    protectBoundary = false,
+  ): FillPreview {
     const { state } = this.getState();
     const assets = this.resolveAssets();
     if (!assets?.isReady())
@@ -106,6 +112,7 @@ export abstract class ArtworkFillTool<
     if (
       cached?.target === target &&
       cached.area === area &&
+      cached.protectBoundary === protectBoundary &&
       cached.polygons === state.polygons &&
       cached.assets === assets &&
       cached.material === material &&
@@ -129,6 +136,7 @@ export abstract class ArtworkFillTool<
         clip,
         padding,
         area,
+        protectBoundary,
       );
       const result = generateTextureFill(target, masks, penalty, area);
       preview = {
@@ -143,6 +151,7 @@ export abstract class ArtworkFillTool<
     this.cached = {
       target,
       area,
+      protectBoundary,
       polygons: state.polygons,
       assets,
       material,

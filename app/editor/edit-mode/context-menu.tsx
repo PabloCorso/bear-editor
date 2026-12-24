@@ -462,9 +462,7 @@ function SelectionContextToolbar({
       onConvertPicture={onConvertPicture}
       canReplace={(selectTool?.getReplacementCount() ?? 0) > 0}
       onReplace={onReplace}
-      canFill={completeSelectedPolygons.some(
-        (polygon) => !polygon.grass && polygon.vertices.length >= 3,
-      )}
+      canFill={selectTool?.canFillSelectedVertices() ?? false}
       onFill={onFill}
       direct={directMenu}
       anchor={anchor}
