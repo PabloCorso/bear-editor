@@ -17,6 +17,7 @@ import {
   type FillPlacement,
 } from "~/editor/helpers/texture-fill";
 import { Tool } from "./tool-interface";
+import { SelectionVisibility } from "./selection-visibility";
 
 export type ArtworkFillState = Pick<Picture, "distance" | "clip">;
 export type FillPreview = { pictures: Picture[] };
@@ -64,7 +65,11 @@ export abstract class ArtworkFillTool<
 
   previewArea(settings: T, position?: Position): FillPreview | null {
     const { state } = this.getState();
-    if (!position && !state.mouseOnCanvas) return null;
+    if (
+      (!position && !state.mouseOnCanvas) ||
+      !new SelectionVisibility(state).polygonKindVisible(false)
+    )
+      return null;
     try {
       const previous =
         this.regionPolygons === state.polygons ? this.region : undefined;

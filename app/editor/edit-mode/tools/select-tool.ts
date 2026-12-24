@@ -1479,6 +1479,7 @@ export class SelectTool extends Tool<SelectToolState> {
     const { state, toolState } = this.getState();
     return (
       !!toolState &&
+      new SelectionVisibility(state).polygonKindVisible(false) &&
       getSelectionFillTargets(toolState.selectedVertices, state.polygons)
         .length > 0
     );
@@ -1494,7 +1495,12 @@ export class SelectTool extends Tool<SelectToolState> {
     const fill = state.actions.getTool<TextureFillTool | SceneryFillTool>(
       kind === "textures" ? "textureFill" : "colorFill",
     );
-    if (!fill || !regions.length) return null;
+    if (
+      !fill ||
+      !regions.length ||
+      !new SelectionVisibility(state).polygonKindVisible(false)
+    )
+      return null;
     const pictures: Picture[] = [];
     for (const region of regions) {
       const preview = fill.previewPolygon(

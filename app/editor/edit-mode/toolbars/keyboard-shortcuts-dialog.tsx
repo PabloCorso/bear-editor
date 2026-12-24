@@ -622,11 +622,11 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping" },
             {
-              shortcut: "+ / -",
+              shortcut: ["-", "+"],
               label: "Adjust distance (Single) or spacing (Line / Draw)",
             },
-            { shortcut: "[ / ]", label: "Cycle stroke alignment" },
-            { shortcut: ", / .", label: "Adjust stroke offset" },
+            { shortcut: ["[", "]"], label: "Cycle stroke alignment" },
+            { shortcut: [",", "."], label: "Adjust stroke offset" },
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
           ],
@@ -643,11 +643,11 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
-              shortcut: "+ / -",
+              shortcut: ["-", "+"],
               label: "Adjust distance (Single / Fill) or spacing (Line / Draw)",
             },
-            { shortcut: "[ / ]", label: "Cycle stroke alignment" },
-            { shortcut: ", / .", label: "Adjust stroke offset" },
+            { shortcut: ["[", "]"], label: "Cycle stroke alignment" },
+            { shortcut: [",", "."], label: "Adjust stroke offset" },
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
           ],
@@ -659,11 +659,11 @@ function getShortcutGroups(
           subItems: [
             { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
-              shortcut: "+ / -",
+              shortcut: ["-", "+"],
               label: "Adjust distance (Single / Fill) or spacing (Line / Draw)",
             },
-            { shortcut: "[ / ]", label: "Cycle stroke alignment" },
-            { shortcut: ", / .", label: "Adjust stroke offset" },
+            { shortcut: ["[", "]"], label: "Cycle stroke alignment" },
+            { shortcut: [",", "."], label: "Adjust stroke offset" },
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
           ],

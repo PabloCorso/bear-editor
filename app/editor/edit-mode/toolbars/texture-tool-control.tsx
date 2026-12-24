@@ -65,8 +65,8 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   useEffect(
     function synchronizeTextureSelection() {
       if (!isLoaded || !textureTool) return;
-      const visibleTextures = showMissing ? allTextures : textures;
-      const visibleMasks = showMissing ? allMasks : masks;
+      const visibleTextures = showMissing && !isFill ? allTextures : textures;
+      const visibleMasks = showMissing && !isFill ? allMasks : masks;
       if (
         visibleTextures.some((item) => item.texture === textureTool.texture) &&
         visibleMasks.includes(textureTool.mask)
@@ -97,6 +97,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       isLoaded,
       textureTool,
       showMissing,
+      isFill,
       textures,
       masks,
       allTextures,
@@ -237,7 +238,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
         header={
           <>
             <ArtworkModeButtons toolId={defaultTools.texture.id} />
-            {hasMissing && (
+            {!isFill && hasMissing && (
               <MissingAssetsSwitch
                 checked={showMissing}
                 onCheckedChange={setShowMissing}
