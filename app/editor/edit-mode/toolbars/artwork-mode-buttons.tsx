@@ -1,58 +1,58 @@
 import {
-  LineSegmentIcon,
-  PencilSimpleIcon,
-  StampIcon,
-} from "@phosphor-icons/react/dist/ssr";
-import { IconButton } from "~/components/ui/button";
+  SegmentedControl,
+  SegmentedControlItem,
+} from "~/components/ui/segmented-control";
 import {
   useEditorActions,
   useEditorToolState,
 } from "~/editor/use-editor-store";
 import {
   artworkModes,
+  type ArtworkMode,
   type ArtworkPlacementState,
 } from "../tools/artwork-placement-tool";
-import { cn } from "~/utils/misc";
-
-const icons = {
-  stamp: StampIcon,
-  line: LineSegmentIcon,
-  draw: PencilSimpleIcon,
-};
 
 export function ArtworkModeButtons({ toolId }: { toolId: string }) {
   const placement = useEditorToolState<ArtworkPlacementState>(toolId);
   const { setToolState } = useEditorActions();
+  const mode = placement?.mode ?? "stamp";
+
   return (
-    <div
-      role="group"
+    <SegmentedControl<ArtworkMode>
       aria-label="Placement mode"
-      className="flex items-center gap-0.5"
+      value={mode}
+      className="shrink-0"
+      onValueChange={(value) => {
+        if (value !== mode)
+          setToolState<ArtworkPlacementState>(toolId, {
+            mode: value,
+            stroke: undefined,
+          });
+      }}
+      onKeyDown={(event) => {
+        // Let the radio group navigate without panning the canvas or changing clip.
+        if (
+          [
+            "ArrowLeft",
+            "ArrowRight",
+            "ArrowUp",
+            "ArrowDown",
+            " ",
+            "Enter",
+          ].includes(event.key)
+        )
+          event.stopPropagation();
+      }}
     >
-      {artworkModes.map(({ value, label }) => {
-        const Icon = icons[value];
-        const selected = (placement?.mode ?? "stamp") === value;
-        return (
-          <IconButton
-            key={value}
-            size="sm"
-            type="button"
-            title={label}
-            aria-label={label}
-            aria-pressed={selected}
-            className={cn(selected && "bg-primary-hover/50")}
-            onClick={() => {
-              if (!selected)
-                setToolState<ArtworkPlacementState>(toolId, {
-                  mode: value,
-                  stroke: undefined,
-                });
-            }}
-          >
-            <Icon />
-          </IconButton>
-        );
-      })}
-    </div>
+      {artworkModes.map(({ value, label }) => (
+        <SegmentedControlItem
+          key={value}
+          value={value}
+          className="h-7 min-w-[3.25rem] px-2 text-xs font-medium whitespace-nowrap"
+        >
+          {label}
+        </SegmentedControlItem>
+      ))}
+    </SegmentedControl>
   );
 }
