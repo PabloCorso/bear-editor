@@ -1,4 +1,12 @@
 import {
+  fillStrategies,
+  type FillStrategy,
+} from "~/editor/helpers/fill-target";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "~/components/ui/segmented-control";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -81,6 +89,7 @@ export function ReplaceSelectionDialog({
     null,
   );
   const [fillDistance, setFillDistance] = useState(750);
+  const [fillStrategy, setFillStrategy] = useState<FillStrategy>("smart");
   const [fillClip, setFillClip] = useState<Clip>();
   const [replacementOverrides, setReplacementOverrides] = useState<
     Partial<Pick<Picture, "distance" | "clip">>
@@ -209,7 +218,13 @@ export function ReplaceSelectionDialog({
       const result = needsPicture
         ? picture
           ? isFill
-            ? tool.fillSelectedPolygons(kind, picture, fillDistance, fillClip)
+            ? tool.fillSelectedPolygons(
+                kind,
+                picture,
+                fillDistance,
+                fillClip,
+                fillStrategy,
+              )
             : tool.replaceSelectionWithPicture(picture, replacementOverrides)
           : "Choose a material."
         : kind === "copied"
@@ -309,6 +324,24 @@ export function ReplaceSelectionDialog({
           )}
           {needsPicture && (
             <>
+              {isFill && (
+                <SegmentedControl<FillStrategy>
+                  aria-label="Fill strategy"
+                  value={fillStrategy}
+                  onValueChange={setFillStrategy}
+                  className="self-start"
+                >
+                  {fillStrategies.map(({ value, label, title }) => (
+                    <SegmentedControlItem
+                      key={value}
+                      value={value}
+                      title={title}
+                    >
+                      {label}
+                    </SegmentedControlItem>
+                  ))}
+                </SegmentedControl>
+              )}
               <div className="flex items-center gap-2">
                 {!isFill && kind === "pictures" && hasMissingPictures && (
                   <MissingAssetsSwitch
