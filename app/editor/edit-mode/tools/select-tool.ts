@@ -1881,8 +1881,10 @@ export class SelectTool extends Tool<SelectToolState> {
 
   getWorldOverlays({
     viewportRect,
+    hideBounds = false,
   }: {
     viewportRect: WorldRect;
+    hideBounds?: boolean;
   }): WorldRenderOverlayItem[] {
     this.pruneHiddenSelection();
     const { state, toolState } = this.getState();
@@ -1902,8 +1904,8 @@ export class SelectTool extends Tool<SelectToolState> {
         : null,
     });
     return [
-      ...overlays.selection,
-      ...this.getTransformOverlays(),
+      ...(hideBounds ? [] : overlays.selection),
+      ...(hideBounds ? [] : this.getTransformOverlays()),
       ...overlays.area,
     ];
   }
