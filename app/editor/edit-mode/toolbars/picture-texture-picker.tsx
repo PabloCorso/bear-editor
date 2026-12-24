@@ -234,15 +234,17 @@ export function PictureTexturePicker({
             : "w-[432px]",
       )}
     >
-      <div className="@container min-h-0 w-full overflow-x-hidden overflow-y-auto p-2 [scrollbar-width:thin]">
-        {(placementSettings || header) && (
-          <div className="mb-3 flex w-full flex-wrap items-center gap-x-2 gap-y-2">
+      {(placementSettings || header) && (
+        <div className="@container w-full shrink-0 px-2 pt-2">
+          <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-2">
             {header}
             {placementSettings && (
               <div className="ml-auto">{placementSettings}</div>
             )}
           </div>
-        )}
+        </div>
+      )}
+      <div className="@container min-h-0 w-full overflow-x-hidden overflow-y-auto p-2 [scrollbar-width:thin]">
         {items.length === 0 ? (
           <p className="text-xs text-secondary">
             No assets available in this LGR.
