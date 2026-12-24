@@ -29,6 +29,7 @@ export type EditorPreferences = Pick<
   | "playSettings"
   | "vertexEdgeClickBehavior"
   | "autoGrassOptions"
+  | "fillAnchor"
   | "grid"
   | "cameraNavigation"
 > & {

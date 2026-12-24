@@ -12,6 +12,7 @@ import {
 } from "~/editor/helpers/smart-fill";
 import {
   generateTextureFill,
+  type FillAnchor,
   type FillMask,
   type FillPlacement,
 } from "~/editor/helpers/texture-fill";
@@ -34,6 +35,7 @@ export abstract class ArtworkFillTool<
     assets: LgrAssets;
     material: string;
     distance: number;
+    anchor: FillAnchor;
     clip: number;
     preview: FillPreview | null;
   };
@@ -101,6 +103,7 @@ export abstract class ArtworkFillTool<
     const assets = this.resolveAssets();
     if (!assets?.isReady()) return null;
     const { distance, clip } = settings;
+    const anchor = state.fillAnchor;
     const material = this.materialKey(settings);
     const cached = this.cached;
     if (
@@ -111,6 +114,7 @@ export abstract class ArtworkFillTool<
       cached.assets === assets &&
       cached.material === material &&
       cached.distance === distance &&
+      cached.anchor === anchor &&
       cached.clip === clip
     )
       return cached.preview;
@@ -129,7 +133,13 @@ export abstract class ArtworkFillTool<
           padding,
           area,
         );
-        const result = generateTextureFill(target, masks, penalty, area);
+        const result = generateTextureFill(
+          target,
+          masks,
+          penalty,
+          area,
+          anchor,
+        );
         if (!result.error && result.placements.length) {
           preview = {
             pictures: result.placements.map((placement) =>
@@ -149,6 +159,7 @@ export abstract class ArtworkFillTool<
       assets,
       material,
       distance,
+      anchor,
       clip,
       preview,
     };

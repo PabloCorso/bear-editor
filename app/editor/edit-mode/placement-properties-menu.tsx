@@ -105,6 +105,7 @@ export function PlacementPropertiesMenu() {
             variant="compact-inline"
             density="selection"
             distance={placementToolState.distance}
+            fill={placementToolState.mode === "fill"}
             clip={
               placementToolState.mode === "fill"
                 ? undefined

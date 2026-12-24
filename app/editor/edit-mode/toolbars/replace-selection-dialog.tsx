@@ -127,6 +127,7 @@ export function ReplaceSelectionDialog({
     (state) =>
       state.actions.getToolState<SelectToolState>("select")?.selectedVertices,
   );
+  const fillAnchor = useEditor((state) => state.fillAnchor);
   const pictureCount = useEditor((state) => state.pictures.length);
   const regions = useMemo(() => {
     if (!isFill || !vertices) return [];
@@ -146,7 +147,17 @@ export function ReplaceSelectionDialog({
     return tool.previewSelectedFill(regions, kind, picture, fillDistance);
     // Asset readiness and the existing picture count invalidate the preview.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tool, regions, kind, picture, fillDistance, lgr, isLoaded, pictureCount]);
+  }, [
+    tool,
+    regions,
+    kind,
+    picture,
+    fillDistance,
+    fillAnchor,
+    lgr,
+    isLoaded,
+    pictureCount,
+  ]);
   useEffect(() => {
     if (!isFill) return;
     tool.setSelectedFillDraft(
@@ -405,6 +416,7 @@ export function ReplaceSelectionDialog({
                   variant="compact-inline"
                   distance={properties.distance}
                   clip={properties.clip}
+                  fill={isFill}
                   onDistanceChange={(distance) => {
                     if (isFill) setFillDistance(distance);
                     else

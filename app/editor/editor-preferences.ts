@@ -1,3 +1,4 @@
+import { normalizeFillAnchor } from "./helpers/texture-fill";
 import { defaultGridSettings, normalizeGridSettings } from "./grid";
 import {
   DEFAULT_LEVEL_TITLE,
@@ -84,6 +85,7 @@ const defaultEditorPreferences: EditorPreferences = {
   playSettings: defaultPlaySettings,
   vertexEdgeClickBehavior: "default",
   autoGrassOptions: defaultAutoGrassOptions,
+  fillAnchor: "center",
   grid: defaultGridSettings,
   cameraNavigation: defaultCameraNavigation,
 };
@@ -147,6 +149,7 @@ export function loadEditorPreferences(): EditorPreferences {
     vertexEdgeClickBehavior: loadVertexEdgeClickBehavior(
       preferences?.vertexEdgeClickBehavior,
     ),
+    fillAnchor: normalizeFillAnchor(preferences?.fillAnchor),
     autoGrassOptions: loadAutoGrassOptions(preferences?.autoGrassOptions),
     grid: normalizeGridSettings(preferences?.grid),
     cameraNavigation: {
@@ -214,6 +217,7 @@ function getComparableEditorPreferences(state: EditorState): EditorPreferences {
     playSettings: state.playSettings,
     vertexEdgeClickBehavior: state.vertexEdgeClickBehavior,
     autoGrassOptions: state.autoGrassOptions,
+    fillAnchor: state.fillAnchor,
     grid: state.grid,
     cameraNavigation: state.cameraNavigation,
   };

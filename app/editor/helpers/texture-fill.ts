@@ -4,6 +4,20 @@ import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import type { WorldRect } from "~/editor/render/world-geometry";
 import type { FillArea } from "./smart-fill";
 
+export const fillAnchors = [
+  { value: "center", label: "Center", x: 0.5, y: 0.5 },
+  { value: "top-left", label: "Top left", x: 0, y: 0 },
+  { value: "top-right", label: "Top right", x: 1, y: 0 },
+  { value: "bottom-left", label: "Bottom left", x: 0, y: 1 },
+  { value: "bottom-right", label: "Bottom right", x: 1, y: 1 },
+] as const;
+export type FillAnchor = (typeof fillAnchors)[number]["value"];
+export function normalizeFillAnchor(value: unknown): FillAnchor {
+  return (
+    fillAnchors.find((anchor) => anchor.value === value)?.value ?? "center"
+  );
+}
+
 type MaskPixels = { width: number; height: number; pixels: Uint8ClampedArray };
 export type FillMask = {
   mask: string;
@@ -117,6 +131,7 @@ export function generateTextureFill(
   masks: FillMask[],
   penalty?: FillArea,
   area: FillArea = [[polygon.vertices]],
+  anchor: FillAnchor = "center",
 ): TextureFillResult {
   const fail = (error: string): TextureFillResult => ({
     placements: [],
@@ -164,6 +179,16 @@ export function generateTextureFill(
   const rows = Math.ceil((bounds.maxY - bounds.minY) / tileHeight);
   if (!Number.isFinite(cols * rows) || cols * rows > MAX_PLACEMENTS)
     return fail("This fill would need too many textures.");
+  // Align the tiling lattice to the selected point of the fill bounds.
+  // Boundary cells still use adaptive masks to avoid visible spill.
+  const alignment =
+    fillAnchors.find((option) => option.value === anchor) ?? fillAnchors[0];
+  const originX =
+    bounds.minX -
+    (cols * tileWidth - (bounds.maxX - bounds.minX)) * alignment.x;
+  const originY =
+    bounds.minY -
+    (rows * tileHeight - (bounds.maxY - bounds.minY)) * alignment.y;
   const placements: FillPlacement[] = [];
   const covered = new Map<string, WorldRect[]>();
   function buckets(rect: WorldRect) {
@@ -265,7 +290,11 @@ export function generateTextureFill(
     }
     return Math.min(boxSpill, visibleSpill);
   }
-  function choose(rect: WorldRect, refine = false): Candidate | undefined {
+  function choose(
+    rect: WorldRect,
+    refine = false,
+    gridOrigin?: Position,
+  ): Candidate | undefined {
     const width = rect.maxX - rect.minX,
       height = rect.maxY - rect.minY;
     let fallback: Candidate | undefined;
@@ -283,6 +312,9 @@ export function generateTextureFill(
       const maxY = Math.max(minY, rect.minY - mask.core.minY);
       const xs = [
         ...new Set([
+          gridOrigin && mask === largest
+            ? clamp(gridOrigin.x - mask.core.minX, minX, maxX)
+            : maxX - (maxX - minX) * alignment.x,
           clamp(bounds.minX, minX, maxX),
           clamp(bounds.maxX - mask.width, minX, maxX),
           (minX + maxX) / 2,
@@ -292,6 +324,9 @@ export function generateTextureFill(
       ];
       const ys = [
         ...new Set([
+          gridOrigin && mask === largest
+            ? clamp(gridOrigin.y - mask.core.minY, minY, maxY)
+            : maxY - (maxY - minY) * alignment.y,
           clamp(bounds.minY, minY, maxY),
           clamp(bounds.maxY - mask.height, minY, maxY),
           (minY + maxY) / 2,
@@ -514,9 +549,9 @@ export function generateTextureFill(
     }
     return best;
   }
-  function cover(rect: WorldRect, depth = 0): void {
+  function cover(rect: WorldRect, depth = 0, gridOrigin?: Position): void {
     if (error || alreadyCovered(rect) || intersection(rect) <= EPSILON) return;
-    const chosen = choose(rect);
+    const chosen = choose(rect, false, gridOrigin);
     if (error) return;
     if (chosen) {
       const plan = penalty ? refineBoundary(rect, chosen) : [chosen];
@@ -534,14 +569,18 @@ export function generateTextureFill(
   }
   for (let row = 0; row < rows && !error; row++) {
     for (let col = 0; col < cols && !error; col++) {
-      const minX = bounds.minX + col * tileWidth,
-        minY = bounds.minY + row * tileHeight;
-      cover({
-        minX,
-        minY,
-        maxX: Math.min(minX + tileWidth, bounds.maxX),
-        maxY: Math.min(minY + tileHeight, bounds.maxY),
-      });
+      const minX = originX + col * tileWidth,
+        minY = originY + row * tileHeight;
+      cover(
+        {
+          minX: Math.max(minX, bounds.minX),
+          minY: Math.max(minY, bounds.minY),
+          maxX: Math.min(minX + tileWidth, bounds.maxX),
+          maxY: Math.min(minY + tileHeight, bounds.maxY),
+        },
+        0,
+        { x: minX, y: minY },
+      );
     }
   }
   return error ? fail(error) : { placements };

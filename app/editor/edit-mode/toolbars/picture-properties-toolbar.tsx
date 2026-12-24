@@ -1,3 +1,5 @@
+import { fillAnchors, type FillAnchor } from "~/editor/helpers/texture-fill";
+import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
 import {
@@ -27,6 +29,7 @@ type PicturePropertyValue = number | typeof MIXED_VALUE;
 type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
   distance: PicturePropertyValue;
   clip?: Clip | typeof MIXED_VALUE;
+  fill?: boolean;
   variant?: "inline" | "compact-inline";
   density?: "tile" | "selection";
   onDistanceChange: (distance: number) => void;
@@ -36,6 +39,7 @@ type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
 export function PicturePropertiesToolbar({
   distance,
   clip,
+  fill = false,
   variant = "inline",
   density,
   onDistanceChange,
@@ -69,6 +73,7 @@ export function PicturePropertiesToolbar({
         distance={normalizedDistance}
         onCommit={onDistanceChange}
       />
+      {fill && <FillAnchorControl />}
       {clip !== undefined && onClipChange && (
         <ClipControl
           tile={tile}
@@ -216,6 +221,58 @@ function ClipControl({
             </SegmentedControlItem>
           </TooltipTrigger>
           <TooltipContent side="top">Clipping · {label}</TooltipContent>
+        </Tooltip>
+      ))}
+    </SegmentedControl>
+  );
+}
+
+function FillAnchorControl() {
+  const anchor = useEditor((state) => state.fillAnchor);
+  const { setFillAnchor } = useEditorActions();
+  return (
+    <SegmentedControl<FillAnchor>
+      aria-label="Fill anchor"
+      value={anchor}
+      onValueChange={setFillAnchor}
+      className="h-8 shrink-0 bg-transparent"
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      {fillAnchors.map(({ value, label, x, y }) => (
+        <Tooltip key={value}>
+          <TooltipTrigger>
+            <SegmentedControlItem
+              value={value}
+              aria-label={label}
+              className="size-6 flex-none px-0"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <rect
+                  x="3"
+                  y="3"
+                  width="10"
+                  height="10"
+                  rx="0.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeOpacity="0.6"
+                />
+                <circle
+                  cx={3 + 10 * x}
+                  cy={3 + 10 * y}
+                  r="2.2"
+                  fill="currentColor"
+                />
+              </svg>
+            </SegmentedControlItem>
+          </TooltipTrigger>
+          <TooltipContent side="top">Anchor · {label}</TooltipContent>
         </Tooltip>
       ))}
     </SegmentedControl>
