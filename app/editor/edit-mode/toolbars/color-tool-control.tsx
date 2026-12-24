@@ -1,3 +1,4 @@
+import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import { Clip } from "~/editor/elma-types";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { PaletteIcon } from "@phosphor-icons/react/dist/ssr";
@@ -182,13 +183,16 @@ function ColorListControl({
               />
             }
             header={
-              colors.length > baseNames.size && (
-                <ColorPaletteSwitch
-                  count={colors.length}
-                  checked={showAll}
-                  onCheckedChange={setShowAll}
-                />
-              )
+              <>
+                <ArtworkModeButtons toolId={defaultTools.color.id} />
+                {colors.length > baseNames.size && (
+                  <ColorPaletteSwitch
+                    count={colors.length}
+                    checked={showAll}
+                    onCheckedChange={setShowAll}
+                  />
+                )}
+              </>
             }
           />
         ) : (

@@ -1,3 +1,14 @@
+import {
+  ArtworkPlacementTool,
+  artworkModes,
+  artworkAnchors,
+  DEFAULT_ARTWORK_ANCHOR,
+  DEFAULT_ARTWORK_SPACING,
+  MIN_ARTWORK_SPACING,
+  MAX_ARTWORK_SPACING,
+  adjustArtworkSpacing,
+  cycleArtworkAnchor,
+} from "../tools/artwork-placement-tool";
 import { TextureFillTool } from "../tools/texture-fill-tool";
 import { SceneryFillTool } from "../tools/scenery-fill-tool";
 import type { PictureToolState } from "../tools/picture-tool";
@@ -209,6 +220,12 @@ export function ToolInfo() {
   }
 
   if (materialToolIds.includes(activeToolId) && placement) {
+    const artwork = getActiveTool<ArtworkPlacementTool<PictureToolState>>();
+    const strokeMode =
+      artwork instanceof ArtworkPlacementTool &&
+      placement.mode &&
+      placement.mode !== "stamp";
+    const strokePreview = strokeMode ? artwork.getStrokePreview() : null;
     const fillError =
       activeToolId === "textureFill"
         ? getActiveTool<TextureFillTool>()?.getFillPreview()?.error
@@ -216,7 +233,14 @@ export function ToolInfo() {
           ? getActiveTool<SceneryFillTool>()?.getFillPreview()?.error
           : undefined;
     return (
-      <CanvasTipGroup title={toolName} aria-label="Active tool info">
+      <CanvasTipGroup
+        title={
+          strokeMode
+            ? `${toolName} · ${artworkModes.find((mode) => mode.value === placement.mode)?.label}`
+            : toolName
+        }
+        aria-label="Active tool info"
+      >
         <CanvasTipSegment>
           Clip:{" "}
           {
@@ -235,12 +259,66 @@ export function ToolInfo() {
             space
           </CanvasTipKeyButton>
         </CanvasTipSegment>
+        {strokeMode && (
+          <>
+            <CanvasTipNumberControl
+              label="Spacing %"
+              accessibleLabel="spacing"
+              value={placement.spacing ?? DEFAULT_ARTWORK_SPACING}
+              min={MIN_ARTWORK_SPACING}
+              max={MAX_ARTWORK_SPACING}
+              onAdjust={(delta) =>
+                setToolState(activeToolId, {
+                  spacing: adjustArtworkSpacing(placement.spacing, delta),
+                })
+              }
+            />
+            <CanvasTipSegment>
+              Anchor
+              <CanvasTipKeyButton
+                aria-label="Cycle anchor"
+                title="Cycle anchor ([ / ])"
+                onClick={() =>
+                  setToolState(activeToolId, {
+                    anchor: cycleArtworkAnchor(placement.anchor, 1),
+                  })
+                }
+              >
+                {artworkAnchors[placement.anchor ?? DEFAULT_ARTWORK_ANCHOR]}
+              </CanvasTipKeyButton>
+            </CanvasTipSegment>
+            {strokePreview && (
+              <CanvasTipSegment>
+                {strokePreview.error ??
+                  `${strokePreview.pictures.length} objects`}
+                <CanvasTipKeyButton
+                  aria-label="Apply stroke"
+                  title="Apply stroke (Enter)"
+                  disabled={
+                    !!strokePreview.error || !strokePreview.pictures.length
+                  }
+                  onClick={() => artwork.commitStroke()}
+                >
+                  Enter
+                </CanvasTipKeyButton>
+                <CanvasTipKeyButton
+                  aria-label="Cancel stroke"
+                  title="Cancel stroke (Esc)"
+                  onClick={() => artwork.clear()}
+                >
+                  Esc
+                </CanvasTipKeyButton>
+              </CanvasTipSegment>
+            )}
+          </>
+        )}
         <CanvasTipNumberControl
           label="Distance"
           accessibleLabel="distance"
           value={placement.distance}
           min={MIN_PICTURE_DISTANCE}
           max={MAX_PICTURE_DISTANCE}
+          keyboardShortcuts={!strokeMode}
           onAdjust={(delta) =>
             setToolState(activeToolId, {
               distance: normalizeDistance(

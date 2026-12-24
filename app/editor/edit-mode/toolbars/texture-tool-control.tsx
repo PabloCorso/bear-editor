@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { MissingAssetsSwitch } from "./missing-assets-switch";
 import { PictureIcon } from "~/components/sprite-icon";
@@ -213,12 +214,15 @@ export function TextureToolControl(props: ToolControlButtonProps) {
     >
       <PictureTexturePicker
         header={
-          hasMissing && (
-            <MissingAssetsSwitch
-              checked={showMissing}
-              onCheckedChange={setShowMissing}
-            />
-          )
+          <>
+            <ArtworkModeButtons toolId={defaultTools.texture.id} />
+            {hasMissing && (
+              <MissingAssetsSwitch
+                checked={showMissing}
+                onCheckedChange={setShowMissing}
+              />
+            )}
+          </>
         }
         maxColumns={4}
         rowHeaders={rowHeaders}
