@@ -9,14 +9,13 @@ import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { Tool, type PlacementPropertiesMenuState } from "./tool-interface";
 import type { EditorHistoryActionKind } from "~/editor/history/editor-history-actions";
 import {
-  type ArtworkAlignment,
   cycleArtworkAlignment,
   getAlignedArtworkPosition,
-  getArtworkStrokeInterior,
   isClosedArtworkStroke,
   sampleArtworkStroke,
   strokeDistance as distance,
 } from "~/editor/helpers/artwork-stroke";
+import type { ArtworkAnchor } from "~/editor/helpers/artwork-anchor";
 
 export type ArtworkMode = "stamp" | "line" | "draw" | "fill";
 export const artworkModes = [
@@ -36,7 +35,7 @@ export type ArtworkPlacementState = PlacementPropertiesMenuState & {
   mode?: ArtworkMode;
   spacing?: number;
   offset?: number;
-  alignment?: ArtworkAlignment;
+  alignment?: ArtworkAnchor;
   stroke?: Position[];
 };
 
@@ -289,10 +288,11 @@ export abstract class ArtworkPlacementTool<
     return true;
   }
 
-  getStrokePreview() {
+  getStrokePreview(points?: Position[]) {
     const { state, toolState } = this.getState();
-    if (!toolState?.stroke?.length || toolState.mode === "fill") return null;
-    const picture = this.createPicture(toolState, toolState.stroke[0]);
+    const stroke = points ?? toolState?.stroke;
+    if (!toolState || !stroke?.length || toolState.mode === "fill") return null;
+    const picture = this.createPicture(toolState, stroke[0]);
     const size = picture && this.resolveDimensions(picture);
     if (!picture || !size)
       return { pictures: [], error: "Artwork is unavailable" };
@@ -300,32 +300,28 @@ export abstract class ArtworkPlacementTool<
       (toolState.spacing ?? DEFAULT_ARTWORK_SPACING) * ELMA_PIXEL_SCALE;
     const offset =
       (toolState.offset ?? DEFAULT_ARTWORK_OFFSET) * ELMA_PIXEL_SCALE;
-    // Centered strokes offset to the right when open, or outside when closed.
-    const centerSide =
-      getArtworkStrokeInterior(toolState.stroke) === "right" ? "left" : "right";
     const remaining = Math.max(
       0,
       EOL_LEVEL_LIMITS.pictures - state.pictures.length,
     );
-    const points = sampleArtworkStroke(
-      toolState.stroke,
+    const samples = sampleArtworkStroke(
+      stroke,
       step,
       toolState.mode ?? "line",
       remaining + 2,
     );
-    const pictures = points.slice(0, remaining).map((sample) => ({
+    const pictures = samples.slice(0, remaining).map((sample) => ({
       ...picture,
       position: getAlignedArtworkPosition(
         sample,
         size,
         toolState.alignment,
         offset,
-        centerSide,
       ),
     }));
     return {
       pictures,
-      error: points.length > remaining ? "Picture limit exceeded" : undefined,
+      error: samples.length > remaining ? "Picture limit exceeded" : undefined,
     };
   }
 
@@ -350,21 +346,16 @@ export abstract class ArtworkPlacementTool<
     if (toolState.stroke?.length)
       return {
         pictures: this.getStrokePreview()?.pictures ?? [],
-        showPictureBounds: false,
       };
     if (!state.mouseOnCanvas && !toolState.propertiesMenu) return {};
     const cursor =
       toolState.propertiesMenu?.worldPosition ?? state.mousePosition;
     const point =
       toolState.mode === "draw" ? cursor : this.snapPosition(cursor);
+    if (toolState.mode && toolState.mode !== "stamp")
+      return { pictures: this.getStrokePreview([point])?.pictures ?? [] };
     const picture = this.createPicture(toolState, point);
-    if (!picture) return {};
-    if (toolState.mode && toolState.mode !== "stamp") {
-      const size = this.resolveDimensions(picture);
-      if (!size) return {};
-      picture.position = getAlignedArtworkPosition({ point }, size);
-    }
-    return { pictures: [picture] };
+    return picture ? { pictures: [picture] } : {};
   }
 
   getWorldOverlays(): WorldRenderOverlayItem[] {

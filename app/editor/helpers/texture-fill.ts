@@ -4,19 +4,15 @@ import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import type { WorldRect } from "~/editor/render/world-geometry";
 import type { FillArea } from "./smart-fill";
 
-export const fillAnchors = [
-  { value: "center", label: "Center", x: 0.5, y: 0.5 },
-  { value: "top-left", label: "Top left", x: 0, y: 0 },
-  { value: "top-right", label: "Top right", x: 1, y: 0 },
-  { value: "bottom-left", label: "Bottom left", x: 0, y: 1 },
-  { value: "bottom-right", label: "Bottom right", x: 1, y: 1 },
-] as const;
-export type FillAnchor = (typeof fillAnchors)[number]["value"];
-export function normalizeFillAnchor(value: unknown): FillAnchor {
-  return (
-    fillAnchors.find((anchor) => anchor.value === value)?.value ?? "center"
-  );
-}
+import {
+  artworkAnchors as fillAnchors,
+  type ArtworkAnchor as FillAnchor,
+} from "./artwork-anchor";
+export {
+  artworkAnchors as fillAnchors,
+  normalizeArtworkAnchor as normalizeFillAnchor,
+  type ArtworkAnchor as FillAnchor,
+} from "./artwork-anchor";
 
 type MaskPixels = { width: number; height: number; pixels: Uint8ClampedArray };
 export type FillMask = {

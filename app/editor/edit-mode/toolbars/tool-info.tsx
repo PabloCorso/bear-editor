@@ -1,9 +1,7 @@
 import { CheckIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
 import { IconButton } from "~/components/ui/button";
-import {
-  cycleArtworkAlignment,
-  getArtworkAlignmentLabel,
-} from "~/editor/helpers/artwork-stroke";
+import { normalizeArtworkAnchor } from "~/editor/helpers/artwork-anchor";
+import { ArtworkAnchorControl } from "./picture-properties-toolbar";
 import {
   ArtworkPlacementTool,
   artworkModes,
@@ -294,24 +292,22 @@ export function ToolInfo() {
             }
           />
           <CanvasTipSegment>
-            Alignment
-            <CanvasTipKeyButton
-              aria-label="Cycle alignment"
-              title="Cycle alignment ([ / ])"
-              onClick={() =>
-                setToolState(activeToolId, {
-                  alignment: cycleArtworkAlignment(placement.alignment, 1),
-                })
+            Anchor
+            <ArtworkAnchorControl
+              label="Stroke anchor"
+              preserveCanvasFocus
+              value={normalizeArtworkAnchor(placement.alignment)}
+              className="h-6"
+              onValueChange={(alignment) =>
+                setToolState(activeToolId, { alignment })
               }
-            >
-              {getArtworkAlignmentLabel(placement.alignment, placement.stroke)}
-            </CanvasTipKeyButton>
+            />
           </CanvasTipSegment>
           <CanvasTipNumberControl
             label="Offset"
             accessibleLabel="offset"
             unit="px"
-            description="Positive moves toward the aligned side (right or outside when centered). Negative moves in the opposite direction."
+            description="Moves the anchor to the right of the drawn path (negative: left)."
             value={placement.offset ?? DEFAULT_ARTWORK_OFFSET}
             min={MIN_ARTWORK_OFFSET}
             max={MAX_ARTWORK_OFFSET}

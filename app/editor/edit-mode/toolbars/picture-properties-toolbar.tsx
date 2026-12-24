@@ -1,4 +1,7 @@
-import { fillAnchors, type FillAnchor } from "~/editor/helpers/texture-fill";
+import {
+  artworkAnchors,
+  type ArtworkAnchor,
+} from "~/editor/helpers/artwork-anchor";
 import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
@@ -231,20 +234,58 @@ function FillAnchorControl() {
   const anchor = useEditor((state) => state.fillAnchor);
   const { setFillAnchor } = useEditorActions();
   return (
-    <SegmentedControl<FillAnchor>
-      aria-label="Fill anchor"
+    <ArtworkAnchorControl
+      label="Fill anchor"
       value={anchor}
       onValueChange={setFillAnchor}
-      className="h-8 shrink-0 bg-transparent"
+    />
+  );
+}
+
+export function ArtworkAnchorControl({
+  label,
+  value,
+  onValueChange,
+  className,
+  preserveCanvasFocus = false,
+}: {
+  label: string;
+  value: ArtworkAnchor;
+  onValueChange: (anchor: ArtworkAnchor) => void;
+  className?: string;
+  preserveCanvasFocus?: boolean;
+}) {
+  return (
+    <SegmentedControl<ArtworkAnchor>
+      aria-label={label}
+      value={value}
+      onValueChange={onValueChange}
+      className={cn("h-8 shrink-0 bg-transparent", className)}
       onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (
+          !preserveCanvasFocus ||
+          [
+            "ArrowLeft",
+            "ArrowRight",
+            "ArrowUp",
+            "ArrowDown",
+            " ",
+            "Enter",
+          ].includes(event.key)
+        )
+          event.stopPropagation();
+      }}
     >
-      {fillAnchors.map(({ value, label, x, y }) => (
+      {artworkAnchors.map(({ value, label, x, y }) => (
         <Tooltip key={value}>
           <TooltipTrigger>
             <SegmentedControlItem
               value={value}
               aria-label={label}
+              onPointerDown={(event) => {
+                if (preserveCanvasFocus) event.preventDefault();
+              }}
               className="size-6 flex-none px-0"
             >
               <svg

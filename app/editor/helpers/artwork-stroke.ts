@@ -1,19 +1,25 @@
 import type { Position } from "~/editor/elma-types";
 
-export type ArtworkAlignment = "left" | "center" | "right";
-export const DEFAULT_ARTWORK_ALIGNMENT: ArtworkAlignment = "center";
-const alignments: ArtworkAlignment[] = ["left", "center", "right"];
+import {
+  artworkAnchors,
+  normalizeArtworkAnchor,
+  type ArtworkAnchor,
+} from "./artwork-anchor";
 const EPSILON = 1e-8;
 
 export const strokeDistance = (a: Position, b: Position) =>
   Math.hypot(b.x - a.x, b.y - a.y);
 
 export function cycleArtworkAlignment(
-  alignment: ArtworkAlignment | undefined,
+  alignment: ArtworkAnchor | undefined,
   delta: number,
 ) {
-  const index = alignments.indexOf(alignment ?? DEFAULT_ARTWORK_ALIGNMENT);
-  return alignments[(index + delta + alignments.length) % alignments.length];
+  const index = artworkAnchors.findIndex(
+    (anchor) => anchor.value === normalizeArtworkAnchor(alignment),
+  );
+  return artworkAnchors[
+    (index + delta + artworkAnchors.length) % artworkAnchors.length
+  ].value;
 }
 
 export function isClosedArtworkStroke(points: Position[]) {
@@ -21,32 +27,6 @@ export function isClosedArtworkStroke(points: Position[]) {
     points.length >= 4 &&
     strokeDistance(points[0], points[points.length - 1]) < EPSILON
   );
-}
-
-export function getArtworkStrokeInterior(
-  points: Position[],
-): "left" | "right" | null {
-  if (!isClosedArtworkStroke(points)) return null;
-  const origin = points[0];
-  let area = 0;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1],
-      b = points[i];
-    area +=
-      (a.x - origin.x) * (b.y - origin.y) - (b.x - origin.x) * (a.y - origin.y);
-  }
-  // World Y increases downwards, so positive area has its interior on the right.
-  return Math.abs(area) <= EPSILON ? null : area > 0 ? "right" : "left";
-}
-
-export function getArtworkAlignmentLabel(
-  alignment: ArtworkAlignment = DEFAULT_ARTWORK_ALIGNMENT,
-  points: Position[] = [],
-) {
-  if (alignment === "center") return "Center";
-  const interior = getArtworkStrokeInterior(points);
-  if (interior) return alignment === interior ? "Inside" : "Outside";
-  return alignment === "left" ? "Left" : "Right";
 }
 
 type Dimensions = { width: number; height: number };
@@ -118,50 +98,36 @@ export function sampleArtworkStroke(
 export function getAlignedArtworkPosition(
   sample: Sample,
   size: Dimensions,
-  alignment: ArtworkAlignment = DEFAULT_ARTWORK_ALIGNMENT,
+  alignment: ArtworkAnchor = "center",
   offset = 0,
-  centerSide: "left" | "right" = "right",
 ): Position {
   const { point, incoming, outgoing } = sample;
-  const centered = {
-    x: point.x - size.width / 2,
-    y: point.y - size.height / 2,
+  const anchor =
+    artworkAnchors.find((option) => option.value === alignment) ??
+    artworkAnchors[0];
+  const anchored = {
+    x: point.x - size.width * anchor.x,
+    y: point.y - size.height * anchor.y,
   };
-  if ((!incoming && !outgoing) || (alignment === "center" && offset === 0))
-    return centered;
+  if (offset === 0) return anchored;
 
-  const offsetSide = alignment === "center" ? centerSide : alignment;
-  const side = offsetSide === "left" ? 1 : -1;
-  // Screen/world Y grows downwards, so left of an eastbound stroke is above it.
+  // Offset the anchor to the right of the directed path. Before a segment
+  // exists, use the same downward normal for the hover and first point.
   const normal = (direction: Position) => ({
-    x: side * direction.y,
-    y: -side * direction.x,
+    x: -direction.y,
+    y: direction.x,
   });
-  const support = (n: Position) =>
-    (alignment === "center"
-      ? 0
-      : (Math.abs(n.x) * size.width + Math.abs(n.y) * size.height) / 2) +
-    offset;
-  const n1 = normal(incoming ?? outgoing!);
-  const n2 = normal(outgoing ?? incoming!);
-  const r1 = support(n1),
-    r2 = support(n2);
-  const determinant = n1.x * n2.y - n1.y * n2.x;
-  let shift = { x: n2.x * r2, y: n2.y * r2 };
-
+  const n1 = normal(incoming ?? outgoing ?? { x: 1, y: 0 });
+  const n2 = normal(outgoing ?? incoming ?? { x: 1, y: 0 });
+  const determinant = n1.x * n2.y - n2.x * n1.y;
+  let shift = { x: n2.x * offset, y: n2.y * offset };
   if (Math.abs(determinant) > EPSILON) {
-    // Meet both offset lines at a join, keeping the axis-aligned footprint
-    // tangent to both segments instead of rotating the artwork.
     const join = {
-      x: (r1 * n2.y - r2 * n1.y) / determinant,
-      y: (n1.x * r2 - n2.x * r1) / determinant,
+      x: (offset * n2.y - offset * n1.y) / determinant,
+      y: (n1.x * offset - n2.x * offset) / determinant,
     };
-    // Avoid distant objects at near reversals / tight turns.
-    if (
-      Math.hypot(join.x, join.y) <=
-      2 * (Math.hypot(size.width, size.height) + Math.abs(offset))
-    )
-      shift = join;
+    // Limit the miter at tight turns and near reversals.
+    if (Math.hypot(join.x, join.y) <= 2 * Math.abs(offset)) shift = join;
   }
-  return { x: centered.x + shift.x, y: centered.y + shift.y };
+  return { x: anchored.x + shift.x, y: anchored.y + shift.y };
 }
