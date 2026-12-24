@@ -16,6 +16,7 @@ import {
   type FillMask,
   type FillPlacement,
 } from "~/editor/helpers/texture-fill";
+import type { FillSpill } from "~/editor/helpers/fill-spill";
 import { Tool } from "./tool-interface";
 import { SelectionVisibility } from "./selection-visibility";
 
@@ -37,6 +38,7 @@ export abstract class ArtworkFillTool<
     material: string;
     distance: number;
     anchor: FillAnchor;
+    spill: FillSpill;
     clip: number;
     preview: FillPreview | null;
   };
@@ -85,6 +87,8 @@ export abstract class ArtworkFillTool<
         this.region.source,
         { ...settings, clip: this.region.clip },
         this.region.area,
+        false,
+        state.fillSpill,
       );
       if (
         !preview ||
@@ -103,6 +107,7 @@ export abstract class ArtworkFillTool<
     settings: T,
     area?: FillArea,
     protectBoundary = false,
+    spill: FillSpill = "none",
   ): FillPreview | null {
     const { state } = this.getState();
     const assets = this.resolveAssets();
@@ -120,6 +125,7 @@ export abstract class ArtworkFillTool<
       cached.material === material &&
       cached.distance === distance &&
       cached.anchor === anchor &&
+      cached.spill === spill &&
       cached.clip === clip
     )
       return cached.preview;
@@ -137,6 +143,7 @@ export abstract class ArtworkFillTool<
           clip,
           padding,
           area,
+          spill,
         );
         const result = generateTextureFill(
           target,
@@ -165,6 +172,7 @@ export abstract class ArtworkFillTool<
       material,
       distance,
       anchor,
+      spill,
       clip,
       preview,
     };

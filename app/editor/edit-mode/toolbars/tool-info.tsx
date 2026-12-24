@@ -1,5 +1,10 @@
 import { CheckIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
-import { IconButton } from "~/components/ui/button";
+import { Button, IconButton } from "~/components/ui/button";
+import {
+  allowsFillSpill,
+  nextFillSpill,
+  toggleFillSpill,
+} from "~/editor/helpers/fill-spill";
 import { normalizeArtworkAnchor } from "~/editor/helpers/artwork-anchor";
 import { ArtworkAnchorControl } from "./picture-properties-toolbar";
 import {
@@ -145,7 +150,9 @@ export function ToolInfo() {
   useEditor((state) => state.polygons);
   const options = useEditor((state) => state.autoGrassOptions);
   const fillAnchor = useEditor((state) => state.fillAnchor);
-  const { getActiveTool, setToolState, setFillAnchor } = useEditorActions();
+  const fillSpill = useEditor((state) => state.fillSpill);
+  const { getActiveTool, setToolState, setFillAnchor, setFillSpill } =
+    useEditorActions();
   const activeTool = (
     registeredTools.length ? registeredTools : Object.values(defaultTools)
   ).find((tool) => tool.id === activeToolId);
@@ -367,6 +374,39 @@ export function ToolInfo() {
               className="h-6"
               onValueChange={setFillAnchor}
             />
+          </CanvasTipSegment>
+        )}
+        {fillMode && (
+          <CanvasTipSegment>
+            <span title="Allow visible fill to spill into other regions">
+              Spill
+            </span>
+            {(["inside", "outside"] as const).map((side) => (
+              <Button
+                key={side}
+                type="button"
+                size="sm"
+                className="h-5 rounded px-1.5 py-0 text-[11px] text-secondary aria-pressed:bg-primary-active aria-pressed:text-primary"
+                aria-label={`Allow ${side} spill`}
+                aria-pressed={allowsFillSpill(fillSpill, side)}
+                title={
+                  side === "inside"
+                    ? "Allow spill into enclosed areas"
+                    : "Allow spill beyond the outer boundary"
+                }
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => setFillSpill(toggleFillSpill(fillSpill, side))}
+              >
+                {side === "inside" ? "Inside" : "Outside"}
+              </Button>
+            ))}
+            <CanvasTipKeyButton
+              aria-label="Cycle spill options"
+              title="Cycle spill options (Space)"
+              onClick={() => setFillSpill(nextFillSpill(fillSpill))}
+            >
+              space
+            </CanvasTipKeyButton>
           </CanvasTipSegment>
         )}
         {fillPreview && (

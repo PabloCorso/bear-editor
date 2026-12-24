@@ -236,6 +236,7 @@ export function createEditorStore({
         initialPreferences?.vertexEdgeClickBehavior ??
         ("default" as VertexEdgeClickBehavior),
       fillAnchor: initialPreferences?.fillAnchor ?? "center",
+      fillSpill: initialPreferences?.fillSpill ?? "none",
       autoGrassOptions:
         initialPreferences?.autoGrassOptions ?? defaultAutoGrassOptions,
       isUIVisible: initialPreferences?.isUIVisible ?? true,
@@ -666,6 +667,7 @@ export function createEditorStore({
         },
 
         setFillAnchor: (fillAnchor) => set({ fillAnchor }),
+        setFillSpill: (fillSpill) => set({ fillSpill }),
         setAutoGrassOptions: (options) =>
           set((state) => ({
             autoGrassOptions: { ...state.autoGrassOptions, ...options },

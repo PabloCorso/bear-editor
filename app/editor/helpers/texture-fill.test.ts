@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { Polygon } from "~/editor/elma-types";
+import { Clip, type Polygon } from "~/editor/elma-types";
+import {
+  areaContains,
+  buildFillPenalty,
+  resolveFillRegion,
+} from "./smart-fill";
+import {
+  allowsFillSpill,
+  nextFillSpill,
+  normalizeFillSpill,
+  toggleFillSpill,
+  type FillSpill,
+} from "./fill-spill";
 import {
   createFillMask,
   generateTextureFill,
@@ -59,8 +71,14 @@ function expectRectangleCovered(
     [...new Set([0, limit, ...values.filter((v) => v > 0 && v < limit)])].sort(
       (a, b) => a - b,
     );
-  const xs = cuts(cores.flatMap((r) => [r.minX, r.maxX]), width);
-  const ys = cuts(cores.flatMap((r) => [r.minY, r.maxY]), height);
+  const xs = cuts(
+    cores.flatMap((r) => [r.minX, r.maxX]),
+    width,
+  );
+  const ys = cuts(
+    cores.flatMap((r) => [r.minY, r.maxY]),
+    height,
+  );
   for (let i = 1; i < xs.length; i++) {
     for (let j = 1; j < ys.length; j++) {
       const x = (xs[i - 1] + xs[i]) / 2;
@@ -126,7 +144,10 @@ describe("fill placement optimization", () => {
     expect(fill.error).toBeUndefined();
     expect(fill.placements).toHaveLength(2);
     expectRectangleCovered(fill.placements, 13.8, 2);
-    for (const { mask: name, position: { x, y } } of fill.placements) {
+    for (const {
+      mask: name,
+      position: { x, y },
+    } of fill.placements) {
       const mask = masks.find((m) => m.mask === name)!;
       const overlapWidth = Math.max(
         0,
@@ -137,6 +158,113 @@ describe("fill placement optimization", () => {
         Math.min(y + mask.height, 6.05) - Math.max(y, 2.05),
       );
       expect(overlapWidth * overlapHeight).toBeLessThan(1e-10);
+    }
+  });
+});
+
+describe("fill spill policies", () => {
+  const modes = ["none", "inside", "outside", "both"] as const;
+  it("defaults to no spill and cycles all four independent combinations", () => {
+    expect(normalizeFillSpill(undefined)).toBe("none");
+    expect(normalizeFillSpill("invalid")).toBe("none");
+    for (const [i, mode] of modes.entries()) {
+      expect(normalizeFillSpill(mode)).toBe(mode);
+      expect(nextFillSpill(mode)).toBe(modes[(i + 1) % modes.length]);
+      for (const side of ["inside", "outside"] as const) {
+        const updated = toggleFillSpill(mode, side);
+        expect(allowsFillSpill(updated, side)).toBe(
+          !allowsFillSpill(mode, side),
+        );
+        const other = side === "inside" ? "outside" : "inside";
+        expect(allowsFillSpill(updated, other)).toBe(
+          allowsFillSpill(mode, other),
+        );
+        expect(toggleFillSpill(updated, side)).toBe(mode);
+      }
+    }
+  });
+
+  it.each([Clip.Sky, Clip.Ground])(
+    "protects only the requested visible regions (clip %s)",
+    (clip) => {
+      const target = rectangle(0, 0, 13, 8);
+      const nested = rectangle(2, 1.5, 9, 5);
+      const pocket = rectangle(2.2, 1.7, 8.6, 4.6);
+      const neighbor = rectangle(13.12, 0, 6, 8);
+      const polygons =
+        clip === Clip.Sky
+          ? [target, nested, pocket, neighbor]
+          : [rectangle(-1, -1, 22, 11), target, nested, pocket, neighbor];
+      const region = resolveFillRegion({ x: 0.2, y: 0.2 }, polygons)!;
+      expect(region.clip).toBe(clip);
+      const innerPoint = { x: 5, y: 4 };
+      const outerPoint = { x: 14, y: 4 };
+      const hiddenPoint = { x: 2.1, y: 4 };
+      const targetPoint = { x: 0.2, y: 0.2 };
+      const strict = buildFillPenalty(target, polygons, clip, 8, region.area);
+      expect(strict).toEqual(
+        buildFillPenalty(target, polygons, clip, 8, region.area, "none"),
+      );
+      for (const mode of modes) {
+        const penalty = buildFillPenalty(
+          target,
+          polygons,
+          clip,
+          8,
+          region.area,
+          mode,
+        );
+        expect(areaContains(penalty, innerPoint)).toBe(
+          !allowsFillSpill(mode, "inside"),
+        );
+        expect(areaContains(penalty, outerPoint)).toBe(
+          !allowsFillSpill(mode, "outside"),
+        );
+        expect(areaContains(penalty, hiddenPoint)).toBe(false);
+        expect(areaContains(penalty, targetPoint)).toBe(false);
+      }
+    },
+  );
+
+  it("permits masks over enclosed pockets without expanding the coverage target", () => {
+    const target = rectangle(0, 0, 13, 8);
+    const polygons = [
+      target,
+      rectangle(2, 1.5, 9, 5),
+      rectangle(2.2, 1.7, 8.6, 4.6),
+    ];
+    const region = resolveFillRegion({ x: 0.2, y: 0.2 }, polygons)!;
+    function fill(mode: FillSpill) {
+      const penalty = buildFillPenalty(
+        target,
+        polygons,
+        region.clip,
+        8,
+        region.area,
+        mode,
+      );
+      return generateTextureFill(target, masks, penalty, region.area);
+    }
+    const strict = fill("none");
+    const permissive = fill("inside");
+    expect(strict.error).toBeUndefined();
+    expect(permissive.error).toBeUndefined();
+    expect(permissive.placements.length).toBeLessThan(strict.placements.length);
+    expect(areaContains(region.area, { x: 5, y: 4 })).toBe(false);
+    for (let x = 0.05; x < 13; x += 0.1) {
+      for (let y = 0.05; y < 8; y += 0.1) {
+        if (!areaContains(region.area, { x, y })) continue;
+        const covered = permissive.placements.some(({ mask, position }) => {
+          const { core } = masks.find((item) => item.mask === mask)!;
+          return (
+            x >= position.x + core.minX &&
+            x <= position.x + core.maxX &&
+            y >= position.y + core.minY &&
+            y <= position.y + core.maxY
+          );
+        });
+        if (!covered) throw new Error(`Uncovered target at ${x}, ${y}`);
+      }
     }
   });
 });

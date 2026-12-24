@@ -6,6 +6,7 @@ import { Clip, type Polygon, type Position } from "~/editor/elma-types";
 import { isPointInPolygon } from "./polygon-helpers";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import { polygonArea } from "./texture-fill";
+import type { FillSpill } from "./fill-spill";
 import type { WorldRect } from "~/editor/render/world-geometry";
 
 export type FillArea = Position[][][];
@@ -213,14 +214,17 @@ function overlaps(a: WorldRect, b: WorldRect) {
   );
 }
 
-/** Protect every visible part of the terrain outside the chosen fill area. */
+/** Protect visible terrain outside the chosen fill area according to the spill policy. */
 export function buildFillPenalty(
   target: Polygon,
   polygons: Polygon[],
   clip: Clip,
   padding: number,
   area: FillArea = [[target.vertices]],
+  spill: FillSpill = "none",
 ): FillArea {
+  // An explicit empty penalty retains adaptive placement and pruning.
+  if (spill === "both") return [];
   const bounds = getPolygonBounds(area.flat(2));
   const expanded = {
     minX: bounds.minX - padding,
@@ -243,7 +247,7 @@ export function buildFillPenalty(
       overlaps(expanded, getPolygonBounds(p.vertices)),
   );
   const outside = polygonClipping.difference(domain, toClipping(area));
-  if (clip === Clip.Unclipped) return fromClipping(outside);
+  if (clip === Clip.Unclipped) return fromClipping(protectedArea(outside));
 
   // Clipping is a global terrain parity test, not a per-polygon mask.
   // Enclosing sky regions and the unbounded ground can be visible too.
@@ -254,8 +258,20 @@ export function buildFillPenalty(
     if (piece.length) sky = polygonClipping.xor(sky, piece);
   }
   return fromClipping(
-    clip === Clip.Sky
-      ? polygonClipping.intersection(outside, sky)
-      : polygonClipping.difference(outside, sky),
+    protectedArea(
+      clip === Clip.Sky
+        ? polygonClipping.intersection(outside, sky)
+        : polygonClipping.difference(outside, sky),
+    ),
   );
+
+  function protectedArea(visible: MultiPolygon) {
+    if (spill === "none" || !visible.length) return visible;
+    // The outer rings distinguish enclosed holes from the surrounding world.
+    // Do not expand the target itself or paint every nested polygon.
+    const shells = toClipping(area.map(([outer]) => [outer]));
+    return spill === "inside"
+      ? polygonClipping.difference(visible, shells)
+      : polygonClipping.intersection(visible, shells);
+  }
 }

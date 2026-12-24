@@ -20,6 +20,7 @@ import {
   normalizeDistance,
   PICTURE_DISTANCE_STEP,
 } from "~/editor/helpers/picture-properties";
+import { nextFillSpill } from "~/editor/helpers/fill-spill";
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
 
 export type ArtworkMode = "stamp" | "line" | "draw" | "fill";
@@ -249,7 +250,7 @@ export abstract class ArtworkPlacementTool<
   }
 
   onKeyDown(event: KeyboardEvent) {
-    const { toolState, setToolState } = this.getState();
+    const { state, toolState, setToolState } = this.getState();
     if (
       !toolState ||
       event.metaKey ||
@@ -280,9 +281,13 @@ export abstract class ArtworkPlacementTool<
     } else if (event.altKey || event.ctrlKey) {
       return false;
     } else if (event.key === " ") {
-      // Fill derives clipping from the region.
-      if (toolState.mode !== "fill" && !event.repeat && !event.shiftKey)
-        setToolState({ clip: nextPictureClip(toolState.clip) } as Partial<T>);
+      if (!event.repeat && !event.shiftKey) {
+        if (toolState.mode === "fill") {
+          state.actions.setFillSpill(nextFillSpill(state.fillSpill));
+        } else {
+          setToolState({ clip: nextPictureClip(toolState.clip) } as Partial<T>);
+        }
+      }
     } else if (strokeMode && event.key === "Escape" && this.isInteracting()) {
       this.clear();
     } else if (

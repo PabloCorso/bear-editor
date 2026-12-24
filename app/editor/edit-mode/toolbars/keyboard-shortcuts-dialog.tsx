@@ -668,6 +668,7 @@ function getShortcutGroups(
               label: "Adjust distance",
             },
             { shortcut: "Space", label: "Change clipping (except Fill)" },
+            { shortcut: "Space", label: "Cycle spill options (Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust spacing (Line / Draw)",
@@ -690,6 +691,7 @@ function getShortcutGroups(
               label: "Adjust distance",
             },
             { shortcut: "Space", label: "Change clipping (except Fill)" },
+            { shortcut: "Space", label: "Cycle spill options (Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust spacing (Line / Draw)",

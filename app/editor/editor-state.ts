@@ -22,6 +22,7 @@ import type {
   CameraNavigation,
   VertexEdgeClickBehavior,
 } from "./editor-preference-types";
+import type { FillSpill } from "./helpers/fill-spill";
 import type { FillAnchor } from "./helpers/texture-fill";
 import type { AutoGrassOptions } from "./helpers/auto-grass";
 import type { PlayKeyBindings, PlaySettings } from "./play-mode/play-settings";
@@ -118,6 +119,7 @@ export type EditorState = EditorHistoryContent & {
   cameraNavigation: CameraNavigation;
   autoGrassOptions: AutoGrassOptions;
   fillAnchor: FillAnchor;
+  fillSpill: FillSpill;
   isUIVisible: boolean;
   isPlayMode: boolean;
 
@@ -225,6 +227,7 @@ export type EditorState = EditorHistoryContent & {
     setGrid: (settings: Partial<GridSettings>) => void;
     setGridSnapBypassed: (bypassed: boolean) => void;
     setFillAnchor: (anchor: FillAnchor) => void;
+    setFillSpill: (spill: FillSpill) => void;
     setAutoGrassOptions: (options: Partial<AutoGrassOptions>) => void;
     toggleLevelVisibility: (key: keyof LevelVisibilitySettings) => void;
     resetLevelVisibility: () => void;

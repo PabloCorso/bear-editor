@@ -1170,6 +1170,7 @@ function LevelPresetPreview({
               vertexEdgeClickBehavior: "default",
               autoGrassOptions: defaultAutoGrassOptions,
               fillAnchor: "center",
+              fillSpill: "none",
               grid: defaultGridSettings,
               cameraNavigation: defaultCameraNavigation,
             },
