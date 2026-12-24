@@ -1393,7 +1393,7 @@ export class EditorEngine {
     }
 
     if (modifier) {
-      if (event.key === "y" || (event.key === "z" && event.shiftKey)) {
+      if (event.key === "y" || (key === "Z" && event.shiftKey)) {
         this.redo();
         event.preventDefault();
         return;
