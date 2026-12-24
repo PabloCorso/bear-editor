@@ -1,8 +1,8 @@
 import { resolvePictureAtPosition } from "~/editor/helpers/picture-selection";
 import {
-  getVertexFillPolygon,
-  resolveVertexFillRegion,
-  type FillRegion,
+  getSelectionFillTargets,
+  resolveSelectionFillRegions,
+  type SelectionFillRegion,
 } from "~/editor/helpers/smart-fill";
 import type { FillPreview } from "./artwork-fill-tool";
 import type { TextureFillTool } from "./texture-fill-tool";
@@ -133,7 +133,7 @@ export type SelectToolState = {
   contextMenuType?: "selection";
   contextMenuPosition?: Position;
   contextMenuWorldPosition?: Position;
-  fillDraft?: { region: FillRegion; pictures: Picture[] };
+  fillDraft?: { regions: SelectionFillRegion[]; pictures: Picture[] };
 };
 
 type VertexSelection = { polygon: Polygon; vertex: Position };
@@ -1479,12 +1479,13 @@ export class SelectTool extends Tool<SelectToolState> {
     const { state, toolState } = this.getState();
     return (
       !!toolState &&
-      !!getVertexFillPolygon(toolState.selectedVertices, state.polygons)
+      getSelectionFillTargets(toolState.selectedVertices, state.polygons)
+        .length > 0
     );
   }
 
   public previewSelectedFill(
-    region: FillRegion,
+    regions: SelectionFillRegion[],
     kind: "textures" | "colors",
     picture: Pick<Picture, "name" | "texture" | "mask">,
     distance: number,
@@ -1494,26 +1495,34 @@ export class SelectTool extends Tool<SelectToolState> {
       kind === "textures" ? "textureFill" : "colorFill",
     );
     if (!fill) return { pictures: [], error: "Fill is unavailable." };
-    const preview = fill.previewPolygon(
-      region.source,
-      { ...picture, distance, clip: region.clip },
-      region.area,
-      true,
-    );
-    if (
-      state.pictures.length + preview.pictures.length >
-      EOL_LEVEL_LIMITS.pictures
-    )
-      return {
-        pictures: [],
-        error: "This fill exceeds the level picture limit.",
-      };
-    return preview;
+    const pictures: Picture[] = [];
+    for (const region of regions) {
+      const preview = fill.previewPolygon(
+        region.source,
+        { ...picture, distance, clip: region.clip },
+        region.area,
+        region.protectBoundary,
+      );
+      if (preview.error) return { pictures: [], error: preview.error };
+      if (
+        state.pictures.length + pictures.length + preview.pictures.length >
+        EOL_LEVEL_LIMITS.pictures
+      )
+        return {
+          pictures: [],
+          error: "This fill exceeds the level picture limit.",
+        };
+      pictures.push(...preview.pictures);
+    }
+    return { pictures };
   }
 
-  public setSelectedFillDraft(region?: FillRegion, pictures: Picture[] = []) {
+  public setSelectedFillDraft(
+    regions: SelectionFillRegion[] = [],
+    pictures: Picture[] = [],
+  ) {
     this.getState().setToolState({
-      fillDraft: region ? { region, pictures } : undefined,
+      fillDraft: regions.length ? { regions, pictures } : undefined,
     });
   }
 
@@ -1523,12 +1532,12 @@ export class SelectTool extends Tool<SelectToolState> {
     distance: number,
   ): string | null {
     const { state, toolState } = this.getState();
-    const region = resolveVertexFillRegion(
+    const regions = resolveSelectionFillRegions(
       toolState?.selectedVertices ?? [],
       state.polygons,
     );
-    if (!region) return "Select at least three vertices of one polygon.";
-    const preview = this.previewSelectedFill(region, kind, picture, distance);
+    if (!regions.length) return "The selection does not enclose a fill area.";
+    const preview = this.previewSelectedFill(regions, kind, picture, distance);
     if (preview.error) return preview.error;
     if (!preview.pictures.length) return "No tiles fit the selection.";
     this.setSelectedFillDraft();
@@ -1907,16 +1916,18 @@ export class SelectTool extends Tool<SelectToolState> {
     });
     return [
       ...(hideBounds ? [] : overlays.selection),
-      ...(toolState.fillDraft?.region.area.flatMap((polygon) =>
-        polygon.map((points) => ({
-          type: "polyline" as const,
-          points,
-          closed: true,
-          color: uiColors.boundsSelected,
-          width: 1 / state.zoom,
-          layer: "top" as const,
-        })),
-      ) ?? []),
+      ...(toolState.fillDraft?.regions
+        .flatMap((region) => region.area)
+        .flatMap((polygon) =>
+          polygon.map((points) => ({
+            type: "polyline" as const,
+            points,
+            closed: true,
+            color: uiColors.boundsSelected,
+            width: 1 / state.zoom,
+            layer: "top" as const,
+          })),
+        ) ?? []),
       ...(hideBounds ? [] : this.getTransformOverlays()),
       ...overlays.area,
     ];

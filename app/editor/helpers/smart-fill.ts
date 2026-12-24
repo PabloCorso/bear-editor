@@ -62,26 +62,95 @@ export function resolveFillRegion(
 
 type SelectedVertex = { polygon: Polygon; vertex: Position };
 
-/** Only partial, single-polygon selections define an unambiguous custom outline. */
-export function getVertexFillPolygon(
+export type SelectionFillRegion = FillRegion & { protectBoundary: boolean };
+
+type SelectionFillTarget = { source: Polygon; partial: boolean };
+
+/** Whole polygons can be filled together; a custom outline uses one polygon. */
+export function getSelectionFillTargets(
   selection: SelectedVertex[],
   polygons: Polygon[],
-): Polygon | null {
-  const source = selection[0]?.polygon;
-  if (!source || source.grass || !polygons.includes(source)) return null;
-  if (
-    selection.some(
-      ({ polygon, vertex }) =>
-        polygon !== source || !source.vertices.includes(vertex),
-    )
-  )
-    return null;
-  const selected = new Set(selection.map(({ vertex }) => vertex));
-  if (selected.size < 3 || selected.size >= source.vertices.length) return null;
+): SelectionFillTarget[] {
+  const groups = new Map<Polygon, Set<Position>>();
+  const available = new Set(polygons);
+  for (const { polygon, vertex } of selection) {
+    if (polygon.grass) continue;
+    if (!available.has(polygon) || !polygon.vertices.includes(vertex))
+      return [];
+    let vertices = groups.get(polygon);
+    if (!vertices) groups.set(polygon, (vertices = new Set()));
+    vertices.add(vertex);
+  }
+  const targets: SelectionFillTarget[] = [];
+  for (const [polygon, selected] of groups) {
+    if (selected.size < 3) return [];
+    const partial = selected.size < polygon.vertices.length;
+    if (partial && groups.size > 1) return [];
+    targets.push({
+      source: partial
+        ? {
+            grass: false,
+            vertices: polygon.vertices.filter((vertex) => selected.has(vertex)),
+          }
+        : polygon,
+      partial,
+    });
+  }
+  return targets;
+}
+
+/** Fill the polygon's own terrain region, excluding its nested polygons.
+ * Containment depth, not winding or relative area, determines clipping. */
+function resolveWholePolygonFillRegion(
+  source: Polygon,
+  polygons: Polygon[],
+): SelectionFillRegion | null {
+  if (polygonArea(source.vertices) <= 1e-12) return null;
+  const shape = asRing(source);
+  const bounds = getPolygonBounds(source.vertices);
+  let area: MultiPolygon = [shape];
+  let depth = 0;
+  for (const polygon of polygons) {
+    if (polygon === source || polygon.grass || polygon.vertices.length < 3)
+      continue;
+    const otherBounds = getPolygonBounds(polygon.vertices);
+    if (!overlaps(bounds, otherBounds)) continue;
+    const ring = asRing(polygon);
+    const encloses =
+      otherBounds.minX <= bounds.minX &&
+      otherBounds.minY <= bounds.minY &&
+      otherBounds.maxX >= bounds.maxX &&
+      otherBounds.maxY >= bounds.maxY &&
+      polygonClipping.difference(shape, ring).length === 0;
+    if (encloses) {
+      depth++;
+    } else {
+      area = polygonClipping.difference(area, ring);
+      if (!area.length) return null;
+    }
+  }
   return {
-    grass: false,
-    vertices: source.vertices.filter((vertex) => selected.has(vertex)),
+    source,
+    area: fromClipping(area),
+    clip: depth % 2 === 0 ? Clip.Sky : Clip.Ground,
+    protectBoundary: false,
   };
+}
+
+export function resolveSelectionFillRegions(
+  selection: SelectedVertex[],
+  polygons: Polygon[],
+): SelectionFillRegion[] {
+  const targets = getSelectionFillTargets(selection, polygons);
+  const regions: SelectionFillRegion[] = [];
+  for (const { source, partial } of targets) {
+    const region = partial
+      ? resolvePartialFillRegion(source, polygons)
+      : resolveWholePolygonFillRegion(source, polygons);
+    if (!region) return [];
+    regions.push(region);
+  }
+  return regions;
 }
 
 function fillAreaSize(area: FillArea) {
@@ -96,12 +165,11 @@ function fillAreaSize(area: FillArea) {
 
 /** Close the selection without adding any terrain. Infer clipping from the
  * dominant terrain inside the outline (including concave cave entrances). */
-export function resolveVertexFillRegion(
-  selection: SelectedVertex[],
+function resolvePartialFillRegion(
+  source: Polygon,
   polygons: Polygon[],
-): FillRegion | null {
-  const source = getVertexFillPolygon(selection, polygons);
-  if (!source || polygonArea(source.vertices) <= 1e-12) return null;
+): SelectionFillRegion | null {
+  if (polygonArea(source.vertices) <= 1e-12) return null;
   const shape = asRing(source);
   const bounds = getPolygonBounds(source.vertices);
   let sky: MultiPolygon = [];
@@ -120,7 +188,7 @@ export function resolveVertexFillRegion(
   const clip =
     fillAreaSize(skyArea) >= fillAreaSize(groundArea) ? Clip.Sky : Clip.Ground;
   const area = clip === Clip.Sky ? skyArea : groundArea;
-  return area.length ? { source, area, clip } : null;
+  return area.length ? { source, area, clip, protectBoundary: true } : null;
 }
 
 function asRing(polygon: Polygon): ClippingPolygon {

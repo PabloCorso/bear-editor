@@ -6,6 +6,10 @@ import {
   SelectTriggerIcon,
   SelectValue,
 } from "~/components/ui/select";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "~/components/ui/segmented-control";
 import { SpriteIcon } from "~/components/sprite-icon";
 import { AppleToolbar } from "./apple-tool-control";
 import { MissingAssetsSwitch } from "./missing-assets-switch";
@@ -37,8 +41,8 @@ import { Clip, type Picture } from "~/editor/elma-types";
 import type { SelectTool, SelectToolState } from "../tools/select-tool";
 import { useEditor } from "~/editor/use-editor-store";
 import {
-  resolveVertexFillRegion,
-  type FillRegion,
+  resolveSelectionFillRegions,
+  type SelectionFillRegion,
 } from "~/editor/helpers/smart-fill";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import {
@@ -79,7 +83,7 @@ export function ReplaceSelectionDialog({
 }) {
   const isFill = mode === "fill";
   const title = isFill ? "Fill" : "Replace";
-  const kinds = isFill ? fillKinds : replacementKinds;
+
   const [kind, setKind] = useState<ReplacementKind>(
     isFill ? "textures" : "object",
   );
@@ -128,29 +132,33 @@ export function ReplaceSelectionDialog({
       state.actions.getToolState<SelectToolState>("select")?.selectedVertices,
   );
   const pictureCount = useEditor((state) => state.pictures.length);
-  const region = useMemo(() => {
-    if (!isFill || !vertices) return null;
+  const regions = useMemo(() => {
+    if (!isFill || !vertices) return [];
     try {
-      return resolveVertexFillRegion(vertices, polygons);
+      return resolveSelectionFillRegions(vertices, polygons);
     } catch {
-      return null;
+      return [];
     }
   }, [isFill, vertices, polygons]);
   const fillPreview = useMemo(() => {
-    if (!region || !picture || (kind !== "textures" && kind !== "colors"))
+    if (
+      !regions.length ||
+      !picture ||
+      (kind !== "textures" && kind !== "colors")
+    )
       return null;
-    return tool.previewSelectedFill(region, kind, picture, fillDistance);
+    return tool.previewSelectedFill(regions, kind, picture, fillDistance);
     // Asset readiness and the existing picture count invalidate the preview.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tool, region, kind, picture, fillDistance, lgr, isLoaded, pictureCount]);
+  }, [tool, regions, kind, picture, fillDistance, lgr, isLoaded, pictureCount]);
   useEffect(() => {
     if (!isFill) return;
     tool.setSelectedFillDraft(
-      region ?? undefined,
+      regions,
       fillPreview?.error ? [] : fillPreview?.pictures,
     );
     return () => tool.setSelectedFillDraft();
-  }, [isFill, region, fillPreview, tool]);
+  }, [isFill, regions, fillPreview, tool]);
   useEffect(function cancelPendingClipboardOnUnmount() {
     return () => pending.current?.abort();
   }, []);
@@ -232,6 +240,14 @@ export function ReplaceSelectionDialog({
             onActivate: () => setPicture({ ...asset, texture: "", mask: "" }),
           }));
 
+  function changeKind(value: ReplacementKind | null) {
+    if (!value || value === kind) return;
+    setKind(value);
+    setPicture(null);
+    setReplacementOverrides({});
+    setError(null);
+  }
+
   function close() {
     pending.current?.abort();
     onClose();
@@ -277,30 +293,44 @@ export function ReplaceSelectionDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DialogBody className="gap-3">
-          <Select
-            items={kinds}
-            value={kind}
-            onValueChange={(value) => {
-              if (!value || value === kind) return;
-              setKind(value);
-              setPicture(null);
-              setReplacementOverrides({});
-              setError(null);
-            }}
-            disabled={busy}
-          >
-            <SelectTrigger aria-label="Type" className="self-start">
-              <SelectValue />
-              <SelectTriggerIcon />
-            </SelectTrigger>
-            <SelectContent>
-              {kinds.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
+          {isFill ? (
+            <SegmentedControl<ReplacementKind>
+              aria-label="Type"
+              value={kind}
+              onValueChange={changeKind}
+              disabled={busy}
+              className="self-start"
+            >
+              {fillKinds.map(({ value, label }) => (
+                <SegmentedControlItem
+                  key={value}
+                  value={value}
+                  className="h-7 min-w-[3.25rem] px-2 text-xs font-medium whitespace-nowrap"
+                >
                   {label}
-                </SelectItem>
+                </SegmentedControlItem>
               ))}
-            </SelectContent>
-          </Select>
+            </SegmentedControl>
+          ) : (
+            <Select
+              items={replacementKinds}
+              value={kind}
+              onValueChange={changeKind}
+              disabled={busy}
+            >
+              <SelectTrigger aria-label="Type" className="self-start">
+                <SelectValue />
+                <SelectTriggerIcon />
+              </SelectTrigger>
+              <SelectContent>
+                {replacementKinds.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           {kind === "object" && (
             <Toolbar aria-label="Objects" className="flex-wrap self-start">
               <AppleToolbar
@@ -413,16 +443,18 @@ export function ReplaceSelectionDialog({
               </div>
             </>
           )}
-          {isFill && region && <FillAreaPreview region={region} />}
+          {isFill && regions.length > 0 && (
+            <FillAreaPreview regions={regions} />
+          )}
           {(error ||
             (isFill &&
-              (!region
-                ? "The selected vertices do not enclose a fill area."
+              (!regions.length
+                ? "The selection does not enclose a fill area."
                 : fillPreview?.error))) && (
             <p role="alert" className="text-sm">
               {error ||
-                (!region
-                  ? "The selected vertices do not enclose a fill area."
+                (!regions.length
+                  ? "The selection does not enclose a fill area."
                   : fillPreview?.error)}
             </p>
           )}
@@ -447,55 +479,63 @@ export function ReplaceSelectionDialog({
 }
 
 /** A small geometry preview remains visible even if the dialog covers the canvas. */
-function FillAreaPreview({ region }: { region: FillRegion }) {
-  const bounds = getPolygonBounds(region.source.vertices);
+function FillAreaPreview({ regions }: { regions: SelectionFillRegion[] }) {
+  const bounds = getPolygonBounds(
+    regions.flatMap(({ source }) => source.vertices),
+  );
   const width = bounds.maxX - bounds.minX;
   const height = bounds.maxY - bounds.minY;
   const padding = Math.max(width, height) * 0.08;
-  const path = region.area
-    .flatMap((polygon) =>
-      polygon.map(
-        (ring) =>
-          ring
-            .map(({ x, y }, index) => `${index === 0 ? "M" : "L"}${x} ${y}`)
-            .join(" ") + " Z",
-      ),
-    )
-    .join(" ");
-  const outline = region.source.vertices
-    .map(({ x, y }) => `${x},${y}`)
-    .join(" ");
   return (
     <svg
       role="img"
-      aria-label={
-        region.clip === Clip.Sky ? "Sky fill area" : "Ground fill area"
-      }
+      aria-label="Fill areas"
       viewBox={`${bounds.minX - padding} ${bounds.minY - padding} ${width + 2 * padding} ${height + 2 * padding}`}
       className="h-24 w-full rounded-md border border-default text-primary"
     >
-      <path
-        d={path}
-        fill="currentColor"
-        fillOpacity={0.18}
-        fillRule="evenodd"
-      />
-      <path
-        d={path}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1}
-        vectorEffect="non-scaling-stroke"
-      />
-      <polygon
-        points={outline}
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity={0.45}
-        strokeDasharray="3 3"
-        strokeWidth={1}
-        vectorEffect="non-scaling-stroke"
-      />
+      {regions.map((region, index) => {
+        const path = region.area
+          .flatMap((polygon) =>
+            polygon.map(
+              (ring) =>
+                ring
+                  .map(({ x, y }, i) => `${i === 0 ? "M" : "L"}${x} ${y}`)
+                  .join(" ") + " Z",
+            ),
+          )
+          .join(" ");
+        const outline = region.source.vertices
+          .map(({ x, y }) => `${x},${y}`)
+          .join(" ");
+        return (
+          <g key={index}>
+            <path
+              d={path}
+              fill="currentColor"
+              fillOpacity={0.18}
+              fillRule="evenodd"
+            />
+            <path
+              d={path}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
+            {region.protectBoundary && (
+              <polygon
+                points={outline}
+                fill="none"
+                stroke="currentColor"
+                strokeOpacity={0.45}
+                strokeDasharray="3 3"
+                strokeWidth={1}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+          </g>
+        );
+      })}
     </svg>
   );
 }
