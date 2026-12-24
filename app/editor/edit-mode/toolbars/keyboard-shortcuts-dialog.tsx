@@ -636,11 +636,11 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            { shortcut: "Space", label: "Change clipping" },
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
             },
+            { shortcut: "Space", label: "Change clipping" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust spacing (Line / Draw)",
@@ -663,11 +663,11 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
             },
+            { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust spacing (Line / Draw)",
@@ -685,11 +685,11 @@ function getShortcutGroups(
           label: defaultTools.color.name,
           icon: <ColorToolIcon className="h-5 w-5" />,
           subItems: [
-            { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
             },
+            { shortcut: "Space", label: "Change clipping (except Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust spacing (Line / Draw)",

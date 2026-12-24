@@ -86,6 +86,7 @@ export function CanvasTipSegment({
 export function CanvasTipNumberControl({
   label,
   accessibleLabel,
+  labelStyle = "default",
   value,
   description,
   min,
@@ -95,6 +96,7 @@ export function CanvasTipNumberControl({
 }: {
   label: string;
   accessibleLabel: string;
+  labelStyle?: "default" | "compact" | "hidden";
   value: number;
   description?: string;
   min: number;
@@ -105,8 +107,19 @@ export function CanvasTipNumberControl({
   const { decrease, increase } = adjustmentShortcuts[priority];
   return (
     <CanvasTipSegment>
-      <span className="mr-1 whitespace-nowrap tabular-nums" title={description}>
-        {label}: {value}
+      <span
+        className="mr-1 whitespace-nowrap tabular-nums"
+        title={description ?? label}
+      >
+        {labelStyle === "hidden" ? (
+          <span className="sr-only">{label}: </span>
+        ) : (
+          <>
+            {label}
+            {labelStyle === "compact" ? " " : ": "}
+          </>
+        )}
+        {value}
       </span>
       <CanvasTipKeyButton
         className="size-5 p-0"

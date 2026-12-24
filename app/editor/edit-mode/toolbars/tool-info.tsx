@@ -144,7 +144,8 @@ export function ToolInfo() {
   useEditor((state) => state.mouseOnCanvas);
   useEditor((state) => state.polygons);
   const options = useEditor((state) => state.autoGrassOptions);
-  const { getActiveTool, setToolState } = useEditorActions();
+  const fillAnchor = useEditor((state) => state.fillAnchor);
+  const { getActiveTool, setToolState, setFillAnchor } = useEditorActions();
   const activeTool = (
     registeredTools.length ? registeredTools : Object.values(defaultTools)
   ).find((tool) => tool.id === activeToolId);
@@ -231,16 +232,32 @@ export function ToolInfo() {
       (placement.mode === "line" || placement.mode === "draw");
     const strokePreview = strokeMode ? artwork.getStrokePreview() : null;
     const fillPreview = fillMode ? artwork.getFillPreview() : null;
+    const clipLabel = pictureClipOptions.find(
+      (option) => option.value === placement.clip,
+    )?.label;
     const artworkProperties = (
       <>
+        <CanvasTipNumberControl
+          label="Distance"
+          labelStyle="hidden"
+          accessibleLabel="distance"
+          value={placement.distance}
+          min={MIN_PICTURE_DISTANCE}
+          max={MAX_PICTURE_DISTANCE}
+          onAdjust={(delta) =>
+            setToolState(activeToolId, {
+              distance: normalizeDistance(
+                placement.distance + delta * PICTURE_DISTANCE_STEP,
+              ),
+            })
+          }
+        />
         {!fillMode && (
           <CanvasTipSegment>
-            Clip:{" "}
-            {
-              pictureClipOptions.find(
-                (option) => option.value === placement.clip,
-              )?.label
-            }
+            <span title={`Clipping · ${clipLabel}`}>
+              <span aria-hidden="true">{clipLabel?.[0]}</span>
+              <span className="sr-only">{clipLabel}</span>
+            </span>
             <CanvasTipKeyButton
               aria-label="Change clipping"
               title="Change clipping (Space)"
@@ -254,20 +271,6 @@ export function ToolInfo() {
             </CanvasTipKeyButton>
           </CanvasTipSegment>
         )}
-        <CanvasTipNumberControl
-          label="Distance"
-          accessibleLabel="distance"
-          value={placement.distance}
-          min={MIN_PICTURE_DISTANCE}
-          max={MAX_PICTURE_DISTANCE}
-          onAdjust={(delta) =>
-            setToolState(activeToolId, {
-              distance: normalizeDistance(
-                placement.distance + delta * PICTURE_DISTANCE_STEP,
-              ),
-            })
-          }
-        />
       </>
     );
     if (strokeMode) {
@@ -279,6 +282,7 @@ export function ToolInfo() {
           {artworkProperties}
           <CanvasTipNumberControl
             label="Spacing"
+            labelStyle="compact"
             accessibleLabel="spacing"
             priority="secondary"
             value={placement.spacing ?? DEFAULT_ARTWORK_SPACING}
@@ -290,20 +294,9 @@ export function ToolInfo() {
               })
             }
           />
-          <CanvasTipSegment>
-            Anchor
-            <ArtworkAnchorControl
-              label="Stroke anchor"
-              preserveCanvasFocus
-              value={normalizeArtworkAnchor(placement.alignment)}
-              className="h-6"
-              onValueChange={(alignment) =>
-                setToolState(activeToolId, { alignment })
-              }
-            />
-          </CanvasTipSegment>
           <CanvasTipNumberControl
             label="Offset"
+            labelStyle="compact"
             accessibleLabel="offset"
             description="Moves the anchor to the right of the drawn path (negative: left)."
             value={placement.offset ?? DEFAULT_ARTWORK_OFFSET}
@@ -316,10 +309,21 @@ export function ToolInfo() {
               })
             }
           />
+          <CanvasTipSegment>
+            <ArtworkAnchorControl
+              label="Stroke anchor"
+              preserveCanvasFocus
+              value={normalizeArtworkAnchor(placement.alignment)}
+              className="h-6"
+              onValueChange={(alignment) =>
+                setToolState(activeToolId, { alignment })
+              }
+            />
+          </CanvasTipSegment>
           {strokePreview && (
             <CanvasTipSegment>
               {strokePreview.error ??
-                `${strokePreview.pictures.length} objects`}
+                `${strokePreview.pictures.length} ${strokePreview.pictures.length === 1 ? "item" : "items"}`}
               <IconButton
                 size="sm"
                 className="size-6"
@@ -354,9 +358,20 @@ export function ToolInfo() {
         aria-label="Active tool info"
       >
         {artworkProperties}
+        {fillMode && (
+          <CanvasTipSegment>
+            <ArtworkAnchorControl
+              label="Fill anchor"
+              preserveCanvasFocus
+              value={fillAnchor}
+              className="h-6"
+              onValueChange={setFillAnchor}
+            />
+          </CanvasTipSegment>
+        )}
         {fillPreview && (
           <CanvasTipSegment>
-            {`${fillPreview.pictures.length} objects`}
+            {`${fillPreview.pictures.length} ${fillPreview.pictures.length === 1 ? "item" : "items"}`}
           </CanvasTipSegment>
         )}
       </CanvasTipGroup>
