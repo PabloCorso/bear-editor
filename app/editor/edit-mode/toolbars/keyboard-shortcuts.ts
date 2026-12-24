@@ -36,7 +36,7 @@ export function isGoToPlayStartShortcut(
 }
 
 export const FIT_TO_VIEW_SHORTCUT = "Z";
-export const HIDE_BOUNDS_SHORTCUT = "Q";
+export const TOGGLE_BOUNDS_SHORTCUT = "B";
 export const AI_GUIDE_SHORTCUT = "Shift + A";
 export const OPEN_KEYBOARD_SHORTCUTS_SHORTCUT = "?";
 

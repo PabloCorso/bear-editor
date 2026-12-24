@@ -113,7 +113,7 @@ import { comparePictureLayers } from "~/editor/render/picture-layering";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
 import {
   FIT_TO_VIEW_SHORTCUT,
-  HIDE_BOUNDS_SHORTCUT,
+  TOGGLE_BOUNDS_SHORTCUT,
   isGoToPlayStartShortcut,
 } from "../toolbars/keyboard-shortcuts";
 
@@ -266,7 +266,6 @@ export class EditorEngine {
   private handleWindowBlur = () => {
     this.store.getState().actions.setGridSnapBypassed(false);
     this.pressedKeys.clear();
-    this.setBoundsHidden(false);
     this.updateModifierPressed(false);
     this.cancelTouchContextMenuTimer();
     this.pendingSelectTouch = null;
@@ -1189,7 +1188,7 @@ export class EditorEngine {
     const modifier = checkModifierKey(event);
 
     if (
-      key === HIDE_BOUNDS_SHORTCUT &&
+      key === TOGGLE_BOUNDS_SHORTCUT &&
       !event.ctrlKey &&
       !event.metaKey &&
       !event.altKey &&
@@ -1201,15 +1200,22 @@ export class EditorEngine {
         event.target.closest('[role="dialog"]')
       )
     ) {
-      if (!event.repeat) this.setBoundsHidden(true);
+      if (!event.repeat) this.setBoundsHidden(!this.boundsHidden);
       event.preventDefault();
       return;
     }
 
     const vertexVariantShortcuts: Partial<Record<string, VertexToolVariant>> =
       event.shiftKey
-        ? { P: "pipe", F: "frame", G: "autoGrass", S: "smooth" }
-        : { B: "brush", D: "draw", X: "cutConnect" };
+        ? {
+            B: "brush",
+            D: "draw",
+            P: "pipe",
+            F: "frame",
+            G: "autoGrass",
+            S: "smooth",
+          }
+        : { X: "cutConnect" };
     const variant = vertexVariantShortcuts[key];
     if (
       variant &&
@@ -1531,9 +1537,6 @@ export class EditorEngine {
   }
 
   private handleKeyUp = (event: KeyboardEvent) => {
-    if (event.key.toUpperCase() === HIDE_BOUNDS_SHORTCUT) {
-      this.setBoundsHidden(false);
-    }
     if (
       this.keyboardPanKeys.delete(event.key) &&
       this.keyboardPanKeys.size === 0
@@ -1836,9 +1839,6 @@ export class EditorEngine {
     let lastCurrentTool = state.activeToolId;
 
     this.unsubscribeStore = this.store.subscribe((state) => {
-      if (state.isPlayMode || getSpectatedRider(state.collaboration)) {
-        this.boundsHidden = false;
-      }
       const currentTrigger = state.fitToViewTrigger;
       if (currentTrigger !== lastFitToViewTrigger) {
         lastFitToViewTrigger = currentTrigger;
@@ -1919,7 +1919,9 @@ export class EditorEngine {
       withRemoteMoves(state),
       true,
       undefined,
-      this.boundsHidden,
+      this.boundsHidden &&
+        !state.isPlayMode &&
+        !getSpectatedRider(state.collaboration),
     );
     addRemoteDrafts(scene, state);
     const riders = this.remoteRiders.sample(

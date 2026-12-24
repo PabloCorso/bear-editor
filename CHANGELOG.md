@@ -17,7 +17,7 @@ All notable changes to this project will be documented in this file.
 - Add Layers to hide and lock elements by type or picture distance, with quick isolation and persistent selection filtering @Tarogato.
 - Fix grid size input losing focus in Canvas options ([#136](https://github.com/PabloCorso/bear-editor/issues/136)) @Tarogato.
 
-- Hold Q to temporarily hide bounds and outlines without changing selection or visibility ([#165](https://github.com/PabloCorso/bear-editor/issues/165)) @Tarogato.
+- Toggle bounds and outlines with B without changing selection or visibility preferences; Brush and Draw now use Shift + B and Shift + D ([#165](https://github.com/PabloCorso/bear-editor/issues/165)) @Tarogato.
 
 ## 2026-12-18
 
