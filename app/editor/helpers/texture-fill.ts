@@ -442,56 +442,95 @@ export function generateTextureFill(
     if (placements.length > MAX_PLACEMENTS)
       error = "This fill would need too many textures.";
   }
-  function cover(rect: WorldRect, depth = 0, boundaryDepth = 0): void {
-    if (error || alreadyCovered(rect)) return;
-    const refining = boundaryDepth > 0;
-    const coverage = intersection(rect, area, refining);
-    if (!Number.isFinite(coverage) || coverage <= EPSILON) return;
-    if (refining) rect = tighten(rect);
-    const chosen = choose(rect, refining);
-    if (error) return;
-    if (chosen && (!penalty || chosen.spill <= EPSILON)) {
-      add(chosen);
-      return;
-    }
-    if (penalty && chosen && !refining) {
-      const tight = tighten(rect);
-      if (
-        tight.minX !== rect.minX ||
-        tight.minY !== rect.minY ||
-        tight.maxX !== rect.maxX ||
-        tight.maxY !== rect.maxY
-      ) {
-        rect = tight;
-        const fit = choose(rect, true);
-        if (fit && fit.spill <= EPSILON) {
-          add(fit);
-          return;
-        }
+  function refineBoundary(
+    rect: WorldRect,
+    candidate: Candidate,
+    depth = 0,
+  ): Candidate[] {
+    let best = [candidate];
+    let bestSpill = candidate.spill;
+    if (bestSpill <= EPSILON || refinementWork >= MAX_REFINEMENT_WORK)
+      return best;
+
+    // The original candidate covers this entire cell. Keep it as a fallback
+    // unless a new plan covers the same target with less visible spill.
+    const tight = tighten(rect);
+    if (
+      tight.minX !== rect.minX ||
+      tight.minY !== rect.minY ||
+      tight.maxX !== rect.maxX ||
+      tight.maxY !== rect.maxY
+    ) {
+      rect = tight;
+      const fit = choose(rect, true);
+      if (fit && fit.spill < bestSpill) {
+        best = [fit];
+        bestSpill = fit.spill;
       }
     }
-    // A leaking fallback must never be committed. Split the affected cell
-    // further and leave only the unfillable edge uncovered if no mask fits.
-    const boundary = refining || !!chosen;
-    const width = rect.maxX - rect.minX;
-    const height = rect.maxY - rect.minY;
-    if (
-      boundary &&
-      (boundaryDepth >= 6 ||
-        Math.max(width, height) <= PIXEL ||
-        refinementWork >= MAX_REFINEMENT_WORK)
-    )
-      return;
-    if (depth >= 40) {
-      if (!boundary)
-        error = "Could not cover this polygon with the available masks.";
+    if (depth >= 3 || bestSpill <= EPSILON) return best;
+
+    // A split is speculative: if either half cannot be covered or the
+    // refinement budget runs out, retain the complete parent placement.
+    for (const alongX of [true, false]) {
+      if (refinementWork >= MAX_REFINEMENT_WORK) break;
+      if ((alongX ? rect.maxX - rect.minX : rect.maxY - rect.minY) <= PIXEL)
+        continue;
+      let valid = true;
+      let total = 0;
+      const trial: Candidate[] = [];
+      for (const part of split(rect, alongX)) {
+        if (alreadyCovered(part)) continue;
+        const coverage = intersection(part, area, true);
+        if (!Number.isFinite(coverage)) {
+          valid = false;
+          break;
+        }
+        if (coverage <= EPSILON) continue;
+        const cell = tighten(part);
+        const fit = choose(cell, true);
+        if (!fit) {
+          valid = false;
+          break;
+        }
+        const refined = refineBoundary(cell, fit, depth + 1);
+        trial.push(...refined);
+        total += refined.reduce((sum, item) => sum + item.spill, 0);
+        if (total >= bestSpill - EPSILON) {
+          valid = false;
+          break;
+        }
+      }
+      if (
+        valid &&
+        trial.length &&
+        total < bestSpill - EPSILON &&
+        placements.length + trial.length <= MAX_PLACEMENTS
+      ) {
+        best = trial;
+        bestSpill = total;
+        if (bestSpill <= EPSILON) break;
+      }
+    }
+    return best;
+  }
+  function cover(rect: WorldRect, depth = 0): void {
+    if (error || alreadyCovered(rect) || intersection(rect) <= EPSILON) return;
+    const chosen = choose(rect);
+    if (error) return;
+    if (chosen) {
+      const plan = penalty ? refineBoundary(rect, chosen) : [chosen];
+      for (const candidate of plan) add(candidate);
       return;
     }
-    const alongX = boundary
-      ? width >= height
-      : width / smallWidth >= height / smallHeight;
-    for (const part of split(rect, alongX))
-      cover(part, depth + 1, boundary ? boundaryDepth + 1 : 0);
+    if (depth >= 40) {
+      error = "Could not cover this polygon with the available masks.";
+      return;
+    }
+    const alongX =
+      (rect.maxX - rect.minX) / smallWidth >=
+      (rect.maxY - rect.minY) / smallHeight;
+    for (const part of split(rect, alongX)) cover(part, depth + 1);
   }
   for (let row = 0; row < rows && !error; row++) {
     for (let col = 0; col < cols && !error; col++) {
@@ -505,8 +544,6 @@ export function generateTextureFill(
       });
     }
   }
-  if (!error && penalty && !placements.length)
-    return fail("Cannot fill this area without spilling.");
   return error ? fail(error) : { placements };
 }
 
