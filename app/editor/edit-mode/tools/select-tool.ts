@@ -1489,12 +1489,12 @@ export class SelectTool extends Tool<SelectToolState> {
     kind: "textures" | "colors",
     picture: Pick<Picture, "name" | "texture" | "mask">,
     distance: number,
-  ): FillPreview {
+  ): FillPreview | null {
     const { state } = this.getState();
     const fill = state.actions.getTool<TextureFillTool | SceneryFillTool>(
       kind === "textures" ? "textureFill" : "colorFill",
     );
-    if (!fill) return { pictures: [], error: "Fill is unavailable." };
+    if (!fill || !regions.length) return null;
     const pictures: Picture[] = [];
     for (const region of regions) {
       const preview = fill.previewPolygon(
@@ -1503,15 +1503,12 @@ export class SelectTool extends Tool<SelectToolState> {
         region.area,
         region.protectBoundary,
       );
-      if (preview.error) return { pictures: [], error: preview.error };
       if (
+        !preview ||
         state.pictures.length + pictures.length + preview.pictures.length >
-        EOL_LEVEL_LIMITS.pictures
+          EOL_LEVEL_LIMITS.pictures
       )
-        return {
-          pictures: [],
-          error: "This fill exceeds the level picture limit.",
-        };
+        return null;
       pictures.push(...preview.pictures);
     }
     return { pictures };
@@ -1530,21 +1527,19 @@ export class SelectTool extends Tool<SelectToolState> {
     kind: "textures" | "colors",
     picture: Pick<Picture, "name" | "texture" | "mask">,
     distance: number,
-  ): string | null {
+  ): boolean {
     const { state, toolState } = this.getState();
     const regions = resolveSelectionFillRegions(
       toolState?.selectedVertices ?? [],
       state.polygons,
     );
-    if (!regions.length) return "The selection does not enclose a fill area.";
     const preview = this.previewSelectedFill(regions, kind, picture, distance);
-    if (preview.error) return preview.error;
-    if (!preview.pictures.length) return "No tiles fit the selection.";
+    if (!preview) return false;
     this.setSelectedFillDraft();
     this.edit(kind === "textures" ? "texture.fill" : "color.fill", () =>
       state.actions.setPictures([...state.pictures, ...preview.pictures]),
     );
-    return null;
+    return true;
   }
 
   getDrafts() {

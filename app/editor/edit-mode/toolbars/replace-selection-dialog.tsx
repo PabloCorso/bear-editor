@@ -150,8 +150,8 @@ export function ReplaceSelectionDialog({
   useEffect(() => {
     if (!isFill) return;
     tool.setSelectedFillDraft(
-      regions,
-      fillPreview?.error ? [] : fillPreview?.pictures,
+      fillPreview ? regions : [],
+      fillPreview?.pictures,
     );
     return () => tool.setSelectedFillDraft();
   }, [isFill, regions, fillPreview, tool]);
@@ -255,13 +255,18 @@ export function ReplaceSelectionDialog({
     setBusy(true);
     setError(null);
     try {
+      if (isFill) {
+        if (
+          picture &&
+          (kind === "textures" || kind === "colors") &&
+          tool.fillSelectedVertices(kind, picture, fillDistance)
+        )
+          onClose();
+        return;
+      }
       const result = needsPicture
         ? picture
-          ? isFill
-            ? kind === "textures" || kind === "colors"
-              ? tool.fillSelectedVertices(kind, picture, fillDistance)
-              : "Choose a texture or color."
-            : tool.replaceSelectionWithPicture(picture, replacementOverrides)
+          ? tool.replaceSelectionWithPicture(picture, replacementOverrides)
           : "Choose a material."
         : kind === "copied"
           ? await tool.replaceSelectionWithCopiedContent(controller.signal)
@@ -270,7 +275,7 @@ export function ReplaceSelectionDialog({
       if (result) setError(result);
       else onClose();
     } catch {
-      if (!controller.signal.aborted)
+      if (!isFill && !controller.signal.aborted)
         setError(`Could not ${mode} the selection. Try again.`);
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -432,7 +437,7 @@ export function ReplaceSelectionDialog({
                     ),
                   )}
                 />
-                {pickerItems.length === 0 && (
+                {!isFill && pickerItems.length === 0 && (
                   <p className="text-sm text-secondary">
                     No assets available in this LGR.
                   </p>
@@ -440,16 +445,9 @@ export function ReplaceSelectionDialog({
               </div>
             </>
           )}
-          {(error ||
-            (isFill &&
-              (!regions.length
-                ? "The selection does not enclose a fill area."
-                : fillPreview?.error))) && (
+          {!isFill && error && (
             <p role="alert" className="text-sm">
-              {error ||
-                (!regions.length
-                  ? "The selection does not enclose a fill area."
-                  : fillPreview?.error)}
+              {error}
             </p>
           )}
         </DialogBody>
@@ -459,7 +457,7 @@ export function ReplaceSelectionDialog({
             disabled={
               busy ||
               (isFill
-                ? !fillPreview?.pictures.length || !!fillPreview.error
+                ? !fillPreview
                 : count === 0 || (needsPicture && !picture))
             }
             onClick={() => void replace()}

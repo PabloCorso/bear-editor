@@ -31,8 +31,7 @@ export class TextureFillTool extends ArtworkFillTool<TextureFillToolState> {
   }
 
   protected getMasks(assets: LgrAssets, settings: TextureFillToolState) {
-    if (!assets.getSprite(settings.texture))
-      return "This texture is missing from the LGR.";
+    if (!assets.getSprite(settings.texture)) return [];
     if (this.maskAssets !== assets) {
       this.masks = standardSprites.textureMasks.flatMap((mask) => {
         const sprite = assets.getSpritePixels(mask);

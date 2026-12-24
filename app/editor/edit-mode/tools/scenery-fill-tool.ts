@@ -34,11 +34,9 @@ export abstract class SceneryFillTool extends ArtworkFillTool<SceneryFillToolSta
   }
 
   protected getMasks(assets: LgrAssets, settings: SceneryFillToolState) {
-    if (!settings.name) return "Choose a picture or color.";
+    if (!settings.name) return [];
     const sprite = assets.getSpritePixels(settings.name);
-    if (!sprite) return "This picture is missing from the LGR.";
-    if (sprite.width <= 0 || sprite.height <= 0)
-      return "This picture has no visible size.";
+    if (!sprite || sprite.width <= 0 || sprite.height <= 0) return [];
     const width = sprite.width * ELMA_PIXEL_SCALE;
     const height = sprite.height * ELMA_PIXEL_SCALE;
     return [

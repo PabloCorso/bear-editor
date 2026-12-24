@@ -18,7 +18,7 @@ import {
 import { Tool } from "./tool-interface";
 
 export type ArtworkFillState = Pick<Picture, "distance" | "clip">;
-export type FillPreview = { pictures: Picture[]; error?: string };
+export type FillPreview = { pictures: Picture[] };
 
 export abstract class ArtworkFillTool<
   T extends ArtworkFillState,
@@ -35,14 +35,11 @@ export abstract class ArtworkFillTool<
     material: string;
     distance: number;
     clip: number;
-    preview: FillPreview;
+    preview: FillPreview | null;
   };
 
   protected abstract materialKey(settings: T): string;
-  protected abstract getMasks(
-    assets: LgrAssets,
-    settings: T,
-  ): FillMask[] | string;
+  protected abstract getMasks(assets: LgrAssets, settings: T): FillMask[];
   protected abstract createPicture(
     placement: FillPlacement,
     settings: T,
@@ -83,16 +80,14 @@ export abstract class ArtworkFillTool<
         this.region.area,
       );
       if (
+        !preview ||
         state.pictures.length + preview.pictures.length >
-        EOL_LEVEL_LIMITS.pictures
+          EOL_LEVEL_LIMITS.pictures
       )
-        return {
-          pictures: [],
-          error: "This fill exceeds the level picture limit.",
-        };
+        return null;
       return preview;
     } catch {
-      return { pictures: [], error: "Could not resolve this fill area." };
+      return null;
     }
   }
 
@@ -101,11 +96,10 @@ export abstract class ArtworkFillTool<
     settings: T,
     area?: FillArea,
     protectBoundary = false,
-  ): FillPreview {
+  ): FillPreview | null {
     const { state } = this.getState();
     const assets = this.resolveAssets();
-    if (!assets?.isReady())
-      return { pictures: [], error: "LGR assets are loading." };
+    if (!assets?.isReady()) return null;
     const { distance, clip } = settings;
     const material = this.materialKey(settings);
     const cached = this.cached;
@@ -121,31 +115,31 @@ export abstract class ArtworkFillTool<
     )
       return cached.preview;
 
-    const masks = this.getMasks(assets, settings);
-    if (typeof masks === "string") return { pictures: [], error: masks };
-    if (!masks.length)
-      return { pictures: [], error: "No usable masks in this LGR." };
-    let preview: FillPreview;
+    let preview: FillPreview | null = null;
     try {
-      const padding = Math.max(
-        ...masks.map((mask) => Math.max(mask.width, mask.height)),
-      );
-      const penalty = buildFillPenalty(
-        target,
-        state.polygons,
-        clip,
-        padding,
-        area,
-      );
-      const result = generateTextureFill(target, masks, penalty, area);
-      preview = {
-        pictures: result.placements.map((placement) =>
-          this.createPicture(placement, settings),
-        ),
-        error: result.error,
-      };
+      const masks = this.getMasks(assets, settings);
+      if (masks.length) {
+        const padding = Math.max(
+          ...masks.map((mask) => Math.max(mask.width, mask.height)),
+        );
+        const penalty = buildFillPenalty(
+          target,
+          state.polygons,
+          clip,
+          padding,
+          area,
+        );
+        const result = generateTextureFill(target, masks, penalty, area);
+        if (!result.error && result.placements.length) {
+          preview = {
+            pictures: result.placements.map((placement) =>
+              this.createPicture(placement, settings),
+            ),
+          };
+        }
+      }
     } catch {
-      preview = { pictures: [], error: "Could not calculate this fill." };
+      // Unavailable fills have no preview or action.
     }
     this.cached = {
       target,
@@ -164,7 +158,7 @@ export abstract class ArtworkFillTool<
   commitArea(settings: T, position: Position): boolean {
     const { state } = this.getState();
     const preview = this.previewArea(settings, position);
-    if (!preview?.pictures.length || preview.error) return false;
+    if (!preview) return false;
     this.edit(this.fillAction, () =>
       state.actions.setPictures([...state.pictures, ...preview.pictures]),
     );

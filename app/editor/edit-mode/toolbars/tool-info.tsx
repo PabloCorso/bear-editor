@@ -364,7 +364,7 @@ export function ToolInfo() {
         {artworkProperties}
         {fillPreview && (
           <CanvasTipSegment>
-            {fillPreview.error ?? `${fillPreview.pictures.length} objects`}
+            {`${fillPreview.pictures.length} objects`}
           </CanvasTipSegment>
         )}
       </CanvasTipGroup>
