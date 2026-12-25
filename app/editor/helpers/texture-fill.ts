@@ -166,7 +166,11 @@ export function generateTextureFill(
     const cleaned =
       promoted === pruned ? pruned : pruneFill(promoted, masks, area, true);
     if (!preferBoundaryFallback) return cleaned;
-    const merged = mergeAlignedSmallMasks(cleaned, masks, area, penalty);
+    const consistent = mergeAlignedSmallMasks(cleaned, masks, area, penalty);
+    const merged =
+      consistent === cleaned
+        ? mergeAlignedSmallMasks(cleaned, masks, area, penalty, false)
+        : consistent;
     return merged === cleaned ? cleaned : pruneFill(merged, masks, area, true);
   };
   if (best.placements.length <= 1 || masks.length <= 1) return finish();
@@ -904,6 +908,7 @@ function mergeAlignedSmallMasks(
   masks: FillMask[],
   area: FillArea,
   penalty: FillArea,
+  includeSingles = true,
 ): TextureFillResult {
   if (masks.length < 2 || result.placements.length < 2) return result;
   const sorted = [...masks].sort((a, b) => coreArea(b) - coreArea(a));
@@ -982,7 +987,8 @@ function mergeAlignedSmallMasks(
   }
 
   function merge(run: FillPlacement[]): FillPlacement | undefined {
-    if (run.length < 2 || budget.remaining <= 0) return;
+    if (run.length < (includeSingles ? 1 : 2) || budget.remaining <= 0)
+      return;
     const rects = run.flatMap((p) => visible(smallest, p.position));
     // Only the pixels inside the fill target need to be preserved. Bounding
     // all outer-ring intersections is conservative even in the presence of holes.
@@ -999,11 +1005,13 @@ function mergeAlignedSmallMasks(
     const oldSpill = unionSpill(rects);
     if (oldSpill === undefined) return;
     let best: FillPlacement | undefined;
-    // Permit an extra one-pixel strip per run only provisionally. The final
-    // union check must still prove there is no increase in total spill.
+    // Also try single leftovers for a consistent mask size on the edge.
+    // Any provisional local allowance must pass the final union spill check.
     let bestSpill =
       oldSpill +
-      PIXEL * (bounds.maxX - bounds.minX + bounds.maxY - bounds.minY) +
+      (run.length === 1 ? 2 : 1) *
+        PIXEL *
+        (bounds.maxX - bounds.minX + bounds.maxY - bounds.minY) +
       EPSILON;
     for (const mask of sorted) {
       if (coreArea(mask) <= coreArea(smallest)) break;
@@ -1046,7 +1054,7 @@ function mergeAlignedSmallMasks(
     const replacements: FillPlacement[] = [];
     for (const row of rows.values()) {
       if (budget.remaining <= 0) break;
-      if (row.length < 2) continue;
+      if (!includeSingles && row.length < 2) continue;
       row.sort((a, b) => a.position[along] - b.position[along]);
       let start = 0;
       for (let end = 1; end <= row.length; end++) {
