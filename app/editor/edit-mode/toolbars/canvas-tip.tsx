@@ -2,7 +2,6 @@ import {
   adjustmentShortcuts,
   type AdjustmentPriority,
 } from "./keyboard-shortcuts";
-import { InfoIcon } from "@phosphor-icons/react/dist/ssr";
 import { cn } from "~/utils/misc";
 import { Button, type ButtonProps } from "~/components/ui/button";
 
@@ -60,7 +59,6 @@ export function CanvasTipGroup({
   return (
     <CanvasTipSection className={cn("flex-wrap", className)} {...props}>
       <CanvasTipSegment>
-        <InfoIcon aria-hidden className="-ml-1 size-4 shrink-0 text-primary" />
         <span className="text-primary">{title}</span>
       </CanvasTipSegment>
       {children}
@@ -75,7 +73,7 @@ export function CanvasTipSegment({
   return (
     <CanvasTip
       className={cn(
-        "shrink-0 gap-1.5 rounded-none px-2.5 first:rounded-l-full last:rounded-r-full",
+        "shrink-0 gap-1.5 rounded-none px-2 first:rounded-l-full last:rounded-r-full",
         className,
       )}
       {...props}
@@ -86,13 +84,14 @@ export function CanvasTipSegment({
 export function CanvasTipNumberControl({
   label,
   accessibleLabel,
-  labelStyle = "default",
+  labelStyle = "compact",
   value,
   description,
   min,
   max,
   priority = "primary",
   onAdjust,
+  children,
 }: {
   label: string;
   accessibleLabel: string;
@@ -103,6 +102,7 @@ export function CanvasTipNumberControl({
   max: number;
   priority?: AdjustmentPriority;
   onAdjust: (delta: number) => void;
+  children?: React.ReactNode;
 }) {
   const { decrease, increase } = adjustmentShortcuts[priority];
   return (
@@ -139,6 +139,7 @@ export function CanvasTipNumberControl({
       >
         {increase[0]}
       </CanvasTipKeyButton>
+      {children}
     </CanvasTipSegment>
   );
 }
@@ -159,7 +160,11 @@ export function CanvasTipKeyButton({
     <Button
       type="button"
       size="sm"
-      className={cn(keyClassName, className)}
+      className={cn(
+        keyClassName,
+        "aria-pressed:border-current aria-pressed:bg-primary aria-pressed:text-primary",
+        className,
+      )}
       onPointerDown={(event) => event.preventDefault()}
       {...props}
     >
