@@ -249,9 +249,7 @@ describe("fill placement optimization", () => {
     const smallCount = refined.placements.filter(
       (p) => p.mask === "small",
     ).length;
-    expect(smallCount).toBeLessThan(
-      strict.placements.filter((p) => p.mask === "small").length * 0.05,
-    );
+    expect(smallCount).toBe(0);
     // The same setting is not used when a real neighboring polygon is
     // within reach, or for whole-polygon and toolbar fills.
     expect(hasIsolatedFillBoundary(target, [polygon], 8)).toBe(true);
