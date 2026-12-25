@@ -21,6 +21,8 @@ export type FillMask = {
   height: number;
   core: WorldRect;
   visible?: WorldRect[];
+  // Fully opaque pixel runs with the same one-pixel inset as the core.
+  opaque?: WorldRect[];
 };
 export type FillPlacement = { mask: string; position: Position };
 export type TextureFillResult = { placements: FillPlacement[]; error?: string };
@@ -68,7 +70,8 @@ export function createFillMask(
     mask,
     width: sprite.width * PIXEL,
     height: sprite.height * PIXEL,
-    visible: visibleMaskRects(sprite),
+    visible: maskRects(sprite),
+    opaque: maskRects(sprite, true),
     core: {
       minX: (best.minX + 1) * PIXEL,
       minY: (best.minY + 1) * PIXEL,
@@ -78,21 +81,32 @@ export function createFillMask(
   };
 }
 
-// Merge visible pixel runs vertically; typical solid or rounded masks need
-// only a handful of rectangles. Pathological sprites keep rectangle scoring.
-function visibleMaskRects(sprite: MaskPixels): WorldRect[] | undefined {
+// Merge pixel runs vertically. Complex masks fall back to their footprint
+// for visible spill and their inset core for guaranteed opaque coverage.
+function maskRects(sprite: MaskPixels, opaque = false): WorldRect[] | undefined {
+  const alpha = (x: number, y: number) =>
+    sprite.pixels[(y * sprite.width + x) * 4 + 3];
+  const included = (x: number, y: number) => {
+    if (!opaque) return alpha(x, y) > 0;
+    // Keep the same one-pixel overlap margin as the rectangular core.
+    if (x === 0 || y === 0 || x === sprite.width - 1 || y === sprite.height - 1)
+      return false;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++)
+        if (alpha(x + dx, y + dy) !== 255) return false;
+    return true;
+  };
   const rectangles: WorldRect[] = [];
   let previous = new Map<string, WorldRect>();
   for (let y = 0; y < sprite.height; y++) {
     const current = new Map<string, WorldRect>();
     for (let x = 0; x < sprite.width; ) {
-      if (!sprite.pixels[(y * sprite.width + x) * 4 + 3]) {
+      if (!included(x, y)) {
         x++;
         continue;
       }
       const start = x++;
-      while (x < sprite.width && sprite.pixels[(y * sprite.width + x) * 4 + 3])
-        x++;
+      while (x < sprite.width && included(x, y)) x++;
       const key = `${start},${x}`;
       const existing = previous.get(key);
       if (existing) {
@@ -141,7 +155,11 @@ export function generateTextureFill(
   if (!penalty || initial.error || initial.placements.length <= 1) return initial;
 
   let best = pruneFill(initial, masks, area);
-  if (best.placements.length <= 1 || masks.length <= 1) return best;
+  // Leave the lattice, spill scoring and boundary refinement unchanged. Only
+  // clean up extra masks where a protected boundary needed adaptive placement.
+  const finish = () =>
+    penalty.length ? pruneFill(best, masks, area, true) : best;
+  if (best.placements.length <= 1 || masks.length <= 1) return finish();
 
   // Area alone doesn't pick the best lattice for a wide or tall region.
   // Only try one alternative, and only when its bounding grid is smaller.
@@ -155,7 +173,7 @@ export function generateTextureFill(
     largest,
   );
   if (grid === largest || gridCellCount(grid) >= gridCellCount(largest))
-    return best;
+    return finish();
 
   const alternative = generateTextureFillForGrid(
     polygon,
@@ -165,7 +183,7 @@ export function generateTextureFill(
     anchor,
     grid,
   );
-  if (alternative.error) return best;
+  if (alternative.error) return finish();
   const candidate = pruneFill(alternative, masks, area);
   // The default remains the fallback. Accept another lattice only when it
   // improves the count and we can prove it introduces no protected-area spill.
@@ -175,7 +193,7 @@ export function generateTextureFill(
   ) {
     best = candidate;
   }
-  return best;
+  return finish();
 }
 
 function generateTextureFillForGrid(
@@ -648,22 +666,41 @@ function spendOptimizationWork(budget: OptimizationBudget, work = 1) {
 
 // Use the existing inset opaque cores as coverage certificates. Removing a
 // placement is safe only if the union of the remaining cores covers its part
-// of the target. No mask margins, clipping decisions or positions are changed.
+// of the target. The optional shape pass uses the full inset opaque shape.
+// No mask margins, clipping decisions or positions are changed.
 function pruneFill(
   result: TextureFillResult,
   masks: FillMask[],
   area: FillArea,
+  fullShape = false,
 ): TextureFillResult {
   if (result.error || result.placements.length <= 1) return result;
   const budget = { remaining: MAX_OPTIMIZATION_WORK };
   const byName = new Map(masks.map((mask) => [mask.mask, mask]));
-  const entries = result.placements.map((placement) => ({
-    placement,
-    core: translateRect(byName.get(placement.mask)!.core, placement.position),
-    active: true,
-  }));
-  const width = Math.max(...masks.map((m) => m.core.maxX - m.core.minX));
-  const height = Math.max(...masks.map((m) => m.core.maxY - m.core.minY));
+  const footprint = (mask: FillMask): WorldRect => ({
+    minX: 0,
+    minY: 0,
+    maxX: mask.width,
+    maxY: mask.height,
+  });
+  const entries = result.placements.map((placement) => {
+    const mask = byName.get(placement.mask)!;
+    return {
+      placement,
+      mask,
+      bounds: translateRect(
+        fullShape ? footprint(mask) : mask.core,
+        placement.position,
+      ),
+      active: true,
+    };
+  });
+  const width = Math.max(
+    ...masks.map((m) => (fullShape ? m.width : m.core.maxX - m.core.minX)),
+  );
+  const height = Math.max(
+    ...masks.map((m) => (fullShape ? m.height : m.core.maxY - m.core.minY)),
+  );
   const buckets = new Map<string, number[]>();
   const keys = (rect: WorldRect) => {
     const result: string[] = [];
@@ -682,8 +719,8 @@ function pruneFill(
     }
     return result;
   };
-  entries.forEach(({ core }, index) => {
-    for (const key of keys(core)) {
+  entries.forEach(({ bounds }, index) => {
+    for (const key of keys(bounds)) {
       const bucket = buckets.get(key);
       if (bucket) bucket.push(index);
       else buckets.set(key, [index]);
@@ -691,13 +728,17 @@ function pruneFill(
   });
   const intersection = createOptimizationIntersection(area, budget);
 
-  // Reverse insertion order preserves the earlier grid placements and makes
-  // the result deterministic. Already removed placements cannot cover others.
+  // Preserve the original grid pruning order. In the extra shape pass,
+  // try smaller masks first so equivalent coverage favors larger masks.
+  const order = entries.map((_, index) => index).reverse();
+  if (fullShape)
+    order.sort((a, b) => coreArea(entries[a].mask) - coreArea(entries[b].mask));
   let activeCount = entries.length;
-  for (let index = entries.length - 1; index >= 0 && activeCount > 1; index--) {
+  for (const index of order) {
+    if (activeCount <= 1) break;
     const entry = entries[index];
     const neighbors = new Set<number>();
-    for (const key of keys(entry.core)) {
+    for (const key of keys(entry.bounds)) {
       for (const neighbor of buckets.get(key) ?? []) {
         if (!spendOptimizationWork(budget)) return finish();
         if (neighbor !== index && entries[neighbor].active)
@@ -705,13 +746,28 @@ function pruneFill(
       }
     }
     if (!neighbors.size) continue;
-    let uncovered = [entry.core];
+    // The extra pass removes a shape only when its visible contribution to
+    // the target is covered by other inset opaque runs (never partial alpha).
+    const required = fullShape
+      ? entry.mask.visible ?? [footprint(entry.mask)]
+      : [entry.mask.core];
+    if (fullShape && !spendOptimizationWork(budget, required.length))
+      return finish();
+    let uncovered = required.map((rect) =>
+      translateRect(rect, entry.placement.position),
+    );
     for (const neighbor of [...neighbors].sort((a, b) => a - b)) {
       if (!uncovered.length) break;
-      if (!spendOptimizationWork(budget, uncovered.length)) return finish();
-      uncovered = uncovered.flatMap((rect) =>
-        subtractRect(rect, entries[neighbor].core),
-      );
+      const other = entries[neighbor];
+      const coverage = fullShape
+        ? other.mask.opaque ?? [other.mask.core]
+        : [other.mask.core];
+      for (const rect of coverage) {
+        if (!uncovered.length) break;
+        if (!spendOptimizationWork(budget, uncovered.length)) return finish();
+        const covered = translateRect(rect, other.placement.position);
+        uncovered = uncovered.flatMap((part) => subtractRect(part, covered));
+      }
     }
     let missing = 0;
     for (const rect of uncovered) {
