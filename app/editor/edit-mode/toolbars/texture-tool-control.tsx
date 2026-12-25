@@ -253,7 +253,6 @@ export function TextureToolControl(props: ToolControlButtonProps) {
             <PicturePropertiesToolbar
               variant="compact-inline"
               distance={selectedDistance}
-              fill
               onDistanceChange={(distance) =>
                 setToolState<TextureToolState>(defaultTools.texture.id, {
                   distance,

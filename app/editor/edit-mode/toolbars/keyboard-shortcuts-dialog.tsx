@@ -380,6 +380,8 @@ function getShortcutGroups(
               shortcut: "Right click",
               label: "Complete area selection",
             },
+            { shortcut: "Enter", label: "Apply selection fill" },
+            { shortcut: "Esc", label: "Cancel selection fill" },
             {
               shortcut: `${modifier} + C`,
               label: "Copy selection (excluding starts and session artifacts)",
@@ -668,7 +670,7 @@ function getShortcutGroups(
               label: "Adjust distance",
             },
             { shortcut: "Space", label: "Change clipping (except Fill)" },
-            { shortcut: "Space", label: "Cycle spill options (Fill)" },
+            { shortcut: "Space", label: "Cycle overflow options (Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust spacing (Line / Draw)",
@@ -691,7 +693,7 @@ function getShortcutGroups(
               label: "Adjust distance",
             },
             { shortcut: "Space", label: "Change clipping (except Fill)" },
-            { shortcut: "Space", label: "Cycle spill options (Fill)" },
+            { shortcut: "Space", label: "Cycle overflow options (Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust spacing (Line / Draw)",

@@ -6,10 +6,6 @@ import {
   SelectTriggerIcon,
   SelectValue,
 } from "~/components/ui/select";
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "~/components/ui/segmented-control";
 import { SpriteIcon } from "~/components/sprite-icon";
 import { AppleToolbar } from "./apple-tool-control";
 import { MissingAssetsSwitch } from "./missing-assets-switch";
@@ -33,19 +29,15 @@ import { cn } from "~/utils/misc";
 import {
   usePictureSprites,
   useTextureMaskSprites,
-  useTextureSprites,
   useLgrAssets,
   useLgrSprite,
 } from "~/components/use-lgr-assets";
 import { Clip, type Picture } from "~/editor/elma-types";
-import type { SelectTool, SelectToolState } from "../tools/select-tool";
-import { useEditor } from "~/editor/use-editor-store";
-import { resolveSelectionFillRegions } from "~/editor/helpers/smart-fill";
+import type { SelectTool } from "../tools/select-tool";
 import {
   PictureTexturePicker,
   formatMaskTitle,
   formatSpriteTitle,
-  getTextureFillPreviewProps,
 } from "./picture-texture-picker";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { defaultAppleState } from "../tools/apple-tools";
@@ -60,35 +52,26 @@ const materialKinds = [
   { value: "textures", label: "Texture" },
   { value: "colors", label: "Color" },
 ] as const;
-const fillKinds = materialKinds.filter(({ value }) => value !== "pictures");
 const replacementKinds: { value: ReplacementKind; label: string }[] = [
   { value: "object", label: "Object" },
   ...materialKinds,
   { value: "copied", label: "Clipboard" },
 ];
 
-/** Local settings remain drafts until Apply or Replace is clicked. */
+/** Local settings remain drafts until Replace is clicked. */
 export function ReplaceSelectionDialog({
   tool,
-  mode = "replace",
   onClose,
 }: {
   tool: SelectTool;
-  mode?: "replace" | "fill";
   onClose: () => void;
 }) {
-  const isFill = mode === "fill";
-  const title = isFill ? "Fill" : "Replace";
-
-  const [kind, setKind] = useState<ReplacementKind>(
-    isFill ? "textures" : "object",
-  );
+  const [kind, setKind] = useState<ReplacementKind>("object");
   const [objectKind, setObjectKind] = useState<ObjectKind>("apples");
   const [apple, setApple] = useState(defaultAppleState);
   const [picture, setPicture] = useState<Omit<Picture, "position"> | null>(
     null,
   );
-  const [fillDistance, setFillDistance] = useState(750);
   const [replacementOverrides, setReplacementOverrides] = useState<
     Partial<Pick<Picture, "distance" | "clip">>
   >({});
@@ -104,68 +87,17 @@ export function ReplaceSelectionDialog({
     isLoaded &&
     (lgr.getTextures(true, true).length > lgr.getTextures().length ||
       lgr.getTextureMasks(true).length > lgr.getTextureMasks().length);
-  const pictureSprites = usePictureSprites(
-    true,
-    !isFill && showMissingPictures,
-  );
-  const textureSprites = useTextureMaskSprites(
-    !isFill,
-    !isFill && showMissingTextures,
-  );
+  const pictureSprites = usePictureSprites(true, showMissingPictures);
+  const textureSprites = useTextureMaskSprites(true, showMissingTextures);
   const [showAllColors, setShowAllColors] = useState(false);
   const killerIcon = useLgrSprite("qkiller");
   const flowerIcon = useLgrSprite("qexit");
-  const fillTextures = useTextureSprites();
   const { ordered, baseNames } = useMemo(
     () => getColorPalette(lgr.getColorSprites()),
     // Assets load into the same LGR instance.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lgr, isLoaded],
   );
-  const polygons = useEditor((state) => state.polygons);
-  const vertices = useEditor(
-    (state) =>
-      state.actions.getToolState<SelectToolState>("select")?.selectedVertices,
-  );
-  const fillAnchor = useEditor((state) => state.fillAnchor);
-  const pictureCount = useEditor((state) => state.pictures.length);
-  const regions = useMemo(() => {
-    if (!isFill || !vertices) return [];
-    try {
-      return resolveSelectionFillRegions(vertices, polygons);
-    } catch {
-      return [];
-    }
-  }, [isFill, vertices, polygons]);
-  const fillPreview = useMemo(() => {
-    if (
-      !regions.length ||
-      !picture ||
-      (kind !== "textures" && kind !== "colors")
-    )
-      return null;
-    return tool.previewSelectedFill(regions, kind, picture, fillDistance);
-    // Asset readiness and the existing picture count invalidate the preview.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    tool,
-    regions,
-    kind,
-    picture,
-    fillDistance,
-    fillAnchor,
-    lgr,
-    isLoaded,
-    pictureCount,
-  ]);
-  useEffect(() => {
-    if (!isFill) return;
-    tool.setSelectedFillDraft(
-      fillPreview ? regions : [],
-      fillPreview?.pictures,
-    );
-    return () => tool.setSelectedFillDraft();
-  }, [isFill, regions, fillPreview, tool]);
   useEffect(function cancelPendingClipboardOnUnmount() {
     return () => pending.current?.abort();
   }, []);
@@ -180,9 +112,7 @@ export function ReplaceSelectionDialog({
       );
   const sprites =
     kind === "textures"
-      ? isFill
-        ? fillTextures
-        : textureSprites
+      ? textureSprites
       : kind === "colors"
         ? colorSprites
         : pictureSprites;
@@ -193,36 +123,23 @@ export function ReplaceSelectionDialog({
       : kind === "colors"
         ? (colorSprites[0]?.picture ?? { distance: 0, clip: Clip.Unclipped })
         : (pictureSprites[0]?.picture ?? defaultPictureState));
-  const properties = isFill
-    ? { distance: fillDistance, clip: undefined }
-    : {
-        ...tool.getReplacementPictureDefaults(assetDefaults),
-        ...replacementOverrides,
-      };
+  const properties = {
+    ...tool.getReplacementPictureDefaults(assetDefaults),
+    ...replacementOverrides,
+  };
 
   const pickerItems =
     kind === "textures"
-      ? isFill
-        ? fillTextures.map(({ texture, src, width, height }) => ({
-            key: texture.texture,
-            label: formatSpriteTitle(texture.texture),
-            previewSrc: src,
-            ...getTextureFillPreviewProps(width, height),
-            width,
-            height,
-            isSelected: picture?.texture === texture.texture,
-            onActivate: () => setPicture({ name: "", ...texture }),
-          }))
-        : textureSprites.map(({ texture, mask, ...sprite }) => ({
-            key: `${texture.texture}-${mask}`,
-            label: `${formatSpriteTitle(texture.texture)} ${formatMaskTitle(mask)}`,
-            previewSrc: sprite.maskedSrc ?? sprite.src,
-            width: sprite.width,
-            height: sprite.height,
-            isSelected:
-              picture?.texture === texture.texture && picture?.mask === mask,
-            onActivate: () => setPicture({ name: "", ...texture, mask }),
-          }))
+      ? textureSprites.map(({ texture, mask, ...sprite }) => ({
+          key: `${texture.texture}-${mask}`,
+          label: `${formatSpriteTitle(texture.texture)} ${formatMaskTitle(mask)}`,
+          previewSrc: sprite.maskedSrc ?? sprite.src,
+          width: sprite.width,
+          height: sprite.height,
+          isSelected:
+            picture?.texture === texture.texture && picture?.mask === mask,
+          onActivate: () => setPicture({ name: "", ...texture, mask }),
+        }))
       : kind === "colors"
         ? colorSprites.map(({ picture: asset, rgb, width, height }) => ({
             key: asset.name,
@@ -266,15 +183,6 @@ export function ReplaceSelectionDialog({
     setBusy(true);
     setError(null);
     try {
-      if (isFill) {
-        if (
-          picture &&
-          (kind === "textures" || kind === "colors") &&
-          tool.fillSelectedVertices(kind, picture, fillDistance)
-        )
-          onClose();
-        return;
-      }
       const result = needsPicture
         ? picture
           ? tool.replaceSelectionWithPicture(picture, replacementOverrides)
@@ -286,8 +194,8 @@ export function ReplaceSelectionDialog({
       if (result) setError(result);
       else onClose();
     } catch {
-      if (!isFill && !controller.signal.aborted)
-        setError(`Could not ${mode} the selection. Try again.`);
+      if (!controller.signal.aborted)
+        setError(`Could not replace the selection. Try again.`);
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
@@ -302,29 +210,27 @@ export function ReplaceSelectionDialog({
     >
       <DialogContent>
         <DialogHeader showCloseButton>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>Replace</DialogTitle>
         </DialogHeader>
         <DialogBody className="gap-3">
-          {!isFill && (
-            <Select
-              items={replacementKinds}
-              value={kind}
-              onValueChange={changeKind}
-              disabled={busy}
-            >
-              <SelectTrigger aria-label="Type" className="self-start">
-                <SelectValue />
-                <SelectTriggerIcon />
-              </SelectTrigger>
-              <SelectContent>
-                {replacementKinds.map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+          <Select
+            items={replacementKinds}
+            value={kind}
+            onValueChange={changeKind}
+            disabled={busy}
+          >
+            <SelectTrigger aria-label="Type" className="self-start">
+              <SelectValue />
+              <SelectTriggerIcon />
+            </SelectTrigger>
+            <SelectContent>
+              {replacementKinds.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {kind === "object" && (
             <Toolbar aria-label="Objects" className="flex-wrap self-start">
               <AppleToolbar
@@ -373,32 +279,13 @@ export function ReplaceSelectionDialog({
           {needsPicture && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                {isFill && (
-                  <SegmentedControl<ReplacementKind>
-                    aria-label="Type"
-                    value={kind}
-                    onValueChange={changeKind}
-                    disabled={busy}
-                    className="shrink-0"
-                  >
-                    {fillKinds.map(({ value, label }) => (
-                      <SegmentedControlItem
-                        key={value}
-                        value={value}
-                        className="h-7 min-w-[3.25rem] px-2 text-xs font-medium whitespace-nowrap"
-                      >
-                        {label}
-                      </SegmentedControlItem>
-                    ))}
-                  </SegmentedControl>
-                )}
-                {!isFill && kind === "pictures" && hasMissingPictures && (
+                {kind === "pictures" && hasMissingPictures && (
                   <MissingAssetsSwitch
                     checked={showMissingPictures}
                     onCheckedChange={setShowMissingPictures}
                   />
                 )}
-                {!isFill && kind === "textures" && hasMissingTextures && (
+                {kind === "textures" && hasMissingTextures && (
                   <MissingAssetsSwitch
                     checked={showMissingTextures}
                     onCheckedChange={setShowMissingTextures}
@@ -416,30 +303,24 @@ export function ReplaceSelectionDialog({
                   variant="compact-inline"
                   distance={properties.distance}
                   clip={properties.clip}
-                  fill={isFill}
-                  onDistanceChange={(distance) => {
-                    if (isFill) setFillDistance(distance);
-                    else
-                      setReplacementOverrides((current) => ({
-                        ...current,
-                        distance,
-                      }));
-                  }}
-                  onClipChange={
-                    isFill
-                      ? undefined
-                      : (clip) =>
-                          setReplacementOverrides((current) => ({
-                            ...current,
-                            clip,
-                          }))
+                  onDistanceChange={(distance) =>
+                    setReplacementOverrides((current) => ({
+                      ...current,
+                      distance,
+                    }))
+                  }
+                  onClipChange={(clip) =>
+                    setReplacementOverrides((current) => ({
+                      ...current,
+                      clip,
+                    }))
                   }
                 />
               </div>
               <div className="max-h-64 overflow-y-auto">
                 <PictureTexturePicker
                   embedded
-                  compact={isFill || kind === "colors"}
+                  compact={kind === "colors"}
                   maxColumns={showAllColors && kind === "colors" ? 6 : 4}
                   items={pickerItems}
                   maxSpriteDimension={Math.max(
@@ -449,7 +330,7 @@ export function ReplaceSelectionDialog({
                     ),
                   )}
                 />
-                {!isFill && pickerItems.length === 0 && (
+                {pickerItems.length === 0 && (
                   <p className="text-sm text-secondary">
                     No assets available in this LGR.
                   </p>
@@ -457,7 +338,7 @@ export function ReplaceSelectionDialog({
               </div>
             </>
           )}
-          {!isFill && error && (
+          {error && (
             <p role="alert" className="text-sm">
               {error}
             </p>
@@ -466,19 +347,10 @@ export function ReplaceSelectionDialog({
         <DialogFooter>
           <Button
             variant="accent"
-            disabled={
-              busy ||
-              (isFill
-                ? !fillPreview
-                : count === 0 || (needsPicture && !picture))
-            }
+            disabled={busy || count === 0 || (needsPicture && !picture)}
             onClick={() => void replace()}
           >
-            {busy && kind === "copied"
-              ? "Reading clipboard…"
-              : isFill
-                ? "Apply"
-                : title}
+            {busy && kind === "copied" ? "Reading clipboard…" : "Replace"}
           </Button>
         </DialogFooter>
       </DialogContent>

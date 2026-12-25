@@ -2,7 +2,6 @@ import {
   artworkAnchors,
   type ArtworkAnchor,
 } from "~/editor/helpers/artwork-anchor";
-import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
 import {
@@ -32,7 +31,6 @@ type PicturePropertyValue = number | typeof MIXED_VALUE;
 type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
   distance: PicturePropertyValue;
   clip?: Clip | typeof MIXED_VALUE;
-  fill?: boolean;
   variant?: "inline" | "compact-inline";
   density?: "tile" | "selection";
   onDistanceChange: (distance: number) => void;
@@ -42,7 +40,6 @@ type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
 export function PicturePropertiesToolbar({
   distance,
   clip,
-  fill = false,
   variant = "inline",
   density,
   onDistanceChange,
@@ -76,7 +73,6 @@ export function PicturePropertiesToolbar({
         distance={normalizedDistance}
         onCommit={onDistanceChange}
       />
-      {fill && <FillAnchorControl />}
       {clip !== undefined && onClipChange && (
         <ClipControl
           tile={tile}
@@ -227,18 +223,6 @@ function ClipControl({
         </Tooltip>
       ))}
     </SegmentedControl>
-  );
-}
-
-function FillAnchorControl() {
-  const anchor = useEditor((state) => state.fillAnchor);
-  const { setFillAnchor } = useEditorActions();
-  return (
-    <ArtworkAnchorControl
-      label="Fill anchor"
-      value={anchor}
-      onValueChange={setFillAnchor}
-    />
   );
 }
 

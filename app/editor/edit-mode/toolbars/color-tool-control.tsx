@@ -179,7 +179,6 @@ function ColorListControl({
                 variant="compact-inline"
                 distance={distance}
                 clip={isFill ? undefined : clip}
-                fill={isFill}
                 onDistanceChange={(distance) => updateColor({ distance })}
                 onClipChange={
                   isFill ? undefined : (clip) => updateColor({ clip })

@@ -14,7 +14,6 @@ import {
   sampleArtworkStroke,
   strokeDistance as distance,
 } from "~/editor/helpers/artwork-stroke";
-import type { ArtworkAnchor } from "~/editor/helpers/artwork-anchor";
 import {
   nextPictureClip,
   normalizeDistance,
@@ -42,7 +41,6 @@ export type ArtworkPlacementState = PlacementPropertiesMenuState &
     mode?: ArtworkMode;
     spacing?: number;
     offset?: number;
-    alignment?: ArtworkAnchor;
     stroke?: Position[];
   };
 
@@ -170,7 +168,9 @@ export abstract class ArtworkPlacementTool<
     if (!picture) return false;
     const mode = toolState.mode ?? "stamp";
     if (mode === "stamp") {
-      this.edit(this.placementAction, () => state.actions.addPicture(picture));
+      this.edit(this.placementAction, () =>
+        state.actions.addPicture(this.alignSinglePicture(picture)),
+      );
       return true;
     }
     if (!this.resolveDimensions(picture)) return true;
@@ -302,6 +302,19 @@ export abstract class ArtworkPlacementTool<
     return true;
   }
 
+  private alignSinglePicture(picture: Picture): Picture {
+    const size = this.resolveDimensions(picture);
+    if (!size) return picture;
+    return {
+      ...picture,
+      position: getAlignedArtworkPosition(
+        { point: picture.position },
+        size,
+        this.getState().state.artworkAnchor,
+      ),
+    };
+  }
+
   getStrokePreview(points?: Position[]) {
     const { state, toolState } = this.getState();
     const stroke = points ?? toolState?.stroke;
@@ -329,7 +342,7 @@ export abstract class ArtworkPlacementTool<
       position: getAlignedArtworkPosition(
         sample,
         size,
-        toolState.alignment,
+        state.artworkAnchor,
         offset,
       ),
     }));
@@ -369,7 +382,7 @@ export abstract class ArtworkPlacementTool<
     if (toolState.mode && toolState.mode !== "stamp")
       return { pictures: this.getStrokePreview([point])?.pictures ?? [] };
     const picture = this.createPicture(toolState, point);
-    return picture ? { pictures: [picture] } : {};
+    return picture ? { pictures: [this.alignSinglePicture(picture)] } : {};
   }
 
   getWorldOverlays(): WorldRenderOverlayItem[] {

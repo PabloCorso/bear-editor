@@ -5,7 +5,6 @@ import {
   nextFillSpill,
   toggleFillSpill,
 } from "~/editor/helpers/fill-spill";
-import { normalizeArtworkAnchor } from "~/editor/helpers/artwork-anchor";
 import { ArtworkAnchorControl } from "./picture-properties-toolbar";
 import {
   ArtworkPlacementTool,
@@ -149,9 +148,9 @@ export function ToolInfo() {
   useEditor((state) => state.mouseOnCanvas);
   useEditor((state) => state.polygons);
   const options = useEditor((state) => state.autoGrassOptions);
-  const fillAnchor = useEditor((state) => state.fillAnchor);
+  const artworkAnchor = useEditor((state) => state.artworkAnchor);
   const fillSpill = useEditor((state) => state.fillSpill);
-  const { getActiveTool, setToolState, setFillAnchor, setFillSpill } =
+  const { getActiveTool, setToolState, setArtworkAnchor, setFillSpill } =
     useEditorActions();
   const activeTool = (
     registeredTools.length ? registeredTools : Object.values(defaultTools)
@@ -280,6 +279,17 @@ export function ToolInfo() {
         )}
       </>
     );
+    const alignment = (
+      <CanvasTipSegment>
+        <ArtworkAnchorControl
+          label="Anchor"
+          preserveCanvasFocus
+          value={artworkAnchor}
+          className="h-6"
+          onValueChange={setArtworkAnchor}
+        />
+      </CanvasTipSegment>
+    );
     if (strokeMode) {
       return (
         <CanvasTipGroup
@@ -316,17 +326,6 @@ export function ToolInfo() {
               })
             }
           />
-          <CanvasTipSegment>
-            <ArtworkAnchorControl
-              label="Stroke anchor"
-              preserveCanvasFocus
-              value={normalizeArtworkAnchor(placement.alignment)}
-              className="h-6"
-              onValueChange={(alignment) =>
-                setToolState(activeToolId, { alignment })
-              }
-            />
-          </CanvasTipSegment>
           {strokePreview && (
             <CanvasTipSegment>
               {strokePreview.error ??
@@ -356,6 +355,7 @@ export function ToolInfo() {
               </IconButton>
             </CanvasTipSegment>
           )}
+          {alignment}
         </CanvasTipGroup>
       );
     }
@@ -367,32 +367,21 @@ export function ToolInfo() {
         {artworkProperties}
         {fillMode && (
           <CanvasTipSegment>
-            <ArtworkAnchorControl
-              label="Fill anchor"
-              preserveCanvasFocus
-              value={fillAnchor}
-              className="h-6"
-              onValueChange={setFillAnchor}
-            />
-          </CanvasTipSegment>
-        )}
-        {fillMode && (
-          <CanvasTipSegment>
-            <span title="Allow visible fill to spill into other regions">
-              Spill
+            <span title="Allow fill to overflow into other regions">
+              Overflow
             </span>
             {(["inside", "outside"] as const).map((side) => (
               <Button
                 key={side}
                 type="button"
                 size="sm"
-                className="h-5 rounded px-1.5 py-0 text-[11px] text-secondary aria-pressed:bg-primary-active aria-pressed:text-primary"
-                aria-label={`Allow ${side} spill`}
+                className="aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-active"
+                aria-label={`Allow ${side} overflow`}
                 aria-pressed={allowsFillSpill(fillSpill, side)}
                 title={
                   side === "inside"
-                    ? "Allow spill into enclosed areas"
-                    : "Allow spill beyond the outer boundary"
+                    ? "Allow overflow into enclosed areas"
+                    : "Allow overflow beyond the outer boundary"
                 }
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => setFillSpill(toggleFillSpill(fillSpill, side))}
@@ -401,14 +390,15 @@ export function ToolInfo() {
               </Button>
             ))}
             <CanvasTipKeyButton
-              aria-label="Cycle spill options"
-              title="Cycle spill options (Space)"
+              aria-label="Cycle overflow options"
+              title="Cycle overflow options (Space)"
               onClick={() => setFillSpill(nextFillSpill(fillSpill))}
             >
               space
             </CanvasTipKeyButton>
           </CanvasTipSegment>
         )}
+        {!fillMode && artwork instanceof ArtworkPlacementTool && alignment}
         {fillPreview && (
           <CanvasTipSegment>
             {`${fillPreview.pictures.length} ${fillPreview.pictures.length === 1 ? "item" : "items"}`}

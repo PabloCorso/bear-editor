@@ -235,7 +235,7 @@ export function createEditorStore({
       vertexEdgeClickBehavior:
         initialPreferences?.vertexEdgeClickBehavior ??
         ("default" as VertexEdgeClickBehavior),
-      fillAnchor: initialPreferences?.fillAnchor ?? "center",
+      artworkAnchor: initialPreferences?.artworkAnchor ?? "center",
       fillSpill: initialPreferences?.fillSpill ?? "none",
       autoGrassOptions:
         initialPreferences?.autoGrassOptions ?? defaultAutoGrassOptions,
@@ -666,7 +666,7 @@ export function createEditorStore({
             set({ gridSnapBypassed });
         },
 
-        setFillAnchor: (fillAnchor) => set({ fillAnchor }),
+        setArtworkAnchor: (artworkAnchor) => set({ artworkAnchor }),
         setFillSpill: (fillSpill) => set({ fillSpill }),
         setAutoGrassOptions: (options) =>
           set((state) => ({
