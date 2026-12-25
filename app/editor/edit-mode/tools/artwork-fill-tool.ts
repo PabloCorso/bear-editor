@@ -6,6 +6,7 @@ import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
 import {
   buildFillPenalty,
+  hasIsolatedFillBoundary,
   resolveFillRegion,
   type FillArea,
   type FillRegion,
@@ -141,7 +142,15 @@ export abstract class ArtworkFillTool<
           area,
           spill,
         );
-        const result = generateTextureFill(target, masks, penalty, area);
+        const result = generateTextureFill(
+          target,
+          masks,
+          penalty,
+          area,
+          undefined,
+          protectBoundary &&
+            hasIsolatedFillBoundary(target, state.polygons, padding, area),
+        );
         if (!result.error && result.placements.length) {
           preview = {
             pictures: result.placements.map((placement) =>
