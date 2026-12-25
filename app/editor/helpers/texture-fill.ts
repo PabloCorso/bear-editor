@@ -163,9 +163,11 @@ export function generateTextureFill(
     if (!penalty.length) return best;
     const pruned = pruneFill(best, masks, area, true);
     const promoted = preferLargerFillMasks(pruned, masks, area, penalty);
-    return promoted === pruned
-      ? pruned
-      : pruneFill(promoted, masks, area, true);
+    const cleaned =
+      promoted === pruned ? pruned : pruneFill(promoted, masks, area, true);
+    if (!preferBoundaryFallback) return cleaned;
+    const merged = mergeAlignedSmallMasks(cleaned, masks, area, penalty);
+    return merged === cleaned ? cleaned : pruneFill(merged, masks, area, true);
   };
   if (best.placements.length <= 1 || masks.length <= 1) return finish();
 
@@ -891,6 +893,194 @@ function preferLargerFillMasks(
     return placement;
   });
   return changed ? { placements } : result;
+}
+
+// Small masks often form a whole row or column along an artificial edge.
+// Match the actual painted target contribution of the run with one larger
+// inset core. Unlike per-mask promotion, compare spill against the union of
+// the entire run, so overlapping small masks don't inflate the allowance.
+function mergeAlignedSmallMasks(
+  result: TextureFillResult,
+  masks: FillMask[],
+  area: FillArea,
+  penalty: FillArea,
+): TextureFillResult {
+  if (masks.length < 2 || result.placements.length < 2) return result;
+  const sorted = [...masks].sort((a, b) => coreArea(b) - coreArea(a));
+  const smallest = sorted[sorted.length - 1];
+  const budget = { remaining: MAX_OPTIMIZATION_WORK };
+  const intersection = createOptimizationIntersection(penalty, budget);
+  const byName = new Map(masks.map((mask) => [mask.mask, mask]));
+  const visible = (mask: FillMask, position: Position) =>
+    (mask.visible ?? [
+      { minX: 0, minY: 0, maxX: mask.width, maxY: mask.height },
+    ]).map((rect) => translateRect(rect, position));
+  let placements = result.placements;
+
+  function spill(rects: WorldRect[]) {
+    let total = 0;
+    for (const rect of rects) {
+      if (!spendOptimizationWork(budget)) return;
+      const value = intersection(rect);
+      if (value === undefined) return;
+      total += value;
+    }
+    return total;
+  }
+
+  // The visible runs of different placements may overlap. Measure their
+  // union in protected terrain, skipping pieces that cannot spill.
+  function unionSpill(rects: WorldRect[]) {
+    const events: { x: number; rect: WorldRect; start: boolean }[] = [];
+    for (const rect of rects) {
+      if (!spendOptimizationWork(budget)) return;
+      const potential = intersection(rect);
+      if (potential === undefined) return;
+      if (potential <= 0) continue;
+      events.push(
+        { x: rect.minX, rect, start: true },
+        { x: rect.maxX, rect, start: false },
+      );
+    }
+    events.sort((a, b) => a.x - b.x);
+    const active = new Set<WorldRect>();
+    let total = 0;
+    let previous = events[0]?.x ?? 0;
+    for (const event of events) {
+      // Between consecutive x edges, union the active y intervals. This
+      // avoids repeatedly subtracting hundreds of overlapping mask runs.
+      if (event.x > previous && active.size) {
+        if (!spendOptimizationWork(budget, active.size)) return;
+        const intervals = [...active].sort((a, b) => a.minY - b.minY);
+        let minY = intervals[0].minY;
+        let maxY = intervals[0].maxY;
+        for (let i = 1; i <= intervals.length; i++) {
+          const next = intervals[i];
+          if (next && next.minY <= maxY) {
+            maxY = Math.max(maxY, next.maxY);
+            continue;
+          }
+          const value = intersection({
+            minX: previous,
+            maxX: event.x,
+            minY,
+            maxY,
+          });
+          if (value === undefined) return;
+          total += value;
+          if (next) {
+            minY = next.minY;
+            maxY = next.maxY;
+          }
+        }
+      }
+      if (event.start) active.add(event.rect);
+      else active.delete(event.rect);
+      previous = event.x;
+    }
+    return total;
+  }
+
+  function merge(run: FillPlacement[]): FillPlacement | undefined {
+    if (run.length < 2 || budget.remaining <= 0) return;
+    const rects = run.flatMap((p) => visible(smallest, p.position));
+    // Only the pixels inside the fill target need to be preserved. Bounding
+    // all outer-ring intersections is conservative even in the presence of holes.
+    const points: Position[] = [];
+    for (const rect of rects) {
+      for (const [outer] of area) {
+        if (!spendOptimizationWork(budget, outer.length)) return;
+        const clipped = clipToRect(outer, rect);
+        if (polygonArea(clipped) > EPSILON) points.push(...clipped);
+      }
+    }
+    if (!points.length) return;
+    const bounds = getPolygonBounds(points);
+    const oldSpill = unionSpill(rects);
+    if (oldSpill === undefined) return;
+    let best: FillPlacement | undefined;
+    // Permit an extra one-pixel strip per run only provisionally. The final
+    // union check must still prove there is no increase in total spill.
+    let bestSpill =
+      oldSpill +
+      PIXEL * (bounds.maxX - bounds.minX + bounds.maxY - bounds.minY) +
+      EPSILON;
+    for (const mask of sorted) {
+      if (coreArea(mask) <= coreArea(smallest)) break;
+      const minX = bounds.maxX - mask.core.maxX;
+      const maxX = bounds.minX - mask.core.minX;
+      const minY = bounds.maxY - mask.core.maxY;
+      const maxY = bounds.minY - mask.core.minY;
+      if (minX > maxX || minY > maxY) continue;
+      for (const x of [minX, maxX, (minX + maxX) / 2]) {
+        for (const y of [minY, maxY, (minY + maxY) / 2]) {
+          const position = { x, y };
+          const candidateSpill = spill(visible(mask, position));
+          if (candidateSpill === undefined) return best;
+          if (
+            candidateSpill <= bestSpill &&
+            (!best || candidateSpill < bestSpill)
+          ) {
+            best = { mask: mask.mask, position };
+            bestSpill = candidateSpill;
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  for (const axis of ["y", "x"] as const) {
+    const along = axis === "y" ? "x" : "y";
+    const length = axis === "y" ? smallest.width : smallest.height;
+    const rows = new Map<number, FillPlacement[]>();
+    for (const placement of placements) {
+      if (placement.mask !== smallest.mask) continue;
+      // Ignore floating-point noise, not actual differences in alignment.
+      const key = Math.round((placement.position[axis] / PIXEL) * 1e6);
+      const row = rows.get(key);
+      if (row) row.push(placement);
+      else rows.set(key, [placement]);
+    }
+    const removed = new Set<FillPlacement>();
+    const replacements: FillPlacement[] = [];
+    for (const row of rows.values()) {
+      if (budget.remaining <= 0) break;
+      if (row.length < 2) continue;
+      row.sort((a, b) => a.position[along] - b.position[along]);
+      let start = 0;
+      for (let end = 1; end <= row.length; end++) {
+        if (
+          end < row.length &&
+          row[end].position[along] <=
+            row[end - 1].position[along] + length + EPSILON
+        )
+          continue;
+        const run = row.slice(start, end);
+        const replacement = merge(run);
+        if (replacement) {
+          for (const placement of run) removed.add(placement);
+          replacements.push(replacement);
+        }
+        start = end;
+      }
+    }
+    if (replacements.length)
+      placements = [
+        ...placements.filter((p) => !removed.has(p)),
+        ...replacements,
+      ];
+  }
+  if (placements === result.placements) return result;
+  const measure = (items: FillPlacement[]) =>
+    unionSpill(items.flatMap((p) => visible(byName.get(p.mask)!, p.position)));
+  const before = measure(result.placements);
+  const after = measure(placements);
+  return before !== undefined &&
+    after !== undefined &&
+    after <= before + EPSILON
+    ? { placements }
+    : result;
 }
 
 function translateRect(rect: WorldRect, { x, y }: Position): WorldRect {
