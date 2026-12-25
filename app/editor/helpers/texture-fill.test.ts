@@ -217,7 +217,7 @@ describe("fill placement optimization", () => {
     },
   );
 
-  it("avoids subdividing the default three-vertex selection to tiny masks", () => {
+  it("consolidates aligned tiny masks along the default three-vertex selection", () => {
     const polygon = rectangle(-24, -8, 48, 10);
     const target: Polygon = {
       grass: false,
@@ -244,13 +244,13 @@ describe("fill placement optimization", () => {
     expect(strict.error).toBeUndefined();
     expect(refined.error).toBeUndefined();
     expect(refined.placements.length).toBeLessThan(
-      strict.placements.length * 0.6,
+      strict.placements.length * 0.3,
     );
     const smallCount = refined.placements.filter(
       (p) => p.mask === "small",
     ).length;
     expect(smallCount).toBeLessThan(
-      strict.placements.filter((p) => p.mask === "small").length * 0.6,
+      strict.placements.filter((p) => p.mask === "small").length * 0.05,
     );
     // The same setting is not used when a real neighboring polygon is
     // within reach, or for whole-polygon and toolbar fills.
