@@ -214,6 +214,33 @@ function overlaps(a: WorldRect, b: WorldRect) {
   );
 }
 
+/** An artificial edge may use a low-spill fallback only when no other
+ * terrain polygon is within reach of any possible mask placement. */
+export function hasIsolatedFillBoundary(
+  target: Polygon,
+  polygons: Polygon[],
+  padding: number,
+  area: FillArea = [[target.vertices]],
+) {
+  const bounds = getPolygonBounds(area.flat(2));
+  const expanded = {
+    minX: bounds.minX - padding,
+    minY: bounds.minY - padding,
+    maxX: bounds.maxX + padding,
+    maxY: bounds.maxY + padding,
+  };
+  const nearby = polygons.filter(
+    (p) =>
+      !p.grass &&
+      p.vertices.length >= 3 &&
+      overlaps(expanded, getPolygonBounds(p.vertices)),
+  );
+  return (
+    nearby.length === 1 &&
+    target.vertices.every((vertex) => nearby[0].vertices.includes(vertex))
+  );
+}
+
 /** Protect visible terrain outside the chosen fill area according to the spill policy. */
 export function buildFillPenalty(
   target: Polygon,
