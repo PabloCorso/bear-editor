@@ -3,6 +3,7 @@ import { Clip, type Polygon } from "~/editor/elma-types";
 import {
   areaContains,
   buildFillPenalty,
+  hasIsolatedFillBoundary,
   resolveFillRegion,
 } from "./smart-fill";
 import {
@@ -215,6 +216,52 @@ describe("fill placement optimization", () => {
       }
     },
   );
+
+  it("avoids subdividing the default three-vertex selection to tiny masks", () => {
+    const polygon = rectangle(-24, -8, 48, 10);
+    const target: Polygon = {
+      grass: false,
+      vertices: polygon.vertices.slice(0, 3),
+    };
+    const penalty = [
+      [[polygon.vertices[0], polygon.vertices[2], polygon.vertices[3]]],
+    ];
+    // The bundled LGR's smallest mask is 10 × 10 pixels, not 48 × 48.
+    const actualSizes = [
+      opaqueMask("big", 200, 306),
+      opaqueMask("wide", 339, 113),
+      opaqueMask("small", 10, 10),
+    ];
+    const strict = generateTextureFill(target, actualSizes, penalty);
+    const refined = generateTextureFill(
+      target,
+      actualSizes,
+      penalty,
+      undefined,
+      undefined,
+      true,
+    );
+    expect(strict.error).toBeUndefined();
+    expect(refined.error).toBeUndefined();
+    expect(refined.placements.length).toBeLessThan(
+      strict.placements.length * 0.6,
+    );
+    const smallCount = refined.placements.filter(
+      (p) => p.mask === "small",
+    ).length;
+    expect(smallCount).toBeLessThan(
+      strict.placements.filter((p) => p.mask === "small").length * 0.6,
+    );
+    // The same setting is not used when a real neighboring polygon is
+    // within reach, or for whole-polygon and toolbar fills.
+    expect(hasIsolatedFillBoundary(target, [polygon], 8)).toBe(true);
+    expect(
+      hasIsolatedFillBoundary(target, [polygon, rectangle(40, 0, 4, 4)], 8),
+    ).toBe(true);
+    expect(
+      hasIsolatedFillBoundary(target, [polygon, rectangle(26, 0, 4, 4)], 8),
+    ).toBe(false);
+  });
 
   it("does not count partially transparent pixels as guaranteed opaque coverage", () => {
     const width = 8;
