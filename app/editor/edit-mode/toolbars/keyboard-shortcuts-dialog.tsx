@@ -256,15 +256,17 @@ function getShortcutGroups(
   },
 ): ShortcutGroup[] {
   const pipeAppleShortcuts: ShortcutSubItem[] = [
-    { shortcut: "Space", label: "Cycle apple mode (none / distance / count)" },
     {
       shortcut: getAdjustmentShortcutKeys("secondary"),
       label: "Adjust apple distance or count",
     },
+    { shortcut: "Space", label: "Cycle apple mode (none / distance / count)" },
     {
       shortcut: "0–9",
       label: "Type apple count (0–250; pause between counts)",
     },
+  ];
+  const pipeEndpointShortcuts: ShortcutSubItem[] = [
     { shortcut: "S", label: "Toggle start chamber and player" },
     { shortcut: "F", label: "Toggle end flower" },
   ];
@@ -511,6 +513,7 @@ function getShortcutGroups(
               label: "Adjust width",
             },
             ...pipeAppleShortcuts,
+            ...pipeEndpointShortcuts,
           ],
         },
         {
@@ -537,11 +540,12 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust width",
             },
+            ...pipeAppleShortcuts,
             {
               shortcut: getAdjustmentShortcutKeys("tertiary"),
               label: "Adjust centerline edge length",
             },
-            ...pipeAppleShortcuts,
+            ...pipeEndpointShortcuts,
           ],
         },
         {

@@ -172,11 +172,11 @@ export function ToolInfo() {
     return (
       <CanvasTipGroup title="Resize & Rotate" aria-label="Active tool info">
         <CanvasTipSegment>
-          Resize proportionally
+          Keep proportions
           <CanvasTipKey>{modifier}</CanvasTipKey>
         </CanvasTipSegment>
         <CanvasTipSegment>
-          Rotate in 45° steps
+          Snap 45°
           <CanvasTipKey>{modifier}</CanvasTipKey>
         </CanvasTipSegment>
         <TransformMeasurements tool={getActiveTool<SelectTool>()} />
@@ -414,15 +414,15 @@ export function ToolInfo() {
   if (isPolygonBooleanTool(activeToolId)) {
     return (
       <CanvasTipGroup title={toolName} aria-label="Active tool info">
-        <CanvasTipSegment>
-          {activeToolId === "subtract"
-            ? "Remove the second polygon from the first"
-            : activeToolId === "union"
-              ? "Combine both polygon areas"
+        {activeToolId !== "union" && (
+          <CanvasTipSegment>
+            {activeToolId === "subtract"
+              ? "Second from first"
               : activeToolId === "exclude"
-                ? "Keep the non-overlapping areas"
-                : "Keep only the overlapping area"}
-        </CanvasTipSegment>
+                ? "Keep non-overlapping areas"
+                : "Keep overlap"}
+          </CanvasTipSegment>
+        )}
         {polygonStatus && <CanvasTipSegment>{polygonStatus}</CanvasTipSegment>}
       </CanvasTipGroup>
     );
@@ -450,7 +450,7 @@ export function ToolInfo() {
         <CanvasTipSection aria-label="Frame mode">
           <CanvasTipSegment>
             <span className="mr-1">
-              Mode: {FRAME_MODE_LABELS[vertex.frameMode ?? "inside"]}
+              {FRAME_MODE_LABELS[vertex.frameMode ?? "inside"]}
             </span>
             <CanvasTipKeyButton
               aria-label="Change frame mode"
@@ -560,6 +560,15 @@ export function ToolInfo() {
   }
 
   if (isPipe) {
+    const appleModeButton = (
+      <CanvasTipKeyButton
+        aria-label="Change apple mode"
+        title="Cycle apple mode (Space)"
+        onClick={() => getActiveTool<VertexTool>()?.cyclePipeAppleMode()}
+      >
+        space
+      </CanvasTipKeyButton>
+    );
     return (
       <CanvasTipSections aria-label="Active tool info">
         <CanvasTipGroup title={pipeName} aria-label={`${pipeName} width`}>
@@ -574,34 +583,12 @@ export function ToolInfo() {
             }
           />
         </CanvasTipGroup>
-        {isBrush && (
-          <CanvasTipSection aria-label="Brush drawing">
-            <CanvasTipNumberControl
-              label="Edge length"
-              accessibleLabel="brush edge length"
-              value={getDrawEdgeLength(vertex) ?? DEFAULT_DRAW_EDGE_LENGTH_PX}
-              min={MIN_DRAW_EDGE_LENGTH_PX}
-              max={MAX_DRAW_EDGE_LENGTH_PX}
-              priority="tertiary"
-              onAdjust={(delta) =>
-                getActiveTool<VertexTool>()?.adjustDrawEdgeLength(delta)
-              }
-            />
-          </CanvasTipSection>
-        )}
         <CanvasTipSection aria-label={`${pipeName} apples`}>
-          <CanvasTipSegment>
-            <span className="mr-1">Mode</span>
-            <CanvasTipKeyButton
-              aria-label="Change pipe apple mode"
-              title="Mode (Space)"
-              onClick={() => getActiveTool<VertexTool>()?.cyclePipeAppleMode()}
-            >
-              space
-            </CanvasTipKeyButton>
-          </CanvasTipSegment>
           {pipeAppleMode === "none" ? (
-            <CanvasTipSegment>No apples</CanvasTipSegment>
+            <CanvasTipSegment>
+              No apples
+              {appleModeButton}
+            </CanvasTipSegment>
           ) : (
             <CanvasTipNumberControl
               label={pipeAppleMode === "distance" ? "Apple distance" : "Apples"}
@@ -625,31 +612,44 @@ export function ToolInfo() {
               onAdjust={(delta) =>
                 getActiveTool<VertexTool>()?.adjustPipeApples(delta)
               }
-            />
+            >
+              {appleModeButton}
+            </CanvasTipNumberControl>
           )}
         </CanvasTipSection>
+        {isBrush && (
+          <CanvasTipSection aria-label="Brush drawing">
+            <CanvasTipNumberControl
+              label="Edge length"
+              accessibleLabel="brush edge length"
+              value={getDrawEdgeLength(vertex) ?? DEFAULT_DRAW_EDGE_LENGTH_PX}
+              min={MIN_DRAW_EDGE_LENGTH_PX}
+              max={MAX_DRAW_EDGE_LENGTH_PX}
+              priority="tertiary"
+              onAdjust={(delta) =>
+                getActiveTool<VertexTool>()?.adjustDrawEdgeLength(delta)
+              }
+            />
+          </CanvasTipSection>
+        )}
         <CanvasTipSection aria-label="Pipe start and flower">
           <CanvasTipSegment>
-            <span className="mr-1">
-              Start: {vertex?.pipeStart ? "On" : "Off"}
-            </span>
+            Start
             <CanvasTipKeyButton
               aria-label="Toggle start chamber and player"
               aria-pressed={!!vertex?.pipeStart}
-              title="Toggle start chamber and player (S)"
+              title={`Start · ${vertex?.pipeStart ? "On" : "Off"} (S)`}
               onClick={() => getActiveTool<VertexTool>()?.togglePipeStart()}
             >
               S
             </CanvasTipKeyButton>
           </CanvasTipSegment>
           <CanvasTipSegment>
-            <span className="mr-1">
-              Flower: {vertex?.pipeFlower ? "On" : "Off"}
-            </span>
+            Flower
             <CanvasTipKeyButton
               aria-label="Toggle end flower"
               aria-pressed={!!vertex?.pipeFlower}
-              title="Toggle end flower (F)"
+              title={`Flower · ${vertex?.pipeFlower ? "On" : "Off"} (F)`}
               onClick={() => getActiveTool<VertexTool>()?.togglePipeFlower()}
             >
               F
