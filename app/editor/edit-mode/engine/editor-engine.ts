@@ -1,11 +1,6 @@
 import { layerKindVisible, layerKindOpacity } from "~/editor/layer-controls";
 import { SelectionVisibility } from "../tools/selection-visibility";
-import {
-  nextPictureClip,
-  normalizeDistance,
-  PICTURE_DISTANCE_STEP,
-} from "~/editor/helpers/picture-properties";
-import type { PictureToolState } from "../tools/picture-tool";
+import { ArtworkPlacementTool } from "../tools/artwork-placement-tool";
 import { activeTestStart } from "~/editor/test-starts";
 import { goToTestStart } from "~/editor/helpers/test-start-navigation";
 import {
@@ -76,7 +71,6 @@ import {
 import {
   defaultTools,
   objectToolIds,
-  materialToolIds,
 } from "~/editor/edit-mode/tools/default-tools";
 import type { EditorDocumentInput } from "~/editor/editor-state";
 import { buildEditorWorldScene } from "~/editor/edit-mode/scene/editor-scene-builder";
@@ -115,6 +109,7 @@ import {
   FIT_TO_VIEW_SHORTCUT,
   TOGGLE_BOUNDS_SHORTCUT,
   isGoToPlayStartShortcut,
+  getAdjustmentDelta,
 } from "../toolbars/keyboard-shortcuts";
 
 type EditorEngineOptions = {
@@ -337,13 +332,14 @@ export class EditorEngine {
 
     tools.forEach((ToolConstructor) => {
       const tool = new ToolConstructor(this.store);
-      if (tool instanceof SelectTool) {
+      if (tool instanceof SelectTool || tool instanceof ArtworkPlacementTool) {
         tool.setPictureDimensionsResolver((picture) =>
           getPictureWorldDimensions(picture, this.lgrAssets),
         );
       }
       if (tool instanceof TextureFillTool || tool instanceof SceneryFillTool) {
         tool.setAssetsResolver(() => this.lgrAssets);
+        tool.setPreviewListener(() => this.updateCanvasCursor());
       }
       state.actions.registerTool(tool);
     });
@@ -927,6 +923,7 @@ export class EditorEngine {
       hadPrimaryInteraction ||
       this.store.getState().actions.getActiveTool() instanceof SelectTool ||
       this.store.getState().activeToolId === "shape" ||
+      activeTool instanceof ArtworkPlacementTool ||
       this.store.getState().actions.getActiveTool() instanceof VertexTool
     ) {
       this.dispatchToolPointerEvent("up", event);
@@ -1294,32 +1291,6 @@ export class EditorEngine {
         event.preventDefault();
         return;
       }
-      if (materialToolIds.includes(state.activeToolId)) {
-        const placement = state.actions.getToolState<PictureToolState>(
-          state.activeToolId,
-        );
-        if (
-          placement &&
-          (event.key === " " || ["+", "=", "-"].includes(event.key))
-        ) {
-          if (event.key === " ") {
-            if (!event.repeat && !event.shiftKey) {
-              state.actions.setToolState(state.activeToolId, {
-                clip: nextPictureClip(placement.clip),
-              });
-            }
-          } else {
-            state.actions.setToolState(state.activeToolId, {
-              distance: normalizeDistance(
-                placement.distance +
-                  (event.key === "-" ? -1 : 1) * PICTURE_DISTANCE_STEP,
-              ),
-            });
-          }
-          event.preventDefault();
-          return;
-        }
-      }
     }
 
     const panDirection = KEYBOARD_PAN_DIRECTIONS.get(event.key);
@@ -1480,12 +1451,10 @@ export class EditorEngine {
         event.preventDefault();
       },
       Escape: () => state.actions.activateTool("select"),
-      "+": () => this.zoomInOut(this.zoomStep),
-      "=": () => this.zoomInOut(this.zoomStep),
-      "-": () => this.zoomInOut(-this.zoomStep),
-      _: () => this.zoomInOut(-this.zoomStep),
     };
-    shortcuts[event.key]?.();
+    const zoomDelta = getAdjustmentDelta(event.key, "primary");
+    if (zoomDelta) this.zoomInOut(zoomDelta * this.zoomStep);
+    else shortcuts[event.key]?.();
   };
 
   private stepKeyboardPan = (time: number) => {

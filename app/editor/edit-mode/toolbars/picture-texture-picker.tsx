@@ -21,6 +21,16 @@ const spriteTitles: Record<string, string> = {
   suspup: "Suspension up",
 };
 
+export function getTextureFillPreviewProps(width?: number, height?: number) {
+  return {
+    previewClassName: "aspect-square w-16 max-w-full bg-repeat",
+    previewStyle: {
+      backgroundSize:
+        width && height ? `${width / 2}px ${height / 2}px` : undefined,
+    },
+  };
+}
+
 type PictureTexturePickerItem = {
   key: string;
   label: string;
@@ -28,6 +38,7 @@ type PictureTexturePickerItem = {
   title?: string;
   previewSrc?: string;
   previewClassName?: string;
+  previewStyle?: React.CSSProperties;
   width?: number;
   height?: number;
   isSelected: boolean;
@@ -160,6 +171,7 @@ export function PictureTexturePicker({
                   <PictureIcon
                     className={item.previewClassName ?? "h-full w-full"}
                     src={item.previewSrc}
+                    style={item.previewStyle}
                   />
                 </span>
               </span>
@@ -222,15 +234,17 @@ export function PictureTexturePicker({
             : "w-[432px]",
       )}
     >
-      <div className="@container min-h-0 w-full overflow-x-hidden overflow-y-auto p-2 [scrollbar-width:thin]">
-        {(placementSettings || header) && (
-          <div className="mb-3 flex w-full flex-wrap items-center gap-x-2 gap-y-2">
+      {(placementSettings || header) && (
+        <div className="@container w-full shrink-0 px-2 pt-2">
+          <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-2">
             {header}
             {placementSettings && (
               <div className="ml-auto">{placementSettings}</div>
             )}
           </div>
-        )}
+        </div>
+      )}
+      <div className="@container min-h-0 w-full overflow-x-hidden overflow-y-auto p-2 [scrollbar-width:thin]">
         {items.length === 0 ? (
           <p className="text-xs text-secondary">
             No assets available in this LGR.

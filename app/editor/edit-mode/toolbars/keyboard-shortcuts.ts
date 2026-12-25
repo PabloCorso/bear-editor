@@ -35,6 +35,27 @@ export function isGoToPlayStartShortcut(
   );
 }
 
+// Shared decrease/increase pairs for tool adjustments, in priority order.
+export const adjustmentShortcuts = {
+  primary: { decrease: ["-", "_"], increase: ["+", "="] },
+  secondary: { decrease: ["["], increase: ["]"] },
+  tertiary: { decrease: [","], increase: ["."] },
+};
+
+export type AdjustmentPriority = keyof typeof adjustmentShortcuts;
+
+export function getAdjustmentDelta(key: string, priority: AdjustmentPriority) {
+  const { decrease, increase } = adjustmentShortcuts[priority];
+  if (decrease.includes(key)) return -1;
+  if (increase.includes(key)) return 1;
+  return 0;
+}
+
+export function getAdjustmentShortcutKeys(priority: AdjustmentPriority) {
+  const { decrease, increase } = adjustmentShortcuts[priority];
+  return [decrease[0], increase[0]];
+}
+
 export const FIT_TO_VIEW_SHORTCUT = "Z";
 export const TOGGLE_BOUNDS_SHORTCUT = "B";
 export const AI_GUIDE_SHORTCUT = "Shift + A";

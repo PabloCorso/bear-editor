@@ -1169,6 +1169,8 @@ function LevelPresetPreview({
               playSettings: defaultPlaySettings,
               vertexEdgeClickBehavior: "default",
               autoGrassOptions: defaultAutoGrassOptions,
+              artworkAnchor: "center",
+              fillSpill: "none",
               grid: defaultGridSettings,
               cameraNavigation: defaultCameraNavigation,
             },

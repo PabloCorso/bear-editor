@@ -1,3 +1,5 @@
+import { normalizeFillSpill } from "./helpers/fill-spill";
+import { normalizeArtworkAnchor } from "./helpers/artwork-anchor";
 import { defaultGridSettings, normalizeGridSettings } from "./grid";
 import {
   DEFAULT_LEVEL_TITLE,
@@ -84,6 +86,8 @@ const defaultEditorPreferences: EditorPreferences = {
   playSettings: defaultPlaySettings,
   vertexEdgeClickBehavior: "default",
   autoGrassOptions: defaultAutoGrassOptions,
+  artworkAnchor: "center",
+  fillSpill: "none",
   grid: defaultGridSettings,
   cameraNavigation: defaultCameraNavigation,
 };
@@ -147,6 +151,8 @@ export function loadEditorPreferences(): EditorPreferences {
     vertexEdgeClickBehavior: loadVertexEdgeClickBehavior(
       preferences?.vertexEdgeClickBehavior,
     ),
+    artworkAnchor: normalizeArtworkAnchor(preferences?.artworkAnchor),
+    fillSpill: normalizeFillSpill(preferences?.fillSpill),
     autoGrassOptions: loadAutoGrassOptions(preferences?.autoGrassOptions),
     grid: normalizeGridSettings(preferences?.grid),
     cameraNavigation: {
@@ -214,6 +220,8 @@ function getComparableEditorPreferences(state: EditorState): EditorPreferences {
     playSettings: state.playSettings,
     vertexEdgeClickBehavior: state.vertexEdgeClickBehavior,
     autoGrassOptions: state.autoGrassOptions,
+    artworkAnchor: state.artworkAnchor,
+    fillSpill: state.fillSpill,
     grid: state.grid,
     cameraNavigation: state.cameraNavigation,
   };

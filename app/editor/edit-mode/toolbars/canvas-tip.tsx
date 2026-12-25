@@ -1,3 +1,7 @@
+import {
+  adjustmentShortcuts,
+  type AdjustmentPriority,
+} from "./keyboard-shortcuts";
 import { InfoIcon } from "@phosphor-icons/react/dist/ssr";
 import { cn } from "~/utils/misc";
 import { Button, type ButtonProps } from "~/components/ui/button";
@@ -82,46 +86,58 @@ export function CanvasTipSegment({
 export function CanvasTipNumberControl({
   label,
   accessibleLabel,
+  labelStyle = "default",
   value,
+  description,
   min,
   max,
-  decreaseKey = "-",
-  increaseKey = "+",
-  increaseShortcut = "+ or =",
+  priority = "primary",
   onAdjust,
 }: {
   label: string;
   accessibleLabel: string;
+  labelStyle?: "default" | "compact" | "hidden";
   value: number;
+  description?: string;
   min: number;
   max: number;
-  decreaseKey?: string;
-  increaseKey?: string;
-  increaseShortcut?: string;
+  priority?: AdjustmentPriority;
   onAdjust: (delta: number) => void;
 }) {
+  const { decrease, increase } = adjustmentShortcuts[priority];
   return (
     <CanvasTipSegment>
-      <span className="mr-1 whitespace-nowrap tabular-nums">
-        {label}: {value}
+      <span
+        className="mr-1 whitespace-nowrap tabular-nums"
+        title={description ?? label}
+      >
+        {labelStyle === "hidden" ? (
+          <span className="sr-only">{label}: </span>
+        ) : (
+          <>
+            {label}
+            {labelStyle === "compact" ? " " : ": "}
+          </>
+        )}
+        {value}
       </span>
       <CanvasTipKeyButton
         className="size-5 p-0"
         aria-label={`Decrease ${accessibleLabel}`}
-        title={`Decrease ${label.toLowerCase()} (${decreaseKey})`}
+        title={`Decrease ${label.toLowerCase()} (${decrease.join(" or ")})`}
         disabled={value <= min}
         onClick={() => onAdjust(-1)}
       >
-        {decreaseKey}
+        {decrease[0]}
       </CanvasTipKeyButton>
       <CanvasTipKeyButton
         className="size-5 p-0"
         aria-label={`Increase ${accessibleLabel}`}
-        title={`Increase ${label.toLowerCase()} (${increaseShortcut})`}
+        title={`Increase ${label.toLowerCase()} (${increase.join(" or ")})`}
         disabled={value >= max}
         onClick={() => onAdjust(1)}
       >
-        {increaseKey}
+        {increase[0]}
       </CanvasTipKeyButton>
     </CanvasTipSegment>
   );
