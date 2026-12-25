@@ -64,7 +64,8 @@ function ColorListControl({
     [colors],
   );
   const state = useEditorToolState<ColorToolState>(defaultTools.color.id);
-  const isFill = state?.mode === "fill";
+  const isGrass = state?.mode === "grass";
+  const isFill = state?.mode === "fill" || isGrass;
   const activeTool = useEditorActiveTool();
   const isActive = activeTool?.meta.id === defaultTools.color.id;
   const { setToolState, activateTool, setToolMenuOpen } = useEditorActions();

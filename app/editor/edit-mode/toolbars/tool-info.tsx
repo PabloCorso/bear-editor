@@ -5,6 +5,12 @@ import {
   nextFillSpill,
   toggleFillSpill,
 } from "~/editor/helpers/fill-spill";
+import {
+  adjustGrassDepth,
+  DEFAULT_GRASS_DEPTH,
+  MIN_GRASS_DEPTH,
+  MAX_GRASS_DEPTH,
+} from "~/editor/helpers/artwork-grass";
 import { ArtworkAnchorControl } from "./picture-properties-toolbar";
 import {
   ArtworkPlacementTool,
@@ -233,11 +239,13 @@ export function ToolInfo() {
     const artwork = getActiveTool<ArtworkPlacementTool<PictureToolState>>();
     const fillMode =
       artwork instanceof ArtworkPlacementTool && placement.mode === "fill";
+    const grassMode =
+      artwork instanceof ArtworkPlacementTool && placement.mode === "grass";
     const strokeMode =
       artwork instanceof ArtworkPlacementTool &&
       (placement.mode === "line" || placement.mode === "draw");
     const strokePreview = strokeMode ? artwork.getStrokePreview() : null;
-    const fillPreview = fillMode ? artwork.getFillPreview() : null;
+    const fillPreview = fillMode || grassMode ? artwork.getFillPreview() : null;
     const clipLabel = pictureClipOptions.find(
       (option) => option.value === placement.clip,
     )?.label;
@@ -258,7 +266,7 @@ export function ToolInfo() {
             })
           }
         />
-        {!fillMode && (
+        {!fillMode && !grassMode && (
           <CanvasTipSegment>
             <span title={`Clipping · ${clipLabel}`}>
               <span aria-hidden="true">{clipLabel?.[0]}</span>
@@ -361,10 +369,32 @@ export function ToolInfo() {
     }
     return (
       <CanvasTipGroup
-        title={fillMode ? `${toolName} · Fill` : toolName}
+        title={
+          grassMode
+            ? `${toolName} · Grass`
+            : fillMode
+              ? `${toolName} · Fill`
+              : toolName
+        }
         aria-label="Active tool info"
       >
         {artworkProperties}
+        {grassMode && (
+          <CanvasTipNumberControl
+            label="Depth"
+            labelStyle="compact"
+            accessibleLabel="grass depth"
+            priority="secondary"
+            value={placement.grassDepth ?? DEFAULT_GRASS_DEPTH}
+            min={MIN_GRASS_DEPTH}
+            max={MAX_GRASS_DEPTH}
+            onAdjust={(delta) =>
+              setToolState(activeToolId, {
+                grassDepth: adjustGrassDepth(placement.grassDepth, delta),
+              })
+            }
+          />
+        )}
         {fillMode && (
           <CanvasTipSegment>
             <span title="Allow fill to overflow into other regions">
@@ -398,7 +428,10 @@ export function ToolInfo() {
             </CanvasTipKeyButton>
           </CanvasTipSegment>
         )}
-        {!fillMode && artwork instanceof ArtworkPlacementTool && alignment}
+        {!fillMode &&
+          !grassMode &&
+          artwork instanceof ArtworkPlacementTool &&
+          alignment}
         {fillPreview && (
           <CanvasTipSegment>
             {fillPreview.pending

@@ -673,8 +673,15 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
             },
-            { shortcut: "Space", label: "Change clipping (except Fill)" },
+            {
+              shortcut: "Space",
+              label: "Change clipping (Single / Line / Draw)",
+            },
             { shortcut: "Space", label: "Cycle overflow options (Fill)" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust depth (Grass)",
+            },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust spacing (Line / Draw)",
@@ -696,8 +703,15 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
             },
-            { shortcut: "Space", label: "Change clipping (except Fill)" },
+            {
+              shortcut: "Space",
+              label: "Change clipping (Single / Line / Draw)",
+            },
             { shortcut: "Space", label: "Cycle overflow options (Fill)" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust depth (Grass)",
+            },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust spacing (Line / Draw)",

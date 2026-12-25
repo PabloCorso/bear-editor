@@ -10,6 +10,7 @@ export type FillMask = {
   width: number;
   height: number;
   core: WorldRect;
+  coreInset?: number;
   visible?: WorldRect[];
   // Fully opaque pixel runs with the same one-pixel inset as the core.
   opaque?: WorldRect[];
@@ -62,6 +63,7 @@ export function createFillMask(
     height: sprite.height * PIXEL,
     visible: maskRects(sprite),
     opaque: maskRects(sprite, true),
+    coreInset: PIXEL,
     core: {
       minX: (best.minX + 1) * PIXEL,
       minY: (best.minY + 1) * PIXEL,
@@ -224,6 +226,30 @@ export function generateTextureFill(
   return finish();
 }
 
+/** Grass fallback: keep Smart Fill's coverage constraints but start with its
+ * smallest lattice, trying wide zero-spill masks before tiny masks. */
+export function generateTextureFillOnFineGrid(
+  polygon: Polygon,
+  masks: FillMask[],
+  penalty: FillArea,
+  area: FillArea,
+): TextureFillResult {
+  if (!masks.length)
+    return { placements: [], error: "No usable texture masks in this LGR." };
+  const grid = masks.reduce((a, b) => (coreArea(a) <= coreArea(b) ? a : b));
+  const result = generateTextureFillForGrid(
+    polygon,
+    masks,
+    penalty,
+    area,
+    grid,
+    false,
+    true,
+    true,
+  );
+  return result.error ? result : pruneFill(result, masks, area);
+}
+
 function generateTextureFillForGrid(
   polygon: Polygon,
   masks: FillMask[],
@@ -232,6 +258,7 @@ function generateTextureFillForGrid(
   grid?: FillMask,
   preferBoundaryFallback = false,
   edgeAligned = false,
+  preferLarge = false,
 ): TextureFillResult {
   const fail = (error: string): TextureFillResult => ({
     placements: [],
@@ -277,7 +304,10 @@ function generateTextureFillForGrid(
   const bounds = getPolygonBounds(area.flat(2));
   const cols = Math.ceil((bounds.maxX - bounds.minX) / tileWidth);
   const rows = Math.ceil((bounds.maxY - bounds.minY) / tileHeight);
-  if (!Number.isFinite(cols * rows) || cols * rows > MAX_PLACEMENTS)
+  if (
+    !Number.isFinite(cols * rows) ||
+    (preferLarge ? cols : cols * rows) > MAX_PLACEMENTS
+  )
     return fail("This fill would need too many textures.");
   // Smart fills use a balanced grid; silhouette conversion starts at the
   // outline bounds to preserve its tighter edge placement. Neither depends
@@ -400,7 +430,7 @@ function generateTextureFillForGrid(
       height = rect.maxY - rect.minY;
     let fallback: Candidate | undefined;
     let smallestFits = false;
-    for (const mask of [...sorted].reverse()) {
+    for (const mask of preferLarge ? sorted : [...sorted].reverse()) {
       if (
         mask.core.maxX - mask.core.minX + EPSILON < width ||
         mask.core.maxY - mask.core.minY + EPSILON < height
@@ -471,7 +501,19 @@ function generateTextureFillForGrid(
       }
       // Once the smallest fitting mask provides a fallback, further work is
       // optional; preserve the regular fill budget for subsequent cells.
-      tryGrid(xs, ys, refine || (smallestFits && !!fallback));
+      tryGrid(
+        xs,
+        ys,
+        refine ||
+          (smallestFits && !!fallback) ||
+          (preferLarge && mask !== smallest),
+      );
+      // A fine grass lattice has many cells. Only spend the full adaptive
+      // position search on the small mask; big candidates are opportunistic.
+      if (preferLarge && mask !== smallest) {
+        if (best && best.spill <= fringe) return best;
+        continue;
+      }
       if (best && best.spill <= fringe) return best;
       if (error) return;
       if (penalty && best && refinementWork < MAX_REFINEMENT_WORK) {
@@ -569,13 +611,21 @@ function generateTextureFillForGrid(
       { ...rect, minY: middle },
     ];
   }
-  function tighten(rect: WorldRect): WorldRect {
+  function tighten(rect: WorldRect, required = false): WorldRect {
     // Cover the actual target within a boundary cell rather than demanding
     // coverage of empty space. Outer rings give a conservative bounding box.
     let clippedBounds: WorldRect | undefined;
     for (const [outer] of area) {
-      refinementWork += outer.length;
-      if (refinementWork >= MAX_REFINEMENT_WORK) return rect;
+      if (required) {
+        work += outer.length;
+        if (work > MAX_WORK) {
+          error = "This polygon is too complex to fill.";
+          return rect;
+        }
+      } else {
+        refinementWork += outer.length;
+        if (refinementWork >= MAX_REFINEMENT_WORK) return rect;
+      }
       const clipped = clipToRect(outer, rect);
       if (polygonArea(clipped) <= EPSILON) continue;
       const b = getPolygonBounds(clipped);
@@ -673,6 +723,8 @@ function generateTextureFillForGrid(
   }
   function cover(rect: WorldRect, depth = 0, gridOrigin?: Position): void {
     if (error || alreadyCovered(rect) || intersection(rect) <= EPSILON) return;
+    if (preferLarge) rect = tighten(rect, true);
+    if (error || alreadyCovered(rect)) return;
     const chosen = choose(rect, false, gridOrigin);
     if (error) return;
     if (chosen) {
@@ -689,20 +741,54 @@ function generateTextureFillForGrid(
       (rect.maxY - rect.minY) / smallHeight;
     for (const part of split(rect, alongX)) cover(part, depth + 1);
   }
-  for (let row = 0; row < rows && !error; row++) {
+  if (preferLarge) {
+    // For long diagonal strips the full bounding-box grid can be enormous.
+    // Clip each column to the actual area and anchor its rows locally.
+    let cells = 0;
     for (let col = 0; col < cols && !error; col++) {
-      const minX = originX + col * tileWidth,
-        minY = originY + row * tileHeight;
-      cover(
-        {
-          minX: Math.max(minX, bounds.minX),
-          minY: Math.max(minY, bounds.minY),
-          maxX: Math.min(minX + tileWidth, bounds.maxX),
-          maxY: Math.min(minY + tileHeight, bounds.maxY),
-        },
-        0,
-        { x: minX, y: minY },
-      );
+      const minX = originX + col * tileWidth;
+      const column = {
+        minX: Math.max(minX, bounds.minX),
+        minY: bounds.minY,
+        maxX: Math.min(minX + tileWidth, bounds.maxX),
+        maxY: bounds.maxY,
+      };
+      if (intersection(column) <= EPSILON) continue;
+      const strip = tighten(column, true);
+      const count = Math.ceil((strip.maxY - strip.minY) / tileHeight);
+      if ((cells += count) > MAX_PLACEMENTS) {
+        error = "This fill would need too many textures.";
+        break;
+      }
+      for (let row = 0; row < count && !error; row++) {
+        const minY = strip.maxY - (row + 1) * tileHeight;
+        cover(
+          {
+            ...strip,
+            minY: Math.max(minY, strip.minY),
+            maxY: Math.min(minY + tileHeight, strip.maxY),
+          },
+          0,
+          { x: minX, y: minY },
+        );
+      }
+    }
+  } else {
+    for (let row = 0; row < rows && !error; row++) {
+      for (let col = 0; col < cols && !error; col++) {
+        const minX = originX + col * tileWidth,
+          minY = originY + row * tileHeight;
+        cover(
+          {
+            minX: Math.max(minX, bounds.minX),
+            minY: Math.max(minY, bounds.minY),
+            maxX: Math.min(minX + tileWidth, bounds.maxX),
+            maxY: Math.min(minY + tileHeight, bounds.maxY),
+          },
+          0,
+          { x: minX, y: minY },
+        );
+      }
     }
   }
   return error ? fail(error) : { placements };
@@ -1170,28 +1256,49 @@ function createOptimizationIntersection(
   };
 }
 
-function hasNoProtectedSpill(
+export function hasNoProtectedSpill(
   placements: FillPlacement[],
   masks: FillMask[],
   penalty: FillArea,
 ) {
-  if (!penalty.length) return true;
+  return (
+    measureProtectedSpill(placements, masks, penalty, EPSILON, true) <= EPSILON
+  );
+}
+
+/** Conservative visible-spill score: overlapping footprint rectangles may be
+ * counted more than once. Used to compare experimental Grass plans. */
+export function measureProtectedSpill(
+  placements: FillPlacement[],
+  masks: FillMask[],
+  penalty: FillArea,
+  stopAbove = Infinity,
+  largestOnly = false,
+  maxPerPlacement = Infinity,
+) {
+  if (!penalty.length) return 0;
   const budget = { remaining: MAX_OPTIMIZATION_WORK };
   const intersection = createOptimizationIntersection(penalty, budget);
   const byName = new Map(masks.map((mask) => [mask.mask, mask]));
+  let total = 0;
   for (const { mask: name, position } of placements) {
     const mask = byName.get(name)!;
+    let placementSpill = 0;
     // Missing visible runs can mean a complex mask; its bounds are conservative.
     const visible = mask.visible ?? [
       { minX: 0, minY: 0, maxX: mask.width, maxY: mask.height },
     ];
     for (const rect of visible) {
-      if (!spendOptimizationWork(budget)) return false;
+      if (!spendOptimizationWork(budget)) return Infinity;
       const spill = intersection(translateRect(rect, position));
-      if (spill === undefined || spill > EPSILON) return false;
+      if (spill === undefined) return Infinity;
+      placementSpill += spill;
+      if (placementSpill > maxPerPlacement) return Infinity;
+      total = largestOnly ? Math.max(total, spill) : total + spill;
+      if (total > stopAbove) return total;
     }
   }
-  return true;
+  return total;
 }
 
 function coreArea(mask: FillMask) {

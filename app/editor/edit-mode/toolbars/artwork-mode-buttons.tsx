@@ -17,7 +17,9 @@ export function ArtworkModeButtons({ toolId }: { toolId: string }) {
   const { setToolState, getTool } = useEditorActions();
   const modes = artworkModes.filter(
     ({ value }) =>
-      value !== "fill" || toolId === "texture" || toolId === "color",
+      (value !== "fill" && value !== "grass") ||
+      toolId === "texture" ||
+      toolId === "color",
   );
   const mode = placement?.mode ?? "stamp";
 
