@@ -339,6 +339,7 @@ export class EditorEngine {
       }
       if (tool instanceof TextureFillTool || tool instanceof SceneryFillTool) {
         tool.setAssetsResolver(() => this.lgrAssets);
+        tool.setPreviewListener(() => this.updateCanvasCursor());
       }
       state.actions.registerTool(tool);
     });

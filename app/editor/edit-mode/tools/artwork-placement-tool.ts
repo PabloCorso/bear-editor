@@ -85,6 +85,13 @@ export abstract class ArtworkPlacementTool<
     this.resolveDimensions = resolver;
   }
   clear() {
+    const id =
+      this.meta.id === "texture"
+        ? "textureFill"
+        : this.meta.id === "color"
+          ? "colorFill"
+          : undefined;
+    if (id) this.getState().state.actions.getTool(id)?.clear?.();
     this.dragging = false;
     this.getState().setToolState({
       stroke: undefined,
@@ -123,10 +130,14 @@ export abstract class ArtworkPlacementTool<
   }
 
   getCursor() {
-    if (this.getState().toolState?.mode === "fill")
-      return this.getFillPreview()?.pictures.length
-        ? "crosshair"
-        : "not-allowed";
+    if (this.getState().toolState?.mode === "fill") {
+      const preview = this.getFillPreview();
+      return preview?.pending
+        ? "progress"
+        : preview?.pictures.length
+          ? "crosshair"
+          : "not-allowed";
+    }
     return undefined;
   }
 

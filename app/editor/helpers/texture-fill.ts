@@ -4,16 +4,6 @@ import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import type { WorldRect } from "~/editor/render/world-geometry";
 import type { FillArea } from "./smart-fill";
 
-import {
-  artworkAnchors as fillAnchors,
-  type ArtworkAnchor as FillAnchor,
-} from "./artwork-anchor";
-export {
-  artworkAnchors as fillAnchors,
-  normalizeArtworkAnchor as normalizeFillAnchor,
-  type ArtworkAnchor as FillAnchor,
-} from "./artwork-anchor";
-
 type MaskPixels = { width: number; height: number; pixels: Uint8ClampedArray };
 export type FillMask = {
   mask: string;
@@ -83,7 +73,10 @@ export function createFillMask(
 
 // Merge pixel runs vertically. Complex masks fall back to their footprint
 // for visible spill and their inset core for guaranteed opaque coverage.
-function maskRects(sprite: MaskPixels, opaque = false): WorldRect[] | undefined {
+function maskRects(
+  sprite: MaskPixels,
+  opaque = false,
+): WorldRect[] | undefined {
   const alpha = (x: number, y: number) =>
     sprite.pixels[(y * sprite.width + x) * 4 + 3];
   const included = (x: number, y: number) => {
@@ -142,7 +135,6 @@ export function generateTextureFill(
   masks: FillMask[],
   penalty?: FillArea,
   area: FillArea = [[polygon.vertices]],
-  anchor: FillAnchor = "center",
   preferBoundaryFallback = false,
 ): TextureFillResult {
   const initial = generateTextureFillForGrid(
@@ -150,14 +142,36 @@ export function generateTextureFill(
     masks,
     penalty,
     area,
-    anchor,
     undefined,
     preferBoundaryFallback,
   );
-  // Silhouette conversion has different spill semantics. Keep its layout unchanged.
-  if (!penalty || initial.error || initial.placements.length <= 1) return initial;
+  // Silhouette conversion minimizes spill beyond the traced outline.
+  if (!penalty || initial.error || initial.placements.length <= 1)
+    return initial;
 
   let best = pruneFill(initial, masks, area);
+  // With no protected terrain, an edge-aligned grid can need fewer masks.
+  // Keep the balanced grid as the fallback and compare the resulting counts.
+  if (
+    !penalty.length &&
+    best.placements.length > 1 &&
+    best.placements.length <= 64
+  ) {
+    const alternate = generateTextureFillForGrid(
+      polygon,
+      masks,
+      penalty,
+      area,
+      undefined,
+      preferBoundaryFallback,
+      true,
+    );
+    if (!alternate.error) {
+      const candidate = pruneFill(alternate, masks, area);
+      if (candidate.placements.length < best.placements.length)
+        best = candidate;
+    }
+  }
   // Clean up extra masks where a protected boundary needed adaptive placement.
   const finish = () => {
     if (!penalty.length) return best;
@@ -194,7 +208,6 @@ export function generateTextureFill(
     masks,
     penalty,
     area,
-    anchor,
     grid,
     preferBoundaryFallback,
   );
@@ -216,9 +229,9 @@ function generateTextureFillForGrid(
   masks: FillMask[],
   penalty: FillArea | undefined,
   area: FillArea,
-  anchor: FillAnchor,
   grid?: FillMask,
   preferBoundaryFallback = false,
+  edgeAligned = false,
 ): TextureFillResult {
   const fail = (error: string): TextureFillResult => ({
     placements: [],
@@ -266,16 +279,17 @@ function generateTextureFillForGrid(
   const rows = Math.ceil((bounds.maxY - bounds.minY) / tileHeight);
   if (!Number.isFinite(cols * rows) || cols * rows > MAX_PLACEMENTS)
     return fail("This fill would need too many textures.");
-  // Align the tiling lattice to the selected point of the fill bounds.
-  // Boundary cells still use adaptive masks to avoid visible spill.
-  const alignment =
-    fillAnchors.find((option) => option.value === anchor) ?? fillAnchors[0];
+  // Smart fills use a balanced grid; silhouette conversion starts at the
+  // outline bounds to preserve its tighter edge placement. Neither depends
+  // on the user's manual artwork anchor.
   const originX =
-    bounds.minX -
-    (cols * tileWidth - (bounds.maxX - bounds.minX)) * alignment.x;
+    penalty && !edgeAligned
+      ? bounds.minX - (cols * tileWidth - (bounds.maxX - bounds.minX)) / 2
+      : bounds.minX;
   const originY =
-    bounds.minY -
-    (rows * tileHeight - (bounds.maxY - bounds.minY)) * alignment.y;
+    penalty && !edgeAligned
+      ? bounds.minY - (rows * tileHeight - (bounds.maxY - bounds.minY)) / 2
+      : bounds.minY;
   const placements: FillPlacement[] = [];
   const covered = new Map<string, WorldRect[]>();
   function buckets(rect: WorldRect) {
@@ -399,9 +413,13 @@ function generateTextureFillForGrid(
       const maxY = Math.max(minY, rect.minY - mask.core.minY);
       const xs = [
         ...new Set([
-          gridOrigin && mask === largest
-            ? clamp(gridOrigin.x - mask.core.minX, minX, maxX)
-            : maxX - (maxX - minX) * alignment.x,
+          ...(penalty
+            ? [
+                gridOrigin && mask === largest
+                  ? clamp(gridOrigin.x - mask.core.minX, minX, maxX)
+                  : maxX - (maxX - minX) * (edgeAligned ? 0 : 0.5),
+              ]
+            : []),
           clamp(bounds.minX, minX, maxX),
           clamp(bounds.maxX - mask.width, minX, maxX),
           (minX + maxX) / 2,
@@ -411,9 +429,13 @@ function generateTextureFillForGrid(
       ];
       const ys = [
         ...new Set([
-          gridOrigin && mask === largest
-            ? clamp(gridOrigin.y - mask.core.minY, minY, maxY)
-            : maxY - (maxY - minY) * alignment.y,
+          ...(penalty
+            ? [
+                gridOrigin && mask === largest
+                  ? clamp(gridOrigin.y - mask.core.minY, minY, maxY)
+                  : maxY - (maxY - minY) * (edgeAligned ? 0 : 0.5),
+              ]
+            : []),
           clamp(bounds.minY, minY, maxY),
           clamp(bounds.maxY - mask.height, minY, maxY),
           (minY + maxY) / 2,
@@ -778,7 +800,7 @@ function pruneFill(
     // The extra pass removes a shape only when its visible contribution to
     // the target is covered by other inset opaque runs (never partial alpha).
     const required = fullShape
-      ? entry.mask.visible ?? [footprint(entry.mask)]
+      ? (entry.mask.visible ?? [footprint(entry.mask)])
       : [entry.mask.core];
     if (fullShape && !spendOptimizationWork(budget, required.length))
       return finish();
@@ -789,7 +811,7 @@ function pruneFill(
       if (!uncovered.length) break;
       const other = entries[neighbor];
       const coverage = fullShape
-        ? other.mask.opaque ?? [other.mask.core]
+        ? (other.mask.opaque ?? [other.mask.core])
         : [other.mask.core];
       for (const rect of coverage) {
         if (!uncovered.length) break;
@@ -917,9 +939,11 @@ function mergeAlignedSmallMasks(
   const intersection = createOptimizationIntersection(penalty, budget);
   const byName = new Map(masks.map((mask) => [mask.mask, mask]));
   const visible = (mask: FillMask, position: Position) =>
-    (mask.visible ?? [
-      { minX: 0, minY: 0, maxX: mask.width, maxY: mask.height },
-    ]).map((rect) => translateRect(rect, position));
+    (
+      mask.visible ?? [
+        { minX: 0, minY: 0, maxX: mask.width, maxY: mask.height },
+      ]
+    ).map((rect) => translateRect(rect, position));
   let placements = result.placements;
 
   function spill(rects: WorldRect[]) {
@@ -987,8 +1011,7 @@ function mergeAlignedSmallMasks(
   }
 
   function merge(run: FillPlacement[]): FillPlacement | undefined {
-    if (run.length < (includeSingles ? 1 : 2) || budget.remaining <= 0)
-      return;
+    if (run.length < (includeSingles ? 1 : 2) || budget.remaining <= 0) return;
     const rects = run.flatMap((p) => visible(smallest, p.position));
     // Only the pixels inside the fill target need to be preserved. Bounding
     // all outer-ring intersections is conservative even in the presence of holes.
@@ -1216,4 +1239,3 @@ function clipToRect(vertices: Position[], rect: WorldRect): Position[] {
   }
   return result;
 }
-

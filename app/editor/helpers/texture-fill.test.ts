@@ -16,7 +16,6 @@ import {
 import {
   createFillMask,
   generateTextureFill,
-  type FillAnchor,
   type FillPlacement,
 } from "./texture-fill";
 
@@ -98,23 +97,14 @@ function expectRectangleCovered(
 }
 
 describe("fill placement optimization", () => {
-  const anchors: FillAnchor[] = [
-    "center",
-    "top-left",
-    "top-right",
-    "bottom-left",
-    "bottom-right",
-  ];
-  it.each(anchors)("uses fewer masks for a wide corridor (%s)", (anchor) => {
+  it("uses fewer masks for a wide corridor deterministically", () => {
     const polygon = rectangle(0, 0, 30, 1.5);
-    const fill = generateTextureFill(polygon, masks, [], undefined, anchor);
+    const fill = generateTextureFill(polygon, masks, []);
     expect(fill.error).toBeUndefined();
     expect(fill.placements).toHaveLength(5);
     expect(fill.placements.every((p) => p.mask === "wide")).toBe(true);
     expectRectangleCovered(fill.placements, 30, 1.5);
-    expect(generateTextureFill(polygon, masks, [], undefined, anchor)).toEqual(
-      fill,
-    );
+    expect(generateTextureFill(polygon, masks, [])).toEqual(fill);
   });
 
   it("keeps the large-mask lattice for tall corridors", () => {
@@ -126,17 +116,25 @@ describe("fill placement optimization", () => {
   });
 
   it("removes a redundant placement while preserving opaque core coverage", () => {
-    const fill = generateTextureFill(
-      rectangle(0, 0, 7, 7),
-      masks,
-      [],
-      undefined,
-      "bottom-right",
-    );
+    const fill = generateTextureFill(rectangle(0, 0, 7, 7), masks, []);
     expect(fill.error).toBeUndefined();
     expect(fill.placements).toHaveLength(3);
     expectRectangleCovered(fill.placements, 7, 7);
   });
+
+  it.each([
+    { width: 4, height: 8, count: 80 },
+    { width: 3, height: 8, count: 40 },
+    { width: 4, height: 10, count: 96 },
+  ])(
+    "preserves the silhouette conversion count ($width × $height)",
+    ({ width, height, count }) => {
+      const fill = generateTextureFill(rectangle(0, 0, width, height), masks);
+      expect(fill.error).toBeUndefined();
+      expect(fill.placements).toHaveLength(count);
+      expectRectangleCovered(fill.placements, width, height);
+    },
+  );
 
   it.each([
     { width: 8, height: 8, count: 28, small: 20 },
@@ -187,9 +185,9 @@ describe("fill placement optimization", () => {
       const fill = generateTextureFill(polygon, roundedMasks, penalty);
       expect(fill.error).toBeUndefined();
       expect(fill.placements).toHaveLength(count);
-      expect(
-        fill.placements.filter((p) => p.mask === "small"),
-      ).toHaveLength(small);
+      expect(fill.placements.filter((p) => p.mask === "small")).toHaveLength(
+        small,
+      );
       const opaque = fill.placements.flatMap(({ mask, position }) => {
         const m = roundedMasks.find((item) => item.mask === mask)!;
         return (m.opaque ?? [m.core]).map((r) => ({
@@ -238,7 +236,6 @@ describe("fill placement optimization", () => {
       actualSizes,
       penalty,
       undefined,
-      undefined,
       true,
     );
     expect(strict.error).toBeUndefined();
@@ -266,8 +263,7 @@ describe("fill placement optimization", () => {
     const height = 8;
     const pixels = new Uint8ClampedArray(width * height * 4).fill(128);
     for (let y = 1; y < 7; y++)
-      for (let x = 1; x < 7; x++)
-        pixels[(y * width + x) * 4 + 3] = 255;
+      for (let x = 1; x < 7; x++) pixels[(y * width + x) * 4 + 3] = 255;
     const mask = createFillMask("translucent-edge", { width, height, pixels })!;
     expect(mask.visible).toBeUndefined(); // Entire sprite has visible pixels.
     expect(mask.opaque).toEqual([

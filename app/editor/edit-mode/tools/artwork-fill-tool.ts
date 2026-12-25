@@ -5,30 +5,44 @@ import type { EditorHistoryActionKind } from "~/editor/history/editor-history-ac
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
 import {
-  buildFillPenalty,
-  hasIsolatedFillBoundary,
   resolveFillRegion,
   type FillArea,
   type FillRegion,
 } from "~/editor/helpers/smart-fill";
 import {
-  generateTextureFill,
+  type TextureFillResult,
   type FillMask,
   type FillPlacement,
 } from "~/editor/helpers/texture-fill";
+import {
+  generateRegionFill,
+  type RegionFillRequest,
+} from "~/editor/helpers/region-fill";
+import { requestRegionFill } from "~/editor/helpers/request-region-fill";
 import type { FillSpill } from "~/editor/helpers/fill-spill";
 import { Tool } from "./tool-interface";
 import { SelectionVisibility } from "./selection-visibility";
 
 export type ArtworkFillState = Pick<Picture, "distance" | "clip">;
-export type FillPreview = { pictures: Picture[] };
+export type FillPreview = {
+  pictures: Picture[];
+  error?: string;
+  pending?: boolean;
+};
+
+export const failedFill = (error: string): FillPreview => ({
+  pictures: [],
+  error,
+});
 
 export abstract class ArtworkFillTool<
   T extends ArtworkFillState,
 > extends Tool<T> {
+  private onPreviewReady: () => void = () => {};
   private resolveAssets: () => LgrAssets | null = () => null;
   private region?: FillRegion;
   private regionPolygons?: Polygon[];
+  private pending?: AbortController;
   private cached?: {
     target: Polygon;
     area?: FillArea;
@@ -39,7 +53,7 @@ export abstract class ArtworkFillTool<
     distance: number;
     spill: FillSpill;
     clip: number;
-    preview: FillPreview | null;
+    preview: FillPreview;
   };
 
   protected abstract materialKey(settings: T): string;
@@ -54,7 +68,13 @@ export abstract class ArtworkFillTool<
     this.resolveAssets = resolver;
   }
 
+  setPreviewListener(listener: () => void) {
+    this.onPreviewReady = listener;
+  }
+
   clear() {
+    this.pending?.abort();
+    this.pending = undefined;
     this.cached = undefined;
     this.region = undefined;
     this.regionPolygons = undefined;
@@ -64,7 +84,11 @@ export abstract class ArtworkFillTool<
     this.clear();
   }
 
-  previewArea(settings: T, position?: Position): FillPreview | null {
+  previewArea(
+    settings: T,
+    position?: Position,
+    immediate = false,
+  ): FillPreview | null {
     const { state } = this.getState();
     if (
       (!position && !state.mouseOnCanvas) ||
@@ -88,29 +112,75 @@ export abstract class ArtworkFillTool<
         this.region.area,
         false,
         state.fillSpill,
+        immediate,
       );
       if (
-        !preview ||
         state.pictures.length + preview.pictures.length >
-          EOL_LEVEL_LIMITS.pictures
+        EOL_LEVEL_LIMITS.pictures
       )
-        return null;
+        return failedFill("This fill exceeds the level picture limit.");
       return preview;
     } catch {
-      return null;
+      return failedFill("Could not fill this area.");
     }
   }
 
-  previewPolygon(
+  private getRequest(
     target: Polygon,
     settings: T,
     area?: FillArea,
     protectBoundary = false,
     spill: FillSpill = "none",
-  ): FillPreview | null {
+  ): RegionFillRequest | null {
     const { state } = this.getState();
     const assets = this.resolveAssets();
     if (!assets?.isReady()) return null;
+    return {
+      target,
+      polygons: state.polygons,
+      masks: this.getMasks(assets, settings),
+      clip: settings.clip,
+      area,
+      protectBoundary,
+      spill,
+    };
+  }
+
+  private toPreview(result: TextureFillResult, settings: T): FillPreview {
+    if (result.error) return failedFill(result.error);
+    if (!result.placements.length)
+      return failedFill("No artwork fits this area.");
+    return {
+      pictures: result.placements.map((placement) =>
+        this.createPicture(placement, settings),
+      ),
+    };
+  }
+
+  async previewSelectedPolygon(
+    target: Polygon,
+    settings: T,
+    area: FillArea,
+    protectBoundary: boolean,
+    signal: AbortSignal,
+  ): Promise<FillPreview> {
+    const request = this.getRequest(target, settings, area, protectBoundary);
+    if (!request) return failedFill("The active LGR is still loading.");
+    return this.toPreview(await requestRegionFill(request, signal), settings);
+  }
+
+  private previewPolygon(
+    target: Polygon,
+    settings: T,
+    area?: FillArea,
+    protectBoundary = false,
+    spill: FillSpill = "none",
+    immediate = false,
+  ): FillPreview {
+    const { state } = this.getState();
+    const assets = this.resolveAssets();
+    if (!assets?.isReady())
+      return failedFill("The active LGR is still loading.");
     const { distance, clip } = settings;
     const material = this.materialKey(settings);
     const cached = this.cached;
@@ -123,46 +193,14 @@ export abstract class ArtworkFillTool<
       cached.material === material &&
       cached.distance === distance &&
       cached.spill === spill &&
-      cached.clip === clip
+      cached.clip === clip &&
+      !(immediate && cached.preview.pending)
     )
       return cached.preview;
 
-    let preview: FillPreview | null = null;
-    try {
-      const masks = this.getMasks(assets, settings);
-      if (masks.length) {
-        const padding = Math.max(
-          ...masks.map((mask) => Math.max(mask.width, mask.height)),
-        );
-        const penalty = buildFillPenalty(
-          target,
-          state.polygons,
-          clip,
-          padding,
-          area,
-          spill,
-        );
-        const result = generateTextureFill(
-          target,
-          masks,
-          penalty,
-          area,
-          undefined,
-          protectBoundary &&
-            hasIsolatedFillBoundary(target, state.polygons, padding, area),
-        );
-        if (!result.error && result.placements.length) {
-          preview = {
-            pictures: result.placements.map((placement) =>
-              this.createPicture(placement, settings),
-            ),
-          };
-        }
-      }
-    } catch {
-      // Unavailable fills have no preview or action.
-    }
-    this.cached = {
+    this.pending?.abort();
+    this.pending = undefined;
+    const entry = {
       target,
       area,
       protectBoundary,
@@ -172,15 +210,50 @@ export abstract class ArtworkFillTool<
       distance,
       spill,
       clip,
-      preview,
+      preview: { pictures: [], pending: true } as FillPreview,
     };
-    return preview;
+    this.cached = entry;
+    try {
+      const request = this.getRequest(
+        target,
+        settings,
+        area,
+        protectBoundary,
+        spill,
+      );
+      if (!request) {
+        entry.preview = failedFill("The active LGR is still loading.");
+      } else if (immediate) {
+        // Touch and direct clicks need to work even without a hover preview.
+        entry.preview = this.toPreview(generateRegionFill(request), settings);
+      } else {
+        const controller = new AbortController();
+        this.pending = controller;
+        const finish = (preview: FillPreview) => {
+          if (controller.signal.aborted || this.cached !== entry) return;
+          this.pending = undefined;
+          entry.preview = preview;
+          // Notify the canvas and tool info that the current preview is ready.
+          const activeId = this.getState().state.activeToolId;
+          if (activeId === "texture" || activeId === "color")
+            this.getState().state.actions.setToolState(activeId, {});
+          this.onPreviewReady();
+        };
+        void requestRegionFill(request, controller.signal).then(
+          (result) => finish(this.toPreview(result, settings)),
+          () => finish(failedFill("Could not fill this area.")),
+        );
+      }
+    } catch {
+      entry.preview = failedFill("Could not fill this area.");
+    }
+    return entry.preview;
   }
 
   commitArea(settings: T, position: Position): boolean {
     const { state } = this.getState();
-    const preview = this.previewArea(settings, position);
-    if (!preview) return false;
+    const preview = this.previewArea(settings, position, true);
+    if (!preview?.pictures.length || preview.error) return false;
     this.edit(this.fillAction, () =>
       state.actions.setPictures([...state.pictures, ...preview.pictures]),
     );

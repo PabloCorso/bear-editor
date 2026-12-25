@@ -6,10 +6,16 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
-import { useLgrAssets, useTextureSprites } from "~/components/use-lgr-assets";
+import {
+  useLgrAssets,
+  usePictureSprites,
+  useTextureSprites,
+} from "~/components/use-lgr-assets";
 import type { Picture } from "~/editor/elma-types";
 import { resolveSelectionFillRegions } from "~/editor/helpers/smart-fill";
 import { useEditor } from "~/editor/use-editor-store";
+import { failedFill, type FillPreview } from "../tools/artwork-fill-tool";
+import { SelectionVisibility } from "../tools/selection-visibility";
 import type { SelectTool, SelectToolState } from "../tools/select-tool";
 import { ColorPaletteSwitch } from "./color-palette-switch";
 import { getColorPalette } from "./color-palette";
@@ -20,7 +26,7 @@ import {
   getTextureFillPreviewProps,
 } from "./picture-texture-picker";
 
-type FillKind = "textures" | "colors";
+type FillKind = "textures" | "colors" | "pictures";
 type Material = Pick<Picture, "name" | "texture" | "mask">;
 
 export function FillSelectionPopover({
@@ -38,6 +44,7 @@ export function FillSelectionPopover({
   const [showAllColors, setShowAllColors] = useState(false);
   const { lgr, isLoaded } = useLgrAssets();
   const textures = useTextureSprites();
+  const pictures = usePictureSprites(kind === "pictures");
   const { ordered, baseNames } = useMemo(
     () => getColorPalette(lgr.getColorSprites()),
     // Assets load into the same LGR instance.
@@ -55,6 +62,8 @@ export function FillSelectionPopover({
     textures[0];
   const color =
     colors.find(({ picture }) => picture.name === selection) ?? colors[0];
+  const scenery =
+    pictures.find(({ picture }) => picture.name === selection) ?? pictures[0];
   const picture = useMemo<Material | null>(
     () =>
       kind === "textures"
@@ -65,10 +74,14 @@ export function FillSelectionPopover({
               mask: texture.texture.mask,
             }
           : null
-        : color
-          ? { name: color.picture.name, texture: "", mask: "" }
-          : null,
-    [kind, texture, color],
+        : kind === "colors"
+          ? color
+            ? { name: color.picture.name, texture: "", mask: "" }
+            : null
+          : scenery
+            ? { name: scenery.picture.name, texture: "", mask: "" }
+            : null,
+    [kind, texture, color, scenery],
   );
   const polygons = useEditor((state) => state.polygons);
   const vertices = useEditor(
@@ -76,6 +89,9 @@ export function FillSelectionPopover({
       state.actions.getToolState<SelectToolState>("select")?.selectedVertices,
   );
   const pictureCount = useEditor((state) => state.pictures.length);
+  const terrainVisible = useEditor((state) =>
+    new SelectionVisibility(state).polygonKindVisible(false),
+  );
   const regions = useMemo(() => {
     try {
       return resolveSelectionFillRegions(vertices ?? [], polygons);
@@ -83,26 +99,70 @@ export function FillSelectionPopover({
       return [];
     }
   }, [vertices, polygons]);
-  const preview = useMemo(() => {
-    if (!regions.length || !picture || !isLoaded) return null;
-    return tool.previewSelectedFill(regions, kind, picture, distance);
-    // Existing picture count and LGR changes invalidate the preview.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tool, regions, kind, picture, distance, lgr, isLoaded, pictureCount]);
+  // Pair each preview with its inputs so a stale worker result is never applied.
+  const inputs = useMemo(
+    () => ({
+      regions,
+      kind,
+      picture,
+      distance,
+      lgr,
+      isLoaded,
+      pictureCount,
+      terrainVisible,
+    }),
+    [
+      regions,
+      kind,
+      picture,
+      distance,
+      lgr,
+      isLoaded,
+      pictureCount,
+      terrainVisible,
+    ],
+  );
+  const [result, setResult] = useState<{
+    inputs: typeof inputs;
+    preview: FillPreview;
+  } | null>(null);
+  const preview = result?.inputs === inputs ? result.preview : null;
+  useEffect(() => {
+    const controller = new AbortController();
+    const finish = (preview: FillPreview) => {
+      if (!controller.signal.aborted) setResult({ inputs, preview });
+    };
+    if (!inputs.isLoaded)
+      finish(failedFill("The active LGR is still loading."));
+    else if (!inputs.regions.length || !inputs.terrainVisible)
+      finish(failedFill("Select a valid ground or sky area."));
+    else if (!inputs.picture)
+      finish(failedFill("No usable artwork in this LGR."));
+    else
+      void tool
+        .previewSelectedFill(
+          inputs.regions,
+          inputs.kind,
+          inputs.picture,
+          inputs.distance,
+          controller.signal,
+        )
+        .then(finish, () => finish(failedFill("Could not fill this area.")));
+    return () => controller.abort();
+  }, [tool, inputs]);
 
   useEffect(() => {
-    tool.setSelectedFillDraft(preview ? regions : [], preview?.pictures);
+    tool.setSelectedFillDraft(
+      preview?.pictures.length ? regions : [],
+      preview?.pictures,
+    );
     return () => tool.setSelectedFillDraft();
   }, [tool, regions, preview]);
 
   const apply = useCallback(() => {
-    if (
-      preview &&
-      picture &&
-      tool.fillSelectedVertices(kind, picture, distance)
-    )
+    if (preview && tool.fillSelectedVertices(kind, preview, polygons, vertices))
       onClose();
-  }, [preview, picture, tool, kind, distance, onClose]);
+  }, [preview, tool, kind, polygons, vertices, onClose]);
 
   // Canvas navigation can move focus back outside the panel. Keep the
   // fill shortcuts ahead of the editor’s play and selection shortcuts.
@@ -143,19 +203,29 @@ export function FillSelectionPopover({
           isSelected: picture?.texture === texture.texture,
           onActivate: () => setSelection(texture.texture),
         }))
-      : colors.map(({ picture: asset, rgb, width, height }) => ({
-          key: asset.name,
-          label: asset.name,
-          title: `#${rgb
-            .map((v) => v.toString(16).padStart(2, "0"))
-            .join("")
-            .toUpperCase()}`,
-          previewSrc: lgr.getSpritePreview(asset.name),
-          width,
-          height,
-          isSelected: picture?.name === asset.name,
-          onActivate: () => setSelection(asset.name),
-        }));
+      : kind === "pictures"
+        ? pictures.map(({ picture: asset, src, width, height }) => ({
+            key: asset.name,
+            label: formatSpriteTitle(asset.name),
+            previewSrc: src,
+            width,
+            height,
+            isSelected: picture?.name === asset.name,
+            onActivate: () => setSelection(asset.name),
+          }))
+        : colors.map(({ picture: asset, rgb, width, height }) => ({
+            key: asset.name,
+            label: asset.name,
+            title: `#${rgb
+              .map((v) => v.toString(16).padStart(2, "0"))
+              .join("")
+              .toUpperCase()}`,
+            previewSrc: lgr.getSpritePreview(asset.name),
+            width,
+            height,
+            isSelected: picture?.name === asset.name,
+            onActivate: () => setSelection(asset.name),
+          }));
 
   return (
     <Popover
@@ -228,6 +298,12 @@ export function FillSelectionPopover({
               <SegmentedControlItem value="colors" className="h-7 px-2 text-xs">
                 Color
               </SegmentedControlItem>
+              <SegmentedControlItem
+                value="pictures"
+                className="h-7 px-2 text-xs"
+              >
+                Picture
+              </SegmentedControlItem>
             </SegmentedControl>
             <PicturePropertiesToolbar
               variant="compact-inline"
@@ -256,11 +332,16 @@ export function FillSelectionPopover({
               )}
             />
           </div>
+          {(!preview || preview.error) && (
+            <span role="status" className="text-xs text-secondary">
+              {preview?.error ?? "Calculating…"}
+            </span>
+          )}
           <Button
             variant="accent"
             size="sm"
             className="self-end"
-            disabled={!preview}
+            disabled={!preview?.pictures.length || !!preview.error}
             onClick={apply}
           >
             Apply

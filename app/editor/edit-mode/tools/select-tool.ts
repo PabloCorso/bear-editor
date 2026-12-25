@@ -1,10 +1,9 @@
 import { resolvePictureAtPosition } from "~/editor/helpers/picture-selection";
 import {
   getSelectionFillTargets,
-  resolveSelectionFillRegions,
   type SelectionFillRegion,
 } from "~/editor/helpers/smart-fill";
-import type { FillPreview } from "./artwork-fill-tool";
+import { failedFill, type FillPreview } from "./artwork-fill-tool";
 import type { TextureFillTool } from "./texture-fill-tool";
 import type { SceneryFillTool } from "./scenery-fill-tool";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
@@ -1485,36 +1484,42 @@ export class SelectTool extends Tool<SelectToolState> {
     );
   }
 
-  public previewSelectedFill(
+  public async previewSelectedFill(
     regions: SelectionFillRegion[],
-    kind: "textures" | "colors",
+    kind: "textures" | "colors" | "pictures",
     picture: Pick<Picture, "name" | "texture" | "mask">,
     distance: number,
-  ): FillPreview | null {
+    signal: AbortSignal,
+  ): Promise<FillPreview> {
     const { state } = this.getState();
     const fill = state.actions.getTool<TextureFillTool | SceneryFillTool>(
-      kind === "textures" ? "textureFill" : "colorFill",
+      kind === "textures"
+        ? "textureFill"
+        : kind === "colors"
+          ? "colorFill"
+          : "pictureFill",
     );
     if (
       !fill ||
       !regions.length ||
       !new SelectionVisibility(state).polygonKindVisible(false)
     )
-      return null;
+      return failedFill("Select a valid ground or sky area.");
     const pictures: Picture[] = [];
     for (const region of regions) {
-      const preview = fill.previewPolygon(
+      const preview = await fill.previewSelectedPolygon(
         region.source,
         { ...picture, distance, clip: region.clip },
         region.area,
         region.protectBoundary,
+        signal,
       );
+      if (preview.error) return preview;
       if (
-        !preview ||
         state.pictures.length + pictures.length + preview.pictures.length >
-          EOL_LEVEL_LIMITS.pictures
+        EOL_LEVEL_LIMITS.pictures
       )
-        return null;
+        return failedFill("This fill exceeds the level picture limit.");
       pictures.push(...preview.pictures);
     }
     return { pictures };
@@ -1530,20 +1535,32 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   public fillSelectedVertices(
-    kind: "textures" | "colors",
-    picture: Pick<Picture, "name" | "texture" | "mask">,
-    distance: number,
+    kind: "textures" | "colors" | "pictures",
+    preview: FillPreview,
+    polygons: Polygon[],
+    vertices: SelectToolState["selectedVertices"] | undefined,
   ): boolean {
     const { state, toolState } = this.getState();
-    const regions = resolveSelectionFillRegions(
-      toolState?.selectedVertices ?? [],
-      state.polygons,
-    );
-    const preview = this.previewSelectedFill(regions, kind, picture, distance);
-    if (!preview) return false;
+    if (
+      preview.error ||
+      preview.pending ||
+      !preview.pictures.length ||
+      state.activeToolId !== this.meta.id ||
+      state.polygons !== polygons ||
+      toolState?.selectedVertices !== vertices ||
+      !new SelectionVisibility(state).polygonKindVisible(false) ||
+      state.pictures.length + preview.pictures.length >
+        EOL_LEVEL_LIMITS.pictures
+    )
+      return false;
     this.setSelectedFillDraft();
-    this.edit(kind === "textures" ? "texture.fill" : "color.fill", () =>
-      state.actions.setPictures([...state.pictures, ...preview.pictures]),
+    this.edit(
+      kind === "textures"
+        ? "texture.fill"
+        : kind === "colors"
+          ? "color.fill"
+          : "picture.fill",
+      () => state.actions.setPictures([...state.pictures, ...preview.pictures]),
     );
     return true;
   }

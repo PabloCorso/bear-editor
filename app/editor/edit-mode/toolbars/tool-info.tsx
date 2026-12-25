@@ -401,7 +401,10 @@ export function ToolInfo() {
         {!fillMode && artwork instanceof ArtworkPlacementTool && alignment}
         {fillPreview && (
           <CanvasTipSegment>
-            {`${fillPreview.pictures.length} ${fillPreview.pictures.length === 1 ? "item" : "items"}`}
+            {fillPreview.pending
+              ? "Calculating…"
+              : (fillPreview.error ??
+                `${fillPreview.pictures.length} ${fillPreview.pictures.length === 1 ? "item" : "items"}`)}
           </CanvasTipSegment>
         )}
       </CanvasTipGroup>
