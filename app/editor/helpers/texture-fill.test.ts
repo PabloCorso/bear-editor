@@ -137,76 +137,84 @@ describe("fill placement optimization", () => {
     expectRectangleCovered(fill.placements, 7, 7);
   });
 
-  it("removes small masks already covered along an artificial diagonal", () => {
-    const rounded = (
-      name: string,
-      width: number,
-      height: number,
-      radius: number,
-    ) => {
-      const pixels = new Uint8ClampedArray(width * height * 4);
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const dx = Math.max(0, radius - x, x - (width - 1 - radius));
-          const dy = Math.max(0, radius - y, y - (height - 1 - radius));
-          if (dx * dx + dy * dy <= radius * radius)
-            pixels[(y * width + x) * 4 + 3] = 255;
+  it.each([
+    { width: 8, height: 8, count: 28, small: 20 },
+    { width: 8, height: 4, count: 23, small: 17 },
+  ])(
+    "prefers larger masks along a $width × $height artificial diagonal",
+    ({ width, height, count, small }) => {
+      const rounded = (
+        name: string,
+        width: number,
+        height: number,
+        radius: number,
+      ) => {
+        const pixels = new Uint8ClampedArray(width * height * 4);
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const dx = Math.max(0, radius - x, x - (width - 1 - radius));
+            const dy = Math.max(0, radius - y, y - (height - 1 - radius));
+            if (dx * dx + dy * dy <= radius * radius)
+              pixels[(y * width + x) * 4 + 3] = 255;
+          }
+        }
+        return createFillMask(name, { width, height, pixels })!;
+      };
+      const roundedMasks = [
+        rounded("big", 200, 306, 12),
+        rounded("wide", 339, 113, 12),
+        rounded("small", 48, 48, 5),
+      ];
+      const polygon: Polygon = {
+        grass: false,
+        vertices: [
+          { x: 0, y: 0 },
+          { x: width, y: 0 },
+          { x: width, y: height },
+        ],
+      };
+      // Same-clip terrain across the artificial closing edge is visible.
+      const penalty = [
+        [
+          [
+            { x: 0, y: 0 },
+            { x: width, y: height },
+            { x: 0, y: height },
+          ],
+        ],
+      ];
+      const fill = generateTextureFill(polygon, roundedMasks, penalty);
+      expect(fill.error).toBeUndefined();
+      expect(fill.placements).toHaveLength(count);
+      expect(
+        fill.placements.filter((p) => p.mask === "small"),
+      ).toHaveLength(small);
+      const opaque = fill.placements.flatMap(({ mask, position }) => {
+        const m = roundedMasks.find((item) => item.mask === mask)!;
+        return (m.opaque ?? [m.core]).map((r) => ({
+          minX: r.minX + position.x,
+          minY: r.minY + position.y,
+          maxX: r.maxX + position.x,
+          maxY: r.maxY + position.y,
+        }));
+      });
+      // Check the target at pixel centers, including the diagonal itself.
+      for (let x = 0.5; x < width * 48; x++) {
+        for (let y = 0.5; y <= (x * height) / width; y++) {
+          if (
+            !opaque.some(
+              (r) =>
+                x / 48 >= r.minX - 1e-10 &&
+                x / 48 <= r.maxX + 1e-10 &&
+                y / 48 >= r.minY - 1e-10 &&
+                y / 48 <= r.maxY + 1e-10,
+            )
+          )
+            throw new Error(`Uncovered diagonal fill at ${x}, ${y}`);
         }
       }
-      return createFillMask(name, { width, height, pixels })!;
-    };
-    const roundedMasks = [
-      rounded("big", 200, 306, 12),
-      rounded("wide", 339, 113, 12),
-      rounded("small", 48, 48, 5),
-    ];
-    const polygon: Polygon = {
-      grass: false,
-      vertices: [
-        { x: 0, y: 0 },
-        { x: 8, y: 0 },
-        { x: 8, y: 8 },
-      ],
-    };
-    // Same-clip terrain across the artificial closing edge is visible.
-    const penalty = [
-      [
-        [
-          { x: 0, y: 0 },
-          { x: 8, y: 8 },
-          { x: 0, y: 8 },
-        ],
-      ],
-    ];
-    const fill = generateTextureFill(polygon, roundedMasks, penalty);
-    expect(fill.error).toBeUndefined();
-    expect(fill.placements).toHaveLength(28); // Previously 36.
-    expect(fill.placements.filter((p) => p.mask === "wide")).toHaveLength(8);
-    const opaque = fill.placements.flatMap(({ mask, position }) => {
-      const m = roundedMasks.find((item) => item.mask === mask)!;
-      return (m.opaque ?? [m.core]).map((r) => ({
-        minX: r.minX + position.x,
-        minY: r.minY + position.y,
-        maxX: r.maxX + position.x,
-        maxY: r.maxY + position.y,
-      }));
-    });
-    // Check the target at pixel centers, including the diagonal itself.
-    for (let x = 0.5; x < 8 * 48; x++) {
-      for (let y = 0.5; y <= x; y++) {
-        if (
-          !opaque.some(
-            (r) =>
-              x / 48 >= r.minX - 1e-10 &&
-              x / 48 <= r.maxX + 1e-10 &&
-              y / 48 >= r.minY - 1e-10 &&
-              y / 48 <= r.maxY + 1e-10,
-          )
-        )
-          throw new Error(`Uncovered diagonal fill at ${x}, ${y}`);
-      }
-    }
-  });
+    },
+  );
 
   it("does not count partially transparent pixels as guaranteed opaque coverage", () => {
     const width = 8;
