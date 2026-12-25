@@ -157,8 +157,14 @@ export function generateTextureFill(
   let best = pruneFill(initial, masks, area);
   // Leave the lattice, spill scoring and boundary refinement unchanged. Only
   // clean up extra masks where a protected boundary needed adaptive placement.
-  const finish = () =>
-    penalty.length ? pruneFill(best, masks, area, true) : best;
+  const finish = () => {
+    if (!penalty.length) return best;
+    const pruned = pruneFill(best, masks, area, true);
+    const promoted = preferLargerFillMasks(pruned, masks, area, penalty);
+    return promoted === pruned
+      ? pruned
+      : pruneFill(promoted, masks, area, true);
+  };
   if (best.placements.length <= 1 || masks.length <= 1) return finish();
 
   // Area alone doesn't pick the best lattice for a wide or tall region.
@@ -790,6 +796,84 @@ function pruneFill(
         .map((entry) => entry.placement),
     };
   }
+}
+
+// Prefer a larger editable mask when its inset core can cover the entire
+// previous footprint and the replacement cannot paint protected terrain.
+// This is a bounded cleanup: it never adds placements or changes the fill grid.
+function preferLargerFillMasks(
+  result: TextureFillResult,
+  masks: FillMask[],
+  area: FillArea,
+  penalty: FillArea,
+): TextureFillResult {
+  const budget = { remaining: MAX_OPTIMIZATION_WORK };
+  const intersection = createOptimizationIntersection(penalty, budget);
+  const targetIntersection = createOptimizationIntersection(area, budget);
+  const sorted = [...masks].sort((a, b) => coreArea(b) - coreArea(a));
+  const byName = new Map(masks.map((mask) => [mask.mask, mask]));
+  let changed = false;
+  const placements = result.placements.map((placement) => {
+    const original = byName.get(placement.mask)!;
+    const { x, y } = placement.position;
+    let originalCoverage: number | undefined;
+    for (const mask of sorted) {
+      if (budget.remaining <= 0 || coreArea(mask) <= coreArea(original)) break;
+      const minX = x + original.width - mask.core.maxX;
+      const maxX = x - mask.core.minX;
+      const minY = y + original.height - mask.core.maxY;
+      const maxY = y - mask.core.minY;
+      if (minX > maxX || minY > maxY) continue;
+      // Try the extremes and center of the interval that preserves all of
+      // the old mask. The whole footprint test is fast and conservative.
+      for (const px of [minX, maxX, (minX + maxX) / 2]) {
+        for (const py of [minY, maxY, (minY + maxY) / 2]) {
+          if (!spendOptimizationWork(budget)) return placement;
+          const position = { x: px, y: py };
+          const spill = intersection({
+            minX: px,
+            minY: py,
+            maxX: px + mask.width,
+            maxY: py + mask.height,
+          });
+          if (spill === undefined) return placement;
+          if (spill > EPSILON) {
+            if (!mask.visible) continue;
+            // A transparent rounded corner can touch the protected side.
+            // Accept it only if every visible run is clear.
+            let safe = true;
+            for (const rect of mask.visible) {
+              if (!spendOptimizationWork(budget)) return placement;
+              const visibleSpill = intersection(translateRect(rect, position));
+              if (visibleSpill === undefined) return placement;
+              if (visibleSpill > EPSILON) {
+                safe = false;
+                break;
+              }
+            }
+            if (!safe) continue;
+          }
+          // Do not enlarge a mask just to extend into clipped-away space.
+          originalCoverage ??= targetIntersection({
+            minX: x,
+            minY: y,
+            maxX: x + original.width,
+            maxY: y + original.height,
+          });
+          const coverage = targetIntersection(
+            translateRect(mask.core, position),
+          );
+          if (originalCoverage === undefined || coverage === undefined)
+            return placement;
+          if (coverage <= originalCoverage + EPSILON) continue;
+          changed = true;
+          return { mask: mask.mask, position };
+        }
+      }
+    }
+    return placement;
+  });
+  return changed ? { placements } : result;
 }
 
 function translateRect(rect: WorldRect, { x, y }: Position): WorldRect {
