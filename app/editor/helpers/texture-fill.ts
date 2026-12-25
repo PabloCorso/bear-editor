@@ -143,6 +143,7 @@ export function generateTextureFill(
   penalty?: FillArea,
   area: FillArea = [[polygon.vertices]],
   anchor: FillAnchor = "center",
+  preferBoundaryFallback = false,
 ): TextureFillResult {
   const initial = generateTextureFillForGrid(
     polygon,
@@ -150,13 +151,14 @@ export function generateTextureFill(
     penalty,
     area,
     anchor,
+    undefined,
+    preferBoundaryFallback,
   );
   // Silhouette conversion has different spill semantics. Keep its layout unchanged.
   if (!penalty || initial.error || initial.placements.length <= 1) return initial;
 
   let best = pruneFill(initial, masks, area);
-  // Leave the lattice, spill scoring and boundary refinement unchanged. Only
-  // clean up extra masks where a protected boundary needed adaptive placement.
+  // Clean up extra masks where a protected boundary needed adaptive placement.
   const finish = () => {
     if (!penalty.length) return best;
     const pruned = pruneFill(best, masks, area, true);
@@ -188,6 +190,7 @@ export function generateTextureFill(
     area,
     anchor,
     grid,
+    preferBoundaryFallback,
   );
   if (alternative.error) return finish();
   const candidate = pruneFill(alternative, masks, area);
@@ -209,6 +212,7 @@ function generateTextureFillForGrid(
   area: FillArea,
   anchor: FillAnchor,
   grid?: FillMask,
+  preferBoundaryFallback = false,
 ): TextureFillResult {
   const fail = (error: string): TextureFillResult => ({
     placements: [],
@@ -508,7 +512,20 @@ function generateTextureFillForGrid(
         fallback = best;
       if (!penalty && fallback) return fallback;
     }
-    return smallestFits ? fallback : undefined;
+    // On an isolated artificial selection boundary, a larger candidate with
+    // small estimated spill can enter the same refinement pass immediately.
+    // Otherwise we split until the smallest mask fits, even when that creates
+    // hundreds of tiny textures. Four pixels times the cell's longest edge
+    // bounds this extra allowance by the local cell size.
+    if (smallestFits) return fallback;
+    if (
+      preferBoundaryFallback &&
+      penalty &&
+      fallback &&
+      fallback.spill <= 4 * PIXEL * Math.max(width, height)
+    )
+      return fallback;
+    return undefined;
   }
   function split(rect: WorldRect, alongX: boolean): [WorldRect, WorldRect] {
     if (alongX) {
