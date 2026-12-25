@@ -8,6 +8,7 @@ import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import {
   defaultAutoGrassOptions,
   generateAutoGrassPolygons,
+  type AutoGrassOptions,
 } from "./auto-grass";
 import { getGrassEdgeIndices } from "~/editor/render/world-geometry";
 import { getSimpleGrassFillQuads } from "~/editor/render/webgl-geometry";
@@ -23,16 +24,6 @@ import {
   type TextureFillResult,
 } from "./texture-fill";
 import { EOL_LEVEL_LIMITS } from "./level-limits";
-
-export const DEFAULT_GRASS_DEPTH = 16;
-export const MIN_GRASS_DEPTH = 1;
-export const MAX_GRASS_DEPTH = 128;
-export function adjustGrassDepth(depth: number | undefined, delta: number) {
-  return Math.max(
-    MIN_GRASS_DEPTH,
-    Math.min(MAX_GRASS_DEPTH, (depth ?? DEFAULT_GRASS_DEPTH) + delta),
-  );
-}
 
 export type ArtworkGrassRegion = {
   area: FillArea;
@@ -52,20 +43,25 @@ function toArea(shape: MultiPolygon): FillArea {
   );
 }
 
-/** Use the actual simple grass renderer footprint, not a strip approximated
- * from terrain edges. The temporary Auto Grass polygons are never committed. */
+/** Start from the simple grass renderer footprint, using AutoGrass's
+ * surface detection and corner joins. The temporary polygons are never committed. */
 export function resolveArtworkGrass(
   target: Polygon,
   polygons: Polygon[],
-  depthPx: number,
+  options: AutoGrassOptions = defaultAutoGrassOptions,
 ): ArtworkGrassRegion | null {
-  if (!Number.isFinite(depthPx) || depthPx <= 0 || depthPx > MAX_GRASS_DEPTH)
+  if (
+    !Number.isFinite(options.depth) ||
+    options.depth <= 0 ||
+    !Number.isFinite(options.endInset) ||
+    options.endInset < 0
+  )
     return null;
-  const depth = depthPx * PIXEL;
+  const { depth } = options;
   const grass = generateAutoGrassPolygons({
     polygons,
     sourcePolygons: [target],
-    options: { ...defaultAutoGrassOptions, depth },
+    options,
   });
   const quads = grass.flatMap((polygon) =>
     getSimpleGrassFillQuads({
@@ -74,6 +70,20 @@ export function resolveArtworkGrass(
       // Fix at game pixel scale so zoom does not alter exported artwork.
       zoom: 1 / PIXEL,
       depth,
+    }).map(([from, to, innerTo, innerFrom]) => {
+      // Native grass sprites have a fixed height. Artwork can use taller
+      // bands: extend the footprint to the surface when the requested normal
+      // depth exceeds the sprite height (including on slopes).
+      const dx = Math.abs(to.x - from.x);
+      if (dx <= EPSILON) return [from, to, innerTo, innerFrom] as const;
+      const verticalDepth = (depth * Math.hypot(dx, to.y - from.y)) / dx;
+      const height = Math.max(from.y - innerFrom.y, verticalDepth + PIXEL);
+      return [
+        from,
+        to,
+        { x: to.x, y: to.y - height },
+        { x: from.x, y: from.y - height },
+      ] as const;
     }),
   );
   const strips: ClippingPolygon[] = quads.map((quad) => [
@@ -93,7 +103,7 @@ export function resolveArtworkGrass(
   const area = toArea(nativeArea);
   if (!area.length) return null;
   // Allow a two-game-pixel fringe only for mask selection. The target and
-  // outline are still the exact simple native grass geometry.
+  // outline remain the unpadded grass geometry.
   const fringe = 2 * PIXEL;
   const padded: ClippingPolygon[] = quads.map(
     ([from, to, innerTo, innerFrom]) => {

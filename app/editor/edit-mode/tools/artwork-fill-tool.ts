@@ -28,6 +28,7 @@ import {
   resolveArtworkGrass,
   type ArtworkGrassRegion,
 } from "~/editor/helpers/artwork-grass";
+import type { AutoGrassOptions } from "~/editor/helpers/auto-grass";
 import type { FillSpill } from "~/editor/helpers/fill-spill";
 import { Tool } from "./tool-interface";
 import { SelectionVisibility } from "./selection-visibility";
@@ -55,7 +56,7 @@ export abstract class ArtworkFillTool<
   private grass?: {
     target: Polygon;
     polygons: Polygon[];
-    depth: number;
+    options: AutoGrassOptions;
     region: ArtworkGrassRegion | null;
   };
   private cached?: {
@@ -104,7 +105,7 @@ export abstract class ArtworkFillTool<
   previewArea(
     settings: T,
     position?: Position,
-    grassDepth?: number,
+    grassOptions?: AutoGrassOptions,
     immediate = false,
   ): FillPreview | null {
     const { state } = this.getState();
@@ -125,18 +126,19 @@ export abstract class ArtworkFillTool<
         ) ?? undefined;
       if (!this.region) return null;
       let grass: ArtworkGrassRegion | undefined;
-      if (grassDepth !== undefined) {
+      if (grassOptions !== undefined) {
         const target = this.region.source;
         if (
           this.grass?.target !== target ||
           this.grass.polygons !== state.polygons ||
-          this.grass.depth !== grassDepth
+          this.grass.options.depth !== grassOptions.depth ||
+          this.grass.options.endInset !== grassOptions.endInset
         ) {
           this.grass = {
             target,
             polygons: state.polygons,
-            depth: grassDepth,
-            region: resolveArtworkGrass(target, state.polygons, grassDepth),
+            options: grassOptions,
+            region: resolveArtworkGrass(target, state.polygons, grassOptions),
           };
         }
         grass = this.grass.region ?? undefined;
@@ -293,9 +295,13 @@ export abstract class ArtworkFillTool<
     return entry.preview;
   }
 
-  commitArea(settings: T, position: Position, grassDepth?: number): boolean {
+  commitArea(
+    settings: T,
+    position: Position,
+    grassOptions?: AutoGrassOptions,
+  ): boolean {
     const { state } = this.getState();
-    const preview = this.previewArea(settings, position, grassDepth, true);
+    const preview = this.previewArea(settings, position, grassOptions, true);
     if (!preview?.pictures.length || preview.error) return false;
     this.edit(this.fillAction, () =>
       state.actions.setPictures([...state.pictures, ...preview.pictures]),
@@ -306,13 +312,13 @@ export abstract class ArtworkFillTool<
   areaOverlays(
     settings: T,
     position?: Position,
-    grassDepth?: number,
+    grassOptions?: AutoGrassOptions,
   ): WorldRenderOverlayItem[] {
     const { state } = this.getState();
-    if (!this.previewArea(settings, position, grassDepth) || !this.region)
+    if (!this.previewArea(settings, position, grassOptions) || !this.region)
       return [];
     return (
-      grassDepth !== undefined
+      grassOptions !== undefined
         ? (this.grass?.region?.area ?? [])
         : this.region.area
     ).flatMap((polygon) =>

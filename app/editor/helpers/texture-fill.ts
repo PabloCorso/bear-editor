@@ -177,17 +177,13 @@ export function generateTextureFill(
   // Clean up extra masks where a protected boundary needed adaptive placement.
   const finish = () => {
     if (!penalty.length) return best;
-    const pruned = pruneFill(best, masks, area, true);
-    const promoted = preferLargerFillMasks(pruned, masks, area, penalty);
-    const cleaned =
-      promoted === pruned ? pruned : pruneFill(promoted, masks, area, true);
-    if (!preferBoundaryFallback) return cleaned;
-    const consistent = mergeAlignedSmallMasks(cleaned, masks, area, penalty);
-    const merged =
-      consistent === cleaned
-        ? mergeAlignedSmallMasks(cleaned, masks, area, penalty, false)
-        : consistent;
-    return merged === cleaned ? cleaned : pruneFill(merged, masks, area, true);
+    return optimizeProtectedFill(
+      best,
+      masks,
+      area,
+      penalty,
+      preferBoundaryFallback,
+    );
   };
   if (best.placements.length <= 1 || masks.length <= 1) return finish();
 
@@ -247,7 +243,36 @@ export function generateTextureFillOnFineGrid(
     true,
     true,
   );
-  return result.error ? result : pruneFill(result, masks, area);
+  return result.error
+    ? result
+    : optimizeProtectedFill(
+        pruneFill(result, masks, area),
+        masks,
+        area,
+        penalty,
+      );
+}
+
+// Both the standard and fine-grid plans use the same coverage-preserving
+// larger-mask cleanup. Silhouette conversion can additionally merge aligned masks.
+function optimizeProtectedFill(
+  result: TextureFillResult,
+  masks: FillMask[],
+  area: FillArea,
+  penalty: FillArea,
+  preferBoundaryFallback = false,
+): TextureFillResult {
+  const pruned = pruneFill(result, masks, area, true);
+  const promoted = preferLargerFillMasks(pruned, masks, area, penalty);
+  const cleaned =
+    promoted === pruned ? pruned : pruneFill(promoted, masks, area, true);
+  if (!preferBoundaryFallback) return cleaned;
+  const consistent = mergeAlignedSmallMasks(cleaned, masks, area, penalty);
+  const merged =
+    consistent === cleaned
+      ? mergeAlignedSmallMasks(cleaned, masks, area, penalty, false)
+      : consistent;
+  return merged === cleaned ? cleaned : pruneFill(merged, masks, area, true);
 }
 
 function generateTextureFillForGrid(

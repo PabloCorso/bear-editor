@@ -26,7 +26,11 @@ import {
 
 import { resolveArtworkGrass, generateArtworkGrass } from "./artwork-grass";
 
-import { generateAutoGrassPolygons } from "./auto-grass";
+import {
+  adjustAutoGrassOptions,
+  defaultAutoGrassOptions,
+  generateAutoGrassPolygons,
+} from "./auto-grass";
 import { getSimpleGrassFillQuads } from "~/editor/render/webgl-geometry";
 import { getGrassEdgeIndices } from "~/editor/render/world-geometry";
 import {
@@ -424,6 +428,42 @@ describe("fill spill policies", () => {
 });
 
 describe("artwork grass prototype", () => {
+  it("uses the shared AutoGrass height and end inset independently", () => {
+    const sky = rectangle(0, 0, 12, 4);
+    const baseline = resolveArtworkGrass(sky, [sky])!;
+    const taller = resolveArtworkGrass(sky, [sky], {
+      ...defaultAutoGrassOptions,
+      depth: 1,
+    })!;
+    const inset = resolveArtworkGrass(sky, [sky], {
+      ...defaultAutoGrassOptions,
+      endInset: 1,
+    })!;
+    expect(areaContains(baseline.area, { x: 6, y: 4.5 })).toBe(false);
+    // Tall artwork must remain connected to the floor, not float below it.
+    expect(areaContains(taller.area, { x: 6, y: 4.03 })).toBe(true);
+    expect(areaContains(taller.area, { x: 6, y: 4.5 })).toBe(true);
+    expect(areaContains(taller.area, { x: 6, y: 5.1 })).toBe(false);
+    expect(areaContains(baseline.area, { x: 0.5, y: 4.1 })).toBe(true);
+    expect(areaContains(inset.area, { x: 0.5, y: 4.1 })).toBe(false);
+    expect(areaContains(inset.area, { x: 6, y: 4.1 })).toBe(true);
+    expect(
+      resolveArtworkGrass(sky, [sky], {
+        ...defaultAutoGrassOptions,
+        endInset: 7,
+      }),
+    ).toBeNull();
+    expect(
+      adjustAutoGrassOptions(defaultAutoGrassOptions, "depth", -999),
+    ).toEqual({ depth: 1 / 48 });
+    expect(
+      adjustAutoGrassOptions(defaultAutoGrassOptions, "endInset", -999),
+    ).toEqual({ endInset: 0 });
+    expect(
+      adjustAutoGrassOptions(defaultAutoGrassOptions, "endInset", 999),
+    ).toEqual({ endInset: 200 / 48 });
+  });
+
   it("matches the native simple grass geometry on flats, slopes and joined corners", () => {
     const sky: Polygon = {
       grass: false,
@@ -451,7 +491,7 @@ describe("artwork grass prototype", () => {
           depth: 16 / 48,
         }),
       );
-      const region = resolveArtworkGrass(target, polygons, 16)!;
+      const region = resolveArtworkGrass(target, polygons)!;
       expect(region).not.toBeNull();
       for (let x = 0.013; x < 12; x += 0.07)
         for (let y = 0.031; y < 7; y += 0.07) {
@@ -466,7 +506,7 @@ describe("artwork grass prototype", () => {
 
   it("uses two wide masks for a 600px flat floor, with no protected spill", () => {
     const sky = rectangle(0, 0, 600 / 48, 4);
-    const region = resolveArtworkGrass(sky, [sky], 16)!;
+    const region = resolveArtworkGrass(sky, [sky])!;
     expect(region).not.toBeNull();
     expect(areaContains(region.area, { x: 3, y: 4 + 8 / 48 })).toBe(true);
     expect(areaContains(region.area, { x: 3, y: -8 / 48 })).toBe(false);
@@ -489,11 +529,11 @@ describe("artwork grass prototype", () => {
     const sky = rectangle(-10, -10, 20, 20);
     const island = rectangle(-3, -1, 6, 3);
     const polygons = [sky, island];
-    const band = resolveArtworkGrass(island, polygons, 16)!;
+    const band = resolveArtworkGrass(island, polygons)!;
     expect(areaContains(band.area, { x: 0, y: -1 + 8 / 48 })).toBe(true);
     expect(areaContains(band.area, { x: 0, y: 2 + 8 / 48 })).toBe(false);
     const reversed = { ...island, vertices: [...island.vertices].reverse() };
-    const other = resolveArtworkGrass(reversed, [sky, reversed], 16)!;
+    const other = resolveArtworkGrass(reversed, [sky, reversed])!;
     expect(areaContains(other.area, { x: 0, y: -1 + 8 / 48 })).toBe(true);
     expect(areaContains(other.area, { x: 0, y: 2 - 8 / 48 })).toBe(false);
   });
@@ -509,7 +549,7 @@ describe("artwork grass prototype", () => {
         { x: 0, y: 5 },
       ],
     };
-    const region = resolveArtworkGrass(sky, [sky], 16)!;
+    const region = resolveArtworkGrass(sky, [sky])!;
     expect(areaContains(region.area, { x: 3, y: 5 + 8 / 48 })).toBe(true);
     expect(areaContains(region.area, { x: 9, y: 4.5 + 8 / 48 })).toBe(true);
     expect(areaContains(region.area, { x: 6, y: 5 + 8 / 48 })).toBe(true);
@@ -525,7 +565,7 @@ describe("artwork grass prototype", () => {
     const sky = rectangle(-10, -10, 20, 20);
     const island = rectangle(-4, 0, 8, 0.2);
     const pocket = rectangle(-1, 0.08, 2, 0.08);
-    const region = resolveArtworkGrass(island, [sky, island, pocket], 16)!;
+    const region = resolveArtworkGrass(island, [sky, island, pocket])!;
     expect(areaContains(region.area, { x: 2, y: 0.1 })).toBe(true);
     expect(areaContains(region.area, { x: 0, y: 0.12 })).toBe(false);
     expect(areaContains(region.area, { x: 2, y: 0.25 })).toBe(false);
@@ -540,12 +580,12 @@ describe("artwork grass prototype", () => {
         { x: 1, y: 4 },
       ],
     };
-    expect(resolveArtworkGrass(sky, [sky], 16)).toBeNull();
+    expect(resolveArtworkGrass(sky, [sky])).toBeNull();
   });
 
   it("supports ordinary fixed-size color pictures", () => {
     const sky = rectangle(0, 0, 3, 4);
-    const region = resolveArtworkGrass(sky, [sky], 16)!;
+    const region = resolveArtworkGrass(sky, [sky])!;
     const sprite = {
       mask: "color",
       width: 2.7,
@@ -559,7 +599,7 @@ describe("artwork grass prototype", () => {
   });
   it("rejects a large color sprite that would paint the roof", () => {
     const sky = rectangle(0, 0, 3, 2);
-    const region = resolveArtworkGrass(sky, [sky], 16)!;
+    const region = resolveArtworkGrass(sky, [sky])!;
     const sprite = {
       mask: "oversize",
       width: 10,
@@ -590,6 +630,37 @@ describe("artwork grass with Default.lgr", () => {
     });
   }
 
+  it("fills custom heights and end insets with real masks on a slope", () => {
+    const floor: Polygon = {
+      grass: false,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 6, y: 0 },
+        { x: 6, y: 7 },
+        { x: 0, y: 6 },
+      ],
+    };
+    const realMasks = loadMasks();
+    for (const [height, endInset] of [
+      [12, 0],
+      [24, 24],
+      [48, 32],
+    ]) {
+      const region = resolveArtworkGrass(floor, [floor], {
+        depth: height / 48,
+        endInset: endInset / 48,
+      })!;
+      expect(region).not.toBeNull();
+      const result = generateArtworkGrass(floor, [floor], realMasks, region);
+      expect(
+        result.error,
+        `height ${height}, inset ${endInset}`,
+      ).toBeUndefined();
+      expect(result.placements.length).toBeGreaterThan(0);
+      expect(areaContains(region.area, { x: 3, y: 6.51 })).toBe(true);
+    }
+  });
+
   it("covers real sloped floors in both directions, including long diagonal bands", () => {
     const realMasks = loadMasks();
     for (const [width, rise] of [
@@ -610,7 +681,7 @@ describe("artwork grass with Default.lgr", () => {
           { x: 0, y: 10 },
         ],
       };
-      const region = resolveArtworkGrass(floor, [floor], 16)!;
+      const region = resolveArtworkGrass(floor, [floor])!;
       expect(region, `region ${width}/${rise}`).not.toBeNull();
       const result = generateArtworkGrass(floor, [floor], realMasks, region);
       expect(result.error, `slope ${width}/${rise}`).toBeUndefined();
@@ -658,7 +729,7 @@ describe("artwork grass with Default.lgr", () => {
   it("uses real standard masks on flat and mixed floors", () => {
     const realMasks = loadMasks();
     const sky = rectangle(0, 0, 600 / 48, 8);
-    const region = resolveArtworkGrass(sky, [sky], 16)!;
+    const region = resolveArtworkGrass(sky, [sky])!;
     const result = generateArtworkGrass(sky, [sky], realMasks, region);
     expect(result.error).toBeUndefined();
     expect(result.placements.map((p) => p.mask)).toEqual([
@@ -682,7 +753,7 @@ describe("artwork grass with Default.lgr", () => {
         { x: 0, y: 9 },
       ],
     };
-    const slopedRegion = resolveArtworkGrass(slope, [slope], 16)!;
+    const slopedRegion = resolveArtworkGrass(slope, [slope])!;
     const sloped = generateArtworkGrass(
       slope,
       [slope],

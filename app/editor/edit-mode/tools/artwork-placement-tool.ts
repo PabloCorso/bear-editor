@@ -19,10 +19,7 @@ import {
   normalizeDistance,
   PICTURE_DISTANCE_STEP,
 } from "~/editor/helpers/picture-properties";
-import {
-  adjustGrassDepth,
-  DEFAULT_GRASS_DEPTH,
-} from "~/editor/helpers/artwork-grass";
+import { adjustAutoGrassOptions } from "~/editor/helpers/auto-grass";
 import { nextFillSpill } from "~/editor/helpers/fill-spill";
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
 
@@ -45,7 +42,6 @@ export type ArtworkPlacementState = PlacementPropertiesMenuState &
   Pick<Picture, "distance" | "clip"> & {
     mode?: ArtworkMode;
     spacing?: number;
-    grassDepth?: number;
     offset?: number;
     stroke?: Position[];
   };
@@ -127,10 +123,8 @@ export abstract class ArtworkPlacementTool<
       ? {
           fill,
           picture,
-          grassDepth:
-            toolState.mode === "grass"
-              ? (toolState.grassDepth ?? DEFAULT_GRASS_DEPTH)
-              : undefined,
+          grassOptions:
+            toolState.mode === "grass" ? state.autoGrassOptions : undefined,
         }
       : null;
   }
@@ -141,7 +135,7 @@ export abstract class ArtworkPlacementTool<
     return context.fill.previewArea(
       context.picture,
       this.getState().toolState?.propertiesMenu?.worldPosition,
-      context.grassDepth,
+      context.grassOptions,
     );
   }
 
@@ -192,7 +186,7 @@ export abstract class ArtworkPlacementTool<
         fill?.fill.commitArea(
           fill.picture,
           context.worldPos,
-          fill.grassDepth,
+          fill.grassOptions,
         ) ?? false
       );
     }
@@ -312,9 +306,13 @@ export abstract class ArtworkPlacementTool<
         ),
       } as Partial<T>);
     } else if (toolState.mode === "grass" && secondary) {
-      setToolState({
-        grassDepth: adjustGrassDepth(toolState.grassDepth, secondary),
-      } as Partial<T>);
+      state.actions.setAutoGrassOptions(
+        adjustAutoGrassOptions(state.autoGrassOptions, "depth", secondary),
+      );
+    } else if (toolState.mode === "grass" && tertiary) {
+      state.actions.setAutoGrassOptions(
+        adjustAutoGrassOptions(state.autoGrassOptions, "endInset", tertiary),
+      );
     } else if (strokeMode && secondary) {
       setToolState({
         spacing: adjustArtworkSpacing(toolState.spacing, secondary),
@@ -444,7 +442,7 @@ export abstract class ArtworkPlacementTool<
         context?.fill.areaOverlays(
           context.picture,
           toolState.propertiesMenu?.worldPosition,
-          context.grassDepth,
+          context.grassOptions,
         ) ?? []
       );
     }

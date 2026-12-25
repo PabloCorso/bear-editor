@@ -680,7 +680,11 @@ function getShortcutGroups(
             { shortcut: "Space", label: "Cycle overflow options (Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
-              label: "Adjust depth (Grass)",
+              label: "Adjust height (Grass)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust end inset (Grass)",
             },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
@@ -710,7 +714,11 @@ function getShortcutGroups(
             { shortcut: "Space", label: "Cycle overflow options (Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
-              label: "Adjust depth (Grass)",
+              label: "Adjust height (Grass)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust end inset (Grass)",
             },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
