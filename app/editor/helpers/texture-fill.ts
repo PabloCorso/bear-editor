@@ -1225,6 +1225,140 @@ function mergeAlignedSmallMasks(
     : result;
 }
 
+/** Grass is a narrow strip along real ground. Larger ground-clipped masks
+ * can cover several staggered small masks while their excess is hidden in sky.
+ * Work from the existing complete cover so this remains optional and cannot
+ * trade coverage for a lower picture count. */
+export function compactGrassFill(
+  result: TextureFillResult,
+  masks: FillMask[],
+  area: FillArea,
+  penalty: FillArea,
+): TextureFillResult {
+  if (result.error || masks.length < 2 || result.placements.length < 2)
+    return result;
+  const sorted = [...masks].sort((a, b) => coreArea(b) - coreArea(a));
+  const smallest = sorted[sorted.length - 1];
+  const transparentArea = new Map(
+    sorted.map((mask) => [
+      mask,
+      mask.width * mask.height -
+        (mask.visible?.reduce(
+          (sum, rect) =>
+            sum + (rect.maxX - rect.minX) * (rect.maxY - rect.minY),
+          0,
+        ) ?? mask.width * mask.height),
+    ]),
+  );
+  const budget = { remaining: MAX_WORK };
+  const intersection = createOptimizationIntersection(penalty, budget);
+  // A replacement must cover the entire visible contribution to the target,
+  // not just its center or the opaque core of the old picture.
+  const entries: {
+    placement: FillPlacement;
+    bounds: WorldRect;
+    active: boolean;
+  }[] = [];
+  for (const placement of result.placements) {
+    if (placement.mask !== smallest.mask) continue;
+    const footprint = translateRect(
+      { minX: 0, minY: 0, maxX: smallest.width, maxY: smallest.height },
+      placement.position,
+    );
+    const points: Position[] = [];
+    for (const [outer] of area) {
+      if (!spendOptimizationWork(budget, outer.length)) return result;
+      const clipped = clipToRect(outer, footprint);
+      if (polygonArea(clipped) > EPSILON) points.push(...clipped);
+    }
+    if (points.length)
+      entries.push({
+        placement,
+        bounds: getPolygonBounds(points),
+        active: true,
+      });
+  }
+  entries.sort((a, b) => a.bounds.minX - b.bounds.minX);
+  const replacements: FillPlacement[] = [];
+  const anchors = [...entries].sort((a, b) => b.bounds.maxY - a.bounds.maxY);
+  for (const entry of anchors) {
+    if (budget.remaining <= 0) break;
+    if (!entry.active) continue;
+    const { bounds } = entry;
+    let best: { placement: FillPlacement; covered: typeof entries } | undefined;
+    for (const mask of sorted) {
+      if (coreArea(mask) <= coreArea(smallest) || budget.remaining <= 0) break;
+      // The lower edge follows the grass; excess height can extend into sky.
+      const y = bounds.maxY - mask.core.maxY;
+      for (const x of [
+        bounds.minX - mask.core.minX,
+        bounds.maxX - mask.core.maxX,
+      ]) {
+        const position = { x, y };
+        const core = translateRect(mask.core, position);
+        const covered: typeof entries = [];
+        // Locate the local run, including staggered rows on slopes.
+        let first = 0,
+          last = entries.length;
+        while (first < last) {
+          const mid = (first + last) >>> 1;
+          if (entries[mid].bounds.minX < core.minX - EPSILON) first = mid + 1;
+          else last = mid;
+        }
+        for (let i = first; i < entries.length; i++) {
+          const other = entries[i];
+          if (other.bounds.minX >= core.maxX || !spendOptimizationWork(budget))
+            break;
+          if (
+            other.active &&
+            other.bounds.maxX <= core.maxX + EPSILON &&
+            other.bounds.minY >= core.minY - EPSILON &&
+            other.bounds.maxY <= core.maxY + EPSILON
+          )
+            covered.push(other);
+        }
+        if (covered.length <= (best?.covered.length ?? 1)) continue;
+        const spill = intersection(
+          translateRect(
+            { minX: 0, minY: 0, maxX: mask.width, maxY: mask.height },
+            position,
+          ),
+        );
+        if (spill === undefined) break;
+        // A conservative footprint check is sufficient; a visible-run
+        // check additionally permits transparent corners.
+        if (spill > EPSILON) {
+          if (
+            !mask.visible ||
+            spill > transparentArea.get(mask)! + EPSILON ||
+            !mask.visible.every(
+              (rect) =>
+                (intersection(translateRect(rect, position)) ?? Infinity) <=
+                EPSILON,
+            )
+          )
+            continue;
+        }
+        best = { placement: { mask: mask.mask, position }, covered };
+      }
+    }
+    if (best) {
+      for (const other of best.covered) other.active = false;
+      replacements.push(best.placement);
+    }
+  }
+  if (!replacements.length) return result;
+  const removed = new Set(
+    entries.filter((entry) => !entry.active).map((entry) => entry.placement),
+  );
+  return {
+    placements: [
+      ...result.placements.filter((p) => !removed.has(p)),
+      ...replacements,
+    ],
+  };
+}
+
 function translateRect(rect: WorldRect, { x, y }: Position): WorldRect {
   return {
     minX: rect.minX + x,

@@ -14,6 +14,7 @@ import { getGrassEdgeIndices } from "~/editor/render/world-geometry";
 import { getSimpleGrassFillQuads } from "~/editor/render/webgl-geometry";
 import { buildFillPenalty, type FillArea } from "./smart-fill";
 import {
+  compactGrassFill,
   generateTextureFill,
   generateTextureFillOnFineGrid,
   measureProtectedSpill,
@@ -245,6 +246,7 @@ export function generateArtworkGrass(
     ) {
       return { placements: [] };
     }
+    if (!flat) result = compactGrassFill(result, masks, area, penalty);
     placements.push(...result.placements);
     if (placements.length > EOL_LEVEL_LIMITS.pictures)
       return { placements: [], error: "Picture limit exceeded" };

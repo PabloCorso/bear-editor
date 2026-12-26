@@ -16,6 +16,7 @@ import {
   type FillSpill,
 } from "./fill-spill";
 import {
+  compactGrassFill,
   createFillMask,
   generateTextureFill,
   polygonArea,
@@ -525,6 +526,47 @@ describe("artwork grass prototype", () => {
     expect(hasNoProtectedSpill(result.placements, masks, penalty)).toBe(true);
   });
 
+  it("compacts staggered interior masks but keeps the narrow lower edge", () => {
+    const px = 1 / 48;
+    const small = opaqueMask("small", 10, 10);
+    const wide = opaqueMask("wide", 40, 20);
+    const tall = opaqueMask("tall", 20, 40);
+    const masks = [small, wide, tall];
+    // Two staggered rows above a narrow lower step. A large mask may reach
+    // into clipped-away sky, but must not extend below the grass band.
+    const area = [
+      [rectangle(0, 0, 32 * px, 16 * px).vertices],
+      [rectangle(32 * px, 8 * px, 8 * px, 16 * px).vertices],
+    ];
+    const penalty = [
+      [rectangle(0, 16 * px, 32 * px, 40 * px).vertices],
+      [rectangle(32 * px, 24 * px, 80 * px, 40 * px).vertices],
+    ];
+    const placements = [
+      ...[0, 8, 16, 24].map((x) => ({
+        mask: "small",
+        position: { x: x * px, y: -px },
+      })),
+      ...[0, 8, 16, 24].map((x) => ({
+        mask: "small",
+        position: { x: x * px, y: 7 * px },
+      })),
+      { mask: "small", position: { x: 31 * px, y: 15 * px } },
+    ];
+    const result = compactGrassFill({ placements }, masks, area, penalty);
+    expect(result.placements.length).toBeLessThan(placements.length);
+    expect(result.placements.some((p) => p.mask !== "small")).toBe(true);
+    expect(result.placements).toContainEqual(placements[placements.length - 1]);
+    expect(
+      measureProtectedSpill(result.placements, masks, penalty),
+    ).toBeLessThanOrEqual(
+      measureProtectedSpill(placements, masks, penalty) + 1e-9,
+    );
+    expect(compactGrassFill({ placements }, masks, area, penalty)).toEqual(
+      result,
+    );
+  });
+
   it("uses the island top, not its underside, independent of winding", () => {
     const sky = rectangle(-10, -10, 20, 20);
     const island = rectangle(-3, -1, 6, 3);
@@ -632,9 +674,9 @@ describe("artwork grass with Default.lgr", () => {
 
   it("keeps complete grass fills on large rounded boundaries", () => {
     const realMasks = loadMasks();
-    for (const [width, height, count] of [
-      [50, 30, 96],
-      [100, 60, 160],
+    for (const [width, height, count, maxPictures, maxTiny] of [
+      [50, 30, 96, 700, 450],
+      [100, 60, 160, 1400, 800],
     ]) {
       const floor: Polygon = {
         grass: false,
@@ -647,7 +689,11 @@ describe("artwork grass with Default.lgr", () => {
       const result = generateArtworkGrass(floor, [floor], realMasks, region);
       expect(result.error).toBeUndefined();
       expect(result.placements.length).toBeGreaterThan(0);
-      expect(result.placements.length).toBeLessThan(5000);
+      // Before grass compaction: 1,053 and 2,145 pictures, respectively.
+      expect(result.placements.length).toBeLessThanOrEqual(maxPictures);
+      expect(
+        result.placements.filter((p) => p.mask === "masklitt").length,
+      ).toBeLessThanOrEqual(maxTiny);
       for (const [outer] of region.area) {
         for (const { x, y } of outer) {
           expect(
