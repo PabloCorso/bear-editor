@@ -34,7 +34,10 @@ import {
 } from "./play-mode/play-settings";
 import { defaultAutoGrassOptions } from "./helpers/auto-grass";
 import { reconcileLayerSelection } from "./edit-mode/tools/selection-visibility";
-import type { SelectToolState } from "./edit-mode/tools/select-tool";
+import type {
+  SelectTool,
+  SelectToolState,
+} from "./edit-mode/tools/select-tool";
 import {
   defaultCameraNavigation,
   type EditorPreferences,
@@ -235,6 +238,9 @@ export function createEditorStore({
       vertexEdgeClickBehavior:
         initialPreferences?.vertexEdgeClickBehavior ??
         ("default" as VertexEdgeClickBehavior),
+      experimentalPolygonTools:
+        initialPreferences?.experimentalPolygonTools ?? false,
+      showLegacyScanlines: false,
       artworkAnchor: initialPreferences?.artworkAnchor ?? "center",
       fillSpill: initialPreferences?.fillSpill ?? "none",
       autoGrassOptions:
@@ -514,6 +520,8 @@ export function createEditorStore({
         activateTool: (toolId: string, variant?: string) => {
           // Validate that toolId is registered
           const state = get();
+          if (toolId === "hiddenPassage" && !state.experimentalPolygonTools)
+            return;
           if (!state.toolsMap.has(toolId)) {
             console.warn(
               `Tool '${toolId}' is not registered. Available tools: ${Array.from(state.toolsMap.keys()).join(", ")}`,
@@ -652,6 +660,26 @@ export function createEditorStore({
 
         setVertexEdgeClickBehavior: (vertexEdgeClickBehavior) =>
           set({ vertexEdgeClickBehavior }),
+        setExperimentalPolygonTools: (experimentalPolygonTools) => {
+          if (!experimentalPolygonTools)
+            get()
+              .actions.getTool<SelectTool>("select")
+              ?.finishPolygonOrder(true);
+          if (
+            !experimentalPolygonTools &&
+            get().activeToolId === "hiddenPassage"
+          )
+            get().actions.activateTool("select");
+          set({
+            experimentalPolygonTools,
+            ...(!experimentalPolygonTools && { showLegacyScanlines: false }),
+          });
+        },
+        setShowLegacyScanlines: (showLegacyScanlines) =>
+          set({
+            showLegacyScanlines:
+              get().experimentalPolygonTools && showLegacyScanlines,
+          }),
         setCameraNavigation: (settings) =>
           set((state) => ({
             cameraNavigation: { ...state.cameraNavigation, ...settings },

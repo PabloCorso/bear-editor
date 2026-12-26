@@ -44,6 +44,11 @@ import { defaultTools } from "./default-tools";
 import type { WorldRect } from "~/editor/render/world-geometry";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
+import {
+  getLevVertexOrder,
+  getSelectedPolygonForOrdering,
+  POLYGON_ORDER_SHORTCUT,
+} from "./polygon-order";
 import { checkModifierKey } from "~/utils/misc";
 import fastDeepEqual from "fast-deep-equal";
 import { getKuskiSelectionCircles } from "~/editor/kuski-geometry";
@@ -119,6 +124,7 @@ export type SelectToolState = {
   selectedPictures: Position[];
   isDragging: boolean;
   variant?: "marquee" | "lasso";
+  showPolygonOrder?: boolean;
   transformMode?: boolean;
   skewMode?: boolean;
   isMarqueeSelecting?: boolean;
@@ -202,6 +208,10 @@ export class SelectTool extends Tool<SelectToolState> {
   private marqueeEndPos = { x: 0, y: 0 };
   private dragEdit: HistoryTransaction | null = null;
   private keyboardMoveEdit: HistoryTransaction | null = null;
+  private polygonOrderEdit?: {
+    transaction: HistoryTransaction;
+    original: Polygon;
+  };
   private keyboardMoveKeys = new Set<string>();
   private dragHasChanges = false;
 
@@ -217,6 +227,7 @@ export class SelectTool extends Tool<SelectToolState> {
     this.finishTransformDrag(false);
     this.endDragEdit(false);
     this.endKeyboardMove(false);
+    this.finishPolygonOrder(false);
     if (this.isMarqueeSelecting) this.cancelAreaSelection();
     this.transformFrame = null;
     this.transformOrigin = null;
@@ -249,6 +260,7 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   onRightClick(event: MouseEvent, context: EventContext) {
+    this.finishPolygonOrder(true);
     if (this.isMarqueeSelecting) {
       this.finalizeMarqueeSelection();
       this.finishAreaSelection();
@@ -453,6 +465,7 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   onPointerDown(event: PointerEvent, context: EventContext): boolean {
+    this.finishPolygonOrder(true);
     this.pruneHiddenSelection();
     if (this.getState().toolState?.transformMode) {
       const target = this.getTransformTarget(context.worldPos);
@@ -713,6 +726,7 @@ export class SelectTool extends Tool<SelectToolState> {
 
   onKeyDown(event: KeyboardEvent, context: EventContext): boolean {
     this.pruneHiddenSelection();
+    if (this.handlePolygonOrderKey(event)) return true;
     const modifier = checkModifierKey(event);
     if (event.key === "Escape" && this.isMarqueeSelecting) {
       this.cancelAreaSelection();
@@ -823,6 +837,129 @@ export class SelectTool extends Tool<SelectToolState> {
     if (!this.keyboardMoveKeys.size) this.endKeyboardMove(true);
     event.preventDefault();
     return true;
+  }
+
+  public canOrderPolygon(): boolean {
+    const { state, toolState } = this.getState();
+    return Boolean(
+      state.experimentalPolygonTools &&
+      !state.isPlayMode &&
+      state.activeToolId === "select" &&
+      !this.isInteracting() &&
+      !this.transformDrag &&
+      !toolState?.transformMode &&
+      getSelectedPolygonForOrdering(state.polygons, toolState),
+    );
+  }
+
+  public togglePolygonOrder(): boolean {
+    const { state, toolState, setToolState } = this.getState();
+    if (toolState?.showPolygonOrder) {
+      this.finishPolygonOrder(true);
+      return true;
+    }
+    if (
+      !this.canOrderPolygon() ||
+      state.openToolMenuId ||
+      this.store.history.state.getState().active
+    )
+      return false;
+    this.closeContextMenu();
+    setToolState({ showPolygonOrder: true });
+    return true;
+  }
+
+  private handlePolygonOrderKey(event: KeyboardEvent): boolean {
+    const { state, toolState } = this.getState();
+    if (!state.experimentalPolygonTools) return false;
+    const ordering = toolState?.showPolygonOrder;
+    const plainKey =
+      !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+    if (plainKey && event.key === POLYGON_ORDER_SHORTCUT) {
+      if (
+        event.isComposing ||
+        (event.target instanceof Element &&
+          event.target.closest('[role="dialog"]'))
+      )
+        return false;
+      if (!event.repeat && !this.togglePolygonOrder()) return false;
+      if (event.repeat && !ordering) return false;
+    } else if (!ordering || event.key === "Tab") {
+      return false;
+    } else if (event.key === "Escape") {
+      this.finishPolygonOrder(false);
+    } else if (plainKey && keyboardNudgeDirections[event.key]) {
+      this.changePolygonOrder(event.key);
+    } else {
+      this.finishPolygonOrder(true);
+      return false;
+    }
+    event.preventDefault();
+    return true;
+  }
+
+  public changePolygonOrder(key: string) {
+    const { state, toolState, setToolState } = this.getState();
+    const polygon = getSelectedPolygonForOrdering(state.polygons, toolState);
+    if (
+      !toolState?.showPolygonOrder ||
+      !this.canOrderPolygon() ||
+      !polygon ||
+      (this.polygonOrderEdit && !this.polygonOrderEdit.transaction.active)
+    ) {
+      this.finishPolygonOrder(false);
+      return;
+    }
+    const index = state.polygons.indexOf(polygon);
+    const newIndex =
+      index + (key === "ArrowUp" ? -1 : key === "ArrowDown" ? 1 : 0);
+    if (newIndex < 0 || newIndex >= state.polygons.length) return;
+
+    if (!this.polygonOrderEdit) {
+      const transaction = this.beginEdit("polygon.order");
+      if (!transaction.active) return;
+      this.polygonOrderEdit = { transaction, original: polygon };
+    }
+
+    const { transaction, original } = this.polygonOrderEdit;
+    transaction.update(() => {
+      const polygons = [...state.polygons];
+      if (index !== newIndex) {
+        polygons.splice(index, 1);
+        polygons.splice(newIndex, 0, polygon);
+      } else {
+        const vertices = polygon.vertices;
+        const levVertices = getLevVertexOrder(polygon, polygons);
+        const reversed = levVertices[0] !== vertices[0];
+        const forward = key === "ArrowRight";
+        const step = forward !== reversed ? 1 : vertices.length - 1;
+        const rotated = [...vertices.slice(step), ...vertices.slice(0, step)];
+        // Reuse the original ring if the start returns to its initial vertex.
+        const replacement = rotated.every(
+          (vertex, i) => vertex === original.vertices[i],
+        )
+          ? original
+          : { ...polygon, vertices: rotated };
+        polygons[index] = replacement;
+        setToolState({
+          selectedVertices: rotated.map((vertex) => ({
+            polygon: replacement,
+            vertex,
+          })),
+        });
+      }
+      state.actions.setPolygons(polygons);
+    });
+  }
+
+  public finishPolygonOrder(complete: boolean) {
+    const { toolState, setToolState } = this.getState();
+    if (!toolState?.showPolygonOrder && !this.polygonOrderEdit) return;
+    const edit = this.polygonOrderEdit;
+    this.polygonOrderEdit = undefined;
+    setToolState({ showPolygonOrder: false });
+    if (complete) edit?.transaction.complete();
+    else edit?.transaction.cancel();
   }
 
   public canTransformSelection(): boolean {

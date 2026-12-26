@@ -1,3 +1,4 @@
+import { POLYGON_ORDER_SHORTCUT } from "../tools/polygon-order";
 import type { DialogProps } from "~/components/ui/dialog";
 import {
   CursorIcon,
@@ -25,6 +26,7 @@ import { useLgrToolIcons, useLgrSprite } from "~/components/use-lgr-assets";
 import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
 import { ColorToolIcon } from "./color-tool-control";
 import {
+  useEditor,
   usePlaySettings,
   useVertexEdgeClickPreference,
 } from "~/editor/use-editor-store";
@@ -69,6 +71,7 @@ export function KeyboardShortcutsDialog(props: DialogProps) {
   const icons = useLgrToolIcons();
   const playSettings = usePlaySettings();
   const vertexEdgeClickBehavior = useVertexEdgeClickPreference();
+  const showPolygonOrder = useEditor((state) => state.experimentalPolygonTools);
   const appleSprite = icons.apple;
   const pictureSprite = icons.picture;
   const textureSprite = icons.texture;
@@ -81,6 +84,7 @@ export function KeyboardShortcutsDialog(props: DialogProps) {
       pictureSprite,
       textureSprite,
       playKeyBindings: playSettings.keyBindings,
+      showPolygonOrder,
       showVertexInternalEdgeClickHint: vertexEdgeClickBehavior === "internal",
       showDesktopDevelopmentShortcuts:
         typeof window !== "undefined" &&
@@ -252,6 +256,7 @@ function getShortcutGroups(
     textureSprite?: string;
     playKeyBindings: ReturnType<typeof usePlaySettings>["keyBindings"];
     showVertexInternalEdgeClickHint?: boolean;
+    showPolygonOrder?: boolean;
     showDesktopDevelopmentShortcuts: boolean;
   },
 ): ShortcutGroup[] {
@@ -413,6 +418,22 @@ function getShortcutGroups(
               shortcut: "Shift + Drag",
               label: "Move selected vertices along an edge",
             },
+            ...(toolIcons.showPolygonOrder
+              ? [
+                  {
+                    shortcut: POLYGON_ORDER_SHORTCUT,
+                    label: "Toggle polygon order",
+                  },
+                  {
+                    shortcut: "← / →",
+                    label: "Change first edge while ordering",
+                  },
+                  {
+                    shortcut: "↑ / ↓",
+                    label: "Change polygon position while ordering",
+                  },
+                ]
+              : []),
             {
               shortcut: "R",
               label: "Toggle resize & rotate",

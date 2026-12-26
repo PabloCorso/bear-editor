@@ -537,6 +537,9 @@ function PreferencesSettingsPanel() {
   const customDefaultLevelTemplate = useCustomDefaultLevelTemplate();
   const setCustomDefaultLevelTemplate = useSetCustomDefaultLevelTemplate();
   const vertexEdgeClickBehavior = useVertexEdgeClickPreference();
+  const experimentalPolygonTools = useEditor(
+    (state) => state.experimentalPolygonTools,
+  );
   const checkTopologyOnSave = useEditor((state) => state.checkTopologyOnSave);
   const customTemplateInputRef = useRef<HTMLInputElement | null>(null);
   const [customTemplateError, setCustomTemplateError] = useState<string | null>(
@@ -771,6 +774,18 @@ function PreferencesSettingsPanel() {
         </label>
       </section>
       <CameraNavigationSettings />
+      <section className="flex flex-col gap-3">
+        <SettingsSectionHeading title="Advanced" />
+        <label className="flex items-center justify-between gap-4 text-sm">
+          <span>Experimental polygon tools</span>
+          <Switch
+            checked={experimentalPolygonTools}
+            onCheckedChange={
+              store.getState().actions.setExperimentalPolygonTools
+            }
+          />
+        </label>
+      </section>
     </TabsContent>
   );
 }
@@ -1168,6 +1183,7 @@ function LevelPresetPreview({
               playModeZoom: DEFAULT_PLAY_MODE_ZOOM,
               playSettings: defaultPlaySettings,
               vertexEdgeClickBehavior: "default",
+              experimentalPolygonTools: false,
               autoGrassOptions: defaultAutoGrassOptions,
               artworkAnchor: "center",
               fillSpill: "none",
