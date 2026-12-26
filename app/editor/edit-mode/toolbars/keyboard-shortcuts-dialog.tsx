@@ -371,8 +371,12 @@ function getShortcutGroups(
               label: "Add to or remove from selection",
             },
             {
-              shortcut: ["Shift", "Alt"],
+              shortcut: "Shift + Click",
               label: "Select object behind images",
+            },
+            {
+              shortcut: "Alt + Click",
+              label: "Select polygon and its contents",
             },
             {
               shortcut: "Right click",

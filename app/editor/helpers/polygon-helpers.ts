@@ -73,6 +73,58 @@ function isPointOnPolygonBoundary(point: Position, vertices: Position[]) {
   });
 }
 
+/** Object and artwork anchors on the outline are not inside the area. */
+export function isPointStrictlyInPolygon(
+  point: Position,
+  vertices: Position[],
+): boolean {
+  return (
+    isPointInPolygon(point, vertices) &&
+    !isPointOnPolygonBoundary(point, vertices)
+  );
+}
+
+/** A whole polygon must fit, including edges through concave regions.
+ * Boundary contact is allowed; crossing outside is not. */
+export function isPolygonWithinPolygon(
+  vertices: Position[],
+  boundary: Position[],
+): boolean {
+  if (vertices.length < 2 || boundary.length < 3) return false;
+  const contains = (point: Position) =>
+    isPointInPolygon(point, boundary) ||
+    isPointOnPolygonBoundary(point, boundary);
+  if (!vertices.every(contains)) return false;
+
+  return vertices.every((from, index) => {
+    const to = vertices[(index + 1) % vertices.length];
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const cuts = [0, 1];
+    // Split at boundary crossings, including contacts at concave vertices,
+    // then check each open interval rather than only checking endpoints.
+    for (let i = 0; i < boundary.length; i++) {
+      const a = boundary[i];
+      const b = boundary[(i + 1) % boundary.length];
+      const ex = b.x - a.x;
+      const ey = b.y - a.y;
+      const denominator = dx * ey - dy * ex;
+      if (denominator === 0) continue;
+      const ax = a.x - from.x;
+      const ay = a.y - from.y;
+      const t = (ax * ey - ay * ex) / denominator;
+      const u = (ax * dy - ay * dx) / denominator;
+      if (t > 0 && t < 1 && u >= -POSITION_EPSILON && u <= 1 + POSITION_EPSILON)
+        cuts.push(t);
+    }
+    cuts.sort((a, b) => a - b);
+    return cuts.slice(1).every((end, i) => {
+      const t = (cuts[i] + end) / 2;
+      return contains({ x: from.x + t * dx, y: from.y + t * dy });
+    });
+  });
+}
+
 export function correctPolygonWinding(
   polygon: Polygon,
   allPolygons: Polygon[],

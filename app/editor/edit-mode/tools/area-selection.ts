@@ -13,6 +13,10 @@ import {
   getSelectionBounds,
   isPointInRect,
 } from "~/editor/helpers/selection-helpers";
+import {
+  isPointStrictlyInPolygon,
+  isPolygonWithinPolygon,
+} from "~/editor/helpers/polygon-helpers";
 import { getKuskiSelectionCircles } from "~/editor/kuski-geometry";
 import { getObjectBoundsRadius } from "~/editor/render/object-assets";
 import { rectsIntersect, type WorldRect } from "~/editor/render/world-geometry";
@@ -95,6 +99,40 @@ export function findAreaSelection({
   }
 
   return { selectedVertices, selectedObjects, selectedPictures };
+}
+
+/** Select the actual level elements belonging to a polygon, not their visual bounds. */
+export function findPolygonContentsSelection(
+  state: EditorState,
+  polygon: Polygon,
+): Pick<
+  SelectToolState,
+  "selectedVertices" | "selectedObjects" | "selectedPictures"
+> {
+  const visibility = new SelectionVisibility(state);
+  const boundary = polygon.vertices;
+  const contains = (point: Position) =>
+    isPointStrictlyInPolygon(point, boundary);
+
+  return {
+    selectedVertices: visibility
+      .selectablePolygons()
+      .filter(
+        (candidate) =>
+          candidate === polygon ||
+          isPolygonWithinPolygon(candidate.vertices, boundary),
+      )
+      .flatMap((candidate) =>
+        candidate.vertices.map((vertex) => ({ polygon: candidate, vertex })),
+      ),
+    selectedObjects: visibility.selectableLevelObjects().filter(contains),
+    selectedPictures: state.pictures
+      .filter(
+        (picture) =>
+          visibility.pictureSelectable(picture) && contains(picture.position),
+      )
+      .map((picture) => picture.position),
+  };
 }
 
 function objectIntersectsLasso(

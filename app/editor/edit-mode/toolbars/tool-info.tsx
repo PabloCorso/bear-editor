@@ -125,6 +125,7 @@ export function ToolInfo() {
   const modifier = useModifier();
   const activeToolId = useEditor((state) => state.activeToolId);
   const hasPictures = useEditor((state) => state.pictures.length > 0);
+  const hasPolygons = useEditor((state) => state.polygons.length > 0);
   const registeredTools = useEditorRegisteredTools();
   const placement = useEditorToolState<PictureToolState>(activeToolId);
   const { activateTool } = useEditorActions();
@@ -199,7 +200,13 @@ export function ToolInfo() {
         {hasPictures && (
           <CanvasTipSegment>
             Pick behind images
-            <CanvasTipKey>Shift / Alt + Click</CanvasTipKey>
+            <CanvasTipKey>Shift + Click</CanvasTipKey>
+          </CanvasTipSegment>
+        )}
+        {hasPolygons && (
+          <CanvasTipSegment>
+            Select polygon contents
+            <CanvasTipKey>Alt + Click</CanvasTipKey>
           </CanvasTipSegment>
         )}
         {!!select?.selectedVertices.length && (
