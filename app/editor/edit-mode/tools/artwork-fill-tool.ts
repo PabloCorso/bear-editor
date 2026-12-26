@@ -187,10 +187,16 @@ export abstract class ArtworkFillTool<
     };
   }
 
-  private toPreview(result: TextureFillResult, settings: T): FillPreview {
+  private toPreview(
+    result: TextureFillResult,
+    settings: T,
+    grass = false,
+  ): FillPreview {
     if (result.error) return failedFill(result.error);
     if (!result.placements.length)
-      return failedFill("No artwork fits this area.");
+      return grass
+        ? { pictures: [] }
+        : failedFill("No artwork fits this area.");
     return {
       pictures: result.placements.map((placement) =>
         this.createPicture(placement, settings),
@@ -270,7 +276,11 @@ export abstract class ArtworkFillTool<
         entry.preview = failedFill("The active LGR is still loading.");
       } else if (immediate) {
         // Touch and direct clicks need to work even without a hover preview.
-        entry.preview = this.toPreview(generateRegionFill(request), settings);
+        entry.preview = this.toPreview(
+          generateRegionFill(request),
+          settings,
+          !!grass,
+        );
       } else {
         const controller = new AbortController();
         this.pending = controller;
@@ -285,7 +295,7 @@ export abstract class ArtworkFillTool<
           this.onPreviewReady();
         };
         void requestRegionFill(request, controller.signal).then(
-          (result) => finish(this.toPreview(result, settings)),
+          (result) => finish(this.toPreview(result, settings, !!grass)),
           () => finish(failedFill("Could not fill this area.")),
         );
       }

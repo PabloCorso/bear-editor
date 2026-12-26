@@ -608,7 +608,7 @@ describe("artwork grass prototype", () => {
     };
     const result = generateArtworkGrass(sky, [sky], [sprite], region);
     expect(result.placements).toEqual([]);
-    expect(result.error).toBe("Artwork cannot fit the grass shape");
+    expect(result.error).toBeUndefined();
   });
 });
 
@@ -629,6 +629,44 @@ describe("artwork grass with Default.lgr", () => {
       return mask ? [mask] : [];
     });
   }
+
+  it("keeps complete grass fills on large rounded boundaries", () => {
+    const realMasks = loadMasks();
+    for (const [width, height, count] of [
+      [50, 30, 96],
+      [100, 60, 160],
+    ]) {
+      const floor: Polygon = {
+        grass: false,
+        vertices: Array.from({ length: count }, (_, i) => ({
+          x: (width / 2) * Math.cos((i * Math.PI * 2) / count),
+          y: (height / 2) * Math.sin((i * Math.PI * 2) / count),
+        })),
+      };
+      const region = resolveArtworkGrass(floor, [floor])!;
+      const result = generateArtworkGrass(floor, [floor], realMasks, region);
+      expect(result.error).toBeUndefined();
+      expect(result.placements.length).toBeGreaterThan(0);
+      expect(result.placements.length).toBeLessThan(5000);
+      for (const [outer] of region.area) {
+        for (const { x, y } of outer) {
+          expect(
+            result.placements.some(({ mask, position }) => {
+              const { core, coreInset = 0 } = realMasks.find(
+                (m) => m.mask === mask,
+              )!;
+              return (
+                x >= position.x + core.minX - coreInset - 1e-8 &&
+                x <= position.x + core.maxX + coreInset + 1e-8 &&
+                y >= position.y + core.minY - coreInset - 1e-8 &&
+                y <= position.y + core.maxY + coreInset + 1e-8
+              );
+            }),
+          ).toBe(true);
+        }
+      }
+    }
+  }, 20000);
 
   it("fills custom heights and end insets with real masks on a slope", () => {
     const floor: Polygon = {

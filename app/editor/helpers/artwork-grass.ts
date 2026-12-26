@@ -199,9 +199,8 @@ export function generateArtworkGrass(
     let result: TextureFillResult = flat
       ? { placements: flat }
       : generateTextureFill(target, masks, penalty, area);
-    // A small spill target is a quality preference, not a requirement:
-    // fixed-size masks cannot trace every slope perfectly. Reject individual
-    // large stray patches, but keep the best complete safe cover available.
+    // Spill scoring is optional quality work. A complete cover must not be
+    // discarded just because measuring it exceeds the optimization budget.
     const areaSize = part.reduce(
       (sum, ring, index) => sum + (index === 0 ? 1 : -1) * polygonArea(ring),
       0,
@@ -218,17 +217,33 @@ export function generateArtworkGrass(
             false,
             100 * PIXEL * PIXEL,
           );
-    let spill = score(result);
+    const complete = (plan: TextureFillResult) =>
+      !plan.error && plan.placements.length > 0;
+    const spill = score(result);
     if (spill > idealSpill && masks.length > 1) {
       const fine = generateTextureFillOnFineGrid(target, masks, penalty, area);
       const fineSpill = score(fine);
-      if (fineSpill < spill) {
+      if (
+        complete(fine) &&
+        (!complete(result) ||
+          fineSpill < spill ||
+          (!Number.isFinite(spill) &&
+            !Number.isFinite(fineSpill) &&
+            fine.placements.length < result.placements.length))
+      ) {
         result = fine;
-        spill = fineSpill;
       }
     }
-    if (!Number.isFinite(spill)) {
-      return { placements: [], error: "Artwork cannot fit the grass shape" };
+    if (!complete(result)) return result;
+    // A fixed-size sprite can genuinely be unsuitable for a narrow band.
+    // Reject it only if the spill check completed and proved excessive spill,
+    // not if the measurement itself ran out of work.
+    if (
+      masks.length === 1 &&
+      !Number.isFinite(spill) &&
+      Number.isFinite(measureProtectedSpill(result.placements, masks, penalty))
+    ) {
+      return { placements: [] };
     }
     placements.push(...result.placements);
     if (placements.length > EOL_LEVEL_LIMITS.pictures)
