@@ -106,13 +106,15 @@ export function PlacementPropertiesMenu() {
             density="selection"
             distance={placementToolState.distance}
             clip={
-              placementToolState.mode === "fill"
+              placementToolState.mode === "fill" ||
+              placementToolState.mode === "grass"
                 ? undefined
                 : placementToolState.clip
             }
             onDistanceChange={(distance) => setToolState(toolId, { distance })}
             onClipChange={
-              placementToolState.mode === "fill"
+              placementToolState.mode === "fill" ||
+              placementToolState.mode === "grass"
                 ? undefined
                 : (clip) => setToolState(toolId, { clip })
             }

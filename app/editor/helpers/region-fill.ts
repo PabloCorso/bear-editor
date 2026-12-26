@@ -1,4 +1,5 @@
 import type { Polygon, Picture } from "~/editor/elma-types";
+import { generateArtworkGrass, type ArtworkGrassRegion } from "./artwork-grass";
 import type { FillSpill } from "./fill-spill";
 import {
   buildFillPenalty,
@@ -19,6 +20,7 @@ export type RegionFillRequest = {
   area?: FillArea;
   protectBoundary: boolean;
   spill: FillSpill;
+  grass?: ArtworkGrassRegion;
 };
 
 export function generateRegionFill({
@@ -29,9 +31,11 @@ export function generateRegionFill({
   area,
   protectBoundary,
   spill,
+  grass,
 }: RegionFillRequest): TextureFillResult {
   if (!masks.length)
     return { placements: [], error: "No usable artwork in this LGR." };
+  if (grass) return generateArtworkGrass(target, polygons, masks, grass);
   const padding = Math.max(
     ...masks.map((mask) => Math.max(mask.width, mask.height)),
   );

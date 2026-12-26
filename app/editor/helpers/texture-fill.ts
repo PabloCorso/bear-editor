@@ -10,6 +10,7 @@ export type FillMask = {
   width: number;
   height: number;
   core: WorldRect;
+  coreInset?: number;
   visible?: WorldRect[];
   // Fully opaque pixel runs with the same one-pixel inset as the core.
   opaque?: WorldRect[];
@@ -62,6 +63,7 @@ export function createFillMask(
     height: sprite.height * PIXEL,
     visible: maskRects(sprite),
     opaque: maskRects(sprite, true),
+    coreInset: PIXEL,
     core: {
       minX: (best.minX + 1) * PIXEL,
       minY: (best.minY + 1) * PIXEL,
@@ -175,17 +177,13 @@ export function generateTextureFill(
   // Clean up extra masks where a protected boundary needed adaptive placement.
   const finish = () => {
     if (!penalty.length) return best;
-    const pruned = pruneFill(best, masks, area, true);
-    const promoted = preferLargerFillMasks(pruned, masks, area, penalty);
-    const cleaned =
-      promoted === pruned ? pruned : pruneFill(promoted, masks, area, true);
-    if (!preferBoundaryFallback) return cleaned;
-    const consistent = mergeAlignedSmallMasks(cleaned, masks, area, penalty);
-    const merged =
-      consistent === cleaned
-        ? mergeAlignedSmallMasks(cleaned, masks, area, penalty, false)
-        : consistent;
-    return merged === cleaned ? cleaned : pruneFill(merged, masks, area, true);
+    return optimizeProtectedFill(
+      best,
+      masks,
+      area,
+      penalty,
+      preferBoundaryFallback,
+    );
   };
   if (best.placements.length <= 1 || masks.length <= 1) return finish();
 
@@ -224,6 +222,59 @@ export function generateTextureFill(
   return finish();
 }
 
+/** Grass fallback: keep Smart Fill's coverage constraints but start with its
+ * smallest lattice, trying wide zero-spill masks before tiny masks. */
+export function generateTextureFillOnFineGrid(
+  polygon: Polygon,
+  masks: FillMask[],
+  penalty: FillArea,
+  area: FillArea,
+): TextureFillResult {
+  if (!masks.length)
+    return { placements: [], error: "No usable texture masks in this LGR." };
+  const grid = masks.reduce((a, b) => (coreArea(a) <= coreArea(b) ? a : b));
+  const result = generateTextureFillForGrid(
+    polygon,
+    masks,
+    penalty,
+    area,
+    grid,
+    false,
+    true,
+    true,
+  );
+  return result.error
+    ? result
+    : optimizeProtectedFill(
+        pruneFill(result, masks, area),
+        masks,
+        area,
+        penalty,
+      );
+}
+
+// Both the standard and fine-grid plans use the same coverage-preserving
+// larger-mask cleanup. Silhouette conversion can additionally merge aligned masks.
+function optimizeProtectedFill(
+  result: TextureFillResult,
+  masks: FillMask[],
+  area: FillArea,
+  penalty: FillArea,
+  preferBoundaryFallback = false,
+): TextureFillResult {
+  const pruned = pruneFill(result, masks, area, true);
+  const promoted = preferLargerFillMasks(pruned, masks, area, penalty);
+  const cleaned =
+    promoted === pruned ? pruned : pruneFill(promoted, masks, area, true);
+  if (!preferBoundaryFallback) return cleaned;
+  const consistent = mergeAlignedSmallMasks(cleaned, masks, area, penalty);
+  const merged =
+    consistent === cleaned
+      ? mergeAlignedSmallMasks(cleaned, masks, area, penalty, false)
+      : consistent;
+  return merged === cleaned ? cleaned : pruneFill(merged, masks, area, true);
+}
+
 function generateTextureFillForGrid(
   polygon: Polygon,
   masks: FillMask[],
@@ -232,6 +283,7 @@ function generateTextureFillForGrid(
   grid?: FillMask,
   preferBoundaryFallback = false,
   edgeAligned = false,
+  preferLarge = false,
 ): TextureFillResult {
   const fail = (error: string): TextureFillResult => ({
     placements: [],
@@ -277,7 +329,10 @@ function generateTextureFillForGrid(
   const bounds = getPolygonBounds(area.flat(2));
   const cols = Math.ceil((bounds.maxX - bounds.minX) / tileWidth);
   const rows = Math.ceil((bounds.maxY - bounds.minY) / tileHeight);
-  if (!Number.isFinite(cols * rows) || cols * rows > MAX_PLACEMENTS)
+  if (
+    !Number.isFinite(cols * rows) ||
+    (preferLarge ? cols : cols * rows) > MAX_PLACEMENTS
+  )
     return fail("This fill would need too many textures.");
   // Smart fills use a balanced grid; silhouette conversion starts at the
   // outline bounds to preserve its tighter edge placement. Neither depends
@@ -324,6 +379,7 @@ function generateTextureFillForGrid(
   let error: string | undefined;
   let refinementWork = 0;
   const ringBounds = new Map<Position[], WorldRect>();
+  const clippedArea = createRectIntersectionArea();
   function intersection(rect: WorldRect, shape = area, refine = false) {
     let total = 0;
     for (const polygon of shape) {
@@ -354,7 +410,7 @@ function generateTextureFillForGrid(
             return 0;
           }
         }
-        total += (i === 0 ? 1 : -1) * polygonArea(clipToRect(ring, rect));
+        total += (i === 0 ? 1 : -1) * clippedArea(ring, rect);
       }
     }
     return Math.max(0, total);
@@ -400,7 +456,7 @@ function generateTextureFillForGrid(
       height = rect.maxY - rect.minY;
     let fallback: Candidate | undefined;
     let smallestFits = false;
-    for (const mask of [...sorted].reverse()) {
+    for (const mask of preferLarge ? sorted : [...sorted].reverse()) {
       if (
         mask.core.maxX - mask.core.minX + EPSILON < width ||
         mask.core.maxY - mask.core.minY + EPSILON < height
@@ -447,11 +503,12 @@ function generateTextureFillForGrid(
         ? EPSILON
         : 2 * PIXEL * (mask.width + mask.height) + EPSILON;
       let best: Candidate | undefined;
-      const tried = new Set<string>();
+      const tried = new Map<number, Set<number>>();
       function tryPosition(x: number, y: number, optional: boolean) {
-        const key = `${x},${y}`;
-        if (tried.has(key)) return;
-        tried.add(key);
+        let ys = tried.get(x);
+        if (!ys) tried.set(x, (ys = new Set()));
+        if (ys.has(y)) return;
+        ys.add(y);
         const outside = spill(mask, x, y, optional);
         if (Number.isFinite(outside) && (!best || outside < best.spill))
           best = { mask, position: { x, y }, spill: outside };
@@ -471,7 +528,19 @@ function generateTextureFillForGrid(
       }
       // Once the smallest fitting mask provides a fallback, further work is
       // optional; preserve the regular fill budget for subsequent cells.
-      tryGrid(xs, ys, refine || (smallestFits && !!fallback));
+      tryGrid(
+        xs,
+        ys,
+        refine ||
+          (smallestFits && !!fallback) ||
+          (preferLarge && mask !== smallest),
+      );
+      // A fine grass lattice has many cells. Only spend the full adaptive
+      // position search on the small mask; big candidates are opportunistic.
+      if (preferLarge && mask !== smallest) {
+        if (best && best.spill <= fringe) return best;
+        continue;
+      }
       if (best && best.spill <= fringe) return best;
       if (error) return;
       if (penalty && best && refinementWork < MAX_REFINEMENT_WORK) {
@@ -569,13 +638,21 @@ function generateTextureFillForGrid(
       { ...rect, minY: middle },
     ];
   }
-  function tighten(rect: WorldRect): WorldRect {
+  function tighten(rect: WorldRect, required = false): WorldRect {
     // Cover the actual target within a boundary cell rather than demanding
     // coverage of empty space. Outer rings give a conservative bounding box.
     let clippedBounds: WorldRect | undefined;
     for (const [outer] of area) {
-      refinementWork += outer.length;
-      if (refinementWork >= MAX_REFINEMENT_WORK) return rect;
+      if (required) {
+        work += outer.length;
+        if (work > MAX_WORK) {
+          error = "This polygon is too complex to fill.";
+          return rect;
+        }
+      } else {
+        refinementWork += outer.length;
+        if (refinementWork >= MAX_REFINEMENT_WORK) return rect;
+      }
       const clipped = clipToRect(outer, rect);
       if (polygonArea(clipped) <= EPSILON) continue;
       const b = getPolygonBounds(clipped);
@@ -673,6 +750,8 @@ function generateTextureFillForGrid(
   }
   function cover(rect: WorldRect, depth = 0, gridOrigin?: Position): void {
     if (error || alreadyCovered(rect) || intersection(rect) <= EPSILON) return;
+    if (preferLarge) rect = tighten(rect, true);
+    if (error || alreadyCovered(rect)) return;
     const chosen = choose(rect, false, gridOrigin);
     if (error) return;
     if (chosen) {
@@ -689,20 +768,54 @@ function generateTextureFillForGrid(
       (rect.maxY - rect.minY) / smallHeight;
     for (const part of split(rect, alongX)) cover(part, depth + 1);
   }
-  for (let row = 0; row < rows && !error; row++) {
+  if (preferLarge) {
+    // For long diagonal strips the full bounding-box grid can be enormous.
+    // Clip each column to the actual area and anchor its rows locally.
+    let cells = 0;
     for (let col = 0; col < cols && !error; col++) {
-      const minX = originX + col * tileWidth,
-        minY = originY + row * tileHeight;
-      cover(
-        {
-          minX: Math.max(minX, bounds.minX),
-          minY: Math.max(minY, bounds.minY),
-          maxX: Math.min(minX + tileWidth, bounds.maxX),
-          maxY: Math.min(minY + tileHeight, bounds.maxY),
-        },
-        0,
-        { x: minX, y: minY },
-      );
+      const minX = originX + col * tileWidth;
+      const column = {
+        minX: Math.max(minX, bounds.minX),
+        minY: bounds.minY,
+        maxX: Math.min(minX + tileWidth, bounds.maxX),
+        maxY: bounds.maxY,
+      };
+      if (intersection(column) <= EPSILON) continue;
+      const strip = tighten(column, true);
+      const count = Math.ceil((strip.maxY - strip.minY) / tileHeight);
+      if ((cells += count) > MAX_PLACEMENTS) {
+        error = "This fill would need too many textures.";
+        break;
+      }
+      for (let row = 0; row < count && !error; row++) {
+        const minY = strip.maxY - (row + 1) * tileHeight;
+        cover(
+          {
+            ...strip,
+            minY: Math.max(minY, strip.minY),
+            maxY: Math.min(minY + tileHeight, strip.maxY),
+          },
+          0,
+          { x: minX, y: minY },
+        );
+      }
+    }
+  } else {
+    for (let row = 0; row < rows && !error; row++) {
+      for (let col = 0; col < cols && !error; col++) {
+        const minX = originX + col * tileWidth,
+          minY = originY + row * tileHeight;
+        cover(
+          {
+            minX: Math.max(minX, bounds.minX),
+            minY: Math.max(minY, bounds.minY),
+            maxX: Math.min(minX + tileWidth, bounds.maxX),
+            maxY: Math.min(minY + tileHeight, bounds.maxY),
+          },
+          0,
+          { x: minX, y: minY },
+        );
+      }
     }
   }
   return error ? fail(error) : { placements };
@@ -742,6 +855,9 @@ function pruneFill(
       bounds: translateRect(
         fullShape ? footprint(mask) : mask.core,
         placement.position,
+      ),
+      coverage: (fullShape ? (mask.opaque ?? [mask.core]) : [mask.core]).map(
+        (rect) => translateRect(rect, placement.position),
       ),
       active: true,
     };
@@ -807,17 +923,35 @@ function pruneFill(
     let uncovered = required.map((rect) =>
       translateRect(rect, entry.placement.position),
     );
+    let scratch: WorldRect[] = [];
     for (const neighbor of [...neighbors].sort((a, b) => a - b)) {
       if (!uncovered.length) break;
       const other = entries[neighbor];
-      const coverage = fullShape
-        ? (other.mask.opaque ?? [other.mask.core])
-        : [other.mask.core];
-      for (const rect of coverage) {
+      // Bucket neighbors need not intersect the entry. Preserve the work
+      // accounting and traversal order without subtracting disjoint shapes.
+      if (
+        other.bounds.maxX <= entry.bounds.minX ||
+        other.bounds.minX >= entry.bounds.maxX ||
+        other.bounds.maxY <= entry.bounds.minY ||
+        other.bounds.minY >= entry.bounds.maxY
+      ) {
+        if (
+          !spendOptimizationWork(
+            budget,
+            other.coverage.length * uncovered.length,
+          )
+        )
+          return finish();
+        continue;
+      }
+      for (const covered of other.coverage) {
         if (!uncovered.length) break;
         if (!spendOptimizationWork(budget, uncovered.length)) return finish();
-        const covered = translateRect(rect, other.placement.position);
-        uncovered = uncovered.flatMap((part) => subtractRect(part, covered));
+        scratch.length = 0;
+        for (const part of uncovered) subtractRectInto(part, covered, scratch);
+        const previous = uncovered;
+        uncovered = scratch;
+        scratch = previous;
       }
     }
     let missing = 0;
@@ -1114,6 +1248,140 @@ function mergeAlignedSmallMasks(
     : result;
 }
 
+/** Grass is a narrow strip along real ground. Larger ground-clipped masks
+ * can cover several staggered small masks while their excess is hidden in sky.
+ * Work from the existing complete cover so this remains optional and cannot
+ * trade coverage for a lower picture count. */
+export function compactGrassFill(
+  result: TextureFillResult,
+  masks: FillMask[],
+  area: FillArea,
+  penalty: FillArea,
+): TextureFillResult {
+  if (result.error || masks.length < 2 || result.placements.length < 2)
+    return result;
+  const sorted = [...masks].sort((a, b) => coreArea(b) - coreArea(a));
+  const smallest = sorted[sorted.length - 1];
+  const transparentArea = new Map(
+    sorted.map((mask) => [
+      mask,
+      mask.width * mask.height -
+        (mask.visible?.reduce(
+          (sum, rect) =>
+            sum + (rect.maxX - rect.minX) * (rect.maxY - rect.minY),
+          0,
+        ) ?? mask.width * mask.height),
+    ]),
+  );
+  const budget = { remaining: MAX_WORK };
+  const intersection = createOptimizationIntersection(penalty, budget);
+  // A replacement must cover the entire visible contribution to the target,
+  // not just its center or the opaque core of the old picture.
+  const entries: {
+    placement: FillPlacement;
+    bounds: WorldRect;
+    active: boolean;
+  }[] = [];
+  for (const placement of result.placements) {
+    if (placement.mask !== smallest.mask) continue;
+    const footprint = translateRect(
+      { minX: 0, minY: 0, maxX: smallest.width, maxY: smallest.height },
+      placement.position,
+    );
+    const points: Position[] = [];
+    for (const [outer] of area) {
+      if (!spendOptimizationWork(budget, outer.length)) return result;
+      const clipped = clipToRect(outer, footprint);
+      if (polygonArea(clipped) > EPSILON) points.push(...clipped);
+    }
+    if (points.length)
+      entries.push({
+        placement,
+        bounds: getPolygonBounds(points),
+        active: true,
+      });
+  }
+  entries.sort((a, b) => a.bounds.minX - b.bounds.minX);
+  const replacements: FillPlacement[] = [];
+  const anchors = [...entries].sort((a, b) => b.bounds.maxY - a.bounds.maxY);
+  for (const entry of anchors) {
+    if (budget.remaining <= 0) break;
+    if (!entry.active) continue;
+    const { bounds } = entry;
+    let best: { placement: FillPlacement; covered: typeof entries } | undefined;
+    for (const mask of sorted) {
+      if (coreArea(mask) <= coreArea(smallest) || budget.remaining <= 0) break;
+      // The lower edge follows the grass; excess height can extend into sky.
+      const y = bounds.maxY - mask.core.maxY;
+      for (const x of [
+        bounds.minX - mask.core.minX,
+        bounds.maxX - mask.core.maxX,
+      ]) {
+        const position = { x, y };
+        const core = translateRect(mask.core, position);
+        const covered: typeof entries = [];
+        // Locate the local run, including staggered rows on slopes.
+        let first = 0,
+          last = entries.length;
+        while (first < last) {
+          const mid = (first + last) >>> 1;
+          if (entries[mid].bounds.minX < core.minX - EPSILON) first = mid + 1;
+          else last = mid;
+        }
+        for (let i = first; i < entries.length; i++) {
+          const other = entries[i];
+          if (other.bounds.minX >= core.maxX || !spendOptimizationWork(budget))
+            break;
+          if (
+            other.active &&
+            other.bounds.maxX <= core.maxX + EPSILON &&
+            other.bounds.minY >= core.minY - EPSILON &&
+            other.bounds.maxY <= core.maxY + EPSILON
+          )
+            covered.push(other);
+        }
+        if (covered.length <= (best?.covered.length ?? 1)) continue;
+        const spill = intersection(
+          translateRect(
+            { minX: 0, minY: 0, maxX: mask.width, maxY: mask.height },
+            position,
+          ),
+        );
+        if (spill === undefined) break;
+        // A conservative footprint check is sufficient; a visible-run
+        // check additionally permits transparent corners.
+        if (spill > EPSILON) {
+          if (
+            !mask.visible ||
+            spill > transparentArea.get(mask)! + EPSILON ||
+            !mask.visible.every(
+              (rect) =>
+                (intersection(translateRect(rect, position)) ?? Infinity) <=
+                EPSILON,
+            )
+          )
+            continue;
+        }
+        best = { placement: { mask: mask.mask, position }, covered };
+      }
+    }
+    if (best) {
+      for (const other of best.covered) other.active = false;
+      replacements.push(best.placement);
+    }
+  }
+  if (!replacements.length) return result;
+  const removed = new Set(
+    entries.filter((entry) => !entry.active).map((entry) => entry.placement),
+  );
+  return {
+    placements: [
+      ...result.placements.filter((p) => !removed.has(p)),
+      ...replacements,
+    ],
+  };
+}
+
 function translateRect(rect: WorldRect, { x, y }: Position): WorldRect {
   return {
     minX: rect.minX + x,
@@ -1124,18 +1392,25 @@ function translateRect(rect: WorldRect, { x, y }: Position): WorldRect {
 }
 
 // Rectangle difference decomposes into at most four disjoint rectangles.
-function subtractRect(rect: WorldRect, other: WorldRect): WorldRect[] {
+function subtractRectInto(
+  rect: WorldRect,
+  other: WorldRect,
+  output: WorldRect[],
+) {
   const minX = Math.max(rect.minX, other.minX);
   const minY = Math.max(rect.minY, other.minY);
   const maxX = Math.min(rect.maxX, other.maxX);
   const maxY = Math.min(rect.maxY, other.maxY);
-  if (maxX <= minX || maxY <= minY) return [rect];
-  return [
-    { ...rect, maxX: minX },
-    { ...rect, minX: maxX },
-    { minX, maxX, minY: rect.minY, maxY: minY },
-    { minX, maxX, minY: maxY, maxY: rect.maxY },
-  ].filter((r) => r.maxX > r.minX && r.maxY > r.minY);
+  if (maxX <= minX || maxY <= minY) {
+    output.push(rect);
+    return;
+  }
+  if (minX > rect.minX) output.push({ ...rect, maxX: minX });
+  if (rect.maxX > maxX) output.push({ ...rect, minX: maxX });
+  if (minY > rect.minY)
+    output.push({ minX, maxX, minY: rect.minY, maxY: minY });
+  if (rect.maxY > maxY)
+    output.push({ minX, maxX, minY: maxY, maxY: rect.maxY });
 }
 
 function createOptimizationIntersection(
@@ -1143,6 +1418,7 @@ function createOptimizationIntersection(
   budget: OptimizationBudget,
 ) {
   const ringBounds = new Map<Position[], WorldRect>();
+  const clippedArea = createRectIntersectionArea();
   return (rect: WorldRect): number | undefined => {
     let total = 0;
     for (const polygon of area) {
@@ -1163,35 +1439,56 @@ function createOptimizationIntersection(
           continue;
         }
         if (!spendOptimizationWork(budget, ring.length)) return;
-        total += (index === 0 ? 1 : -1) * polygonArea(clipToRect(ring, rect));
+        total += (index === 0 ? 1 : -1) * clippedArea(ring, rect);
       }
     }
     return Math.max(0, total);
   };
 }
 
-function hasNoProtectedSpill(
+export function hasNoProtectedSpill(
   placements: FillPlacement[],
   masks: FillMask[],
   penalty: FillArea,
 ) {
-  if (!penalty.length) return true;
+  return (
+    measureProtectedSpill(placements, masks, penalty, EPSILON, true) <= EPSILON
+  );
+}
+
+/** Conservative visible-spill score: overlapping footprint rectangles may be
+ * counted more than once. Used to compare experimental Grass plans. */
+export function measureProtectedSpill(
+  placements: FillPlacement[],
+  masks: FillMask[],
+  penalty: FillArea,
+  stopAbove = Infinity,
+  largestOnly = false,
+  maxPerPlacement = Infinity,
+) {
+  if (!penalty.length) return 0;
   const budget = { remaining: MAX_OPTIMIZATION_WORK };
   const intersection = createOptimizationIntersection(penalty, budget);
   const byName = new Map(masks.map((mask) => [mask.mask, mask]));
+  let total = 0;
   for (const { mask: name, position } of placements) {
     const mask = byName.get(name)!;
+    let placementSpill = 0;
     // Missing visible runs can mean a complex mask; its bounds are conservative.
     const visible = mask.visible ?? [
       { minX: 0, minY: 0, maxX: mask.width, maxY: mask.height },
     ];
     for (const rect of visible) {
-      if (!spendOptimizationWork(budget)) return false;
+      if (!spendOptimizationWork(budget)) return Infinity;
       const spill = intersection(translateRect(rect, position));
-      if (spill === undefined || spill > EPSILON) return false;
+      if (spill === undefined) return Infinity;
+      placementSpill += spill;
+      if (placementSpill > maxPerPlacement) return Infinity;
+      total = largestOnly ? Math.max(total, spill) : total + spill;
+      if (total > stopAbove) return total;
     }
   }
-  return true;
+  return total;
 }
 
 function coreArea(mask: FillMask) {
@@ -1207,6 +1504,73 @@ export function polygonArea(vertices: Position[]) {
   for (let i = 1; i < vertices.length - 1; i++)
     area += cross(origin, vertices[i], vertices[i + 1]);
   return Math.abs(area) / 2;
+}
+
+// Calculate intersection area directly without constructing clipped polygons.
+// Precompute nonvertical edges once per ring because each fill tests many
+// candidate rectangles against the same geometry.
+function createRectIntersectionArea() {
+  const cache = new Map<Position[], Float64Array>();
+  return (vertices: Position[], rect: WorldRect) => {
+    let edges = cache.get(vertices);
+    if (!edges) {
+      const packed: number[] = [];
+      let previous = vertices[vertices.length - 1];
+      for (const current of vertices) {
+        const dx = current.x - previous.x;
+        // Vertical edges have no contribution to the y dx integral.
+        if (dx !== 0)
+          packed.push(
+            Math.min(previous.x, current.x),
+            Math.max(previous.x, current.x),
+            previous.x,
+            previous.y,
+            dx,
+            current.y - previous.y,
+          );
+        previous = current;
+      }
+      edges = new Float64Array(packed);
+      cache.set(vertices, edges);
+    }
+    // Green's theorem: integrate y dx along edges after projecting onto
+    // the rectangle. Outside pieces project to its boundary, preserving
+    // the winding-number area of the intersection.
+    const height = rect.maxY - rect.minY;
+    let area = 0;
+    for (let i = 0; i < edges.length; i += 6) {
+      const left = Math.max(rect.minX, edges[i]);
+      const right = Math.min(rect.maxX, edges[i + 1]);
+      if (right <= left) continue;
+      const x = edges[i + 2],
+        y = edges[i + 3],
+        dx = edges[i + 4],
+        dy = edges[i + 5];
+      let average: number;
+      if (dy === 0) {
+        average = Math.min(height, Math.max(0, y - rect.minY));
+      } else {
+        const a = y + ((left - x) / dx) * dy - rect.minY;
+        const b = y + ((right - x) / dx) * dy - rect.minY;
+        const low = Math.min(a, b),
+          high = Math.max(a, b);
+        // Mean height of a linear edge clamped to [0, height]: integrate
+        // the trapezoid (or triangle) plus any saturated horizontal part.
+        average = 0;
+        if (low >= height) average = height;
+        else if (high > 0) {
+          if (low >= 0 && high <= height) average = (a + b) / 2;
+          else if (low < 0 && high <= height)
+            average = (high * high) / (2 * (high - low));
+          else if (low >= 0)
+            average = height - (height - low) ** 2 / (2 * (high - low));
+          else average = (height * (high - height / 2)) / (high - low);
+        }
+      }
+      area += (dx > 0 ? 1 : -1) * (right - left) * average;
+    }
+    return Math.abs(area);
+  };
 }
 
 // Sutherland–Hodgman clipping against a rectangle; signed area also accounts

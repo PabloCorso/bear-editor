@@ -43,7 +43,8 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const menuOpen = useEditor(
     (state) => state.openToolMenuId === defaultTools.texture.id,
   );
-  const isFill = textureTool?.mode === "fill";
+  const isGrass = textureTool?.mode === "grass";
+  const isFill = textureTool?.mode === "fill" || isGrass;
   const { lgr, isLoaded } = useLgrAssets();
   const icons = useLgrToolIcons();
   const [showMissing, setShowMissing] = useState(false);

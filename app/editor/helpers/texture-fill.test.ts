@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { decodeLgrSpritePixels } from "./pcx-loader";
 import { describe, expect, it } from "vitest";
-import { Clip, type Polygon } from "~/editor/elma-types";
+import { Clip, ElmaLGR, type Polygon } from "~/editor/elma-types";
 import {
   areaContains,
   buildFillPenalty,
@@ -14,10 +16,28 @@ import {
   type FillSpill,
 } from "./fill-spill";
 import {
+  compactGrassFill,
   createFillMask,
   generateTextureFill,
+  polygonArea,
+  hasNoProtectedSpill,
+  measureProtectedSpill,
   type FillPlacement,
 } from "./texture-fill";
+
+import { resolveArtworkGrass, generateArtworkGrass } from "./artwork-grass";
+
+import {
+  adjustAutoGrassOptions,
+  defaultAutoGrassOptions,
+  generateAutoGrassPolygons,
+} from "./auto-grass";
+import { getSimpleGrassFillQuads } from "~/editor/render/webgl-geometry";
+import { getGrassEdgeIndices } from "~/editor/render/world-geometry";
+import {
+  isPointInPolygon,
+  isWorldPointInGroundRegion,
+} from "./polygon-helpers";
 
 function rectangle(
   x: number,
@@ -97,6 +117,75 @@ function expectRectangleCovered(
 }
 
 describe("fill placement optimization", () => {
+  it("measures clipped areas for concave rings, sloped edges and holes", () => {
+    const concave = [
+      { x: 0, y: 0 },
+      { x: 6, y: 0 },
+      { x: 6, y: 6 },
+      { x: 4, y: 6 },
+      { x: 4, y: 2 },
+      { x: 2, y: 2 },
+      { x: 2, y: 6 },
+      { x: 0, y: 6 },
+    ];
+    const triangle = [
+      { x: 0, y: 0 },
+      { x: 6, y: 3 },
+      { x: 0, y: 6 },
+    ];
+    const hole = [
+      { x: 3, y: 1 },
+      { x: 5, y: 3 },
+      { x: 3, y: 5 },
+      { x: 1, y: 3 },
+    ];
+    const cases = [
+      { rings: [concave], x: 1, y: 3, width: 4, height: 2, expected: 4 },
+      { rings: [triangle], x: 2, y: 1, width: 2, height: 4, expected: 6 },
+      {
+        rings: [rectangle(0, 0, 6, 6).vertices, hole],
+        x: 0,
+        y: 0,
+        width: 3,
+        height: 3,
+        expected: 7,
+      },
+      {
+        rings: [rectangle(0, 0, 6, 6).vertices, hole],
+        x: 2,
+        y: 2,
+        width: 2,
+        height: 2,
+        expected: 0,
+      },
+    ];
+    for (const { rings, x, y, width, height, expected } of cases) {
+      const mask = {
+        mask: "solid",
+        width,
+        height,
+        core: { minX: 0, minY: 0, maxX: width, maxY: height },
+      };
+      for (const offset of [0, 10000, -10000]) {
+        const translated = rings.map((ring) =>
+          ring.map((v) => ({ x: v.x + offset, y: v.y - offset })),
+        );
+        for (const reverse of [false, true]) {
+          const penalty = [
+            translated.map((ring) => (reverse ? [...ring].reverse() : ring)),
+          ];
+          expect(
+            measureProtectedSpill(
+              [{ mask: "solid", position: { x: x + offset, y: y - offset } }],
+              [mask],
+              penalty,
+            ),
+          ).toBeCloseTo(expected, 9);
+        }
+      }
+    }
+  });
+
   it("uses fewer masks for a wide corridor deterministically", () => {
     const polygon = rectangle(0, 0, 30, 1.5);
     const fill = generateTextureFill(polygon, masks, []);
@@ -403,6 +492,455 @@ describe("fill spill policies", () => {
           );
         });
         if (!covered) throw new Error(`Uncovered target at ${x}, ${y}`);
+      }
+    }
+  });
+});
+
+describe("artwork grass prototype", () => {
+  it("uses the shared AutoGrass height and end inset independently", () => {
+    const sky = rectangle(0, 0, 12, 4);
+    const baseline = resolveArtworkGrass(sky, [sky])!;
+    const taller = resolveArtworkGrass(sky, [sky], {
+      ...defaultAutoGrassOptions,
+      depth: 1,
+    })!;
+    const inset = resolveArtworkGrass(sky, [sky], {
+      ...defaultAutoGrassOptions,
+      endInset: 1,
+    })!;
+    expect(areaContains(baseline.area, { x: 6, y: 4.5 })).toBe(false);
+    // Tall artwork must remain connected to the floor, not float below it.
+    expect(areaContains(taller.area, { x: 6, y: 4.03 })).toBe(true);
+    expect(areaContains(taller.area, { x: 6, y: 4.5 })).toBe(true);
+    expect(areaContains(taller.area, { x: 6, y: 5.1 })).toBe(false);
+    expect(areaContains(baseline.area, { x: 0.5, y: 4.1 })).toBe(true);
+    expect(areaContains(inset.area, { x: 0.5, y: 4.1 })).toBe(false);
+    expect(areaContains(inset.area, { x: 6, y: 4.1 })).toBe(true);
+    expect(
+      resolveArtworkGrass(sky, [sky], {
+        ...defaultAutoGrassOptions,
+        endInset: 7,
+      }),
+    ).toBeNull();
+    expect(
+      adjustAutoGrassOptions(defaultAutoGrassOptions, "depth", -999),
+    ).toEqual({ depth: 1 / 48 });
+    expect(
+      adjustAutoGrassOptions(defaultAutoGrassOptions, "endInset", -999),
+    ).toEqual({ endInset: 0 });
+    expect(
+      adjustAutoGrassOptions(defaultAutoGrassOptions, "endInset", 999),
+    ).toEqual({ endInset: 200 / 48 });
+  });
+
+  it("matches the native simple grass geometry on flats, slopes and joined corners", () => {
+    const sky: Polygon = {
+      grass: false,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 12, y: 0 },
+        { x: 12, y: 4 },
+        { x: 8, y: 6 },
+        { x: 5, y: 5 },
+        { x: 0, y: 5 },
+      ],
+    };
+    const island = rectangle(5, 2, 1, 1);
+    const polygons = [sky, island];
+    for (const target of polygons) {
+      const native = generateAutoGrassPolygons({
+        polygons,
+        sourcePolygons: [target],
+      });
+      const quads = native.flatMap((p) =>
+        getSimpleGrassFillQuads({
+          vertices: p.vertices,
+          grassEdgeIndices: getGrassEdgeIndices(p.vertices),
+          zoom: 48,
+          depth: 16 / 48,
+        }),
+      );
+      const region = resolveArtworkGrass(target, polygons)!;
+      expect(region).not.toBeNull();
+      for (let x = 0.013; x < 12; x += 0.07)
+        for (let y = 0.031; y < 7; y += 0.07) {
+          const pt = { x, y };
+          const expected =
+            isWorldPointInGroundRegion(pt, polygons) &&
+            quads.some((quad) => isPointInPolygon(pt, [...quad]));
+          expect(areaContains(region.area, pt)).toBe(expected);
+        }
+    }
+  });
+
+  it("uses two wide masks for a 600px flat floor, with no protected spill", () => {
+    const sky = rectangle(0, 0, 600 / 48, 4);
+    const region = resolveArtworkGrass(sky, [sky])!;
+    expect(region).not.toBeNull();
+    expect(areaContains(region.area, { x: 3, y: 4 + 8 / 48 })).toBe(true);
+    expect(areaContains(region.area, { x: 3, y: -8 / 48 })).toBe(false);
+    expect(areaContains(region.area, { x: -8 / 48, y: 2 })).toBe(false);
+    const result = generateArtworkGrass(sky, [sky], masks, region);
+    expect(result.error).toBeUndefined();
+    expect(result.placements).toHaveLength(2);
+    expect(result.placements.every((p) => p.mask === "wide")).toBe(true);
+    const penalty = buildFillPenalty(
+      sky,
+      [sky],
+      Clip.Ground,
+      8,
+      region.allowance,
+    );
+    expect(hasNoProtectedSpill(result.placements, masks, penalty)).toBe(true);
+  });
+
+  it("compacts staggered interior masks but keeps the narrow lower edge", () => {
+    const px = 1 / 48;
+    const small = opaqueMask("small", 10, 10);
+    const wide = opaqueMask("wide", 40, 20);
+    const tall = opaqueMask("tall", 20, 40);
+    const masks = [small, wide, tall];
+    // Two staggered rows above a narrow lower step. A large mask may reach
+    // into clipped-away sky, but must not extend below the grass band.
+    const area = [
+      [rectangle(0, 0, 32 * px, 16 * px).vertices],
+      [rectangle(32 * px, 8 * px, 8 * px, 16 * px).vertices],
+    ];
+    const penalty = [
+      [rectangle(0, 16 * px, 32 * px, 40 * px).vertices],
+      [rectangle(32 * px, 24 * px, 80 * px, 40 * px).vertices],
+    ];
+    const placements = [
+      ...[0, 8, 16, 24].map((x) => ({
+        mask: "small",
+        position: { x: x * px, y: -px },
+      })),
+      ...[0, 8, 16, 24].map((x) => ({
+        mask: "small",
+        position: { x: x * px, y: 7 * px },
+      })),
+      { mask: "small", position: { x: 31 * px, y: 15 * px } },
+    ];
+    const result = compactGrassFill({ placements }, masks, area, penalty);
+    expect(result.placements.length).toBeLessThan(placements.length);
+    expect(result.placements.some((p) => p.mask !== "small")).toBe(true);
+    expect(result.placements).toContainEqual(placements[placements.length - 1]);
+    expect(
+      measureProtectedSpill(result.placements, masks, penalty),
+    ).toBeLessThanOrEqual(
+      measureProtectedSpill(placements, masks, penalty) + 1e-9,
+    );
+    expect(compactGrassFill({ placements }, masks, area, penalty)).toEqual(
+      result,
+    );
+  });
+
+  it("uses the island top, not its underside, independent of winding", () => {
+    const sky = rectangle(-10, -10, 20, 20);
+    const island = rectangle(-3, -1, 6, 3);
+    const polygons = [sky, island];
+    const band = resolveArtworkGrass(island, polygons)!;
+    expect(areaContains(band.area, { x: 0, y: -1 + 8 / 48 })).toBe(true);
+    expect(areaContains(band.area, { x: 0, y: 2 + 8 / 48 })).toBe(false);
+    const reversed = { ...island, vertices: [...island.vertices].reverse() };
+    const other = resolveArtworkGrass(reversed, [sky, reversed])!;
+    expect(areaContains(other.area, { x: 0, y: -1 + 8 / 48 })).toBe(true);
+    expect(areaContains(other.area, { x: 0, y: 2 - 8 / 48 })).toBe(false);
+  });
+
+  it("joins flat and sloped floors, excludes walls and ceilings", () => {
+    const sky: Polygon = {
+      grass: false,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 12, y: 0 },
+        { x: 12, y: 4 },
+        { x: 6, y: 5 },
+        { x: 0, y: 5 },
+      ],
+    };
+    const region = resolveArtworkGrass(sky, [sky])!;
+    expect(areaContains(region.area, { x: 3, y: 5 + 8 / 48 })).toBe(true);
+    expect(areaContains(region.area, { x: 9, y: 4.5 + 8 / 48 })).toBe(true);
+    expect(areaContains(region.area, { x: 6, y: 5 + 8 / 48 })).toBe(true);
+    expect(areaContains(region.area, { x: 6, y: -8 / 48 })).toBe(false);
+    expect(areaContains(region.area, { x: 12 + 8 / 48, y: 2 })).toBe(false);
+    const result = generateArtworkGrass(sky, [sky], masks, region);
+    expect(result.error).toBeUndefined();
+    expect(result.placements.length).toBeGreaterThan(0);
+    expect(generateArtworkGrass(sky, [sky], masks, region)).toEqual(result);
+  });
+
+  it("clips the band to thin ground, including a nested sky pocket", () => {
+    const sky = rectangle(-10, -10, 20, 20);
+    const island = rectangle(-4, 0, 8, 0.2);
+    const pocket = rectangle(-1, 0.08, 2, 0.08);
+    const region = resolveArtworkGrass(island, [sky, island, pocket])!;
+    expect(areaContains(region.area, { x: 2, y: 0.1 })).toBe(true);
+    expect(areaContains(region.area, { x: 0, y: 0.12 })).toBe(false);
+    expect(areaContains(region.area, { x: 2, y: 0.25 })).toBe(false);
+  });
+
+  it("does not grass a ceiling or steep walls", () => {
+    const sky: Polygon = {
+      grass: false,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 2, y: 0 },
+        { x: 1, y: 4 },
+      ],
+    };
+    expect(resolveArtworkGrass(sky, [sky])).toBeNull();
+  });
+
+  it("supports ordinary fixed-size color pictures", () => {
+    const sky = rectangle(0, 0, 3, 4);
+    const region = resolveArtworkGrass(sky, [sky])!;
+    const sprite = {
+      mask: "color",
+      width: 2.7,
+      height: 1,
+      core: { minX: 0, minY: 0, maxX: 2.7, maxY: 1 },
+    };
+    const result = generateArtworkGrass(sky, [sky], [sprite], region);
+    expect(result.placements).toHaveLength(1);
+    expect(result.placements[0].mask).toBe("color");
+    expect(result.placements[0].position.y).toBeCloseTo(4 + 17 / 48 - 1, 2);
+  });
+  it("rejects a large color sprite that would paint the roof", () => {
+    const sky = rectangle(0, 0, 3, 2);
+    const region = resolveArtworkGrass(sky, [sky])!;
+    const sprite = {
+      mask: "oversize",
+      width: 10,
+      height: 10,
+      core: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
+    };
+    const result = generateArtworkGrass(sky, [sky], [sprite], region);
+    expect(result.placements).toEqual([]);
+    expect(result.error).toBeUndefined();
+  });
+});
+
+describe("artwork grass with Default.lgr", () => {
+  function loadMasks() {
+    const lgr = ElmaLGR.from(readFileSync("app/assets/lgr/Default.lgr"));
+    return lgr.pictureData.flatMap((picture) => {
+      const name = picture.name.toLowerCase().replace(/\.pcx$/, "");
+      if (!["maskbig", "maskhor", "masklitt", "masktop"].includes(name))
+        return [];
+      const declaration = lgr.pictureList.find(
+        (item) => item.name.toLowerCase().replace(/\.pcx$/, "") === name,
+      );
+      const mask = createFillMask(
+        name,
+        decodeLgrSpritePixels(picture, declaration),
+      );
+      return mask ? [mask] : [];
+    });
+  }
+
+  it("keeps complete grass fills on large rounded boundaries", () => {
+    const realMasks = loadMasks();
+    for (const [width, height, count, maxPictures, maxTiny] of [
+      [50, 30, 96, 681, 390],
+      [100, 60, 160, 1300, 695],
+    ]) {
+      const floor: Polygon = {
+        grass: false,
+        vertices: Array.from({ length: count }, (_, i) => ({
+          x: (width / 2) * Math.cos((i * Math.PI * 2) / count),
+          y: (height / 2) * Math.sin((i * Math.PI * 2) / count),
+        })),
+      };
+      const region = resolveArtworkGrass(floor, [floor])!;
+      const result = generateArtworkGrass(floor, [floor], realMasks, region);
+      expect(result.error).toBeUndefined();
+      expect(result.placements.length).toBeGreaterThan(0);
+      // Before grass compaction: 1,053 and 2,145 pictures, respectively.
+      expect(result.placements.length).toBeLessThanOrEqual(maxPictures);
+      expect(
+        result.placements.filter((p) => p.mask === "masklitt").length,
+      ).toBeLessThanOrEqual(maxTiny);
+      for (const [outer] of region.area) {
+        for (const { x, y } of outer) {
+          expect(
+            result.placements.some(({ mask, position }) => {
+              const { core, coreInset = 0 } = realMasks.find(
+                (m) => m.mask === mask,
+              )!;
+              return (
+                x >= position.x + core.minX - coreInset - 1e-8 &&
+                x <= position.x + core.maxX + coreInset + 1e-8 &&
+                y >= position.y + core.minY - coreInset - 1e-8 &&
+                y <= position.y + core.maxY + coreInset + 1e-8
+              );
+            }),
+          ).toBe(true);
+        }
+      }
+    }
+  }, 20000);
+
+  it("fills custom heights and end insets with real masks on a slope", () => {
+    const floor: Polygon = {
+      grass: false,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 6, y: 0 },
+        { x: 6, y: 7 },
+        { x: 0, y: 6 },
+      ],
+    };
+    const realMasks = loadMasks();
+    for (const [height, endInset] of [
+      [12, 0],
+      [24, 24],
+      [48, 32],
+    ]) {
+      const region = resolveArtworkGrass(floor, [floor], {
+        depth: height / 48,
+        endInset: endInset / 48,
+      })!;
+      expect(region).not.toBeNull();
+      const result = generateArtworkGrass(floor, [floor], realMasks, region);
+      expect(
+        result.error,
+        `height ${height}, inset ${endInset}`,
+      ).toBeUndefined();
+      expect(result.placements.length).toBeGreaterThan(0);
+      expect(areaContains(region.area, { x: 3, y: 6.51 })).toBe(true);
+    }
+  });
+
+  it("covers real sloped floors in both directions, including long diagonal bands", () => {
+    const realMasks = loadMasks();
+    for (const [width, rise, maxPictures] of [
+      [4, 0.5, 101],
+      [4, 1, 117],
+      [4, 2, 81],
+      [4, 4, 103],
+      [4, 6, 144],
+      [12, -6, 258],
+      [24, 12, 449],
+    ]) {
+      const floor: Polygon = {
+        grass: false,
+        vertices: [
+          { x: 0, y: 0 },
+          { x: width, y: 0 },
+          { x: width, y: 10 + rise },
+          { x: 0, y: 10 },
+        ],
+      };
+      const region = resolveArtworkGrass(floor, [floor])!;
+      expect(region, `region ${width}/${rise}`).not.toBeNull();
+      const result = generateArtworkGrass(floor, [floor], realMasks, region);
+      expect(result.error, `slope ${width}/${rise}`).toBeUndefined();
+      expect(result.placements.length).toBeGreaterThan(0);
+      expect(result.placements.length).toBeLessThanOrEqual(maxPictures);
+      const areaSize = region.area.reduce(
+        (sum, [outer, ...holes]) =>
+          sum +
+          polygonArea(outer) -
+          holes.reduce((sum, ring) => sum + polygonArea(ring), 0),
+        0,
+      );
+      const penalty = buildFillPenalty(
+        floor,
+        [floor],
+        Clip.Ground,
+        8,
+        region.allowance,
+      );
+      expect(
+        measureProtectedSpill(result.placements, realMasks, penalty),
+      ).toBeLessThan(areaSize * 0.3);
+      // Sample the actual native target, not an approximate vertical strip.
+      const byName = new Map(realMasks.map((mask) => [mask.mask, mask]));
+      for (let x = 0.013; x < width; x += 0.073) {
+        const surface = 10 + (rise * x) / width;
+        for (let y = surface - 0.1; y < surface + 1.1; y += 0.041) {
+          if (!areaContains(region.area, { x, y })) continue;
+          expect(
+            result.placements.some(({ mask, position }) => {
+              const { core, coreInset = 0 } = byName.get(mask)!;
+              return (
+                x >= position.x + core.minX - coreInset &&
+                x <= position.x + core.maxX + coreInset &&
+                y >= position.y + core.minY - coreInset &&
+                y <= position.y + core.maxY + coreInset
+              );
+            }),
+            `coverage ${width}/${rise} at ${x},${y}`,
+          ).toBe(true);
+        }
+      }
+    }
+  }, 20000);
+
+  it("uses real standard masks on flat and mixed floors", () => {
+    const realMasks = loadMasks();
+    const sky = rectangle(0, 0, 600 / 48, 8);
+    const region = resolveArtworkGrass(sky, [sky])!;
+    const result = generateArtworkGrass(sky, [sky], realMasks, region);
+    expect(result.error).toBeUndefined();
+    expect(result.placements.map((p) => p.mask)).toEqual([
+      "maskhor",
+      "maskhor",
+    ]);
+    expect(
+      hasNoProtectedSpill(
+        result.placements,
+        realMasks,
+        buildFillPenalty(sky, [sky], Clip.Ground, 8, region.allowance),
+      ),
+    ).toBe(true);
+    const slope: Polygon = {
+      grass: false,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 12.5, y: 0 },
+        { x: 12.5, y: 8 },
+        { x: 6, y: 9 },
+        { x: 0, y: 9 },
+      ],
+    };
+    const slopedRegion = resolveArtworkGrass(slope, [slope])!;
+    const sloped = generateArtworkGrass(
+      slope,
+      [slope],
+      realMasks,
+      slopedRegion,
+    );
+    expect(sloped.error).toBeUndefined();
+    const sp = buildFillPenalty(
+      slope,
+      [slope],
+      Clip.Ground,
+      8,
+      slopedRegion.allowance,
+    );
+    const spill = measureProtectedSpill(sloped.placements, realMasks, sp);
+    expect(spill).toBeLessThan(0.12);
+    expect(sloped.placements.length).toBeGreaterThan(0);
+    expect(sloped.placements.length).toBeLessThanOrEqual(176);
+    for (let x = 0.2; x < 12.3; x += 1 / 6) {
+      const y = x < 6 ? 9 : 9 - (x - 6) / 6.5;
+      for (const depth of [4, 8, 12]) {
+        expect(
+          sloped.placements.some(({ mask, position }) => {
+            const m = realMasks.find((item) => item.mask === mask)!;
+            const inset = m.coreInset ?? 0;
+            return (
+              x >= position.x + m.core.minX - inset - 1e-8 &&
+              x <= position.x + m.core.maxX + inset + 1e-8 &&
+              y + depth / 48 >= position.y + m.core.minY - inset - 1e-8 &&
+              y + depth / 48 <= position.y + m.core.maxY + inset + 1e-8
+            );
+          }),
+        ).toBe(true);
       }
     }
   });

@@ -11,6 +11,7 @@ import {
 } from "~/editor/helpers/selection-helpers";
 import {
   appendAutoGrassForPolygons,
+  adjustAutoGrassOptions,
   generateAutoGrassPolygons,
 } from "~/editor/helpers/auto-grass";
 import { getClosestPointOnLineSegment } from "~/editor/helpers/coordinate-helpers";
@@ -752,14 +753,9 @@ export class VertexTool extends Tool<VertexToolState> {
 
   adjustAutoGrassOption(field: "depth" | "endInset", delta: number): void {
     const { state } = this.getState();
-    const value = Math.round(
-      state.autoGrassOptions[field] * ELMA_PIXELS_PER_WORLD_UNIT,
+    state.actions.setAutoGrassOptions(
+      adjustAutoGrassOptions(state.autoGrassOptions, field, delta),
     );
-    state.actions.setAutoGrassOptions({
-      [field]:
-        Math.max(field === "depth" ? 1 : 0, Math.min(200, value + delta)) /
-        ELMA_PIXELS_PER_WORLD_UNIT,
-    });
   }
 
   getDrafts() {

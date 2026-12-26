@@ -19,15 +19,17 @@ import {
   normalizeDistance,
   PICTURE_DISTANCE_STEP,
 } from "~/editor/helpers/picture-properties";
+import { adjustAutoGrassOptions } from "~/editor/helpers/auto-grass";
 import { nextFillSpill } from "~/editor/helpers/fill-spill";
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
 
-export type ArtworkMode = "stamp" | "line" | "draw" | "fill";
+export type ArtworkMode = "stamp" | "line" | "draw" | "fill" | "grass";
 export const artworkModes = [
   { value: "stamp", label: "Single" },
   { value: "line", label: "Line" },
   { value: "draw", label: "Draw" },
   { value: "fill", label: "Fill" },
+  { value: "grass", label: "Grass" },
 ] as const;
 export const DEFAULT_ARTWORK_SPACING = 8;
 export const MIN_ARTWORK_SPACING = 1;
@@ -107,7 +109,7 @@ export abstract class ArtworkPlacementTool<
 
   private getFillContext() {
     const { state, toolState } = this.getState();
-    if (toolState?.mode !== "fill") return null;
+    if (toolState?.mode !== "fill" && toolState?.mode !== "grass") return null;
     const id =
       this.meta.id === "texture"
         ? "textureFill"
@@ -117,7 +119,14 @@ export abstract class ArtworkPlacementTool<
     const fill =
       id && state.actions.getTool<TextureFillTool | SceneryFillTool>(id);
     const picture = this.createPicture(toolState, state.mousePosition);
-    return fill && picture ? { fill, picture } : null;
+    return fill && picture
+      ? {
+          fill,
+          picture,
+          grassOptions:
+            toolState.mode === "grass" ? state.autoGrassOptions : undefined,
+        }
+      : null;
   }
 
   getFillPreview() {
@@ -126,11 +135,15 @@ export abstract class ArtworkPlacementTool<
     return context.fill.previewArea(
       context.picture,
       this.getState().toolState?.propertiesMenu?.worldPosition,
+      context.grassOptions,
     );
   }
 
   getCursor() {
-    if (this.getState().toolState?.mode === "fill") {
+    if (
+      this.getState().toolState?.mode === "fill" ||
+      this.getState().toolState?.mode === "grass"
+    ) {
       const preview = this.getFillPreview();
       return preview?.pending
         ? "progress"
@@ -167,9 +180,15 @@ export abstract class ArtworkPlacementTool<
       return true;
     }
     if (!toolState) return false;
-    if (toolState.mode === "fill") {
+    if (toolState.mode === "fill" || toolState.mode === "grass") {
       const fill = this.getFillContext();
-      return fill?.fill.commitArea(fill.picture, context.worldPos) ?? false;
+      return (
+        fill?.fill.commitArea(
+          fill.picture,
+          context.worldPos,
+          fill.grassOptions,
+        ) ?? false
+      );
     }
     const point =
       toolState.mode === "draw"
@@ -209,7 +228,12 @@ export abstract class ArtworkPlacementTool<
   onPointerMove(event: PointerEvent, context: EventContext) {
     const { state, toolState, setToolState } = this.getState();
     const stroke = toolState?.stroke;
-    if (!this.dragging || !stroke?.length || toolState?.mode === "fill")
+    if (
+      !this.dragging ||
+      !stroke?.length ||
+      toolState?.mode === "fill" ||
+      toolState?.mode === "grass"
+    )
       return false;
     const mode = toolState?.mode;
     const point =
@@ -281,6 +305,14 @@ export abstract class ArtworkPlacementTool<
           toolState.distance + primary * PICTURE_DISTANCE_STEP,
         ),
       } as Partial<T>);
+    } else if (toolState.mode === "grass" && secondary) {
+      state.actions.setAutoGrassOptions(
+        adjustAutoGrassOptions(state.autoGrassOptions, "depth", secondary),
+      );
+    } else if (toolState.mode === "grass" && tertiary) {
+      state.actions.setAutoGrassOptions(
+        adjustAutoGrassOptions(state.autoGrassOptions, "endInset", tertiary),
+      );
     } else if (strokeMode && secondary) {
       setToolState({
         spacing: adjustArtworkSpacing(toolState.spacing, secondary),
@@ -295,7 +327,7 @@ export abstract class ArtworkPlacementTool<
       if (!event.repeat && !event.shiftKey) {
         if (toolState.mode === "fill") {
           state.actions.setFillSpill(nextFillSpill(state.fillSpill));
-        } else {
+        } else if (toolState.mode !== "grass") {
           setToolState({ clip: nextPictureClip(toolState.clip) } as Partial<T>);
         }
       }
@@ -329,7 +361,13 @@ export abstract class ArtworkPlacementTool<
   getStrokePreview(points?: Position[]) {
     const { state, toolState } = this.getState();
     const stroke = points ?? toolState?.stroke;
-    if (!toolState || !stroke?.length || toolState.mode === "fill") return null;
+    if (
+      !toolState ||
+      !stroke?.length ||
+      toolState.mode === "fill" ||
+      toolState.mode === "grass"
+    )
+      return null;
     const picture = this.createPicture(toolState, stroke[0]);
     const size = picture && this.resolveDimensions(picture);
     if (!picture || !size)
@@ -376,7 +414,7 @@ export abstract class ArtworkPlacementTool<
   getDrafts() {
     const { state, toolState } = this.getState();
     if (!toolState) return {};
-    if (toolState.mode === "fill")
+    if (toolState.mode === "fill" || toolState.mode === "grass")
       return {
         pictures: this.getFillPreview()?.pictures ?? [],
         showPictureBounds: false,
@@ -398,12 +436,13 @@ export abstract class ArtworkPlacementTool<
 
   getWorldOverlays(): WorldRenderOverlayItem[] {
     const { state, toolState } = this.getState();
-    if (toolState?.mode === "fill") {
+    if (toolState?.mode === "fill" || toolState?.mode === "grass") {
       const context = this.getFillContext();
       return (
         context?.fill.areaOverlays(
           context.picture,
           toolState.propertiesMenu?.worldPosition,
+          context.grassOptions,
         ) ?? []
       );
     }

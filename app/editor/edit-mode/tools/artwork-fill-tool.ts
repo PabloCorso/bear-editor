@@ -1,6 +1,11 @@
 import type { LgrAssets } from "~/components/lgr-assets";
 import { uiColors } from "~/editor/constants";
-import type { Picture, Polygon, Position } from "~/editor/elma-types";
+import {
+  Clip,
+  type Picture,
+  type Polygon,
+  type Position,
+} from "~/editor/elma-types";
 import type { EditorHistoryActionKind } from "~/editor/history/editor-history-actions";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
@@ -19,6 +24,11 @@ import {
   type RegionFillRequest,
 } from "~/editor/helpers/region-fill";
 import { requestRegionFill } from "~/editor/helpers/request-region-fill";
+import {
+  resolveArtworkGrass,
+  type ArtworkGrassRegion,
+} from "~/editor/helpers/artwork-grass";
+import type { AutoGrassOptions } from "~/editor/helpers/auto-grass";
 import type { FillSpill } from "~/editor/helpers/fill-spill";
 import { Tool } from "./tool-interface";
 import { SelectionVisibility } from "./selection-visibility";
@@ -43,7 +53,14 @@ export abstract class ArtworkFillTool<
   private region?: FillRegion;
   private regionPolygons?: Polygon[];
   private pending?: AbortController;
+  private grass?: {
+    target: Polygon;
+    polygons: Polygon[];
+    options: AutoGrassOptions;
+    region: ArtworkGrassRegion | null;
+  };
   private cached?: {
+    grass?: ArtworkGrassRegion;
     target: Polygon;
     area?: FillArea;
     protectBoundary: boolean;
@@ -76,6 +93,7 @@ export abstract class ArtworkFillTool<
     this.pending?.abort();
     this.pending = undefined;
     this.cached = undefined;
+    this.grass = undefined;
     this.region = undefined;
     this.regionPolygons = undefined;
   }
@@ -87,6 +105,7 @@ export abstract class ArtworkFillTool<
   previewArea(
     settings: T,
     position?: Position,
+    grassOptions?: AutoGrassOptions,
     immediate = false,
   ): FillPreview | null {
     const { state } = this.getState();
@@ -106,13 +125,33 @@ export abstract class ArtworkFillTool<
           previous,
         ) ?? undefined;
       if (!this.region) return null;
+      let grass: ArtworkGrassRegion | undefined;
+      if (grassOptions !== undefined) {
+        const target = this.region.source;
+        if (
+          this.grass?.target !== target ||
+          this.grass.polygons !== state.polygons ||
+          this.grass.options.depth !== grassOptions.depth ||
+          this.grass.options.endInset !== grassOptions.endInset
+        ) {
+          this.grass = {
+            target,
+            polygons: state.polygons,
+            options: grassOptions,
+            region: resolveArtworkGrass(target, state.polygons, grassOptions),
+          };
+        }
+        grass = this.grass.region ?? undefined;
+        if (!grass) return null;
+      }
       const preview = this.previewPolygon(
         this.region.source,
-        { ...settings, clip: this.region.clip },
-        this.region.area,
+        { ...settings, clip: grass ? Clip.Ground : this.region.clip },
+        grass?.area ?? this.region.area,
         false,
-        state.fillSpill,
+        grass ? "none" : state.fillSpill,
         immediate,
+        grass,
       );
       if (
         state.pictures.length + preview.pictures.length >
@@ -131,6 +170,7 @@ export abstract class ArtworkFillTool<
     area?: FillArea,
     protectBoundary = false,
     spill: FillSpill = "none",
+    grass?: ArtworkGrassRegion,
   ): RegionFillRequest | null {
     const { state } = this.getState();
     const assets = this.resolveAssets();
@@ -143,13 +183,20 @@ export abstract class ArtworkFillTool<
       area,
       protectBoundary,
       spill,
+      grass,
     };
   }
 
-  private toPreview(result: TextureFillResult, settings: T): FillPreview {
+  private toPreview(
+    result: TextureFillResult,
+    settings: T,
+    grass = false,
+  ): FillPreview {
     if (result.error) return failedFill(result.error);
     if (!result.placements.length)
-      return failedFill("No artwork fits this area.");
+      return grass
+        ? { pictures: [] }
+        : failedFill("No artwork fits this area.");
     return {
       pictures: result.placements.map((placement) =>
         this.createPicture(placement, settings),
@@ -176,6 +223,7 @@ export abstract class ArtworkFillTool<
     protectBoundary = false,
     spill: FillSpill = "none",
     immediate = false,
+    grass?: ArtworkGrassRegion,
   ): FillPreview {
     const { state } = this.getState();
     const assets = this.resolveAssets();
@@ -186,6 +234,7 @@ export abstract class ArtworkFillTool<
     const cached = this.cached;
     if (
       cached?.target === target &&
+      cached.grass === grass &&
       cached.area === area &&
       cached.protectBoundary === protectBoundary &&
       cached.polygons === state.polygons &&
@@ -201,6 +250,7 @@ export abstract class ArtworkFillTool<
     this.pending?.abort();
     this.pending = undefined;
     const entry = {
+      grass,
       target,
       area,
       protectBoundary,
@@ -220,12 +270,17 @@ export abstract class ArtworkFillTool<
         area,
         protectBoundary,
         spill,
+        grass,
       );
       if (!request) {
         entry.preview = failedFill("The active LGR is still loading.");
       } else if (immediate) {
         // Touch and direct clicks need to work even without a hover preview.
-        entry.preview = this.toPreview(generateRegionFill(request), settings);
+        entry.preview = this.toPreview(
+          generateRegionFill(request),
+          settings,
+          !!grass,
+        );
       } else {
         const controller = new AbortController();
         this.pending = controller;
@@ -240,7 +295,7 @@ export abstract class ArtworkFillTool<
           this.onPreviewReady();
         };
         void requestRegionFill(request, controller.signal).then(
-          (result) => finish(this.toPreview(result, settings)),
+          (result) => finish(this.toPreview(result, settings, !!grass)),
           () => finish(failedFill("Could not fill this area.")),
         );
       }
@@ -250,9 +305,13 @@ export abstract class ArtworkFillTool<
     return entry.preview;
   }
 
-  commitArea(settings: T, position: Position): boolean {
+  commitArea(
+    settings: T,
+    position: Position,
+    grassOptions?: AutoGrassOptions,
+  ): boolean {
     const { state } = this.getState();
-    const preview = this.previewArea(settings, position, true);
+    const preview = this.previewArea(settings, position, grassOptions, true);
     if (!preview?.pictures.length || preview.error) return false;
     this.edit(this.fillAction, () =>
       state.actions.setPictures([...state.pictures, ...preview.pictures]),
@@ -260,10 +319,19 @@ export abstract class ArtworkFillTool<
     return true;
   }
 
-  areaOverlays(settings: T, position?: Position): WorldRenderOverlayItem[] {
+  areaOverlays(
+    settings: T,
+    position?: Position,
+    grassOptions?: AutoGrassOptions,
+  ): WorldRenderOverlayItem[] {
     const { state } = this.getState();
-    if (!this.previewArea(settings, position) || !this.region) return [];
-    return this.region.area.flatMap((polygon) =>
+    if (!this.previewArea(settings, position, grassOptions) || !this.region)
+      return [];
+    return (
+      grassOptions !== undefined
+        ? (this.grass?.region?.area ?? [])
+        : this.region.area
+    ).flatMap((polygon) =>
       polygon.map((points) => ({
         type: "polyline" as const,
         points,

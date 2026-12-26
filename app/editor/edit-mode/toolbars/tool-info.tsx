@@ -5,6 +5,10 @@ import {
   nextFillSpill,
   toggleFillSpill,
 } from "~/editor/helpers/fill-spill";
+import {
+  adjustAutoGrassOptions,
+  autoGrassOptionLimits,
+} from "~/editor/helpers/auto-grass";
 import { ArtworkAnchorControl } from "./picture-properties-toolbar";
 import {
   ArtworkPlacementTool,
@@ -150,8 +154,13 @@ export function ToolInfo() {
   const options = useEditor((state) => state.autoGrassOptions);
   const artworkAnchor = useEditor((state) => state.artworkAnchor);
   const fillSpill = useEditor((state) => state.fillSpill);
-  const { getActiveTool, setToolState, setArtworkAnchor, setFillSpill } =
-    useEditorActions();
+  const {
+    getActiveTool,
+    setToolState,
+    setArtworkAnchor,
+    setFillSpill,
+    setAutoGrassOptions,
+  } = useEditorActions();
   const activeTool = (
     registeredTools.length ? registeredTools : Object.values(defaultTools)
   ).find((tool) => tool.id === activeToolId);
@@ -233,11 +242,13 @@ export function ToolInfo() {
     const artwork = getActiveTool<ArtworkPlacementTool<PictureToolState>>();
     const fillMode =
       artwork instanceof ArtworkPlacementTool && placement.mode === "fill";
+    const grassMode =
+      artwork instanceof ArtworkPlacementTool && placement.mode === "grass";
     const strokeMode =
       artwork instanceof ArtworkPlacementTool &&
       (placement.mode === "line" || placement.mode === "draw");
     const strokePreview = strokeMode ? artwork.getStrokePreview() : null;
-    const fillPreview = fillMode ? artwork.getFillPreview() : null;
+    const fillPreview = fillMode || grassMode ? artwork.getFillPreview() : null;
     const clipLabel = pictureClipOptions.find(
       (option) => option.value === placement.clip,
     )?.label;
@@ -258,7 +269,7 @@ export function ToolInfo() {
             })
           }
         />
-        {!fillMode && (
+        {!fillMode && !grassMode && (
           <CanvasTipSegment>
             <span title={`Clipping · ${clipLabel}`}>
               <span aria-hidden="true">{clipLabel?.[0]}</span>
@@ -361,10 +372,38 @@ export function ToolInfo() {
     }
     return (
       <CanvasTipGroup
-        title={fillMode ? `${toolName} · Fill` : toolName}
+        title={
+          grassMode
+            ? `${toolName} · Grass`
+            : fillMode
+              ? `${toolName} · Fill`
+              : toolName
+        }
         aria-label="Active tool info"
       >
         {artworkProperties}
+        {grassMode &&
+          (
+            [
+              { field: "depth", label: "Height", priority: "secondary" },
+              { field: "endInset", label: "End inset", priority: "tertiary" },
+            ] as const
+          ).map(({ field, label, priority }) => (
+            <CanvasTipNumberControl
+              key={field}
+              label={label}
+              labelStyle="compact"
+              accessibleLabel={`grass ${label.toLowerCase()}`}
+              value={Math.round(options[field] * ELMA_PIXELS_PER_WORLD_UNIT)}
+              {...autoGrassOptionLimits[field]}
+              priority={priority}
+              onAdjust={(delta) =>
+                setAutoGrassOptions(
+                  adjustAutoGrassOptions(options, field, delta),
+                )
+              }
+            />
+          ))}
         {fillMode && (
           <CanvasTipSegment>
             <span title="Allow fill to overflow into other regions">
@@ -398,7 +437,10 @@ export function ToolInfo() {
             </CanvasTipKeyButton>
           </CanvasTipSegment>
         )}
-        {!fillMode && artwork instanceof ArtworkPlacementTool && alignment}
+        {!fillMode &&
+          !grassMode &&
+          artwork instanceof ArtworkPlacementTool &&
+          alignment}
         {fillPreview && (
           <CanvasTipSegment>
             {fillPreview.pending
@@ -677,17 +719,15 @@ export function ToolInfo() {
               {
                 field: "depth",
                 label: "Height",
-                min: 1,
                 priority: "primary",
               },
               {
                 field: "endInset",
                 label: "End inset",
-                min: 0,
                 priority: "secondary",
               },
             ] as const
-          ).map(({ field, label, min, priority }) => {
+          ).map(({ field, label, priority }) => {
             const value = Math.round(
               options[field] * ELMA_PIXELS_PER_WORLD_UNIT,
             );
@@ -697,8 +737,7 @@ export function ToolInfo() {
                 label={label}
                 accessibleLabel={`AutoGrass ${label.toLowerCase()}`}
                 value={value}
-                min={min}
-                max={200}
+                {...autoGrassOptionLimits[field]}
                 priority={priority}
                 onAdjust={(delta) =>
                   getActiveTool<VertexTool>()?.adjustAutoGrassOption(

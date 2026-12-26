@@ -1,5 +1,6 @@
 import {
   ELMA_PIXEL_SCALE,
+  ELMA_PIXELS_PER_WORLD_UNIT,
   GRASS_BASELINE_PX,
   QGRASS_TOP_EXTRA_PX,
 } from "~/editor/constants";
@@ -27,6 +28,24 @@ export const defaultAutoGrassOptions: AutoGrassOptions = {
   depth: ELMA_PIXEL_SCALE * 16,
   endInset: ELMA_PIXEL_SCALE * 8,
 };
+
+export const autoGrassOptionLimits = {
+  depth: { min: 1, max: 200 },
+  endInset: { min: 0, max: 200 },
+} as const;
+
+export function adjustAutoGrassOptions(
+  options: AutoGrassOptions,
+  field: keyof AutoGrassOptions,
+  delta: number,
+): Partial<AutoGrassOptions> {
+  const { min, max } = autoGrassOptionLimits[field];
+  const value = Math.round(options[field] * ELMA_PIXELS_PER_WORLD_UNIT);
+  return {
+    [field]:
+      Math.max(min, Math.min(max, value + delta)) / ELMA_PIXELS_PER_WORLD_UNIT,
+  };
+}
 
 type GrassableEdge = {
   sourceFrom: Position;
