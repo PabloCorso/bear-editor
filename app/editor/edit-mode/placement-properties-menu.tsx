@@ -111,12 +111,27 @@ export function PlacementPropertiesMenu() {
                 ? undefined
                 : placementToolState.clip
             }
-            onDistanceChange={(distance) => setToolState(toolId, { distance })}
+            onDistanceChange={(distance) =>
+              setToolState(toolId, {
+                distance,
+                alternateArtwork: placementToolState.alternateArtwork?.map(
+                  (choice) => ({ ...choice, distance }),
+                ),
+              })
+            }
             onClipChange={
               placementToolState.mode === "fill" ||
               placementToolState.mode === "grass"
                 ? undefined
-                : (clip) => setToolState(toolId, { clip })
+                : (clip) =>
+                    setToolState(toolId, {
+                      clip,
+                      alternateArtwork:
+                        placementToolState.alternateArtwork?.map((choice) => ({
+                          ...choice,
+                          clip,
+                        })),
+                    })
             }
           />
         </Toolbar>

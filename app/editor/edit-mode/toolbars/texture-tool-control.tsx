@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { getArtworkChoices } from "../tools/artwork-placement-tool";
 import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { MissingAssetsSwitch } from "./missing-assets-switch";
@@ -68,6 +69,17 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       if (!isLoaded || !textureTool) return;
       const visibleTextures = showMissing && !isFill ? allTextures : textures;
       const visibleMasks = showMissing && !isFill ? allMasks : masks;
+      const alternates = textureTool.alternateArtwork?.filter(
+        ({ texture, mask }) =>
+          visibleTextures.some((item) => item.texture === texture) &&
+          !!mask &&
+          visibleMasks.includes(mask),
+      );
+      if (alternates?.length !== textureTool.alternateArtwork?.length)
+        setToolState<TextureToolState>(defaultTools.texture.id, {
+          alternateArtwork: alternates,
+          stampIndex: 0,
+        });
       if (
         visibleTextures.some((item) => item.texture === textureTool.texture) &&
         visibleMasks.includes(textureTool.mask)
@@ -84,6 +96,8 @@ export function TextureToolControl(props: ToolControlButtonProps) {
         setToolState<TextureToolState>(defaultTools.texture.id, {
           ...next,
           mask,
+          alternateArtwork: undefined,
+          stampIndex: 0,
           ...(texture
             ? { distance: textureTool.distance, clip: textureTool.clip }
             : {}),
@@ -91,6 +105,8 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       } else if (textureTool.texture) {
         setToolState<TextureToolState>(defaultTools.texture.id, {
           texture: "",
+          alternateArtwork: undefined,
+          stampIndex: 0,
         });
       }
     },
@@ -120,38 +136,97 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const selectedDistance =
     textureTool?.distance ?? defaultTextureState.distance;
   const selectedClip = textureTool?.clip ?? defaultTextureState.clip;
+  const selection = getArtworkChoices(textureTool ?? defaultTextureState);
+  const keyFor = (texture: string, mask: string) => `${mask}-${texture}`;
+  const selectedKeys = selection
+    .filter(({ texture, mask }) => !!texture && !!mask)
+    .map(({ texture, mask }) => keyFor(texture, mask));
   const rowHeaders: Record<string, React.ReactNode> = {};
   const groupedTextures = new Set<string>();
   const settingsFor = (texture: (typeof textureSprites)[number]["texture"]) =>
-    texture.texture === selectedTexture
-      ? { distance: selectedDistance, clip: selectedClip }
-      : (rowSettings[texture.texture] ?? {
-          distance: texture.distance,
-          clip: texture.clip,
-        });
+    selection.find((choice) => choice.texture === texture.texture) ??
+    rowSettings[texture.texture] ?? {
+      distance: texture.distance,
+      clip: texture.clip,
+    };
+
+  function selectTextures(keys: string[]) {
+    const choices = keys.flatMap((key) => {
+      const existing = selection.find(
+        ({ texture, mask }) => keyFor(texture, mask) === key,
+      );
+      const sprite = textureSprites.find(
+        ({ texture, mask }) => keyFor(texture.texture, mask) === key,
+      );
+      if (existing) {
+        const { texture, mask, distance, clip } = existing;
+        return [{ texture, mask, distance, clip }];
+      }
+      if (!sprite) return [];
+      const { distance, clip } = settingsFor(sprite.texture);
+      return [
+        { texture: sprite.texture.texture, mask: sprite.mask, distance, clip },
+      ];
+    });
+    const [primary, ...alternateArtwork] = choices;
+    if (!primary) return;
+    setRowSettings((previous) => ({
+      ...previous,
+      ...Object.fromEntries(
+        selection.map(({ texture, distance, clip }) => [
+          texture,
+          { distance, clip },
+        ]),
+      ),
+    }));
+    setToolState<TextureToolState>(defaultTools.texture.id, {
+      ...primary,
+      alternateArtwork,
+      stampIndex: 0,
+    });
+  }
 
   function activate(
     texture: (typeof textureSprites)[number]["texture"],
     mask: string,
     patch: Partial<Pick<TextureToolState, "distance" | "clip">> = {},
   ) {
-    const settings = { ...settingsFor(texture), ...patch };
+    const { distance, clip } = { ...settingsFor(texture), ...patch };
+    const settings = { distance, clip };
     setRowSettings((previous) => ({
       ...previous,
       [selectedTexture]: { distance: selectedDistance, clip: selectedClip },
       [texture.texture]: settings,
     }));
-    setToolState<TextureToolState>(defaultTools.texture.id, {
-      texture: texture.texture,
-      mask,
-      ...settings,
-    });
+    if (
+      !isFill &&
+      Object.keys(patch).length &&
+      selection.some((choice) => choice.texture === texture.texture)
+    ) {
+      setToolState<TextureToolState>(defaultTools.texture.id, {
+        ...(texture.texture === selectedTexture ? settings : {}),
+        alternateArtwork: textureTool?.alternateArtwork?.map((choice) =>
+          choice.texture === texture.texture
+            ? { ...choice, ...settings }
+            : choice,
+        ),
+      });
+    } else {
+      setToolState<TextureToolState>(defaultTools.texture.id, {
+        texture: texture.texture,
+        mask,
+        ...settings,
+        alternateArtwork: undefined,
+        stampIndex: 0,
+      });
+    }
   }
 
   const pickerItems = textureSprites.map(
     ({ texture, mask: textureMask, ...sprite }) => {
-      const isSelected =
-        texture.texture === selectedTexture && textureMask === selectedMask;
+      const isSelected = selectedKeys.includes(
+        keyFor(texture.texture, textureMask),
+      );
       const textureLabel = formatSpriteTitle(texture.texture);
       const activateTexture = () => activate(texture, textureMask);
       if (!groupedTextures.has(texture.texture)) {
@@ -264,6 +339,8 @@ export function TextureToolControl(props: ToolControlButtonProps) {
         }
         rowHeaders={isFill ? undefined : rowHeaders}
         items={isFill ? fillItems : pickerItems}
+        selectedKeys={isFill ? undefined : selectedKeys}
+        onSelectionChange={isFill ? undefined : selectTextures}
         maxSpriteDimension={maxTextureSpriteDimension}
       />
     </ToolControlMenu>

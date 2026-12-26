@@ -38,13 +38,31 @@ export const DEFAULT_ARTWORK_OFFSET = 0;
 export const MIN_ARTWORK_OFFSET = -2000;
 export const MAX_ARTWORK_OFFSET = 2000;
 
+export type ArtworkChoice = Pick<Picture, "distance" | "clip"> &
+  Partial<Pick<Picture, "name" | "texture" | "mask">>;
+
 export type ArtworkPlacementState = PlacementPropertiesMenuState &
   Pick<Picture, "distance" | "clip"> & {
     mode?: ArtworkMode;
     spacing?: number;
     offset?: number;
     stroke?: Position[];
+    alternateArtwork?: ArtworkChoice[];
+    stampIndex?: number;
   };
+
+/** The primary artwork stays in the existing tool fields. */
+export function getArtworkChoices<T extends ArtworkPlacementState>(
+  state: T,
+): T[] {
+  return [
+    state,
+    ...(state.alternateArtwork ?? []).map((choice) => ({
+      ...state,
+      ...choice,
+    })),
+  ];
+}
 
 export function adjustArtworkSpacing(
   spacing: number | undefined,
@@ -194,13 +212,22 @@ export abstract class ArtworkPlacementTool<
       toolState.mode === "draw"
         ? context.worldPos
         : this.snapPosition(context.worldPos, event.altKey);
-    const picture = this.createPicture(toolState, point);
-    if (!picture) return false;
     const mode = toolState.mode ?? "stamp";
+    const choices = getArtworkChoices(toolState);
+    const index = (toolState.stampIndex ?? 0) % choices.length;
+    const picture = this.createPicture(
+      mode === "stamp" ? choices[index] : toolState,
+      point,
+    );
+    if (!picture) return false;
     if (mode === "stamp") {
       this.edit(this.placementAction, () =>
         state.actions.addPicture(this.alignSinglePicture(picture)),
       );
+      if (choices.length > 1)
+        setToolState({
+          stampIndex: (index + 1) % choices.length,
+        } as Partial<T>);
       return true;
     }
     if (!this.resolveDimensions(picture)) return true;
@@ -304,6 +331,12 @@ export abstract class ArtworkPlacementTool<
         distance: normalizeDistance(
           toolState.distance + primary * PICTURE_DISTANCE_STEP,
         ),
+        alternateArtwork: toolState.alternateArtwork?.map((choice) => ({
+          ...choice,
+          distance: normalizeDistance(
+            choice.distance + primary * PICTURE_DISTANCE_STEP,
+          ),
+        })),
       } as Partial<T>);
     } else if (toolState.mode === "grass" && secondary) {
       state.actions.setAutoGrassOptions(
@@ -328,7 +361,14 @@ export abstract class ArtworkPlacementTool<
         if (toolState.mode === "fill") {
           state.actions.setFillSpill(nextFillSpill(state.fillSpill));
         } else if (toolState.mode !== "grass") {
-          setToolState({ clip: nextPictureClip(toolState.clip) } as Partial<T>);
+          const clip = nextPictureClip(toolState.clip);
+          setToolState({
+            clip,
+            alternateArtwork: toolState.alternateArtwork?.map((choice) => ({
+              ...choice,
+              clip,
+            })),
+          } as Partial<T>);
         }
       }
     } else if (strokeMode && event.key === "Escape" && this.isInteracting()) {
@@ -368,10 +408,14 @@ export abstract class ArtworkPlacementTool<
       toolState.mode === "grass"
     )
       return null;
-    const picture = this.createPicture(toolState, stroke[0]);
-    const size = picture && this.resolveDimensions(picture);
-    if (!picture || !size)
-      return { pictures: [], error: "Artwork is unavailable" };
+    const artwork: { picture: Picture; size: Dimensions }[] = [];
+    for (const choice of getArtworkChoices(toolState)) {
+      const picture = this.createPicture(choice, stroke[0]);
+      const size = picture && this.resolveDimensions(picture);
+      if (!picture || !size)
+        return { pictures: [], error: "Artwork is unavailable" };
+      artwork.push({ picture, size });
+    }
     const step =
       (toolState.spacing ?? DEFAULT_ARTWORK_SPACING) * ELMA_PIXEL_SCALE;
     const offset =
@@ -386,15 +430,18 @@ export abstract class ArtworkPlacementTool<
       toolState.mode ?? "line",
       remaining + 2,
     );
-    const pictures = samples.slice(0, remaining).map((sample) => ({
-      ...picture,
-      position: getAlignedArtworkPosition(
-        sample,
-        size,
-        state.artworkAnchor,
-        offset,
-      ),
-    }));
+    const pictures = samples.slice(0, remaining).map((sample, index) => {
+      const { picture, size } = artwork[index % artwork.length];
+      return {
+        ...picture,
+        position: getAlignedArtworkPosition(
+          sample,
+          size,
+          state.artworkAnchor,
+          offset,
+        ),
+      };
+    });
     return {
       pictures,
       error: samples.length > remaining ? "Picture limit exceeded" : undefined,
@@ -430,7 +477,11 @@ export abstract class ArtworkPlacementTool<
       toolState.mode === "draw" ? cursor : this.snapPosition(cursor);
     if (toolState.mode && toolState.mode !== "stamp")
       return { pictures: this.getStrokePreview([point])?.pictures ?? [] };
-    const picture = this.createPicture(toolState, point);
+    const choices = getArtworkChoices(toolState);
+    const picture = this.createPicture(
+      choices[(toolState.stampIndex ?? 0) % choices.length],
+      point,
+    );
     return picture ? { pictures: [this.alignSinglePicture(picture)] } : {};
   }
 
