@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 ## 2026-12-26
 
 - Alt-click a polygon edge or vertex to select the polygon and its contents; Shift-click picks objects behind images ([#174](https://github.com/PabloCorso/bear-editor/issues/174)) @Sla.
+- Add Single, Line and Draw modes for pictures, textures and colors, with adjustable spacing and offset for strokes.
+- Choose the center or a corner as the artwork placement anchor ([#113](https://github.com/PabloCorso/bear-editor/issues/113)) @Tarogato.
+- Fill whole polygons or areas defined by selected vertices, with automatic clipping and independent spill controls.
+- Improve texture and color fill efficiency with fewer masks and faster previews ([#130](https://github.com/PabloCorso/bear-editor/issues/130)) @Tarogato.
+- Add Grass mode for textures and colors with adjustable height, end inset and distance.
+- Simplify the active tool information bar and show toggle states more clearly.
 
 ## 2026-12-21
 
