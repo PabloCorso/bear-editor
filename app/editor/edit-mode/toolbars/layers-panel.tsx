@@ -249,16 +249,24 @@ function LayersPanel({
       subjects: children.flatMap((node) => node.subjects),
       children,
     });
-    const polygons = parentNode(allPolygonsScope, "Polygons", [
-      kindNode("groundVertices", "Ground polygons"),
-      kindNode("grassVertices", "Grass polygons"),
-    ]);
-    const objects = parentNode(allObjectsScope, "Objects", [
-      kindNode("apples", "Apples"),
-      kindNode("killers", "Killers"),
-      kindNode("flowers", "Flowers"),
-      kindNode("start", "Start"),
-    ]);
+    const polygons = parentNode(
+      allPolygonsScope,
+      "Polygons",
+      [
+        kindNode("groundVertices", "Ground polygons"),
+        kindNode("grassVertices", "Grass polygons"),
+      ].filter((node) => node.count),
+    );
+    const objects = parentNode(
+      allObjectsScope,
+      "Objects",
+      [
+        kindNode("apples", "Apples"),
+        kindNode("killers", "Killers"),
+        kindNode("flowers", "Flowers"),
+        kindNode("start", "Start"),
+      ].filter((node) => node.count),
+    );
     const references = imageCount
       ? [kindNode("referenceImages", "Reference images")]
       : [];
@@ -278,19 +286,19 @@ function LayersPanel({
                 children,
               };
             })
-        : typeRows.map(({ kind, label }) => {
-            const entries = typeGroup.get(kind) ?? [];
-            return {
-              scope: layerTypeScope(kind),
-              label,
-              kind,
-              subjects: entries.length
-                ? pictureSubjects(entries)
-                : [layerKindSubject(kind)],
-              count: entries.length,
-              children: assetNodes(entries),
-            };
-          });
+        : typeRows
+            .map(({ kind, label }) => {
+              const entries = typeGroup.get(kind) ?? [];
+              return {
+                scope: layerTypeScope(kind),
+                label,
+                kind,
+                subjects: pictureSubjects(entries),
+                count: entries.length,
+                children: assetNodes(entries),
+              };
+            })
+            .filter((node) => node.count);
     const artwork = parentNode(allArtworkScope, "", artworkRows);
     const rows =
       grouping === "distance"
@@ -322,17 +330,7 @@ function LayersPanel({
   const all: LayerNode = {
     scope: allLayersScope,
     label: "all layers",
-    subjects: [
-      ...rows.flatMap((row) => row.subjects),
-      ...(grouping === "distance"
-        ? typeRows
-            .filter(
-              ({ kind }) =>
-                !pictures.some((picture) => pictureLayerKind(picture) === kind),
-            )
-            .map(({ kind }) => layerKindSubject(kind))
-        : []),
-    ],
+    subjects: rows.flatMap((row) => row.subjects),
   };
   const canReset = hasLayerRestrictions(controls);
 
@@ -444,7 +442,7 @@ function LayersPanel({
     const picture = node.picture;
     const distanceAssets = node.previewAssets;
     const kindPreviews =
-      (node.scope === allPolygonsScope || node.scope === allObjectsScope)
+      node.scope === allPolygonsScope || node.scope === allObjectsScope
         ? node.children?.filter((child) => child.kind && child.count)
         : undefined;
     const extraAssets = Math.max(0, (distanceAssets?.length ?? 0) - 3);
@@ -532,10 +530,7 @@ function LayersPanel({
       <div
         key={node.scope}
         className={cn(
-          depth === 0 &&
-            isExpanded &&
-            canExpand &&
-            "rounded-md bg-primary/35",
+          depth === 0 && isExpanded && canExpand && "rounded-md bg-primary/35",
         )}
       >
         <div className={cn(rowClass, depth > 0 && "min-h-8")}>
@@ -649,12 +644,7 @@ function LayersPanel({
           })}
         </div>
         {rows
-          .filter(
-            (node) =>
-              (node.scope !== allPolygonsScope &&
-                node.scope !== allObjectsScope) ||
-              Boolean(node.count),
-          )
+          .filter((node) => node.count)
           .map((node) =>
             renderRow(node, node.distance !== undefined ? artwork : all),
           )}

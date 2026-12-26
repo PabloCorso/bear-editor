@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import {
   useEditorActions,
   useEditor,
@@ -188,12 +189,15 @@ export function PictureToolControl(props: ToolControlButtonProps) {
     >
       <PictureTexturePicker
         header={
-          hasMissing && (
-            <MissingAssetsSwitch
-              checked={showMissing}
-              onCheckedChange={setShowMissing}
-            />
-          )
+          <>
+            <ArtworkModeButtons toolId={defaultTools.picture.id} />
+            {hasMissing && (
+              <MissingAssetsSwitch
+                checked={showMissing}
+                onCheckedChange={setShowMissing}
+              />
+            )}
+          </>
         }
         items={pickerItems}
         maxSpriteDimension={maxPictureSpriteDimension}

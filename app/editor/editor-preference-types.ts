@@ -28,7 +28,10 @@ export type EditorPreferences = Pick<
   | "playModeZoom"
   | "playSettings"
   | "vertexEdgeClickBehavior"
+  | "experimentalPolygonTools"
   | "autoGrassOptions"
+  | "artworkAnchor"
+  | "fillSpill"
   | "grid"
   | "cameraNavigation"
 > & {

@@ -60,6 +60,11 @@ export function createTransactionHistory<
   let restoring = false;
   let updateDepth = 0;
   let disposed = false;
+  // An opt-in group owns only the last committed entry, never a live gesture.
+  let group: { key: string; entry?: HistoryEntry<T, TKind> } | undefined;
+  const endGroup = () => {
+    group = undefined;
+  };
 
   const retain = () => {
     const { entries } = state.getState();
@@ -91,7 +96,10 @@ export function createTransactionHistory<
     }
   };
   const cancelActive = () => pending?.transaction.cancel();
-  const begin = (action: HistoryAction<TKind>): HistoryTransaction => {
+  const begin = (
+    action: HistoryAction<TKind>,
+    groupKey?: string,
+  ): HistoryTransaction => {
     if (disposed) throw new Error("History has been disposed.");
     if (restoring)
       throw new Error("Cannot begin an edit while restoring history.");
@@ -100,6 +108,8 @@ export function createTransactionHistory<
         `Cannot start "${action.label}" while "${pending.action.label}" is active. ` +
           "User actions cannot nest; compose domain mutations through the active transaction.",
       );
+    if (groupKey === undefined) endGroup();
+    else if (group?.key !== groupKey) group = { key: groupKey };
     const before = options.capture();
     const transaction: HistoryTransaction = {
       get active() {
@@ -138,21 +148,37 @@ export function createTransactionHistory<
           return;
         }
         const { entries, cursor } = state.getState();
-        const next = [
-          ...entries.slice(0, cursor),
-          {
-            ...action,
-            id: crypto.randomUUID(),
-            timestamp: Date.now(),
-            before,
-            after,
-          },
-        ].slice(-limit);
+        const previous = entries[cursor - 1];
+        const merge =
+          group &&
+          cursor === entries.length &&
+          previous &&
+          group.entry === previous &&
+          previous.kind === action.kind &&
+          options.equal(previous.after, before);
+        const entry = merge
+          ? { ...previous, after }
+          : {
+              ...action,
+              id: crypto.randomUUID(),
+              timestamp: Date.now(),
+              before,
+              after,
+            };
+        const next = entries.slice(0, merge ? cursor - 1 : cursor);
+        // A grouped edit that returns to its original content has nothing to undo.
+        if (merge && options.equal(entry.before, entry.after)) endGroup();
+        else {
+          next.push(entry);
+          if (group) group.entry = entry;
+        }
+        if (next.length > limit) next.splice(0, next.length - limit);
         publish(next, next.length);
         options.onCommit?.(before, after);
       },
       cancel: () => {
         if (!transaction.active) return;
+        endGroup();
         // Include resources created during a failed/live edit before rollback.
         retain();
         pending = null;
@@ -164,7 +190,12 @@ export function createTransactionHistory<
     publish();
     return transaction;
   };
-  const execute = <R>(action: HistoryAction<TKind>, mutate: () => R): R => {
+  /** A group key opts consecutive committed edits into one undo entry. */
+  const execute = <R>(
+    action: HistoryAction<TKind>,
+    mutate: () => R,
+    groupKey?: string,
+  ): R => {
     if (restoring) return mutate();
     if (pending && updateDepth > 0)
       throw new Error(
@@ -177,7 +208,7 @@ export function createTransactionHistory<
       options.prepareRestore?.();
       cancelActive();
     }
-    const transaction = begin(action);
+    const transaction = begin(action, groupKey);
     const result = transaction.update(mutate);
     transaction.complete();
     return result;
@@ -213,7 +244,9 @@ export function createTransactionHistory<
     execute,
     record,
     cancelActive,
+    endGroup,
     undo: () => {
+      endGroup();
       if (pending) {
         const before = pending.before;
         options.prepareRestore?.();
@@ -225,6 +258,7 @@ export function createTransactionHistory<
       navigate(cursor - 1, entries[cursor - 1]?.before);
     },
     redo: () => {
+      endGroup();
       if (pending) {
         const before = pending.before;
         options.prepareRestore?.();
@@ -235,10 +269,12 @@ export function createTransactionHistory<
       navigate(state.getState().cursor + 1);
     },
     clear: () => {
+      endGroup();
       cancelActive();
       publish([], 0);
     },
     dispose: () => {
+      endGroup();
       cancelActive();
       disposed = true;
       state.setState({

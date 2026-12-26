@@ -1,5 +1,63 @@
-export const GO_TO_PLAY_START_SHORTCUT = "Shift + Enter";
+import type { PlayKeyBindings } from "~/editor/play-mode/play-settings";
+
+function isRightShiftRideKey(bindings: PlayKeyBindings) {
+  return [
+    bindings.throttle,
+    bindings.brake,
+    bindings.brakeAlias,
+    bindings.turn,
+    bindings.voltLeft,
+    bindings.voltRight,
+    bindings.aloVolt,
+  ].includes("ShiftRight");
+}
+
+export function getGoToPlayStartShortcut(bindings: PlayKeyBindings) {
+  return isRightShiftRideKey(bindings) ? "Left Shift + Enter" : "Shift + Enter";
+}
+
+export function isGoToPlayStartShortcut(
+  event: KeyboardEvent,
+  bindings: PlayKeyBindings,
+  pressedKeys: ReadonlySet<string>,
+) {
+  return (
+    event.key === "Enter" &&
+    event.shiftKey &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.isComposing &&
+    // Left Shift stays an editor modifier, including when both keys are held.
+    (pressedKeys.has("ShiftLeft") ||
+      !pressedKeys.has("ShiftRight") ||
+      !isRightShiftRideKey(bindings))
+  );
+}
+
+// Shared decrease/increase pairs for tool adjustments, in priority order.
+export const adjustmentShortcuts = {
+  primary: { decrease: ["-", "_"], increase: ["+", "="] },
+  secondary: { decrease: ["["], increase: ["]"] },
+  tertiary: { decrease: [","], increase: ["."] },
+};
+
+export type AdjustmentPriority = keyof typeof adjustmentShortcuts;
+
+export function getAdjustmentDelta(key: string, priority: AdjustmentPriority) {
+  const { decrease, increase } = adjustmentShortcuts[priority];
+  if (decrease.includes(key)) return -1;
+  if (increase.includes(key)) return 1;
+  return 0;
+}
+
+export function getAdjustmentShortcutKeys(priority: AdjustmentPriority) {
+  const { decrease, increase } = adjustmentShortcuts[priority];
+  return [decrease[0], increase[0]];
+}
+
 export const FIT_TO_VIEW_SHORTCUT = "Z";
+export const TOGGLE_BOUNDS_SHORTCUT = "B";
 export const AI_GUIDE_SHORTCUT = "Shift + A";
 export const OPEN_KEYBOARD_SHORTCUTS_SHORTCUT = "?";
 

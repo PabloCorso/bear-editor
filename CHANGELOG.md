@@ -4,15 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-21
 
+- Preview new pictures, textures, colors and objects with their actual appearance, layering, clipping and visibility settings. Dim multiplayer previews without blending artwork.
+
+- Group consecutive distance or clipping changes to the same selection into a single undo step in standalone editing.
+
 - Match Classic polygon intersection checks and preserve winding when exporting touching polygons.
 
 - Hide missing LGR assets in pickers by default, sort extended catalogs independently, and use the first available picture, texture and apple as tool icons ([#146](https://github.com/PabloCorso/bear-editor/issues/146)) @Tarogato.
 - Fix missed right-clicks when editing vertices with rapid left and right clicks ([#153](https://github.com/PabloCorso/bear-editor/issues/153)) @insguy.
 - Sort extended LGR textures alphabetically while keeping grass last in classic texture catalogs ([#140](https://github.com/PabloCorso/bear-editor/issues/140)) @Tarogato.
 - Allow selecting and moving clipped pictures by their bounds ([#125](https://github.com/PabloCorso/bear-editor/issues/125)) @Tarogato.
+- Fix starting play mode while holding Right Shift as a riding control, including turn and throttle together ([#152](https://github.com/PabloCorso/bear-editor/issues/152)) @insguy.
 - Preserve the selection when right-clicking or long-pressing outside it ([#157](https://github.com/PabloCorso/bear-editor/issues/157)) @Tarogato.
 - Add Layers to hide and lock elements by type or picture distance, with quick isolation and persistent selection filtering @Tarogato.
 - Fix grid size input losing focus in Canvas options ([#136](https://github.com/PabloCorso/bear-editor/issues/136)) @Tarogato.
+
+- Toggle bounds and outlines with B without changing selection or visibility preferences; Brush and Draw now use Shift + B and Shift + D ([#165](https://github.com/PabloCorso/bear-editor/issues/165)) @Tarogato.
+
+- Simplify and reorganize the Shortcuts dialog, and fix Ctrl/Cmd + Shift + Z for redo.
 
 ## 2026-12-18
 

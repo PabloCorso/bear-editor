@@ -6,6 +6,7 @@ import {
   pictureLayerSubject,
   type LayerScope,
   layerPictureEnabled,
+  layerKindVisible,
 } from "~/editor/layer-controls";
 import { rebindSelectedVertices } from "./selection-identity";
 import {
@@ -47,24 +48,55 @@ export class SelectionVisibility {
     );
   }
 
-  polygonSelectable(polygon: Polygon): boolean {
+  polygonKindVisible(grass: boolean): boolean {
+    const {
+      showPolygons,
+      showGroundBounds,
+      showGrassBounds,
+      showPolygonHandles,
+    } = this.state.levelVisibility;
     return (
-      this.polygonsSelectable() &&
-      this.kindEnabled(polygon.grass ? "grassVertices" : "groundVertices")
+      layerKindVisible(
+        this.state.layerControls,
+        grass ? "grassVertices" : "groundVertices",
+      ) &&
+      (showPolygons ||
+        showPolygonHandles ||
+        (grass ? showGrassBounds : showGroundBounds))
     );
   }
 
+  private polygonKindSelectable(grass: boolean): boolean {
+    return (
+      this.polygonKindVisible(grass) &&
+      this.kindEnabled(grass ? "grassVertices" : "groundVertices")
+    );
+  }
+
+  polygonVisible(polygon: Polygon): boolean {
+    return this.polygonKindVisible(Boolean(polygon.grass));
+  }
+
+  polygonSelectable(polygon: Polygon): boolean {
+    return this.polygonKindSelectable(Boolean(polygon.grass));
+  }
+
   selectablePolygons(): Polygon[] {
-    if (!this.polygonsSelectable()) return [];
-    if (this.kindEnabled("groundVertices") && this.kindEnabled("grassVertices"))
-      return this.state.polygons;
+    const ground = this.polygonKindSelectable(false);
+    const grass = this.polygonKindSelectable(true);
+    if (ground && grass) return this.state.polygons;
+    if (!ground && !grass) return [];
     return this.state.polygons.filter((polygon) =>
-      this.polygonSelectable(polygon),
+      polygon.grass ? grass : ground,
     );
   }
 
   artifactSelectable(artifact: SessionArtifact): boolean {
-    return this.kindEnabled(artifactKind(artifact));
+    return artifact.kind === "referenceImage"
+      ? this.kindEnabled("referenceImages")
+      : this.kindEnabled("start") &&
+          (this.state.levelVisibility.showObjects ||
+            this.state.levelVisibility.showObjectBounds);
   }
 
   objectSelectable(object: Position): boolean {
@@ -97,18 +129,8 @@ export class SelectionVisibility {
   }
 
   polygonsSelectable(): boolean {
-    const {
-      showPolygons,
-      showGroundBounds,
-      showGrassBounds,
-      showPolygonHandles,
-    } = this.state.levelVisibility;
     return (
-      (showPolygons ||
-        showGroundBounds ||
-        showGrassBounds ||
-        showPolygonHandles) &&
-      (this.kindEnabled("groundVertices") || this.kindEnabled("grassVertices"))
+      this.polygonKindSelectable(false) || this.polygonKindSelectable(true)
     );
   }
 
@@ -160,13 +182,20 @@ export class SelectionVisibility {
     kinds: ReadonlySet<SelectSelectionKind>,
     source: SelectionSnapshot,
   ): SelectionSnapshot | null {
-    const selectedVertices = source.selectedVertices.filter(({ polygon }) =>
-      kinds.has(polygon.grass ? "grassVertices" : "groundVertices"),
+    const selectedVertices = rebindSelectedVertices(
+      this.state.polygons,
+      source.selectedVertices,
+    ).filter(
+      ({ polygon }) =>
+        kinds.has(polygon.grass ? "grassVertices" : "groundVertices") &&
+        this.polygonSelectable(polygon),
     );
     const selectedObjects = source.selectedObjects.filter((object) => {
       const artifact = findSessionArtifact(this.state, object);
       const kind = artifact ? artifactKind(artifact) : this.objectKind(object);
-      return kind !== undefined && kinds.has(kind);
+      return (
+        kind !== undefined && kinds.has(kind) && this.objectSelectable(object)
+      );
     });
     const selectedPictures = source.selectedPictures.filter((position) => {
       if (
@@ -178,7 +207,11 @@ export class SelectionVisibility {
       const picture = this.state.pictures.find(
         (entry) => entry.position === position,
       );
-      return picture !== undefined && kinds.has(pictureLayerKind(picture));
+      return (
+        picture !== undefined &&
+        kinds.has(pictureLayerKind(picture)) &&
+        this.pictureSelectable(picture)
+      );
     });
     return selectedVertices.length ||
       selectedObjects.length ||
@@ -287,4 +320,36 @@ function selectionChanged(
       (position, index) => position !== before.selectedPictures[index],
     )
   );
+}
+
+/** Reconcile at external content/view boundaries, not during a local drag
+ * whose geometry and selection are updated in separate synchronous actions. */
+export function reconcileLayerSelection(
+  state: EditorState,
+): EditorState["toolState"] {
+  const select = state.toolState.select as SelectToolState | undefined;
+  if (!select) return state.toolState;
+  const next = new SelectionVisibility(state).reconcile({
+    selectedVertices: select.selectedVertices ?? [],
+    selectedObjects: select.selectedObjects ?? [],
+    selectedPictures: select.selectedPictures ?? [],
+  });
+  if (!next && !select.hoveredObject && !select.hoveredPictureBounds)
+    return state.toolState;
+  return {
+    ...state.toolState,
+    select: {
+      ...select,
+      ...(next
+        ? {
+            ...next,
+            transformMode: false,
+            skewMode: false,
+            contextMenuType: undefined,
+          }
+        : {}),
+      hoveredObject: undefined,
+      hoveredPictureBounds: undefined,
+    },
+  };
 }

@@ -1,5 +1,6 @@
 import { isColorSpriteName } from "~/components/standard-sprites";
 import type { Picture } from "./elma-types";
+import type { EditorState } from "./editor-state";
 
 export type LayerKind =
   | "groundVertices"
@@ -152,6 +153,77 @@ type ScopedLayer =
   | ["distanceAsset", number, LayerKind, string]
   | ["mask", string, string]
   | ["distanceMask", number, string, string];
+
+/** Layers are derived from the current content, so an empty scope loses its rules. */
+export function pruneEmptyLayerRules(state: EditorState): LayerControls {
+  const controls = state.layerControls;
+  if (!hasLayerRestrictions(controls) && !controls.isolation) return controls;
+  // Only look for scopes referenced by current or saved rules. Most locks
+  // can be resolved without scanning the whole level on each geometry update.
+  const missing = new Set<LayerScope>();
+  for (const mode of ["visibility", "selection"] as const) {
+    for (const rule of controls[mode]) missing.add(rule.scope);
+    const isolated = controls.isolation?.[mode];
+    if (isolated) {
+      missing.add(isolated.scope);
+      missing.add(isolated.parent);
+      for (const rule of isolated.previous) missing.add(rule.scope);
+    }
+  }
+  const addSubject = (subject: LayerScope[]) => {
+    for (const scope of subject) missing.delete(scope);
+  };
+  const counts: Partial<Record<LayerKind, boolean>> = {
+    groundVertices: state.polygons.some((polygon) => !polygon.grass),
+    grassVertices: state.polygons.some((polygon) => polygon.grass),
+    apples: Boolean(state.apples.length),
+    killers: Boolean(state.killers.length),
+    flowers: Boolean(state.flowers.length),
+    start: true,
+    referenceImages: Boolean(state.referenceImages.length),
+  };
+  for (const kind of [
+    ...polygonKinds,
+    ...objectKinds,
+    "referenceImages" as const,
+  ]) {
+    if (counts[kind]) addSubject(layerKindSubject(kind));
+  }
+  if (!missing.size) return controls;
+  for (const picture of state.pictures) {
+    addSubject(pictureLayerSubject(picture));
+    if (!missing.size) return controls;
+  }
+  const prune = (rules: LayerRules): LayerRules => {
+    if (rules.every((rule) => !missing.has(rule.scope))) return rules;
+    const remaining = rules.filter((rule) => !missing.has(rule.scope));
+    return remaining.some((rule) => !rule.enabled) ? remaining : [];
+  };
+  let next = controls;
+  for (const mode of ["visibility", "selection"] as const) {
+    const isolated = controls.isolation?.[mode];
+    const expired =
+      isolated && (missing.has(isolated.scope) || missing.has(isolated.parent));
+    const rules = prune(expired ? isolated.previous : controls[mode]);
+    const previous = isolated && prune(isolated.previous);
+    if (
+      rules !== controls[mode] ||
+      expired ||
+      (isolated && previous !== isolated.previous)
+    ) {
+      const isolation = { ...next.isolation };
+      if (expired) delete isolation[mode];
+      else if (isolated && previous)
+        isolation[mode] = { ...isolated, previous };
+      next = {
+        ...next,
+        [mode]: rules,
+        isolation: Object.keys(isolation).length ? isolation : undefined,
+      };
+    }
+  }
+  return next;
+}
 
 // A newer rule supersedes an older rule only if it covers its entire scope.
 function layerScopeContains(parent: LayerScope, child: LayerScope): boolean {

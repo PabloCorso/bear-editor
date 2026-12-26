@@ -1,3 +1,7 @@
+import {
+  artworkAnchors,
+  type ArtworkAnchor,
+} from "~/editor/helpers/artwork-anchor";
 import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
 import {
@@ -26,11 +30,11 @@ type PicturePropertyValue = number | typeof MIXED_VALUE;
 
 type PicturePropertiesToolbarProps = Omit<ToolbarProps, "children"> & {
   distance: PicturePropertyValue;
-  clip: Clip | typeof MIXED_VALUE;
+  clip?: Clip | typeof MIXED_VALUE;
   variant?: "inline" | "compact-inline";
   density?: "tile" | "selection";
   onDistanceChange: (distance: number) => void;
-  onClipChange: (clip: Clip) => void;
+  onClipChange?: (clip: Clip) => void;
 };
 
 export function PicturePropertiesToolbar({
@@ -69,12 +73,14 @@ export function PicturePropertiesToolbar({
         distance={normalizedDistance}
         onCommit={onDistanceChange}
       />
-      <ClipControl
-        tile={tile}
-        selection={selection}
-        clip={clip}
-        onChange={onClipChange}
-      />
+      {clip !== undefined && onClipChange && (
+        <ClipControl
+          tile={tile}
+          selection={selection}
+          clip={clip}
+          onChange={onClipChange}
+        />
+      )}
     </Toolbar>
   );
 }
@@ -214,6 +220,84 @@ function ClipControl({
             </SegmentedControlItem>
           </TooltipTrigger>
           <TooltipContent side="top">Clipping · {label}</TooltipContent>
+        </Tooltip>
+      ))}
+    </SegmentedControl>
+  );
+}
+
+export function ArtworkAnchorControl({
+  label,
+  value,
+  onValueChange,
+  className,
+  preserveCanvasFocus = false,
+}: {
+  label: string;
+  value: ArtworkAnchor;
+  onValueChange: (anchor: ArtworkAnchor) => void;
+  className?: string;
+  preserveCanvasFocus?: boolean;
+}) {
+  return (
+    <SegmentedControl<ArtworkAnchor>
+      aria-label={label}
+      value={value}
+      onValueChange={onValueChange}
+      className={cn("h-8 shrink-0 bg-transparent", className)}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (
+          !preserveCanvasFocus ||
+          [
+            "ArrowLeft",
+            "ArrowRight",
+            "ArrowUp",
+            "ArrowDown",
+            " ",
+            "Enter",
+          ].includes(event.key)
+        )
+          event.stopPropagation();
+      }}
+    >
+      {artworkAnchors.map(({ value, label, x, y }) => (
+        <Tooltip key={value}>
+          <TooltipTrigger>
+            <SegmentedControlItem
+              value={value}
+              aria-label={label}
+              onPointerDown={(event) => {
+                if (preserveCanvasFocus) event.preventDefault();
+              }}
+              className="size-6 flex-none px-0"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <rect
+                  x="3"
+                  y="3"
+                  width="10"
+                  height="10"
+                  rx="0.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeOpacity="0.6"
+                />
+                <circle
+                  cx={3 + 10 * x}
+                  cy={3 + 10 * y}
+                  r="2.2"
+                  fill="currentColor"
+                />
+              </svg>
+            </SegmentedControlItem>
+          </TooltipTrigger>
+          <TooltipContent side="top">Anchor · {label}</TooltipContent>
         </Tooltip>
       ))}
     </SegmentedControl>

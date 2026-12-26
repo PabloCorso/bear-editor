@@ -19,7 +19,10 @@ import {
   useEditorToolState,
 } from "~/editor/use-editor-store";
 import { ELMA_PIXELS_PER_WORLD_UNIT } from "~/editor/constants";
-import { defaultAutoGrassOptions } from "~/editor/helpers/auto-grass";
+import {
+  autoGrassOptionLimits,
+  defaultAutoGrassOptions,
+} from "~/editor/helpers/auto-grass";
 import {
   DEFAULT_PIPE_WIDTH_PX,
   MIN_PIPE_WIDTH_PX,
@@ -82,8 +85,7 @@ function VertexShapeSettings() {
           label="Height"
           name="AutoGrass height"
           value={Math.round(autoGrass.depth * ELMA_PIXELS_PER_WORLD_UNIT)}
-          min={1}
-          max={200}
+          {...autoGrassOptionLimits.depth}
           onChange={(value) =>
             setAutoGrassOptions({ depth: value / ELMA_PIXELS_PER_WORLD_UNIT })
           }
@@ -92,8 +94,7 @@ function VertexShapeSettings() {
           label="End inset"
           name="AutoGrass end inset"
           value={Math.round(autoGrass.endInset * ELMA_PIXELS_PER_WORLD_UNIT)}
-          min={0}
-          max={200}
+          {...autoGrassOptionLimits.endInset}
           onChange={(value) =>
             setAutoGrassOptions({
               endInset: value / ELMA_PIXELS_PER_WORLD_UNIT,

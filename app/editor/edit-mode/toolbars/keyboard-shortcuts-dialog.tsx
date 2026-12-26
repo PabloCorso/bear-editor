@@ -6,6 +6,7 @@ import {
   LockKeyIcon,
   HandIcon,
   TextTIcon,
+  SparkleIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import {
   Dialog,
@@ -25,6 +26,7 @@ import { useLgrToolIcons, useLgrSprite } from "~/components/use-lgr-assets";
 import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
 import { ColorToolIcon } from "./color-tool-control";
 import {
+  useEditor,
   usePlaySettings,
   useVertexEdgeClickPreference,
 } from "~/editor/use-editor-store";
@@ -34,9 +36,11 @@ import {
   getNewLevelShortcut,
   formatShortcutCode,
   FIT_TO_VIEW_SHORTCUT,
-  GO_TO_PLAY_START_SHORTCUT,
+  TOGGLE_BOUNDS_SHORTCUT,
+  getGoToPlayStartShortcut,
   AI_GUIDE_SHORTCUT,
   OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
+  getAdjustmentShortcutKeys,
 } from "./keyboard-shortcuts";
 
 type ShortcutGroup = {
@@ -67,6 +71,7 @@ export function KeyboardShortcutsDialog(props: DialogProps) {
   const icons = useLgrToolIcons();
   const playSettings = usePlaySettings();
   const vertexEdgeClickBehavior = useVertexEdgeClickPreference();
+  const showPolygonOrder = useEditor((state) => state.experimentalPolygonTools);
   const appleSprite = icons.apple;
   const pictureSprite = icons.picture;
   const textureSprite = icons.texture;
@@ -79,6 +84,7 @@ export function KeyboardShortcutsDialog(props: DialogProps) {
       pictureSprite,
       textureSprite,
       playKeyBindings: playSettings.keyBindings,
+      showPolygonOrder,
       showVertexInternalEdgeClickHint: vertexEdgeClickBehavior === "internal",
       showDesktopDevelopmentShortcuts:
         typeof window !== "undefined" &&
@@ -178,7 +184,7 @@ function ShortcutRow({
         <div
           className={cn(
             "flex min-w-0 items-center",
-            nested ? "shrink-0" : "h-full",
+            nested ? "max-w-[7rem] shrink-0 sm:max-w-[9rem]" : "h-full",
           )}
         >
           <ShortcutKeys shortcut={item.shortcut} />
@@ -227,6 +233,13 @@ function ShortcutKeys({ shortcut }: { shortcut: Shortcut }) {
   );
 }
 
+function formatPlayShortcut(primary: string, alias: string): string {
+  const keys = [...new Set([primary, alias].filter(Boolean))].map((key) =>
+    key === "Escape" ? "Esc" : formatShortcutCode(key),
+  );
+  return keys.join(" / ") || formatShortcutCode("");
+}
+
 function getShortcutGroups(
   {
     modifier,
@@ -243,22 +256,117 @@ function getShortcutGroups(
     textureSprite?: string;
     playKeyBindings: ReturnType<typeof usePlaySettings>["keyBindings"];
     showVertexInternalEdgeClickHint?: boolean;
+    showPolygonOrder?: boolean;
     showDesktopDevelopmentShortcuts: boolean;
   },
 ): ShortcutGroup[] {
+  const pipeAppleShortcuts: ShortcutSubItem[] = [
+    {
+      shortcut: getAdjustmentShortcutKeys("secondary"),
+      label: "Adjust apple distance or count",
+    },
+    { shortcut: "Space", label: "Cycle apple mode (none / distance / count)" },
+    {
+      shortcut: "0–9",
+      label: "Type apple count (0–250; pause between counts)",
+    },
+  ];
+  const pipeEndpointShortcuts: ShortcutSubItem[] = [
+    { shortcut: "S", label: "Toggle start chamber and player" },
+    { shortcut: "F", label: "Toggle end flower" },
+  ];
+
   return [
+    {
+      title: "General",
+      items: [
+        {
+          shortcut: `${modifier} + Z`,
+          label: "Undo",
+        },
+        {
+          shortcut: `${modifier} + Y / ${modifier} + Shift + Z`,
+          label: "Redo",
+        },
+        {
+          shortcut: getNewLevelShortcut(modifier === "⌘"),
+          label: "New level",
+        },
+        {
+          shortcut: `${modifier} + O`,
+          label: "Open",
+        },
+        {
+          shortcut: `${modifier} + S`,
+          label: "Save",
+        },
+        {
+          shortcut: `${modifier} + ,`,
+          label: "Settings",
+        },
+        {
+          shortcut: OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
+          label: "Open keyboard shortcuts",
+        },
+        ...(toolIcons.showDesktopDevelopmentShortcuts
+          ? [
+              {
+                shortcut: modifier === "⌘" ? "⌘ + ⌥ + I" : "Ctrl + Shift + I",
+                label: "Toggle developer tools",
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      title: "Canvas",
+      items: [
+        {
+          shortcut: "Right-drag",
+          label: "Pan canvas",
+        },
+        {
+          shortcut: "Mouse wheel",
+          label: "Zoom or pan (depending on Preferences)",
+        },
+        {
+          shortcut: `${modifier} + Mouse wheel`,
+          label: "Zoom around the pointer",
+        },
+        {
+          shortcut: getAdjustmentShortcutKeys("primary").reverse(),
+          label: "Zoom in / out",
+        },
+        {
+          shortcut: FIT_TO_VIEW_SHORTCUT,
+          label: "Fit to view",
+        },
+        {
+          shortcut: ["←", "↑", "→", "↓"],
+          label: "Pan when nothing is selected",
+        },
+        {
+          shortcut: TOGGLE_BOUNDS_SHORTCUT,
+          label: "Toggle bounds and outlines",
+        },
+        {
+          shortcut: "Alt",
+          label: "Hold to bypass grid snapping",
+        },
+        {
+          shortcut: "Esc",
+          label: "Stop following participant",
+        },
+      ],
+    },
     {
       title: "Tools",
       items: [
         {
           shortcut: defaultTools.select.shortcut,
-          label: defaultTools.select.name,
+          label: "Select",
           icon: <CursorIcon weight="light" />,
           subItems: [
-            {
-              shortcut: "Right click",
-              label: "Complete area selection",
-            },
             {
               shortcut: `${modifier} + A`,
               label: "Select all visible",
@@ -276,6 +384,12 @@ function getShortcutGroups(
               label: "Open selection context menu",
             },
             {
+              shortcut: "Right click",
+              label: "Complete area selection",
+            },
+            { shortcut: "Enter", label: "Apply selection fill" },
+            { shortcut: "Esc", label: "Cancel selection fill" },
+            {
               shortcut: `${modifier} + C`,
               label: "Copy selection (excluding starts and session artifacts)",
             },
@@ -289,12 +403,8 @@ function getShortcutGroups(
                 "Duplicate selection (excluding starts and session artifacts)",
             },
             {
-              shortcut: "Delete",
+              shortcut: "Delete / Backspace",
               label: "Delete selection (including test players)",
-            },
-            {
-              shortcut: "Shift + Drag",
-              label: "Move selected vertices along an edge",
             },
             {
               shortcut: ["←", "↑", "→", "↓"],
@@ -305,32 +415,40 @@ function getShortcutGroups(
               label: "Move selection by 1 unit or 10 grid steps",
             },
             {
-              shortcut: `Hold ${POLYGON_ORDER_SHORTCUT}`,
-              label: "Show polygon and edge order",
+              shortcut: "Shift + Drag",
+              label: "Move selected vertices along an edge",
             },
-            {
-              shortcut: `${POLYGON_ORDER_SHORTCUT} + ← / →`,
-              label: "Change the first edge",
-            },
-            {
-              shortcut: `${POLYGON_ORDER_SHORTCUT} + ↑ / ↓`,
-              label: "Move the polygon earlier or later",
-            },
+            ...(toolIcons.showPolygonOrder
+              ? [
+                  {
+                    shortcut: POLYGON_ORDER_SHORTCUT,
+                    label: "Toggle polygon order",
+                  },
+                  {
+                    shortcut: "← / →",
+                    label: "Change first edge while ordering",
+                  },
+                  {
+                    shortcut: "↑ / ↓",
+                    label: "Change polygon position while ordering",
+                  },
+                ]
+              : []),
             {
               shortcut: "R",
               label: "Toggle resize & rotate",
             },
             {
               shortcut: `${modifier} + Drag`,
-              label: "Resize & rotate: preserve corner resize proportions",
+              label: "Resize proportionally",
             },
             {
               shortcut: "Corner + Drag",
-              label: "Resize & rotate: rotate just outside any corner",
+              label: "Rotate just outside a corner",
             },
             {
               shortcut: `${modifier} + Drag`,
-              label: "Resize & rotate: snap rotation to 45°",
+              label: "Snap rotation to 45°",
             },
             {
               shortcut: `${modifier} + ]`,
@@ -351,35 +469,13 @@ function getShortcutGroups(
           ],
         },
         {
-          shortcut: defaultTools.shape.shortcut,
-          label: defaultTools.shape.name,
-          subItems: [
-            {
-              shortcut: "Shift",
-              label:
-                "Constrain proportions (saved polygons keep their original ratio)",
-            },
-            { shortcut: ["-", "+"], label: "Ellipse vertices / star points" },
-            { shortcut: ["[", "]"], label: "Star inner radius (%)" },
-            {
-              shortcut: "+ tile",
-              label:
-                "Click a polygon edge or marquee whole polygons to save to the library",
-            },
-            {
-              shortcut: "Selection menu",
-              label: "Save selected level content to the library",
-            },
-          ],
-        },
-        {
           shortcut: defaultTools.hand.shortcut,
-          label: defaultTools.hand.name,
+          label: "Hand",
           icon: <HandIcon weight="light" />,
         },
         {
           shortcut: defaultTools.vertex.shortcut,
-          label: "Select Vertex tool",
+          label: defaultTools.vertex.name,
           icon: (
             <VertexIcon {...getVertexIconProps("normal")} className="h-6 w-6" />
           ),
@@ -400,120 +496,15 @@ function getShortcutGroups(
         },
         {
           shortcut: defaultTools.vertex.variants.grass.shortcut,
-          label: "Select Grass tool",
+          label: defaultTools.vertex.variants.grass.name,
           icon: (
             <VertexIcon {...getVertexIconProps("grass")} className="h-6 w-6" />
           ),
           subItems: [{ shortcut: "Space", label: "Flip direction" }],
         },
         {
-          shortcut: defaultTools.vertex.variants.draw.shortcut,
-          label: "Select Draw tool",
-          icon: (
-            <VertexIcon {...getVertexIconProps("draw")} className="h-6 w-6" />
-          ),
-          subItems: [
-            {
-              shortcut: ["-", "+"],
-              label: "Adjust edge length",
-            },
-          ],
-        },
-        {
-          shortcut: defaultTools.vertex.variants.pipe.shortcut,
-          label: "Select Pipe tool",
-          icon: (
-            <VertexIcon {...getVertexIconProps("pipe")} className="h-6 w-6" />
-          ),
-          subItems: [
-            { shortcut: ["-", "+"], label: "Adjust width" },
-            {
-              shortcut: "Space",
-              label:
-                "Cycle mode: no apples / apples by distance / apples by count",
-            },
-            {
-              shortcut: ["[", "]"],
-              label:
-                "Decrease / increase apple distance (0.25 units) or count (1 apple)",
-            },
-            {
-              shortcut: "0–250",
-              label:
-                "Type apple count in count mode; pause briefly to start a new number",
-            },
-            { shortcut: "S", label: "Toggle start chamber and player" },
-            { shortcut: "F", label: "Toggle end flower" },
-          ],
-        },
-        {
-          shortcut: defaultTools.vertex.variants.cutConnect.shortcut,
-          label: "Select Cut & Connect tool",
-          icon: (
-            <VertexIcon
-              {...getVertexIconProps("cutConnect")}
-              className="h-6 w-6"
-            />
-          ),
-          subItems: [
-            { shortcut: ["-", "+"], label: "Adjust width" },
-            { shortcut: "Enter", label: "Apply at cursor" },
-          ],
-        },
-        {
-          shortcut: defaultTools.vertex.variants.frame.shortcut,
-          label: "Select Frame tool",
-          icon: (
-            <VertexIcon {...getVertexIconProps("frame")} className="h-6 w-6" />
-          ),
-          subItems: [
-            { shortcut: ["-", "+"], label: "Adjust frame width" },
-            {
-              shortcut: "Space",
-              label: "Cycle mode: Inside / Outside / Centered",
-            },
-          ],
-        },
-        {
-          shortcut: defaultTools.vertex.variants.smooth.shortcut,
-          label: "Smooth tool",
-          icon: (
-            <VertexIcon {...getVertexIconProps("smooth")} className="h-6 w-6" />
-          ),
-          subItems: [
-            {
-              shortcut: ["-", "+"],
-              label:
-                "Adjust amount: negative simplifies, positive rounds corners",
-            },
-            {
-              shortcut: ["[", "]"],
-              label: "Adjust offset",
-            },
-          ],
-        },
-        {
-          shortcut: defaultTools.vertex.variants.brush.shortcut,
-          label: "Select Brush tool",
-          icon: (
-            <VertexIcon {...getVertexIconProps("brush")} className="h-6 w-6" />
-          ),
-          subItems: [
-            { shortcut: ["-", "+"], label: "Adjust width" },
-            {
-              shortcut: [",", "."],
-              label: "Adjust centerline edge length",
-            },
-            { shortcut: "Space", label: "Cycle apple mode" },
-            { shortcut: ["[", "]"], label: "Adjust apple distance or count" },
-            { shortcut: "0–250", label: "Type apple count in count mode" },
-            { shortcut: "S", label: "Toggle start chamber and player" },
-            { shortcut: "F", label: "Toggle end flower" },
-          ],
-        },
-        {
           shortcut: defaultTools.vertex.variants.autoGrass.shortcut,
-          label: "Select AutoGrass tool",
+          label: defaultTools.vertex.variants.autoGrass.name,
           icon: (
             <VertexIcon
               {...getVertexIconProps("autoGrass")}
@@ -522,12 +513,111 @@ function getShortcutGroups(
           ),
           subItems: [
             {
-              shortcut: ["-", "+"],
+              shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust height",
             },
             {
-              shortcut: ["[", "]"],
-              label: "Decrease / increase end inset",
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust end inset",
+            },
+          ],
+        },
+        {
+          shortcut: defaultTools.vertex.variants.pipe.shortcut,
+          label: defaultTools.vertex.variants.pipe.name,
+          icon: (
+            <VertexIcon {...getVertexIconProps("pipe")} className="h-6 w-6" />
+          ),
+          subItems: [
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust width",
+            },
+            ...pipeAppleShortcuts,
+            ...pipeEndpointShortcuts,
+          ],
+        },
+        {
+          shortcut: defaultTools.vertex.variants.draw.shortcut,
+          label: defaultTools.vertex.variants.draw.name,
+          icon: (
+            <VertexIcon {...getVertexIconProps("draw")} className="h-6 w-6" />
+          ),
+          subItems: [
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust edge length",
+            },
+          ],
+        },
+        {
+          shortcut: defaultTools.vertex.variants.brush.shortcut,
+          label: defaultTools.vertex.variants.brush.name,
+          icon: (
+            <VertexIcon {...getVertexIconProps("brush")} className="h-6 w-6" />
+          ),
+          subItems: [
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust width",
+            },
+            ...pipeAppleShortcuts,
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust centerline edge length",
+            },
+            ...pipeEndpointShortcuts,
+          ],
+        },
+        {
+          shortcut: defaultTools.vertex.variants.cutConnect.shortcut,
+          label: defaultTools.vertex.variants.cutConnect.name,
+          icon: (
+            <VertexIcon
+              {...getVertexIconProps("cutConnect")}
+              className="h-6 w-6"
+            />
+          ),
+          subItems: [
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust width",
+            },
+            { shortcut: "Enter", label: "Apply at cursor" },
+          ],
+        },
+        {
+          shortcut: defaultTools.vertex.variants.smooth.shortcut,
+          label: defaultTools.vertex.variants.smooth.name,
+          icon: (
+            <VertexIcon {...getVertexIconProps("smooth")} className="h-6 w-6" />
+          ),
+          subItems: [
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label:
+                "Adjust amount: negative simplifies, positive rounds corners",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust offset",
+            },
+          ],
+        },
+        {
+          shortcut: defaultTools.vertex.variants.frame.shortcut,
+          label: defaultTools.vertex.variants.frame.name,
+          icon: (
+            <VertexIcon {...getVertexIconProps("frame")} className="h-6 w-6" />
+          ),
+          subItems: [
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust frame width",
+            },
+            {
+              shortcut: "Space",
+              label: "Cycle mode: Inside / Outside / Centered",
             },
           ],
         },
@@ -573,8 +663,21 @@ function getShortcutGroups(
             />
           ),
           subItems: [
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust distance",
+            },
             { shortcut: "Space", label: "Change clipping" },
-            { shortcut: "+ / -", label: "Adjust distance" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust spacing (Line / Draw)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust offset (Line / Draw)",
+            },
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {
@@ -587,8 +690,33 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            { shortcut: "Space", label: "Change clipping" },
-            { shortcut: "+ / -", label: "Adjust distance" },
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust distance",
+            },
+            {
+              shortcut: "Space",
+              label: "Change clipping (Single / Line / Draw)",
+            },
+            { shortcut: "Space", label: "Cycle overflow options (Fill)" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust height (Grass)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust end inset (Grass)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust spacing (Line / Draw)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust offset (Line / Draw)",
+            },
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {
@@ -596,14 +724,126 @@ function getShortcutGroups(
           label: defaultTools.color.name,
           icon: <ColorToolIcon className="h-5 w-5" />,
           subItems: [
-            { shortcut: "Space", label: "Change clipping" },
-            { shortcut: "+ / -", label: "Adjust distance" },
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust distance",
+            },
+            {
+              shortcut: "Space",
+              label: "Change clipping (Single / Line / Draw)",
+            },
+            { shortcut: "Space", label: "Cycle overflow options (Fill)" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust height (Grass)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust end inset (Grass)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust spacing (Line / Draw)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust offset (Line / Draw)",
+            },
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {
           shortcut: defaultTools.text.shortcut,
           label: defaultTools.text.name,
           icon: <TextTIcon className="h-5 w-5" />,
+        },
+        {
+          shortcut: defaultTools.shape.shortcut,
+          label: defaultTools.shape.name,
+          subItems: [
+            {
+              shortcut: "Shift",
+              label:
+                "Constrain proportions (saved polygons keep their original ratio)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Ellipse vertices / star points",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Star inner radius (%)",
+            },
+          ],
+        },
+        {
+          shortcut: AI_GUIDE_SHORTCUT,
+          label: "Create with AI",
+          icon: <SparkleIcon />,
+        },
+      ],
+    },
+    {
+      title: "Play mode",
+      items: [
+        {
+          shortcut: "Enter",
+          label: "Enter play mode (use a single selected Kuski as start)",
+        },
+        {
+          shortcut: formatPlayShortcut(
+            "Escape",
+            toolIcons.playKeyBindings.escapeAlias,
+          ),
+          label: "Exit play mode",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.restart),
+          label: "Restart run",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.throttle),
+          label: "Throttle",
+        },
+        {
+          shortcut: formatPlayShortcut(
+            toolIcons.playKeyBindings.brake,
+            toolIcons.playKeyBindings.brakeAlias,
+          ),
+          label: "Brake",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.turn),
+          label: "Turn",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.voltLeft),
+          label: "Rotate left",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.voltRight),
+          label: "Rotate right",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.aloVolt),
+          label: "Alo volt",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.rewind),
+          label: "Hold to rewind",
+        },
+        {
+          shortcut: formatShortcutCode(toolIcons.playKeyBindings.captureStart),
+          label: "Capture test start",
+        },
+        {
+          shortcut: getGoToPlayStartShortcut(toolIcons.playKeyBindings),
+          label: "Go to active play start (in edit mode)",
+        },
+        {
+          shortcut: `${formatShortcutCode(toolIcons.playKeyBindings.zoomIn)} / ${formatShortcutCode(toolIcons.playKeyBindings.zoomOut)}`,
+          label: "Zoom in / out",
         },
       ],
     },
@@ -619,174 +859,6 @@ function getShortcutGroups(
           shortcut: `${alternateModifier} + Click`,
           label: "Lock other layers in group / restore",
           icon: <LockKeyIcon />,
-        },
-      ],
-    },
-    {
-      title: "Play mode",
-      items: [
-        {
-          shortcut: "Enter",
-          label: "Start play mode (outside dialogs and tool panels)",
-        },
-        {
-          shortcut: "Enter",
-          label:
-            "With only one Kuski selected: use it as play start and start run",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.throttle),
-          label: "Throttle",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.brake),
-          label: "Brake",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.brakeAlias),
-          label: "Brake alias",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.voltLeft),
-          label: "Rotate left",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.voltRight),
-          label: "Rotate right",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.turn),
-          label: "Turn",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.aloVolt),
-          label: "Alo volt",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.restart),
-          label: "Restart run",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.rewind),
-          label: "Hold to rewind; release to continue",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.captureStart),
-          label: "Capture ride and history as the active test start",
-        },
-        {
-          shortcut: "Esc",
-          label: "Exit play mode",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.escapeAlias),
-          label: "Escape alias",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.zoomIn),
-          label: "Zoom in",
-        },
-        {
-          shortcut: formatShortcutCode(toolIcons.playKeyBindings.zoomOut),
-          label: "Zoom out",
-        },
-      ],
-    },
-    {
-      title: "General",
-      items: [
-        {
-          shortcut: "Alt",
-          label: "Hold to bypass grid snapping while placing or moving",
-        },
-        {
-          shortcut: "Enter",
-          label: "Save player name or room nickname while renaming",
-        },
-        {
-          shortcut: "Esc",
-          label: "Cancel player name or room nickname edit",
-        },
-        {
-          shortcut: getNewLevelShortcut(modifier === "⌘"),
-          label: "New level",
-        },
-        {
-          shortcut: `${modifier} + O`,
-          label: "Open",
-        },
-        {
-          shortcut: `${modifier} + S`,
-          label: "Save",
-        },
-        {
-          shortcut: `${modifier} + ,`,
-          label: "Settings",
-        },
-        {
-          shortcut: AI_GUIDE_SHORTCUT,
-          label: "Create with AI",
-        },
-        {
-          shortcut: OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
-          label: "Open keyboard shortcuts",
-        },
-        ...(toolIcons.showDesktopDevelopmentShortcuts
-          ? [
-              {
-                shortcut: modifier === "⌘" ? "⌘ + ⌥ + I" : "Ctrl + Shift + I",
-                label: "Toggle developer tools",
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      title: "Navigation",
-      items: [
-        {
-          shortcut: "Esc",
-          label: "Stop following a participant on the canvas",
-        },
-        {
-          shortcut: `${modifier} + Z`,
-          label: "Undo",
-        },
-        {
-          shortcut: `${modifier} + Y`,
-          label: "Redo",
-        },
-        {
-          shortcut: "+",
-          label: "Zoom in",
-        },
-        {
-          shortcut: "-",
-          label: "Zoom out",
-        },
-        {
-          shortcut: FIT_TO_VIEW_SHORTCUT,
-          label: "Fit to view",
-        },
-        {
-          shortcut: "Right-drag",
-          label: "Pan canvas",
-        },
-        {
-          shortcut: "Mouse wheel",
-          label: "Zoom or pan, depending on Preferences",
-        },
-        {
-          shortcut: `${modifier} + Mouse wheel`,
-          label: "Zoom around the pointer",
-        },
-        {
-          shortcut: ["←", "↑", "→", "↓"],
-          label: "Hold to pan when nothing is selected",
-        },
-        {
-          shortcut: GO_TO_PLAY_START_SHORTCUT,
-          label: "Go to active play start (in edit mode)",
         },
       ],
     },

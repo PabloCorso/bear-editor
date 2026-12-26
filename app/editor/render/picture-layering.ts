@@ -24,8 +24,7 @@ export function compareEditorDrawItems(
 }
 
 function editorLayer(item: WorldRenderDrawItem) {
-  if (item.type !== "picture") return 3;
-  if (item.draft) return 2;
+  if (item.type !== "picture") return 2;
   return clippingPriority(item);
 }
 

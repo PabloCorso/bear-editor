@@ -96,6 +96,7 @@ export abstract class Tool<T extends ToolState = ToolState> {
   getWorldOverlays?(options: {
     viewportRect: WorldRect;
     modifierPressed?: boolean;
+    hideBounds?: boolean;
   }): WorldRenderOverlayItem[];
 
   // Draft elements for previewing while using the tool

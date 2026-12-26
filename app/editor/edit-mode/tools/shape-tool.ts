@@ -1,3 +1,5 @@
+import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
+import { SelectionVisibility } from "./selection-visibility";
 import { isPointInPolygon } from "~/editor/helpers/polygon-helpers";
 import { Tool } from "./tool-interface";
 import { defaultTools } from "./default-tools";
@@ -194,16 +196,15 @@ export class ShapeTool extends Tool<ShapeToolState> {
       toolState.capturing
     )
       return false;
-    if (
-      ["+", "=", "-", "_"].includes(event.key) &&
-      ["ellipse", "star"].includes(toolState.shapeId)
-    ) {
+    const primary = getAdjustmentDelta(event.key, "primary");
+    const secondary = getAdjustmentDelta(event.key, "secondary");
+    if (primary && ["ellipse", "star"].includes(toolState.shapeId)) {
       this.adjustOption(
         toolState.shapeId === "ellipse" ? "ellipseVertices" : "starPoints",
-        ["+", "="].includes(event.key) ? 1 : -1,
+        primary,
       );
-    } else if (["[", "]"].includes(event.key) && toolState.shapeId === "star") {
-      this.adjustOption("starInnerRadius", event.key === "]" ? 1 : -1);
+    } else if (secondary && toolState.shapeId === "star") {
+      this.adjustOption("starInnerRadius", secondary);
     } else return false;
     event.preventDefault();
     return true;
@@ -375,37 +376,36 @@ export class ShapeTool extends Tool<ShapeToolState> {
     const { state, toolState } = this.getState();
     if (!toolState?.start || !toolState.end) return [];
     const { start, end } = toolState;
-    const visibility = state.levelVisibility;
-    if (
-      !visibility.showPolygons &&
-      !visibility.showGroundBounds &&
-      !visibility.showGrassBounds &&
-      !visibility.showPolygonHandles
-    )
-      return [];
     if (!this.dragged) {
       const polygon = this.findCapturePolygon(end);
       return polygon ? [polygon] : [];
     }
-    return state.polygons.filter((p) =>
-      p.vertices.every(
-        (v) =>
-          v.x >= Math.min(start.x, end.x) &&
-          v.x <= Math.max(start.x, end.x) &&
-          v.y >= Math.min(start.y, end.y) &&
-          v.y <= Math.max(start.y, end.y),
-      ),
+    const access = new SelectionVisibility(state);
+    return state.polygons.filter(
+      (p) =>
+        access.polygonVisible(p) &&
+        p.vertices.every(
+          (v) =>
+            v.x >= Math.min(start.x, end.x) &&
+            v.x <= Math.max(start.x, end.x) &&
+            v.y >= Math.min(start.y, end.y) &&
+            v.y <= Math.max(start.y, end.y),
+        ),
     );
   }
   private findCapturePolygon(position: Position) {
     const { state } = this.getState();
+    const access = new SelectionVisibility(state);
+    const polygons = state.polygons.filter((polygon) =>
+      access.polygonVisible(polygon),
+    );
     return (
       findPolygonEdgeNearPosition(
         position,
-        state.polygons,
+        polygons,
         selectionThresholds.polygonEdge / state.zoom,
       ) ??
-      [...state.polygons]
+      [...polygons]
         .reverse()
         .find((polygon) => isPointInPolygon(position, polygon.vertices))
     );

@@ -1,12 +1,6 @@
 import { layerKindVisible, layerKindOpacity } from "~/editor/layer-controls";
 import { SelectionVisibility } from "../tools/selection-visibility";
-import { POLYGON_ORDER_SHORTCUT } from "../tools/polygon-order";
-import {
-  nextPictureClip,
-  normalizeDistance,
-  PICTURE_DISTANCE_STEP,
-} from "~/editor/helpers/picture-properties";
-import type { PictureToolState } from "../tools/picture-tool";
+import { ArtworkPlacementTool } from "../tools/artwork-placement-tool";
 import { activeTestStart } from "~/editor/test-starts";
 import { goToTestStart } from "~/editor/helpers/test-start-navigation";
 import {
@@ -77,7 +71,6 @@ import {
 import {
   defaultTools,
   objectToolIds,
-  materialToolIds,
 } from "~/editor/edit-mode/tools/default-tools";
 import type { EditorDocumentInput } from "~/editor/editor-state";
 import { buildEditorWorldScene } from "~/editor/edit-mode/scene/editor-scene-builder";
@@ -112,7 +105,12 @@ import { isWorldPointInGroundRegion } from "~/editor/helpers/polygon-helpers";
 import type { Polygon } from "~/editor/elma-types";
 import { comparePictureLayers } from "~/editor/render/picture-layering";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
-import { FIT_TO_VIEW_SHORTCUT } from "../toolbars/keyboard-shortcuts";
+import {
+  FIT_TO_VIEW_SHORTCUT,
+  TOGGLE_BOUNDS_SHORTCUT,
+  isGoToPlayStartShortcut,
+  getAdjustmentDelta,
+} from "../toolbars/keyboard-shortcuts";
 
 type EditorEngineOptions = {
   initialDocument?: EditorDocumentInput;
@@ -258,6 +256,7 @@ export class EditorEngine {
   private touchContextMenuPointerId: number | null = null;
   private touchContextMenuStart: { x: number; y: number } | null = null;
   private modifierPressed = false;
+  private boundsHidden = false;
   private pressedKeys = new Set<string>();
   private handleWindowBlur = () => {
     this.store.getState().actions.setGridSnapBypassed(false);
@@ -333,13 +332,14 @@ export class EditorEngine {
 
     tools.forEach((ToolConstructor) => {
       const tool = new ToolConstructor(this.store);
-      if (tool instanceof SelectTool) {
+      if (tool instanceof SelectTool || tool instanceof ArtworkPlacementTool) {
         tool.setPictureDimensionsResolver((picture) =>
           getPictureWorldDimensions(picture, this.lgrAssets),
         );
       }
       if (tool instanceof TextureFillTool || tool instanceof SceneryFillTool) {
         tool.setAssetsResolver(() => this.lgrAssets);
+        tool.setPreviewListener(() => this.updateCanvasCursor());
       }
       state.actions.registerTool(tool);
     });
@@ -923,6 +923,7 @@ export class EditorEngine {
       hadPrimaryInteraction ||
       this.store.getState().actions.getActiveTool() instanceof SelectTool ||
       this.store.getState().activeToolId === "shape" ||
+      activeTool instanceof ArtworkPlacementTool ||
       this.store.getState().actions.getActiveTool() instanceof VertexTool
     ) {
       this.dispatchToolPointerEvent("up", event);
@@ -1127,6 +1128,12 @@ export class EditorEngine {
     this.requestRender();
   }
 
+  private setBoundsHidden(hidden: boolean) {
+    if (this.boundsHidden === hidden) return;
+    this.boundsHidden = hidden;
+    this.requestRender();
+  }
+
   private handleKeyDown = (event: KeyboardEvent) => {
     this.store.getState().actions.setGridSnapBypassed(event.altKey);
     this.updateModifierPressed(checkModifierKey(event));
@@ -1177,10 +1184,35 @@ export class EditorEngine {
     const key = event.key.toUpperCase();
     const modifier = checkModifierKey(event);
 
+    if (
+      key === TOGGLE_BOUNDS_SHORTCUT &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !event.isComposing &&
+      !event.defaultPrevented &&
+      !(
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"]')
+      )
+    ) {
+      if (!event.repeat) this.setBoundsHidden(!this.boundsHidden);
+      event.preventDefault();
+      return;
+    }
+
     const vertexVariantShortcuts: Partial<Record<string, VertexToolVariant>> =
       event.shiftKey
-        ? { P: "pipe", F: "frame", G: "autoGrass", S: "smooth" }
-        : { B: "brush", D: "draw", X: "cutConnect" };
+        ? {
+            B: "brush",
+            D: "draw",
+            P: "pipe",
+            F: "frame",
+            G: "autoGrass",
+            S: "smooth",
+          }
+        : { X: "cutConnect" };
     const variant = vertexVariantShortcuts[key];
     if (
       variant &&
@@ -1212,12 +1244,11 @@ export class EditorEngine {
     if (event.repeat && key === "ENTER") return;
 
     if (
-      key === "ENTER" &&
-      event.shiftKey &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.altKey &&
-      !event.isComposing
+      isGoToPlayStartShortcut(
+        event,
+        state.playSettings.keyBindings,
+        this.pressedKeys,
+      )
     ) {
       const screenPoint = this.getCurrentMouseScreenPoint(state);
       goToTestStart(this.store, activeTestStart(state).position, this.canvas);
@@ -1259,32 +1290,6 @@ export class EditorEngine {
         }
         event.preventDefault();
         return;
-      }
-      if (materialToolIds.includes(state.activeToolId)) {
-        const placement = state.actions.getToolState<PictureToolState>(
-          state.activeToolId,
-        );
-        if (
-          placement &&
-          (event.key === " " || ["+", "=", "-"].includes(event.key))
-        ) {
-          if (event.key === " ") {
-            if (!event.repeat && !event.shiftKey) {
-              state.actions.setToolState(state.activeToolId, {
-                clip: nextPictureClip(placement.clip),
-              });
-            }
-          } else {
-            state.actions.setToolState(state.activeToolId, {
-              distance: normalizeDistance(
-                placement.distance +
-                  (event.key === "-" ? -1 : 1) * PICTURE_DISTANCE_STEP,
-              ),
-            });
-          }
-          event.preventDefault();
-          return;
-        }
       }
     }
 
@@ -1359,7 +1364,7 @@ export class EditorEngine {
     }
 
     if (modifier) {
-      if (event.key === "y" || (event.key === "z" && event.shiftKey)) {
+      if (event.key === "y" || (key === "Z" && event.shiftKey)) {
         this.redo();
         event.preventDefault();
         return;
@@ -1442,17 +1447,14 @@ export class EditorEngine {
             }
           }
         }
-        state.actions.startPlayMode(
-          Array.from(this.pressedKeys).filter((code) => code !== "Enter"),
-        );
+        state.actions.startPlayMode();
+        event.preventDefault();
       },
       Escape: () => state.actions.activateTool("select"),
-      "+": () => this.zoomInOut(this.zoomStep),
-      "=": () => this.zoomInOut(this.zoomStep),
-      "-": () => this.zoomInOut(-this.zoomStep),
-      _: () => this.zoomInOut(-this.zoomStep),
     };
-    shortcuts[event.key]?.();
+    const zoomDelta = getAdjustmentDelta(event.key, "primary");
+    if (zoomDelta) this.zoomInOut(zoomDelta * this.zoomStep);
+    else shortcuts[event.key]?.();
   };
 
   private stepKeyboardPan = (time: number) => {
@@ -1497,6 +1499,12 @@ export class EditorEngine {
     this.keyboardPanKeys.clear();
   }
 
+  // Read the live key state when the lazy play overlay actually initializes,
+  // rather than the snapshot from the Enter keydown.
+  public getPressedKeys(): string[] {
+    return Array.from(this.pressedKeys);
+  }
+
   private handleKeyUp = (event: KeyboardEvent) => {
     if (
       this.keyboardPanKeys.delete(event.key) &&
@@ -1508,10 +1516,7 @@ export class EditorEngine {
     this.updateModifierPressed(checkModifierKey(event));
     this.pressedKeys.delete(event.code);
     const state = this.store.getState();
-    if (
-      !state.isPlayMode &&
-      (!isUserTyping() || event.key.toUpperCase() === POLYGON_ORDER_SHORTCUT)
-    )
+    if (!state.isPlayMode && !isUserTyping())
       state.actions
         .getActiveTool()
         ?.onKeyUp?.(event, this.getKeyboardEventContext(state));
@@ -1833,6 +1838,7 @@ export class EditorEngine {
     state = this.store.getState(),
     includeEditor = true,
     viewportSize = { width: this.canvas.width, height: this.canvas.height },
+    hideBounds = false,
   ) {
     const viewportRect = getViewportWorldRectFromOffset({
       width: viewportSize.width,
@@ -1850,14 +1856,23 @@ export class EditorEngine {
         getPictureWorldDimensions(picture, this.lgrAssets),
     });
     const activeTool = state.actions.getActiveTool();
+    if (hideBounds) {
+      // Only change the render scene, not visibility preferences or hit testing.
+      scene.visibility.showGroundBounds = false;
+      scene.visibility.showGrassBounds = false;
+      for (const item of scene.drawItems) item.showBounds = false;
+    }
     const overlays = includeEditor
       ? [
-          ...this.getEditorOverlays(state, viewportRect),
+          ...(hideBounds ? [] : this.getEditorOverlays(state, viewportRect)),
           ...getTopologyOverlays(state, this.lgrAssets),
-          ...(activeTool?.getWorldOverlays?.({
-            viewportRect,
-            modifierPressed: this.modifierPressed,
-          }) ?? []),
+          ...(!hideBounds || state.activeToolId === "select"
+            ? (activeTool?.getWorldOverlays?.({
+                viewportRect,
+                modifierPressed: this.modifierPressed,
+                hideBounds,
+              }) ?? [])
+            : []),
         ]
       : [];
     scene.overlays = [
@@ -1869,7 +1884,14 @@ export class EditorEngine {
 
   private render() {
     const state = this.store.getState();
-    const scene = this.buildScene(withRemoteMoves(state));
+    const scene = this.buildScene(
+      withRemoteMoves(state),
+      true,
+      undefined,
+      this.boundsHidden &&
+        !state.isPlayMode &&
+        !getSpectatedRider(state.collaboration),
+    );
     addRemoteDrafts(scene, state);
     const riders = this.remoteRiders.sample(
       state.collaboration?.participants,

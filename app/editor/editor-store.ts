@@ -22,15 +22,22 @@ import { LevelFolder } from "~/editor/helpers/level-folder";
 import fastDeepEqual from "fast-deep-equal";
 import type { EditorHistoryActionKind } from "./history/editor-history-actions";
 import { trackEvent, trackFirstEdit } from "~/analytics";
-import { emptyLayerControls, updateLayerControls } from "./layer-controls";
+import {
+  emptyLayerControls,
+  pruneEmptyLayerRules,
+  updateLayerControls,
+} from "./layer-controls";
 import { defaultLevelVisibility } from "./level-visibility";
 import {
   defaultPlaySettings,
   DEFAULT_PLAY_MODE_ZOOM,
 } from "./play-mode/play-settings";
 import { defaultAutoGrassOptions } from "./helpers/auto-grass";
-import { SelectionVisibility } from "./edit-mode/tools/selection-visibility";
-import type { SelectToolState } from "./edit-mode/tools/select-tool";
+import { reconcileLayerSelection } from "./edit-mode/tools/selection-visibility";
+import type {
+  SelectTool,
+  SelectToolState,
+} from "./edit-mode/tools/select-tool";
 import {
   defaultCameraNavigation,
   type EditorPreferences,
@@ -231,11 +238,15 @@ export function createEditorStore({
       vertexEdgeClickBehavior:
         initialPreferences?.vertexEdgeClickBehavior ??
         ("default" as VertexEdgeClickBehavior),
+      experimentalPolygonTools:
+        initialPreferences?.experimentalPolygonTools ?? false,
+      showLegacyScanlines: false,
+      artworkAnchor: initialPreferences?.artworkAnchor ?? "center",
+      fillSpill: initialPreferences?.fillSpill ?? "none",
       autoGrassOptions:
         initialPreferences?.autoGrassOptions ?? defaultAutoGrassOptions,
       isUIVisible: initialPreferences?.isUIVisible ?? true,
       isPlayMode: false,
-      playModeSeedKeys: [],
 
       // Fit to view trigger
       fitToViewTrigger: 0,
@@ -474,13 +485,7 @@ export function createEditorStore({
         addPicture: (picture) =>
           set({ pictures: [...(get().pictures || []), picture] }),
         removePicture: (picture) =>
-          set({
-            pictures: (get().pictures || []).filter(
-              (p) =>
-                p.position.x !== picture.position.x ||
-                p.position.y !== picture.position.y,
-            ),
-          }),
+          set({ pictures: get().pictures.filter((item) => item !== picture) }),
         setApples: (apples) => set({ apples }),
         setKillers: (killers) => set({ killers }),
         setFlowers: (flowers) => set({ flowers }),
@@ -515,6 +520,8 @@ export function createEditorStore({
         activateTool: (toolId: string, variant?: string) => {
           // Validate that toolId is registered
           const state = get();
+          if (toolId === "hiddenPassage" && !state.experimentalPolygonTools)
+            return;
           if (!state.toolsMap.has(toolId)) {
             console.warn(
               `Tool '${toolId}' is not registered. Available tools: ${Array.from(state.toolsMap.keys()).join(", ")}`,
@@ -574,7 +581,13 @@ export function createEditorStore({
         toggleShowSprites: () =>
           set((state) => ({ showSprites: !state.showSprites })),
 
-        setLayerRule: (mode, scope, enabled, isolate, parent) =>
+        setLayerRule: (mode, scope, enabled, isolate, parent) => {
+          const active = get().actions.getActiveTool();
+          if (
+            (active?.meta.id === "select" && active.isInteracting?.()) ||
+            (store as EditorStore).history.state.getState().active
+          )
+            active?.cancelInteraction();
           set((state) => {
             const layerControls = updateLayerControls(
               state.layerControls,
@@ -584,33 +597,12 @@ export function createEditorStore({
               isolate,
               parent,
             );
-            const select =
-              state.actions.getToolState<SelectToolState>("select");
-            if (!select) return { layerControls };
-            const reconciled = new SelectionVisibility({
-              ...state,
-              layerControls,
-            }).reconcile(select);
             return {
               layerControls,
-              toolState: {
-                ...state.toolState,
-                select: {
-                  ...select,
-                  ...reconciled,
-                  ...(reconciled
-                    ? {
-                        transformMode: false,
-                        skewMode: false,
-                        contextMenuType: undefined,
-                      }
-                    : {}),
-                  hoveredObject: undefined,
-                  hoveredPictureBounds: undefined,
-                },
-              },
+              toolState: reconcileLayerSelection({ ...state, layerControls }),
             };
-          }),
+          });
+        },
 
         setFadeLockedLayers: (enabled) =>
           set((state) => ({
@@ -620,10 +612,39 @@ export function createEditorStore({
             },
           })),
 
-        setLevelVisibility: (settings) =>
-          set((state) => ({
-            levelVisibility: { ...state.levelVisibility, ...settings },
-          })),
+        setLevelVisibility: (settings) => {
+          const active = get().actions.getActiveTool();
+          const interactionSettings = [
+            "showPolygons",
+            "showGroundBounds",
+            "showGrassBounds",
+            "showPolygonHandles",
+            "showObjects",
+            "showObjectBounds",
+            "showPictures",
+            "showPictureBounds",
+            "showTextures",
+            "showTextureBounds",
+          ] as const;
+          const affectsEditing = interactionSettings.some(
+            (key) =>
+              settings[key] !== undefined &&
+              settings[key] !== get().levelVisibility[key],
+          );
+          if (
+            affectsEditing &&
+            ((active?.meta.id === "select" && active.isInteracting?.()) ||
+              (store as EditorStore).history.state.getState().active)
+          )
+            active?.cancelInteraction();
+          set((state) => {
+            const levelVisibility = { ...state.levelVisibility, ...settings };
+            return {
+              levelVisibility,
+              toolState: reconcileLayerSelection({ ...state, levelVisibility }),
+            };
+          });
+        },
 
         setPlaySettings: (settings) =>
           set((state) => ({
@@ -639,6 +660,26 @@ export function createEditorStore({
 
         setVertexEdgeClickBehavior: (vertexEdgeClickBehavior) =>
           set({ vertexEdgeClickBehavior }),
+        setExperimentalPolygonTools: (experimentalPolygonTools) => {
+          if (!experimentalPolygonTools)
+            get()
+              .actions.getTool<SelectTool>("select")
+              ?.finishPolygonOrder(true);
+          if (
+            !experimentalPolygonTools &&
+            get().activeToolId === "hiddenPassage"
+          )
+            get().actions.activateTool("select");
+          set({
+            experimentalPolygonTools,
+            ...(!experimentalPolygonTools && { showLegacyScanlines: false }),
+          });
+        },
+        setShowLegacyScanlines: (showLegacyScanlines) =>
+          set({
+            showLegacyScanlines:
+              get().experimentalPolygonTools && showLegacyScanlines,
+          }),
         setCameraNavigation: (settings) =>
           set((state) => ({
             cameraNavigation: { ...state.cameraNavigation, ...settings },
@@ -653,34 +694,38 @@ export function createEditorStore({
             set({ gridSnapBypassed });
         },
 
+        setArtworkAnchor: (artworkAnchor) => set({ artworkAnchor }),
+        setFillSpill: (fillSpill) => set({ fillSpill }),
         setAutoGrassOptions: (options) =>
           set((state) => ({
             autoGrassOptions: { ...state.autoGrassOptions, ...options },
           })),
 
         toggleLevelVisibility: (key) =>
-          set((state) => ({
-            levelVisibility: {
-              ...state.levelVisibility,
-              [key]: !state.levelVisibility[key],
-            },
-          })),
+          get().actions.setLevelVisibility({
+            [key]: !get().levelVisibility[key],
+          }),
 
         resetLevelVisibility: () =>
-          set({ levelVisibility: defaultLevelVisibility }),
+          get().actions.setLevelVisibility(defaultLevelVisibility),
 
         setUIVisible: (isUIVisible) => set({ isUIVisible }),
 
         toggleUIVisibility: () =>
           set((state) => ({ isUIVisible: !state.isUIVisible })),
 
-        startPlayMode: (seedKeys = []) =>
-          set({ isPlayMode: true, playModeSeedKeys: seedKeys }),
+        startPlayMode: () => set({ isPlayMode: true }),
 
-        stopPlayMode: () => set({ isPlayMode: false, playModeSeedKeys: [] }),
+        stopPlayMode: () =>
+          set((state) => ({
+            isPlayMode: false,
+            toolState: reconcileLayerSelection(state),
+          })),
 
         togglePlayMode: () =>
-          set((state) => ({ isPlayMode: !state.isPlayMode })),
+          get().isPlayMode
+            ? get().actions.stopPlayMode()
+            : get().actions.startPlayMode(),
 
         replaceDocument: (document) => {
           if (get().collaboration) {
@@ -716,7 +761,6 @@ export function createEditorStore({
               defaultLevelTitle,
             ),
             isPlayMode: false,
-            playModeSeedKeys: [],
             mouseOnCanvas: false,
           });
           get().actions.setToolState("select", {
@@ -848,6 +892,40 @@ export function createEditorStore({
     });
   };
 
+  editorStore.subscribe((state, previous) => {
+    if (
+      state.layerControls === previous.layerControls &&
+      state.polygons === previous.polygons &&
+      state.pictures === previous.pictures &&
+      state.apples === previous.apples &&
+      state.killers === previous.killers &&
+      state.flowers === previous.flowers &&
+      state.referenceImages === previous.referenceImages
+    )
+      return;
+    const current = editorStore.getState();
+    const layerControls = pruneEmptyLayerRules(current);
+    if (layerControls !== current.layerControls)
+      editorStore.setState({ layerControls });
+  });
+  // Close an opt-in history group at the actual selection/context boundary,
+  // even if React has not rendered again yet.
+  editorStore.subscribe((state, previous) => {
+    const select = state.toolState.select as SelectToolState | undefined;
+    const before = previous.toolState.select as SelectToolState | undefined;
+    if (
+      state.activeToolId !== previous.activeToolId ||
+      state.isPlayMode !== previous.isPlayMode ||
+      state.documentSession.clipboardSessionId !==
+        previous.documentSession.clipboardSessionId ||
+      select?.contextMenuType !== before?.contextMenuType ||
+      select?.contextMenuPosition !== before?.contextMenuPosition ||
+      select?.selectedPictures !== before?.selectedPictures ||
+      select?.selectedObjects !== before?.selectedObjects ||
+      select?.selectedVertices !== before?.selectedVertices
+    )
+      history.endGroup();
+  });
   editorStore.subscribe(syncDocumentSession);
   editorStore.subscribe((state, previous) => {
     if (state.isPlayMode && !previous.isPlayMode) {

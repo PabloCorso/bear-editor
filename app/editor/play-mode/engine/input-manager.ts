@@ -26,7 +26,7 @@ export class InputManager {
           ))
       )
         return;
-      if (!this.isDown(e.code)) {
+      if (!e.repeat && !this.isDown(e.code)) {
         this.justPressedKeys.add(e.code);
       }
       this.keyboardKeys.add(e.code);

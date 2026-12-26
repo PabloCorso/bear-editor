@@ -124,6 +124,7 @@ export default defineConfig(async ({ command, mode }) => {
 
   return {
     plugins,
+    worker: { plugins: () => [tsconfigPaths()] },
     test: { include: ["app/**/*.test.ts", "app/**/*.test.tsx"] },
   };
 });

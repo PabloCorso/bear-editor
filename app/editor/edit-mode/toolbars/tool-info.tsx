@@ -1,5 +1,27 @@
-import { TextureFillTool } from "../tools/texture-fill-tool";
-import { SceneryFillTool } from "../tools/scenery-fill-tool";
+import { CheckIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
+import { Button, IconButton } from "~/components/ui/button";
+import {
+  allowsFillSpill,
+  nextFillSpill,
+  toggleFillSpill,
+} from "~/editor/helpers/fill-spill";
+import {
+  adjustAutoGrassOptions,
+  autoGrassOptionLimits,
+} from "~/editor/helpers/auto-grass";
+import { ArtworkAnchorControl } from "./picture-properties-toolbar";
+import {
+  ArtworkPlacementTool,
+  artworkModes,
+  DEFAULT_ARTWORK_SPACING,
+  MIN_ARTWORK_SPACING,
+  MAX_ARTWORK_SPACING,
+  adjustArtworkSpacing,
+  DEFAULT_ARTWORK_OFFSET,
+  MIN_ARTWORK_OFFSET,
+  MAX_ARTWORK_OFFSET,
+  adjustArtworkOffset,
+} from "../tools/artwork-placement-tool";
 import type { PictureToolState } from "../tools/picture-tool";
 import {
   MAX_PICTURE_DISTANCE,
@@ -130,7 +152,15 @@ export function ToolInfo() {
   useEditor((state) => state.mouseOnCanvas);
   useEditor((state) => state.polygons);
   const options = useEditor((state) => state.autoGrassOptions);
-  const { getActiveTool, setToolState } = useEditorActions();
+  const artworkAnchor = useEditor((state) => state.artworkAnchor);
+  const fillSpill = useEditor((state) => state.fillSpill);
+  const {
+    getActiveTool,
+    setToolState,
+    setArtworkAnchor,
+    setFillSpill,
+    setAutoGrassOptions,
+  } = useEditorActions();
   const activeTool = (
     registeredTools.length ? registeredTools : Object.values(defaultTools)
   ).find((tool) => tool.id === activeToolId);
@@ -151,11 +181,11 @@ export function ToolInfo() {
     return (
       <CanvasTipGroup title="Resize & Rotate" aria-label="Active tool info">
         <CanvasTipSegment>
-          Resize proportionally
+          Keep proportions
           <CanvasTipKey>{modifier}</CanvasTipKey>
         </CanvasTipSegment>
         <CanvasTipSegment>
-          Rotate in 45° steps
+          Snap 45°
           <CanvasTipKey>{modifier}</CanvasTipKey>
         </CanvasTipSegment>
         <TransformMeasurements tool={getActiveTool<SelectTool>()} />
@@ -209,34 +239,24 @@ export function ToolInfo() {
   }
 
   if (materialToolIds.includes(activeToolId) && placement) {
-    const fillError =
-      activeToolId === "textureFill"
-        ? getActiveTool<TextureFillTool>()?.getFillPreview()?.error
-        : activeToolId === "pictureFill" || activeToolId === "colorFill"
-          ? getActiveTool<SceneryFillTool>()?.getFillPreview()?.error
-          : undefined;
-    return (
-      <CanvasTipGroup title={toolName} aria-label="Active tool info">
-        <CanvasTipSegment>
-          Clip:{" "}
-          {
-            pictureClipOptions.find((option) => option.value === placement.clip)
-              ?.label
-          }
-          <CanvasTipKeyButton
-            aria-label="Change clipping"
-            title="Change clipping (Space)"
-            onClick={() =>
-              setToolState(activeToolId, {
-                clip: nextPictureClip(placement.clip),
-              })
-            }
-          >
-            space
-          </CanvasTipKeyButton>
-        </CanvasTipSegment>
+    const artwork = getActiveTool<ArtworkPlacementTool<PictureToolState>>();
+    const fillMode =
+      artwork instanceof ArtworkPlacementTool && placement.mode === "fill";
+    const grassMode =
+      artwork instanceof ArtworkPlacementTool && placement.mode === "grass";
+    const strokeMode =
+      artwork instanceof ArtworkPlacementTool &&
+      (placement.mode === "line" || placement.mode === "draw");
+    const strokePreview = strokeMode ? artwork.getStrokePreview() : null;
+    const fillPreview = fillMode || grassMode ? artwork.getFillPreview() : null;
+    const clipLabel = pictureClipOptions.find(
+      (option) => option.value === placement.clip,
+    )?.label;
+    const artworkProperties = (
+      <>
         <CanvasTipNumberControl
           label="Distance"
+          labelStyle="hidden"
           accessibleLabel="distance"
           value={placement.distance}
           min={MIN_PICTURE_DISTANCE}
@@ -249,7 +269,186 @@ export function ToolInfo() {
             })
           }
         />
-        {fillError && <CanvasTipSegment>{fillError}</CanvasTipSegment>}
+        {!fillMode && !grassMode && (
+          <CanvasTipSegment>
+            <span title={`Clipping · ${clipLabel}`}>
+              <span aria-hidden="true">{clipLabel?.[0]}</span>
+              <span className="sr-only">{clipLabel}</span>
+            </span>
+            <CanvasTipKeyButton
+              aria-label="Change clipping"
+              title="Change clipping (Space)"
+              onClick={() =>
+                setToolState(activeToolId, {
+                  clip: nextPictureClip(placement.clip),
+                })
+              }
+            >
+              space
+            </CanvasTipKeyButton>
+          </CanvasTipSegment>
+        )}
+      </>
+    );
+    const alignment = (
+      <CanvasTipSegment>
+        <ArtworkAnchorControl
+          label="Anchor"
+          preserveCanvasFocus
+          value={artworkAnchor}
+          className="h-6"
+          onValueChange={setArtworkAnchor}
+        />
+      </CanvasTipSegment>
+    );
+    if (strokeMode) {
+      return (
+        <CanvasTipGroup
+          title={`${toolName} · ${artworkModes.find((mode) => mode.value === placement.mode)?.label}`}
+          aria-label="Active tool info"
+        >
+          {artworkProperties}
+          <CanvasTipNumberControl
+            label="Spacing"
+            labelStyle="compact"
+            accessibleLabel="spacing"
+            priority="secondary"
+            value={placement.spacing ?? DEFAULT_ARTWORK_SPACING}
+            min={MIN_ARTWORK_SPACING}
+            max={MAX_ARTWORK_SPACING}
+            onAdjust={(delta) =>
+              setToolState(activeToolId, {
+                spacing: adjustArtworkSpacing(placement.spacing, delta),
+              })
+            }
+          />
+          <CanvasTipNumberControl
+            label="Offset"
+            labelStyle="compact"
+            accessibleLabel="offset"
+            description="Moves the anchor to the right of the drawn path (negative: left)."
+            value={placement.offset ?? DEFAULT_ARTWORK_OFFSET}
+            min={MIN_ARTWORK_OFFSET}
+            max={MAX_ARTWORK_OFFSET}
+            priority="tertiary"
+            onAdjust={(delta) =>
+              setToolState(activeToolId, {
+                offset: adjustArtworkOffset(placement.offset, delta),
+              })
+            }
+          />
+          {strokePreview && (
+            <CanvasTipSegment>
+              {strokePreview.error ??
+                `${strokePreview.pictures.length} ${strokePreview.pictures.length === 1 ? "item" : "items"}`}
+              <IconButton
+                size="sm"
+                className="size-6"
+                aria-label="Apply stroke"
+                title="Apply stroke"
+                onPointerDown={(event) => event.preventDefault()}
+                disabled={
+                  !!strokePreview.error || !strokePreview.pictures.length
+                }
+                onClick={() => artwork.commitStroke()}
+              >
+                <CheckIcon />
+              </IconButton>
+              <IconButton
+                size="sm"
+                className="size-6"
+                aria-label="Cancel stroke"
+                title="Cancel stroke"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => artwork.clear()}
+              >
+                <XIcon />
+              </IconButton>
+            </CanvasTipSegment>
+          )}
+          {alignment}
+        </CanvasTipGroup>
+      );
+    }
+    return (
+      <CanvasTipGroup
+        title={
+          grassMode
+            ? `${toolName} · Grass`
+            : fillMode
+              ? `${toolName} · Fill`
+              : toolName
+        }
+        aria-label="Active tool info"
+      >
+        {artworkProperties}
+        {grassMode &&
+          (
+            [
+              { field: "depth", label: "Height", priority: "secondary" },
+              { field: "endInset", label: "End inset", priority: "tertiary" },
+            ] as const
+          ).map(({ field, label, priority }) => (
+            <CanvasTipNumberControl
+              key={field}
+              label={label}
+              labelStyle="compact"
+              accessibleLabel={`grass ${label.toLowerCase()}`}
+              value={Math.round(options[field] * ELMA_PIXELS_PER_WORLD_UNIT)}
+              {...autoGrassOptionLimits[field]}
+              priority={priority}
+              onAdjust={(delta) =>
+                setAutoGrassOptions(
+                  adjustAutoGrassOptions(options, field, delta),
+                )
+              }
+            />
+          ))}
+        {fillMode && (
+          <CanvasTipSegment>
+            <span title="Allow fill to overflow into other regions">
+              Overflow
+            </span>
+            {(["inside", "outside"] as const).map((side) => (
+              <Button
+                key={side}
+                type="button"
+                size="sm"
+                className="aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-active"
+                aria-label={`Allow ${side} overflow`}
+                aria-pressed={allowsFillSpill(fillSpill, side)}
+                title={
+                  side === "inside"
+                    ? "Allow overflow into enclosed areas"
+                    : "Allow overflow beyond the outer boundary"
+                }
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => setFillSpill(toggleFillSpill(fillSpill, side))}
+              >
+                {side === "inside" ? "Inside" : "Outside"}
+              </Button>
+            ))}
+            <CanvasTipKeyButton
+              aria-label="Cycle overflow options"
+              title="Cycle overflow options (Space)"
+              onClick={() => setFillSpill(nextFillSpill(fillSpill))}
+            >
+              space
+            </CanvasTipKeyButton>
+          </CanvasTipSegment>
+        )}
+        {!fillMode &&
+          !grassMode &&
+          artwork instanceof ArtworkPlacementTool &&
+          alignment}
+        {fillPreview && (
+          <CanvasTipSegment>
+            {fillPreview.pending
+              ? "Calculating…"
+              : (fillPreview.error ??
+                `${fillPreview.pictures.length} ${fillPreview.pictures.length === 1 ? "item" : "items"}`)}
+          </CanvasTipSegment>
+        )}
       </CanvasTipGroup>
     );
   }
@@ -257,15 +456,15 @@ export function ToolInfo() {
   if (isPolygonBooleanTool(activeToolId)) {
     return (
       <CanvasTipGroup title={toolName} aria-label="Active tool info">
-        <CanvasTipSegment>
-          {activeToolId === "subtract"
-            ? "Remove the second polygon from the first"
-            : activeToolId === "union"
-              ? "Combine both polygon areas"
+        {activeToolId !== "union" && (
+          <CanvasTipSegment>
+            {activeToolId === "subtract"
+              ? "Second from first"
               : activeToolId === "exclude"
-                ? "Keep the non-overlapping areas"
-                : "Keep only the overlapping area"}
-        </CanvasTipSegment>
+                ? "Keep non-overlapping areas"
+                : "Keep overlap"}
+          </CanvasTipSegment>
+        )}
         {polygonStatus && <CanvasTipSegment>{polygonStatus}</CanvasTipSegment>}
       </CanvasTipGroup>
     );
@@ -293,7 +492,7 @@ export function ToolInfo() {
         <CanvasTipSection aria-label="Frame mode">
           <CanvasTipSegment>
             <span className="mr-1">
-              Mode: {FRAME_MODE_LABELS[vertex.frameMode ?? "inside"]}
+              {FRAME_MODE_LABELS[vertex.frameMode ?? "inside"]}
             </span>
             <CanvasTipKeyButton
               aria-label="Change frame mode"
@@ -387,9 +586,7 @@ export function ToolInfo() {
           value={vertexOffset}
           min={MIN_SMOOTH_VERTEX_OFFSET}
           max={MAX_SMOOTH_VERTEX_OFFSET}
-          decreaseKey="["
-          increaseKey="]"
-          increaseShortcut="]"
+          priority="secondary"
           onAdjust={(delta) =>
             getActiveTool<VertexTool>()?.adjustSmoothVertexOffset(delta)
           }
@@ -405,6 +602,15 @@ export function ToolInfo() {
   }
 
   if (isPipe) {
+    const appleModeButton = (
+      <CanvasTipKeyButton
+        aria-label="Change apple mode"
+        title="Cycle apple mode (Space)"
+        onClick={() => getActiveTool<VertexTool>()?.cyclePipeAppleMode()}
+      >
+        space
+      </CanvasTipKeyButton>
+    );
     return (
       <CanvasTipSections aria-label="Active tool info">
         <CanvasTipGroup title={pipeName} aria-label={`${pipeName} width`}>
@@ -419,36 +625,12 @@ export function ToolInfo() {
             }
           />
         </CanvasTipGroup>
-        {isBrush && (
-          <CanvasTipSection aria-label="Brush drawing">
-            <CanvasTipNumberControl
-              label="Edge length"
-              accessibleLabel="brush edge length"
-              value={getDrawEdgeLength(vertex) ?? DEFAULT_DRAW_EDGE_LENGTH_PX}
-              min={MIN_DRAW_EDGE_LENGTH_PX}
-              max={MAX_DRAW_EDGE_LENGTH_PX}
-              decreaseKey=","
-              increaseKey="."
-              increaseShortcut="."
-              onAdjust={(delta) =>
-                getActiveTool<VertexTool>()?.adjustDrawEdgeLength(delta)
-              }
-            />
-          </CanvasTipSection>
-        )}
         <CanvasTipSection aria-label={`${pipeName} apples`}>
-          <CanvasTipSegment>
-            <span className="mr-1">Mode</span>
-            <CanvasTipKeyButton
-              aria-label="Change pipe apple mode"
-              title="Mode (Space)"
-              onClick={() => getActiveTool<VertexTool>()?.cyclePipeAppleMode()}
-            >
-              space
-            </CanvasTipKeyButton>
-          </CanvasTipSegment>
           {pipeAppleMode === "none" ? (
-            <CanvasTipSegment>No apples</CanvasTipSegment>
+            <CanvasTipSegment>
+              No apples
+              {appleModeButton}
+            </CanvasTipSegment>
           ) : (
             <CanvasTipNumberControl
               label={pipeAppleMode === "distance" ? "Apple distance" : "Apples"}
@@ -468,37 +650,48 @@ export function ToolInfo() {
                   ? MAX_PIPE_APPLE_DISTANCE
                   : MAX_PIPE_APPLE_COUNT
               }
-              decreaseKey="["
-              increaseKey="]"
-              increaseShortcut="]"
+              priority="secondary"
               onAdjust={(delta) =>
                 getActiveTool<VertexTool>()?.adjustPipeApples(delta)
               }
-            />
+            >
+              {appleModeButton}
+            </CanvasTipNumberControl>
           )}
         </CanvasTipSection>
+        {isBrush && (
+          <CanvasTipSection aria-label="Brush drawing">
+            <CanvasTipNumberControl
+              label="Edge length"
+              accessibleLabel="brush edge length"
+              value={getDrawEdgeLength(vertex) ?? DEFAULT_DRAW_EDGE_LENGTH_PX}
+              min={MIN_DRAW_EDGE_LENGTH_PX}
+              max={MAX_DRAW_EDGE_LENGTH_PX}
+              priority="tertiary"
+              onAdjust={(delta) =>
+                getActiveTool<VertexTool>()?.adjustDrawEdgeLength(delta)
+              }
+            />
+          </CanvasTipSection>
+        )}
         <CanvasTipSection aria-label="Pipe start and flower">
           <CanvasTipSegment>
-            <span className="mr-1">
-              Start: {vertex?.pipeStart ? "On" : "Off"}
-            </span>
+            Start
             <CanvasTipKeyButton
               aria-label="Toggle start chamber and player"
               aria-pressed={!!vertex?.pipeStart}
-              title="Toggle start chamber and player (S)"
+              title={`Start · ${vertex?.pipeStart ? "On" : "Off"} (S)`}
               onClick={() => getActiveTool<VertexTool>()?.togglePipeStart()}
             >
               S
             </CanvasTipKeyButton>
           </CanvasTipSegment>
           <CanvasTipSegment>
-            <span className="mr-1">
-              Flower: {vertex?.pipeFlower ? "On" : "Off"}
-            </span>
+            Flower
             <CanvasTipKeyButton
               aria-label="Toggle end flower"
               aria-pressed={!!vertex?.pipeFlower}
-              title="Toggle end flower (F)"
+              title={`Flower · ${vertex?.pipeFlower ? "On" : "Off"} (F)`}
               onClick={() => getActiveTool<VertexTool>()?.togglePipeFlower()}
             >
               F
@@ -526,19 +719,15 @@ export function ToolInfo() {
               {
                 field: "depth",
                 label: "Height",
-                min: 1,
-                decrease: "-",
-                increase: "+",
+                priority: "primary",
               },
               {
                 field: "endInset",
                 label: "End inset",
-                min: 0,
-                decrease: "[",
-                increase: "]",
+                priority: "secondary",
               },
             ] as const
-          ).map(({ field, label, min, decrease, increase }) => {
+          ).map(({ field, label, priority }) => {
             const value = Math.round(
               options[field] * ELMA_PIXELS_PER_WORLD_UNIT,
             );
@@ -548,11 +737,8 @@ export function ToolInfo() {
                 label={label}
                 accessibleLabel={`AutoGrass ${label.toLowerCase()}`}
                 value={value}
-                min={min}
-                max={200}
-                decreaseKey={decrease}
-                increaseKey={increase}
-                increaseShortcut={field === "depth" ? "+ or =" : increase}
+                {...autoGrassOptionLimits[field]}
+                priority={priority}
                 onAdjust={(delta) =>
                   getActiveTool<VertexTool>()?.adjustAutoGrassOption(
                     field,

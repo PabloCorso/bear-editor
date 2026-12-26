@@ -1,3 +1,4 @@
+import { SelectionVisibility } from "./selection-visibility";
 import { selectionThresholds, uiColors } from "~/editor/constants";
 import type { Polygon, Position } from "~/editor/elma-types";
 import type { EventContext } from "~/editor/helpers/event-handler";
@@ -51,22 +52,23 @@ export abstract class PolygonBooleanTool extends Tool<PolygonBooleanToolState> {
   private getSource() {
     const { state, toolState } = this.getState();
     // History, document replacement, or another edit invalidates the pending pair.
-    return toolState?.originalPolygons === state.polygons
+    return toolState?.originalPolygons === state.polygons &&
+      toolState.source &&
+      new SelectionVisibility(state).polygonSelectable(toolState.source)
       ? toolState.source
       : null;
   }
 
   private pickPolygon(position: Position, excluded: Polygon | null) {
     const { state } = this.getState();
-    if (
-      !state.levelVisibility.showPolygons &&
-      !state.levelVisibility.showGroundBounds
-    )
-      return null;
-    const candidates = state.polygons.filter(
-      (polygon) =>
-        polygon !== excluded && !polygon.grass && polygon.vertices.length >= 3,
-    );
+    const candidates = new SelectionVisibility(state)
+      .selectablePolygons()
+      .filter(
+        (polygon) =>
+          polygon !== excluded &&
+          !polygon.grass &&
+          polygon.vertices.length >= 3,
+      );
     const edge = findPolygonEdgeNearPosition(
       position,
       candidates,

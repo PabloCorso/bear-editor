@@ -1,22 +1,94 @@
 import { useMemo } from "react";
 import { worldToScreen } from "~/editor/helpers/coordinate-helpers";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
-import { useEditor } from "~/editor/use-editor-store";
+import {
+  Toolbar,
+  ToolbarButton,
+  ToolbarSeparator,
+} from "~/components/ui/toolbar";
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  CaretUpIcon,
+  CaretDownIcon,
+  CheckIcon,
+  XIcon,
+} from "@phosphor-icons/react/dist/ssr";
+import { useEditor, useEditorActiveTool } from "~/editor/use-editor-store";
 import {
   getLevVertexOrder,
   getSelectedPolygonForOrdering,
 } from "./tools/polygon-order";
-import type { SelectToolState } from "./tools/select-tool";
+import type { SelectTool, SelectToolState } from "./tools/select-tool";
 import type { Polygon } from "~/editor/elma-types";
 
 export function PolygonOrderOverlay() {
   const polygon = useEditor((state) => {
-    if (state.isPlayMode || state.activeToolId !== "select") return;
+    if (
+      !state.experimentalPolygonTools ||
+      state.isPlayMode ||
+      state.activeToolId !== "select"
+    )
+      return;
     const selection = state.actions.getToolState<SelectToolState>("select");
     if (selection?.showPolygonOrder)
       return getSelectedPolygonForOrdering(state.polygons, selection);
   });
-  return polygon ? <PolygonOrderLabels polygon={polygon} /> : null;
+  const tool = useEditorActiveTool<SelectTool>();
+  const polygons = useEditor((state) => state.polygons);
+  if (!polygon || !tool) return null;
+  return (
+    <>
+      <PolygonOrderLabels polygon={polygon} />
+      <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center">
+        <Toolbar
+          aria-label="Polygon order"
+          className="pointer-events-auto flex-wrap justify-center"
+        >
+          <ToolbarButton
+            aria-label="Move polygon earlier"
+            disabled={polygons.indexOf(polygon) === 0}
+            onClick={() => tool.changePolygonOrder("ArrowUp")}
+          >
+            <CaretUpIcon />
+          </ToolbarButton>
+          <ToolbarButton
+            aria-label="Move polygon later"
+            disabled={polygons.indexOf(polygon) === polygons.length - 1}
+            onClick={() => tool.changePolygonOrder("ArrowDown")}
+          >
+            <CaretDownIcon />
+          </ToolbarButton>
+          <ToolbarSeparator />
+          <ToolbarButton
+            aria-label="Previous first edge"
+            onClick={() => tool.changePolygonOrder("ArrowLeft")}
+          >
+            <CaretLeftIcon />
+          </ToolbarButton>
+          <ToolbarButton
+            aria-label="Next first edge"
+            onClick={() => tool.changePolygonOrder("ArrowRight")}
+          >
+            <CaretRightIcon />
+          </ToolbarButton>
+          <ToolbarSeparator />
+          <ToolbarButton
+            aria-label="Cancel polygon order"
+            onClick={() => tool.finishPolygonOrder(false)}
+          >
+            <XIcon />
+          </ToolbarButton>
+          <ToolbarButton
+            aria-label="Apply polygon order"
+            onClick={() => tool.finishPolygonOrder(true)}
+          >
+            <CheckIcon />
+          </ToolbarButton>
+        </Toolbar>
+      </div>
+    </>
+  );
 }
 
 function PolygonOrderLabels({ polygon }: { polygon: Polygon }) {

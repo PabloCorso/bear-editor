@@ -1,4 +1,5 @@
 import { ErrorPage } from "~/components/error-page";
+import { LegacyScanlineOverlay } from "~/editor/edit-mode/legacy-scanline-overlay";
 import { PolygonOrderOverlay } from "~/editor/edit-mode/polygon-order-overlay";
 import { CollaborationControls } from "./collaboration/controls";
 import {
@@ -116,6 +117,7 @@ export function EditorShell({
     <CollaborationControls canvasRef={canvasRef} ready={engineReady}>
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
+        <LegacyScanlineOverlay />
         <PolygonOrderOverlay />
         {!engineReady && <CanvasLoadingIndicator />}
         {rider === undefined && <FollowCameraBorder />}
@@ -148,7 +150,7 @@ export function EditorShell({
         )}
         {isPlayMode ? (
           <Suspense fallback={<PlayModeOverlayFallback />}>
-            <LazyPlayModeOverlay />
+            <LazyPlayModeOverlay engineRef={engineRef} />
           </Suspense>
         ) : null}
       </div>

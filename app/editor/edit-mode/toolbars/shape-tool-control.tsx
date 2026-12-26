@@ -311,16 +311,13 @@ export function ShapeToolInfo() {
   if (state.capturing)
     return (
       <CanvasTipGroup title="Save polygons">
-        <CanvasTipSegment>
-          Click a polygon or drag around whole polygons
-        </CanvasTipSegment>
+        <CanvasTipSegment>Select whole polygons</CanvasTipSegment>
         <CanvasTipSegment>
           <CanvasTipKeyButton
             onClick={() => getTool<ShapeTool>("shape")?.cancelCapture()}
           >
             Cancel
           </CanvasTipKeyButton>
-          <CanvasTipKey>Esc</CanvasTipKey>
         </CanvasTipSegment>
       </CanvasTipGroup>
     );
@@ -365,9 +362,7 @@ export function ShapeToolInfo() {
           min={1}
           max={99}
           value={state.starInnerRadius}
-          decreaseKey="["
-          increaseKey="]"
-          increaseShortcut="]"
+          priority="secondary"
           onAdjust={(delta) => adjust("starInnerRadius", delta)}
         />
       )}

@@ -4,6 +4,7 @@ import {
 } from "./toolbars/selection-filter-items";
 import { isColorSpriteName } from "~/components/standard-sprites";
 import { formatSpriteTitle, formatMaskTitle } from "./toolbars/picture-texture-picker";
+import { FillSelectionPopover } from "./toolbars/fill-selection-popover";
 import { ReplaceSelectionDialog } from "./toolbars/replace-selection-dialog";
 import { PictureConversionDialog } from "./toolbars/picture-conversion-dialog";
 import { ImageOpacityControl } from "./toolbars/image-opacity-control";
@@ -21,6 +22,7 @@ import {
 import {
   useEditorToolState,
   useEditorActions,
+  useEditorHistory,
   useEditorActiveTool,
 } from "~/editor/use-editor-store";
 import {
@@ -107,8 +109,21 @@ export function EditorContextMenu() {
     (state) => state.documentSession.clipboardSessionId,
   );
   const [replaceSession, setReplaceSession] = useState<string | null>(null);
-  const [fillSession, setFillSession] = useState<string | null>(null);
-  const filling = fillSession === sessionId && tool instanceof SelectTool;
+  const [fillSession, setFillSession] = useState<{
+    sessionId: string;
+    anchor: PointAnchor;
+  } | null>(null);
+  const isPlayMode = useEditor((state) => state.isPlayMode);
+  const contextMenuType = useEditor(
+    (state) =>
+      state.actions.getToolState<SelectToolState>("select")?.contextMenuType,
+  );
+  const filling =
+    fillSession?.sessionId === sessionId &&
+    tool instanceof SelectTool &&
+    !isPlayMode &&
+    !contextMenuType;
+  if (fillSession && !filling) setFillSession(null);
   const [convertSession, setConvertSession] = useState<string | null>(null);
   const replacing = replaceSession === sessionId && tool instanceof SelectTool;
   const converting = convertSession === sessionId && tool instanceof SelectTool;
@@ -120,8 +135,8 @@ export function EditorContextMenu() {
           setConvertSession(sessionId);
           tool?.closeContextMenu();
         }}
-        onFill={() => {
-          setFillSession(sessionId);
+        onFill={(anchor) => {
+          setFillSession({ sessionId, anchor });
           tool?.closeContextMenu();
         }}
         onReplace={() => {
@@ -136,8 +151,8 @@ export function EditorContextMenu() {
         />
       )}
       {filling && (
-        <ReplaceSelectionDialog
-          mode="fill"
+        <FillSelectionPopover
+          anchor={fillSession.anchor}
           tool={tool}
           onClose={() => setFillSession(null)}
         />
@@ -158,10 +173,11 @@ function SelectionContextToolbar({
   onConvertPicture,
 }: {
   onReplace: () => void;
-  onFill: () => void;
+  onFill: (anchor: PointAnchor) => void;
   onConvertPicture: () => void;
 }) {
   const { setApples, setPictures, setPolygons, getTool } = useEditorActions();
+  const history = useEditorHistory();
   const selectToolState = useEditorToolState<SelectToolState>(
     defaultTools.select.id,
   );
@@ -175,6 +191,7 @@ function SelectionContextToolbar({
   const polygons = useEditor((state) => state.polygons);
   const pictures = useEditor((state) => state.pictures);
   const autoGrassOptions = useEditor((state) => state.autoGrassOptions);
+  const experimentalPolygonTools = useEditor((state) => state.experimentalPolygonTools);
   const [selectionFilterSource, setSelectionFilterSource] = useState<{
     key: string;
     selection: SelectionFilterSource;
@@ -374,6 +391,7 @@ function SelectionContextToolbar({
                 : polygon,
             ),
           );
+          selectTool?.pruneHiddenSelection();
         }}
       />,
     );
@@ -396,21 +414,32 @@ function SelectionContextToolbar({
         distance={commonPictureDistance}
         clip={commonPictureClip}
         onDistanceChange={(distance) => {
-          setPictures(
-            pictures.map((picture) =>
-              selectedPicturePositions.has(picture.position)
-                ? { ...picture, distance }
-                : picture,
-            ),
+          history.execute(
+            { kind: "pictures.edit" },
+            () =>
+              setPictures(
+                pictures.map((picture) =>
+                  selectedPicturePositions.has(picture.position)
+                    ? { ...picture, distance }
+                    : picture,
+                ),
+              ),
+            "picture-distance",
           );
+          selectTool?.pruneHiddenSelection();
         }}
         onClipChange={(clip) => {
-          setPictures(
-            pictures.map((picture) =>
-              selectedPicturePositions.has(picture.position)
-                ? { ...picture, clip }
-                : picture,
-            ),
+          history.execute(
+            { kind: "pictures.edit" },
+            () =>
+              setPictures(
+                pictures.map((picture) =>
+                  selectedPicturePositions.has(picture.position)
+                    ? { ...picture, clip }
+                    : picture,
+                ),
+              ),
+            "picture-clip",
           );
         }}
       />,
@@ -444,14 +473,14 @@ function SelectionContextToolbar({
   const selectionActionsIndex = toolbarSections.length;
   toolbarSections.push(
     <SelectionActionsMenu
+      canOrderPolygon={experimentalPolygonTools && (selectTool?.canOrderPolygon() ?? false)}
+      onOrderPolygon={() => selectTool?.togglePolygonOrder()}
       canConvertPicture={Boolean(selectTool?.getSelectedPictureForConversion())}
       onConvertPicture={onConvertPicture}
       canReplace={(selectTool?.getReplacementCount() ?? 0) > 0}
       onReplace={onReplace}
-      canFill={completeSelectedPolygons.some(
-        (polygon) => !polygon.grass && polygon.vertices.length >= 3,
-      )}
-      onFill={onFill}
+      canFill={selectTool?.canFillSelectedVertices() ?? false}
+      onFill={() => onFill(anchor)}
       direct={directMenu}
       anchor={anchor}
       onClose={() => selectTool?.closeContextMenu()}
@@ -847,6 +876,8 @@ function SelectionGroupsMenu({
 }
 
 function SelectionActionsMenu({
+  canOrderPolygon,
+  onOrderPolygon,
   canConvertPicture,
   onConvertPicture,
   canReplace,
@@ -873,6 +904,8 @@ function SelectionActionsMenu({
   onDuplicate,
   onDelete,
 }: {
+  canOrderPolygon: boolean;
+  onOrderPolygon: () => void;
   canConvertPicture: boolean;
   onConvertPicture: () => void;
   canReplace: boolean;
@@ -929,6 +962,15 @@ function SelectionActionsMenu({
   const MenuRoot = direct ? ContextMenu.Root : DropdownMenu;
 
   const actionGroups = [
+    {
+      key: "polygon-order",
+      visible: canOrderPolygon,
+      content: (
+        <DropdownMenuItem shortcut="0" onClick={onOrderPolygon}>
+          Polygon order
+        </DropdownMenuItem>
+      ),
+    },
     {
       key: "transform",
       visible: canTransform || canArrange,

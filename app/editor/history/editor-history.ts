@@ -1,3 +1,4 @@
+import { reconcileLayerSelection } from "../edit-mode/tools/selection-visibility";
 import type { CollaborationHistoryBridge } from "../collaboration/types";
 import type { HistoryTransaction } from "./transaction-history";
 import { rebindSelectedVertices } from "../edit-mode/tools/selection-identity";
@@ -100,27 +101,33 @@ export function createEditorHistory(
           image.bitmap === b.content.referenceImages[index]?.bitmap,
       ),
     restore: ({ content, selection }) => {
-      store.setState((state) => ({
-        ...content,
-        testStartMenu: null,
-        testStartRename: null,
-        topologyInspection: null,
-        toolState: {
-          ...state.toolState,
-          select: {
-            ...(state.toolState.select as SelectToolState | undefined),
-            ...selection,
-            isDragging: false,
-            isMarqueeSelecting: false,
-            transformMode: false,
-            skewMode: false,
-            hoveredObject: undefined,
-            hoveredPictureBounds: undefined,
-            contextMenuType: undefined,
-            contextMenuPosition: undefined,
+      store.setState((state) => {
+        const restored = {
+          ...content,
+          testStartMenu: null,
+          testStartRename: null,
+          topologyInspection: null,
+          toolState: {
+            ...state.toolState,
+            select: {
+              ...(state.toolState.select as SelectToolState | undefined),
+              ...selection,
+              isDragging: false,
+              isMarqueeSelecting: false,
+              transformMode: false,
+              skewMode: false,
+              hoveredObject: undefined,
+              hoveredPictureBounds: undefined,
+              contextMenuType: undefined,
+              contextMenuPosition: undefined,
+            },
           },
-        },
-      }));
+        };
+        return {
+          ...restored,
+          toolState: reconcileLayerSelection({ ...state, ...restored }),
+        };
+      });
     },
     prepareRestore: () =>
       store.getState().actions.getActiveTool()?.cancelInteraction(),
@@ -147,6 +154,7 @@ export function createEditorHistory(
     history: {
       ...publicHistory,
       setCollaborationBridge: (next?: CollaborationHistoryBridge) => {
+        history.endGroup();
         bridge = next;
       },
       undo: () => {
@@ -161,10 +169,19 @@ export function createEditorHistory(
         bridge && !bridge.allowEdit(action)
           ? blocked
           : history.begin(describeEditorHistoryAction(action)),
-      execute: <R>(action: EditorHistoryAction, mutate: () => R) =>
+      execute: <R>(
+        action: EditorHistoryAction,
+        mutate: () => R,
+        groupKey?: string,
+      ) =>
         bridge && !bridge.allowEdit(action)
           ? (undefined as R)
-          : history.execute(describeEditorHistoryAction(action), mutate),
+          : history.execute(
+              describeEditorHistoryAction(action),
+              mutate,
+              // Shared edits have their own acknowledged undo/redo history.
+              bridge ? undefined : groupKey,
+            ),
     },
     /** Store wiring only: tools must define actions through begin/execute. */
     record: <R>(action: EditorHistoryAction, mutate: () => R) =>

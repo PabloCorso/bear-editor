@@ -1,6 +1,9 @@
 import { resolvePictureAtPosition } from "~/editor/helpers/picture-selection";
-import { isPolygonClockwise } from "~/editor/helpers/polygon-helpers";
-import { getCompleteSelectedPolygons } from "~/editor/helpers/shapes";
+import {
+  getSelectionFillTargets,
+  type SelectionFillRegion,
+} from "~/editor/helpers/smart-fill";
+import { failedFill, type FillPreview } from "./artwork-fill-tool";
 import type { TextureFillTool } from "./texture-fill-tool";
 import type { SceneryFillTool } from "./scenery-fill-tool";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
@@ -135,6 +138,7 @@ export type SelectToolState = {
   contextMenuType?: "selection";
   contextMenuPosition?: Position;
   contextMenuWorldPosition?: Position;
+  fillDraft?: { regions: SelectionFillRegion[]; pictures: Picture[] };
 };
 
 type VertexSelection = { polygon: Polygon; vertex: Position };
@@ -236,6 +240,7 @@ export class SelectTool extends Tool<SelectToolState> {
     this.getState().setToolState({
       isDragging: false,
       isMarqueeSelecting: false,
+      fillDraft: undefined,
     });
   }
 
@@ -826,14 +831,6 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   onKeyUp(event: KeyboardEvent): boolean {
-    if (
-      event.key.toUpperCase() === POLYGON_ORDER_SHORTCUT &&
-      this.getState().toolState?.showPolygonOrder
-    ) {
-      this.finishPolygonOrder(true);
-      event.preventDefault();
-      return true;
-    }
     if (!keyboardNudgeDirections[event.key]) return false;
     this.keyboardMoveKeys.delete(event.key);
     if (!this.keyboardMoveEdit) return false;
@@ -842,29 +839,52 @@ export class SelectTool extends Tool<SelectToolState> {
     return true;
   }
 
-  private handlePolygonOrderKey(event: KeyboardEvent): boolean {
+  public canOrderPolygon(): boolean {
+    const { state, toolState } = this.getState();
+    return Boolean(
+      state.experimentalPolygonTools &&
+      !state.isPlayMode &&
+      state.activeToolId === "select" &&
+      !this.isInteracting() &&
+      !this.transformDrag &&
+      !toolState?.transformMode &&
+      getSelectedPolygonForOrdering(state.polygons, toolState),
+    );
+  }
+
+  public togglePolygonOrder(): boolean {
     const { state, toolState, setToolState } = this.getState();
+    if (toolState?.showPolygonOrder) {
+      this.finishPolygonOrder(true);
+      return true;
+    }
+    if (
+      !this.canOrderPolygon() ||
+      state.openToolMenuId ||
+      this.store.history.state.getState().active
+    )
+      return false;
+    this.closeContextMenu();
+    setToolState({ showPolygonOrder: true });
+    return true;
+  }
+
+  private handlePolygonOrderKey(event: KeyboardEvent): boolean {
+    const { state, toolState } = this.getState();
+    if (!state.experimentalPolygonTools) return false;
     const ordering = toolState?.showPolygonOrder;
     const plainKey =
       !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
-    if (plainKey && event.key.toUpperCase() === POLYGON_ORDER_SHORTCUT) {
-      if (!ordering) {
-        if (
-          event.repeat ||
-          event.isComposing ||
-          (event.target instanceof Element &&
-            event.target.closest('[role="dialog"]')) ||
-          this.isInteracting() ||
-          this.transformDrag ||
-          toolState?.contextMenuType ||
-          state.openToolMenuId ||
-          this.store.history.state.getState().active ||
-          !getSelectedPolygonForOrdering(state.polygons, toolState)
-        )
-          return false;
-        setToolState({ showPolygonOrder: true });
-      }
-    } else if (!ordering) {
+    if (plainKey && event.key === POLYGON_ORDER_SHORTCUT) {
+      if (
+        event.isComposing ||
+        (event.target instanceof Element &&
+          event.target.closest('[role="dialog"]'))
+      )
+        return false;
+      if (!event.repeat && !this.togglePolygonOrder()) return false;
+      if (event.repeat && !ordering) return false;
+    } else if (!ordering || event.key === "Tab") {
       return false;
     } else if (event.key === "Escape") {
       this.finishPolygonOrder(false);
@@ -878,10 +898,12 @@ export class SelectTool extends Tool<SelectToolState> {
     return true;
   }
 
-  private changePolygonOrder(key: string) {
+  public changePolygonOrder(key: string) {
     const { state, toolState, setToolState } = this.getState();
     const polygon = getSelectedPolygonForOrdering(state.polygons, toolState);
     if (
+      !toolState?.showPolygonOrder ||
+      !this.canOrderPolygon() ||
       !polygon ||
       (this.polygonOrderEdit && !this.polygonOrderEdit.transaction.active)
     ) {
@@ -930,7 +952,7 @@ export class SelectTool extends Tool<SelectToolState> {
     });
   }
 
-  private finishPolygonOrder(complete: boolean) {
+  public finishPolygonOrder(complete: boolean) {
     const { toolState, setToolState } = this.getState();
     if (!toolState?.showPolygonOrder && !this.polygonOrderEdit) return;
     const edit = this.polygonOrderEdit;
@@ -1529,6 +1551,7 @@ export class SelectTool extends Tool<SelectToolState> {
       contextMenuType: undefined,
       transformMode: false,
     });
+    this.pruneHiddenSelection();
     return null;
   }
 
@@ -1588,73 +1611,100 @@ export class SelectTool extends Tool<SelectToolState> {
     };
   }
 
-  private getFillPolygons() {
+  public canFillSelectedVertices() {
     const { state, toolState } = this.getState();
-    return getCompleteSelectedPolygons(toolState, state.polygons).filter(
-      (polygon) => !polygon.grass && polygon.vertices.length >= 3,
+    return (
+      !!toolState &&
+      new SelectionVisibility(state).polygonKindVisible(false) &&
+      getSelectionFillTargets(toolState.selectedVertices, state.polygons)
+        .length > 0
     );
   }
 
-  private getPolygonFillClip(polygon: Polygon): Clip {
-    return isPolygonClockwise(polygon.vertices) ? Clip.Ground : Clip.Sky;
-  }
-
-  public getSelectedFillClip(): Clip | "mixed" {
-    const clips = this.getFillPolygons().map((polygon) =>
-      this.getPolygonFillClip(polygon),
-    );
-    const firstClip = clips[0] ?? Clip.Ground;
-    return clips.every((clip) => clip === firstClip) ? firstClip : "mixed";
-  }
-
-  public fillSelectedPolygons(
-    kind: "pictures" | "textures" | "colors",
+  public async previewSelectedFill(
+    regions: SelectionFillRegion[],
+    kind: "textures" | "colors" | "pictures",
     picture: Pick<Picture, "name" | "texture" | "mask">,
     distance: number,
-    clipOverride?: Clip,
-  ): string | null {
+    signal: AbortSignal,
+  ): Promise<FillPreview> {
     const { state } = this.getState();
-    const polygons = this.getFillPolygons();
-    if (!polygons.length) return "Select a polygon.";
-
-    const toolId =
+    const fill = state.actions.getTool<TextureFillTool | SceneryFillTool>(
       kind === "textures"
         ? "textureFill"
         : kind === "colors"
           ? "colorFill"
-          : "pictureFill";
-    const fill = state.actions.getTool<TextureFillTool | SceneryFillTool>(
-      toolId,
+          : "pictureFill",
     );
-    if (!fill) return "Fill is unavailable.";
-
+    if (
+      !fill ||
+      !regions.length ||
+      !new SelectionVisibility(state).polygonKindVisible(false)
+    )
+      return failedFill("Select a valid ground or sky area.");
     const pictures: Picture[] = [];
-    for (const polygon of polygons) {
-      const preview = fill.previewPolygon(polygon, {
-        ...picture,
-        distance,
-        clip: clipOverride ?? this.getPolygonFillClip(polygon),
-      });
-      if (preview.error) return preview.error;
+    for (const region of regions) {
+      const preview = await fill.previewSelectedPolygon(
+        region.source,
+        { ...picture, distance, clip: region.clip },
+        region.area,
+        region.protectBoundary,
+        signal,
+      );
+      if (preview.error) return preview;
       if (
         state.pictures.length + pictures.length + preview.pictures.length >
         EOL_LEVEL_LIMITS.pictures
-      ) {
-        return "This fill exceeds the level picture limit.";
-      }
-      for (const tile of preview.pictures) pictures.push(tile);
+      )
+        return failedFill("This fill exceeds the level picture limit.");
+      pictures.push(...preview.pictures);
     }
-    if (!pictures.length) return "No tiles fit the selection.";
-    const action =
+    return { pictures };
+  }
+
+  public setSelectedFillDraft(
+    regions: SelectionFillRegion[] = [],
+    pictures: Picture[] = [],
+  ) {
+    this.getState().setToolState({
+      fillDraft: regions.length ? { regions, pictures } : undefined,
+    });
+  }
+
+  public fillSelectedVertices(
+    kind: "textures" | "colors" | "pictures",
+    preview: FillPreview,
+    polygons: Polygon[],
+    vertices: SelectToolState["selectedVertices"] | undefined,
+  ): boolean {
+    const { state, toolState } = this.getState();
+    if (
+      preview.error ||
+      preview.pending ||
+      !preview.pictures.length ||
+      state.activeToolId !== this.meta.id ||
+      state.polygons !== polygons ||
+      toolState?.selectedVertices !== vertices ||
+      !new SelectionVisibility(state).polygonKindVisible(false) ||
+      state.pictures.length + preview.pictures.length >
+        EOL_LEVEL_LIMITS.pictures
+    )
+      return false;
+    this.setSelectedFillDraft();
+    this.edit(
       kind === "textures"
         ? "texture.fill"
         : kind === "colors"
           ? "color.fill"
-          : "picture.fill";
-    this.edit(action, () =>
-      state.actions.setPictures([...state.pictures, ...pictures]),
+          : "picture.fill",
+      () => state.actions.setPictures([...state.pictures, ...preview.pictures]),
     );
-    return null;
+    return true;
+  }
+
+  getDrafts() {
+    const draft = this.getState().toolState?.fillDraft;
+    return draft ? { pictures: draft.pictures, showPictureBounds: false } : {};
   }
 
   public replaceSelectionWithObject(
@@ -1887,6 +1937,7 @@ export class SelectTool extends Tool<SelectToolState> {
       contextMenuType: undefined,
       transformMode: false,
     });
+    this.pruneHiddenSelection();
     return null;
   }
 
@@ -1898,6 +1949,7 @@ export class SelectTool extends Tool<SelectToolState> {
   public arrangeSelectedPictures(
     direction: ArrangeSelectionDirection,
   ): boolean {
+    this.pruneHiddenSelection();
     const { state, toolState } = this.getState();
     if (!toolState || toolState.selectedPictures.length === 0) return false;
 
@@ -1912,6 +1964,7 @@ export class SelectTool extends Tool<SelectToolState> {
     this.edit("selection.arrange-pictures", () => {
       state.actions.setPictures(nextPictures);
     });
+    this.pruneHiddenSelection();
     this.closeContextMenu();
     return true;
   }
@@ -1994,8 +2047,10 @@ export class SelectTool extends Tool<SelectToolState> {
 
   getWorldOverlays({
     viewportRect,
+    hideBounds = false,
   }: {
     viewportRect: WorldRect;
+    hideBounds?: boolean;
   }): WorldRenderOverlayItem[] {
     this.pruneHiddenSelection();
     const { state, toolState } = this.getState();
@@ -2015,8 +2070,20 @@ export class SelectTool extends Tool<SelectToolState> {
         : null,
     });
     return [
-      ...overlays.selection,
-      ...this.getTransformOverlays(),
+      ...(hideBounds ? [] : overlays.selection),
+      ...(toolState.fillDraft?.regions
+        .flatMap((region) => region.area)
+        .flatMap((polygon) =>
+          polygon.map((points) => ({
+            type: "polyline" as const,
+            points,
+            closed: true,
+            color: uiColors.boundsSelected,
+            width: 1 / state.zoom,
+            layer: "top" as const,
+          })),
+        ) ?? []),
+      ...(hideBounds ? [] : this.getTransformOverlays()),
       ...overlays.area,
     ];
   }
@@ -2237,11 +2304,18 @@ export class SelectTool extends Tool<SelectToolState> {
     );
   }
 
-  private pruneHiddenSelection(): void {
+  public pruneHiddenSelection(): void {
     const { state, toolState, setToolState } = this.getState();
     if (!toolState) return;
     const selection = new SelectionVisibility(state).reconcile(toolState);
-    if (selection) setToolState(selection);
+    if (!selection) return;
+    setToolState(selection);
+    if (!this.hasSelection())
+      setToolState({
+        transformMode: false,
+        skewMode: false,
+        contextMenuType: undefined,
+      });
   }
 
   private beginDragEdit(kind: EditorHistoryActionKind) {
@@ -2338,6 +2412,7 @@ export class SelectTool extends Tool<SelectToolState> {
       });
     });
 
+    this.pruneHiddenSelection();
     return true;
   }
 

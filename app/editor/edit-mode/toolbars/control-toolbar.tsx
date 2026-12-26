@@ -1,6 +1,6 @@
 import { AiGuideControl } from "./ai-guide-control";
 import { isPolygonBooleanTool } from "../tools/polygon-boolean-tool";
-import { HandIcon } from "@phosphor-icons/react/dist/ssr";
+import { HandIcon, EyeSlashIcon } from "@phosphor-icons/react/dist/ssr";
 import { ShapeToolControl } from "./shape-tool-control";
 import { TextToolControl } from "./text-tool-control";
 import { ToolControlButton, type ToolControlButtonProps } from "./tool";
@@ -22,7 +22,7 @@ import { TextureToolControl } from "./texture-tool-control";
 import { VertexToolControl } from "./vertex-tool-control";
 import { cn } from "~/utils/misc";
 import { SelectToolControl } from "./select-tool-control";
-import { useEditorRegisteredTools } from "~/editor/use-editor-store";
+import { useEditor, useEditorRegisteredTools } from "~/editor/use-editor-store";
 
 const SPRITE_TOOL_IDS = new Set<string>([
   defaultTools.apple.id,
@@ -40,6 +40,9 @@ type ControlToolbarProps = ToolbarProps;
 
 export function ControlToolbar({ className, ...props }: ControlToolbarProps) {
   const toolMetas = useEditorRegisteredTools();
+  const experimentalPolygonTools = useEditor(
+    (state) => state.experimentalPolygonTools,
+  );
   const { isLoaded: areSpritesReady } = useLgrAssets();
   const orderedTools = sortToolMetas(
     toolMetas.length > 0 ? toolMetas : Object.values(defaultTools),
@@ -57,6 +60,7 @@ export function ControlToolbar({ className, ...props }: ControlToolbarProps) {
         (navigationTool) => navigationTool.id === tool.id,
       ) &&
       !isPolygonBooleanTool(tool.id) &&
+      (experimentalPolygonTools || tool.id !== defaultTools.hiddenPassage.id) &&
       tool.id !== "killer" &&
       tool.id !== "flower" &&
       tool.id !== defaultTools.textureFill.id &&
@@ -111,6 +115,12 @@ function RegisteredToolControl({
   if (meta.id === defaultTools.vertex.id) {
     return <VertexToolControl {...props} />;
   }
+  if (meta.id === defaultTools.hiddenPassage.id)
+    return (
+      <ToolControlButton {...meta} {...props}>
+        <EyeSlashIcon weight="light" />
+      </ToolControlButton>
+    );
   if (meta.id === defaultTools.text.id) return <TextToolControl {...props} />;
   if (meta.id === defaultTools.shape.id) return <ShapeToolControl {...props} />;
   if (meta.id === defaultTools.apple.id) {

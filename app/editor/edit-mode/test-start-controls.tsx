@@ -6,7 +6,7 @@ import {
   worldToScreen,
 } from "~/editor/helpers/coordinate-helpers";
 import { goToTestStart } from "~/editor/helpers/test-start-navigation";
-import { GO_TO_PLAY_START_SHORTCUT } from "./toolbars/keyboard-shortcuts";
+import { getGoToPlayStartShortcut } from "./toolbars/keyboard-shortcuts";
 import {
   Popover,
   PopoverTrigger,
@@ -61,6 +61,7 @@ export function TestStartPicker({ mobile = false }: { mobile?: boolean }) {
   const rename = useEditor((state) => state.testStartRename);
   const store = useEditorStore();
   const session = useEditor((state) => state.testStarts);
+  const keyBindings = useEditor((state) => state.playSettings.keyBindings);
   const start = useEditor((state) => state.start);
   const active = activeTestStart({ start, testStarts: session });
   const items = [
@@ -154,7 +155,9 @@ export function TestStartPicker({ mobile = false }: { mobile?: boolean }) {
               <ToolButton
                 name={`Go to ${item.name}`}
                 shortcut={
-                  active.id === item.id ? GO_TO_PLAY_START_SHORTCUT : undefined
+                  active.id === item.id
+                    ? getGoToPlayStartShortcut(keyBindings)
+                    : undefined
                 }
                 size="sm"
                 iconSize="sm"
@@ -303,6 +306,7 @@ function TestStartActions({
 }) {
   const store = useEditorStore();
   const session = useEditor((state) => state.testStarts);
+  const keyBindings = useEditor((state) => state.playSettings.keyBindings);
   const start = useEditor((state) => state.start);
   const item =
     id === null
@@ -378,7 +382,9 @@ function TestStartActions({
       <DropdownMenuSeparator />
       <DropdownMenuItem
         shortcut={
-          session.activeId === id ? GO_TO_PLAY_START_SHORTCUT : undefined
+          session.activeId === id
+            ? getGoToPlayStartShortcut(keyBindings)
+            : undefined
         }
         onClick={() => run(() => goToTestStart(store, item.position))}
       >
