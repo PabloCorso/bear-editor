@@ -48,6 +48,34 @@
   --border-accent: var(--primary);
 }
 
+/* Editor chrome should behave like controls in a native app, including on iOS.
+   Keep actual editing and explicitly copyable text available. */
+@layer base {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  :where(
+    input,
+    textarea,
+    [contenteditable]:not([contenteditable="false"]),
+    .select-text,
+    pre,
+    code
+  ) {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  /* Links retain the browser's open/copy-link actions. */
+  :where(a[href]) {
+    -webkit-touch-callout: default;
+  }
+}
+
 @layer theme {
   @theme {
     --font-sans: Inter, sans-serif;
