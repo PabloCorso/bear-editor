@@ -379,6 +379,7 @@ function generateTextureFillForGrid(
   let error: string | undefined;
   let refinementWork = 0;
   const ringBounds = new Map<Position[], WorldRect>();
+  const clippedArea = createRectIntersectionArea();
   function intersection(rect: WorldRect, shape = area, refine = false) {
     let total = 0;
     for (const polygon of shape) {
@@ -409,7 +410,7 @@ function generateTextureFillForGrid(
             return 0;
           }
         }
-        total += (i === 0 ? 1 : -1) * polygonArea(clipToRect(ring, rect));
+        total += (i === 0 ? 1 : -1) * clippedArea(ring, rect);
       }
     }
     return Math.max(0, total);
@@ -502,11 +503,12 @@ function generateTextureFillForGrid(
         ? EPSILON
         : 2 * PIXEL * (mask.width + mask.height) + EPSILON;
       let best: Candidate | undefined;
-      const tried = new Set<string>();
+      const tried = new Map<number, Set<number>>();
       function tryPosition(x: number, y: number, optional: boolean) {
-        const key = `${x},${y}`;
-        if (tried.has(key)) return;
-        tried.add(key);
+        let ys = tried.get(x);
+        if (!ys) tried.set(x, (ys = new Set()));
+        if (ys.has(y)) return;
+        ys.add(y);
         const outside = spill(mask, x, y, optional);
         if (Number.isFinite(outside) && (!best || outside < best.spill))
           best = { mask, position: { x, y }, spill: outside };
@@ -854,6 +856,9 @@ function pruneFill(
         fullShape ? footprint(mask) : mask.core,
         placement.position,
       ),
+      coverage: (fullShape ? (mask.opaque ?? [mask.core]) : [mask.core]).map(
+        (rect) => translateRect(rect, placement.position),
+      ),
       active: true,
     };
   });
@@ -918,17 +923,35 @@ function pruneFill(
     let uncovered = required.map((rect) =>
       translateRect(rect, entry.placement.position),
     );
+    let scratch: WorldRect[] = [];
     for (const neighbor of [...neighbors].sort((a, b) => a - b)) {
       if (!uncovered.length) break;
       const other = entries[neighbor];
-      const coverage = fullShape
-        ? (other.mask.opaque ?? [other.mask.core])
-        : [other.mask.core];
-      for (const rect of coverage) {
+      // Bucket neighbors need not intersect the entry. Preserve the work
+      // accounting and traversal order without subtracting disjoint shapes.
+      if (
+        other.bounds.maxX <= entry.bounds.minX ||
+        other.bounds.minX >= entry.bounds.maxX ||
+        other.bounds.maxY <= entry.bounds.minY ||
+        other.bounds.minY >= entry.bounds.maxY
+      ) {
+        if (
+          !spendOptimizationWork(
+            budget,
+            other.coverage.length * uncovered.length,
+          )
+        )
+          return finish();
+        continue;
+      }
+      for (const covered of other.coverage) {
         if (!uncovered.length) break;
         if (!spendOptimizationWork(budget, uncovered.length)) return finish();
-        const covered = translateRect(rect, other.placement.position);
-        uncovered = uncovered.flatMap((part) => subtractRect(part, covered));
+        scratch.length = 0;
+        for (const part of uncovered) subtractRectInto(part, covered, scratch);
+        const previous = uncovered;
+        uncovered = scratch;
+        scratch = previous;
       }
     }
     let missing = 0;
@@ -1369,18 +1392,25 @@ function translateRect(rect: WorldRect, { x, y }: Position): WorldRect {
 }
 
 // Rectangle difference decomposes into at most four disjoint rectangles.
-function subtractRect(rect: WorldRect, other: WorldRect): WorldRect[] {
+function subtractRectInto(
+  rect: WorldRect,
+  other: WorldRect,
+  output: WorldRect[],
+) {
   const minX = Math.max(rect.minX, other.minX);
   const minY = Math.max(rect.minY, other.minY);
   const maxX = Math.min(rect.maxX, other.maxX);
   const maxY = Math.min(rect.maxY, other.maxY);
-  if (maxX <= minX || maxY <= minY) return [rect];
-  return [
-    { ...rect, maxX: minX },
-    { ...rect, minX: maxX },
-    { minX, maxX, minY: rect.minY, maxY: minY },
-    { minX, maxX, minY: maxY, maxY: rect.maxY },
-  ].filter((r) => r.maxX > r.minX && r.maxY > r.minY);
+  if (maxX <= minX || maxY <= minY) {
+    output.push(rect);
+    return;
+  }
+  if (minX > rect.minX) output.push({ ...rect, maxX: minX });
+  if (rect.maxX > maxX) output.push({ ...rect, minX: maxX });
+  if (minY > rect.minY)
+    output.push({ minX, maxX, minY: rect.minY, maxY: minY });
+  if (rect.maxY > maxY)
+    output.push({ minX, maxX, minY: maxY, maxY: rect.maxY });
 }
 
 function createOptimizationIntersection(
@@ -1388,6 +1418,7 @@ function createOptimizationIntersection(
   budget: OptimizationBudget,
 ) {
   const ringBounds = new Map<Position[], WorldRect>();
+  const clippedArea = createRectIntersectionArea();
   return (rect: WorldRect): number | undefined => {
     let total = 0;
     for (const polygon of area) {
@@ -1408,7 +1439,7 @@ function createOptimizationIntersection(
           continue;
         }
         if (!spendOptimizationWork(budget, ring.length)) return;
-        total += (index === 0 ? 1 : -1) * polygonArea(clipToRect(ring, rect));
+        total += (index === 0 ? 1 : -1) * clippedArea(ring, rect);
       }
     }
     return Math.max(0, total);
@@ -1473,6 +1504,73 @@ export function polygonArea(vertices: Position[]) {
   for (let i = 1; i < vertices.length - 1; i++)
     area += cross(origin, vertices[i], vertices[i + 1]);
   return Math.abs(area) / 2;
+}
+
+// Calculate intersection area directly without constructing clipped polygons.
+// Precompute nonvertical edges once per ring because each fill tests many
+// candidate rectangles against the same geometry.
+function createRectIntersectionArea() {
+  const cache = new Map<Position[], Float64Array>();
+  return (vertices: Position[], rect: WorldRect) => {
+    let edges = cache.get(vertices);
+    if (!edges) {
+      const packed: number[] = [];
+      let previous = vertices[vertices.length - 1];
+      for (const current of vertices) {
+        const dx = current.x - previous.x;
+        // Vertical edges have no contribution to the y dx integral.
+        if (dx !== 0)
+          packed.push(
+            Math.min(previous.x, current.x),
+            Math.max(previous.x, current.x),
+            previous.x,
+            previous.y,
+            dx,
+            current.y - previous.y,
+          );
+        previous = current;
+      }
+      edges = new Float64Array(packed);
+      cache.set(vertices, edges);
+    }
+    // Green's theorem: integrate y dx along edges after projecting onto
+    // the rectangle. Outside pieces project to its boundary, preserving
+    // the winding-number area of the intersection.
+    const height = rect.maxY - rect.minY;
+    let area = 0;
+    for (let i = 0; i < edges.length; i += 6) {
+      const left = Math.max(rect.minX, edges[i]);
+      const right = Math.min(rect.maxX, edges[i + 1]);
+      if (right <= left) continue;
+      const x = edges[i + 2],
+        y = edges[i + 3],
+        dx = edges[i + 4],
+        dy = edges[i + 5];
+      let average: number;
+      if (dy === 0) {
+        average = Math.min(height, Math.max(0, y - rect.minY));
+      } else {
+        const a = y + ((left - x) / dx) * dy - rect.minY;
+        const b = y + ((right - x) / dx) * dy - rect.minY;
+        const low = Math.min(a, b),
+          high = Math.max(a, b);
+        // Mean height of a linear edge clamped to [0, height]: integrate
+        // the trapezoid (or triangle) plus any saturated horizontal part.
+        average = 0;
+        if (low >= height) average = height;
+        else if (high > 0) {
+          if (low >= 0 && high <= height) average = (a + b) / 2;
+          else if (low < 0 && high <= height)
+            average = (high * high) / (2 * (high - low));
+          else if (low >= 0)
+            average = height - (height - low) ** 2 / (2 * (high - low));
+          else average = (height * (high - height / 2)) / (high - low);
+        }
+      }
+      area += (dx > 0 ? 1 : -1) * (right - left) * average;
+    }
+    return Math.abs(area);
+  };
 }
 
 // Sutherland–Hodgman clipping against a rectangle; signed area also accounts

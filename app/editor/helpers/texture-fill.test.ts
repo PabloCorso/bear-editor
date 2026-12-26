@@ -117,6 +117,75 @@ function expectRectangleCovered(
 }
 
 describe("fill placement optimization", () => {
+  it("measures clipped areas for concave rings, sloped edges and holes", () => {
+    const concave = [
+      { x: 0, y: 0 },
+      { x: 6, y: 0 },
+      { x: 6, y: 6 },
+      { x: 4, y: 6 },
+      { x: 4, y: 2 },
+      { x: 2, y: 2 },
+      { x: 2, y: 6 },
+      { x: 0, y: 6 },
+    ];
+    const triangle = [
+      { x: 0, y: 0 },
+      { x: 6, y: 3 },
+      { x: 0, y: 6 },
+    ];
+    const hole = [
+      { x: 3, y: 1 },
+      { x: 5, y: 3 },
+      { x: 3, y: 5 },
+      { x: 1, y: 3 },
+    ];
+    const cases = [
+      { rings: [concave], x: 1, y: 3, width: 4, height: 2, expected: 4 },
+      { rings: [triangle], x: 2, y: 1, width: 2, height: 4, expected: 6 },
+      {
+        rings: [rectangle(0, 0, 6, 6).vertices, hole],
+        x: 0,
+        y: 0,
+        width: 3,
+        height: 3,
+        expected: 7,
+      },
+      {
+        rings: [rectangle(0, 0, 6, 6).vertices, hole],
+        x: 2,
+        y: 2,
+        width: 2,
+        height: 2,
+        expected: 0,
+      },
+    ];
+    for (const { rings, x, y, width, height, expected } of cases) {
+      const mask = {
+        mask: "solid",
+        width,
+        height,
+        core: { minX: 0, minY: 0, maxX: width, maxY: height },
+      };
+      for (const offset of [0, 10000, -10000]) {
+        const translated = rings.map((ring) =>
+          ring.map((v) => ({ x: v.x + offset, y: v.y - offset })),
+        );
+        for (const reverse of [false, true]) {
+          const penalty = [
+            translated.map((ring) => (reverse ? [...ring].reverse() : ring)),
+          ];
+          expect(
+            measureProtectedSpill(
+              [{ mask: "solid", position: { x: x + offset, y: y - offset } }],
+              [mask],
+              penalty,
+            ),
+          ).toBeCloseTo(expected, 9);
+        }
+      }
+    }
+  });
+
   it("uses fewer masks for a wide corridor deterministically", () => {
     const polygon = rectangle(0, 0, 30, 1.5);
     const fill = generateTextureFill(polygon, masks, []);
@@ -675,8 +744,8 @@ describe("artwork grass with Default.lgr", () => {
   it("keeps complete grass fills on large rounded boundaries", () => {
     const realMasks = loadMasks();
     for (const [width, height, count, maxPictures, maxTiny] of [
-      [50, 30, 96, 700, 450],
-      [100, 60, 160, 1400, 800],
+      [50, 30, 96, 681, 390],
+      [100, 60, 160, 1300, 695],
     ]) {
       const floor: Polygon = {
         grass: false,
@@ -747,14 +816,14 @@ describe("artwork grass with Default.lgr", () => {
 
   it("covers real sloped floors in both directions, including long diagonal bands", () => {
     const realMasks = loadMasks();
-    for (const [width, rise] of [
-      [4, 0.5],
-      [4, 1],
-      [4, 2],
-      [4, 4],
-      [4, 6],
-      [12, -6],
-      [24, 12],
+    for (const [width, rise, maxPictures] of [
+      [4, 0.5, 101],
+      [4, 1, 117],
+      [4, 2, 81],
+      [4, 4, 103],
+      [4, 6, 144],
+      [12, -6, 258],
+      [24, 12, 449],
     ]) {
       const floor: Polygon = {
         grass: false,
@@ -770,6 +839,7 @@ describe("artwork grass with Default.lgr", () => {
       const result = generateArtworkGrass(floor, [floor], realMasks, region);
       expect(result.error, `slope ${width}/${rise}`).toBeUndefined();
       expect(result.placements.length).toBeGreaterThan(0);
+      expect(result.placements.length).toBeLessThanOrEqual(maxPictures);
       const areaSize = region.area.reduce(
         (sum, [outer, ...holes]) =>
           sum +
