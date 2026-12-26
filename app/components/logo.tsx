@@ -9,6 +9,7 @@ export function Logo({
     <img
       src={logo}
       alt="Bear Level Editor"
+      draggable={false}
       className={cn("h-8 w-8", className)}
       {...props}
     />
