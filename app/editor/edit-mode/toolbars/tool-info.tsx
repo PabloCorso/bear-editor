@@ -72,7 +72,7 @@ import type {
   SelectTool,
   SelectToolState,
 } from "~/editor/edit-mode/tools/select-tool";
-import { useModifier } from "~/utils/misc";
+import { useAlternateModifier, useModifier } from "~/utils/misc";
 import {
   DEFAULT_CUT_CONNECT_WIDTH_PX,
   MIN_CUT_CONNECT_WIDTH_PX,
@@ -123,6 +123,7 @@ export function ToolInfo() {
     return null;
   });
   const modifier = useModifier();
+  const alternateModifier = useAlternateModifier() || "Alt";
   const activeToolId = useEditor((state) => state.activeToolId);
   const hasPictures = useEditor((state) => state.pictures.length > 0);
   const hasPolygons = useEditor((state) => state.polygons.length > 0);
@@ -206,7 +207,7 @@ export function ToolInfo() {
         {hasPolygons && (
           <CanvasTipSegment>
             Select polygon contents
-            <CanvasTipKey>Alt + Click</CanvasTipKey>
+            <CanvasTipKey>{alternateModifier} + Click</CanvasTipKey>
           </CanvasTipSegment>
         )}
         {!!select?.selectedVertices.length && (

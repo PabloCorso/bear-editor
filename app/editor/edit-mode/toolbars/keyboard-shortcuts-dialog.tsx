@@ -375,8 +375,12 @@ function getShortcutGroups(
               label: "Select object behind images",
             },
             {
-              shortcut: "Alt + Click",
+              shortcut: `${alternateModifier} + Click`,
               label: "Select polygon and its contents",
+            },
+            {
+              shortcut: `${modifier} + ${alternateModifier} + Click`,
+              label: "Add polygon and its contents to selection",
             },
             {
               shortcut: "Right click",
