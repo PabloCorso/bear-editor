@@ -1,7 +1,8 @@
 import { PictureIcon } from "~/components/sprite-icon";
 import { Toolbar } from "~/components/ui/toolbar";
 import { Clip } from "~/editor/elma-types";
-import { cn } from "~/utils/misc";
+import { checkModifierKey, cn } from "~/utils/misc";
+import { useRef } from "react";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { useToolSelection } from "./tool";
 
@@ -64,6 +65,8 @@ type PictureTexturePickerProps = {
   rowHeaders?: Record<string, React.ReactNode>;
   maxColumns?: 4 | 6;
   embedded?: boolean;
+  selectedKeys?: string[];
+  onSelectionChange?: (keys: string[]) => void;
 };
 
 export function PictureTexturePicker({
@@ -75,8 +78,49 @@ export function PictureTexturePicker({
   rowHeaders,
   maxColumns = 6,
   embedded = false,
+  selectedKeys,
+  onSelectionChange,
 }: PictureTexturePickerProps) {
   const onSelect = useToolSelection();
+  const anchor = useRef<string | undefined>(undefined);
+  const rangeBase = useRef<string[] | undefined>(undefined);
+
+  function selectItem(
+    item: PickerItem,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) {
+    if (!onSelectionChange || !selectedKeys) {
+      item.onActivate();
+      onSelect?.();
+      return;
+    }
+    if (event.shiftKey) {
+      anchor.current ??= selectedKeys.at(-1);
+      rangeBase.current ??= selectedKeys;
+      const start = items.findIndex(({ key }) => key === anchor.current);
+      const end = items.indexOf(item);
+      const range =
+        start < 0
+          ? [item.key]
+          : items
+              .slice(Math.min(start, end), Math.max(start, end) + 1)
+              .map(({ key }) => key);
+      if (start > end) range.reverse();
+      onSelectionChange([...new Set([...rangeBase.current, ...range])]);
+      return;
+    }
+    rangeBase.current = undefined;
+    anchor.current = item.key;
+    if (checkModifierKey(event.nativeEvent)) {
+      const next = selectedKeys.includes(item.key)
+        ? selectedKeys.filter((key) => key !== item.key)
+        : [...selectedKeys, item.key];
+      if (next.length) onSelectionChange(next);
+      return;
+    }
+    onSelectionChange([item.key]);
+    onSelect?.();
+  }
 
   function renderGrid(gridItems: PickerItem[]) {
     const compactProperties =
@@ -103,7 +147,11 @@ export function PictureTexturePicker({
         {gridItems.map((item) => (
           <li
             key={item.key}
-            ref={item.isSelected ? scrollSelectedPickerItemIntoView : undefined}
+            ref={
+              item.isSelected && (!selectedKeys || selectedKeys[0] === item.key)
+                ? scrollSelectedPickerItemIntoView
+                : undefined
+            }
             className="group/tile flex min-w-0 flex-col items-center gap-1"
           >
             <button
@@ -117,10 +165,7 @@ export function PictureTexturePicker({
               type="button"
               aria-label={item.title ?? item.label}
               aria-pressed={item.isSelected}
-              onClick={() => {
-                item.onActivate();
-                onSelect?.();
-              }}
+              onClick={(event) => selectItem(item, event)}
             >
               <span
                 title={item.title}

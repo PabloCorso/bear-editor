@@ -34,6 +34,10 @@ export function ArtworkModeButtons({ toolId }: { toolId: string }) {
             getTool(toolId)?.clear?.();
             setToolState<ArtworkPlacementState>(toolId, {
               mode: value,
+              stampIndex: 0,
+              ...(value === "fill" || value === "grass"
+                ? { alternateArtwork: undefined }
+                : {}),
               stroke: undefined,
               propertiesMenu: undefined,
             });

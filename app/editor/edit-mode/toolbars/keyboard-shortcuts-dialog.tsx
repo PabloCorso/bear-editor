@@ -643,6 +643,14 @@ function getShortcutGroups(
           ),
           subItems: [
             {
+              shortcut: `${modifier} + Click`,
+              label: "Toggle asset in picker",
+            },
+            {
+              shortcut: "Shift + Click",
+              label: "Select asset range in picker",
+            },
+            {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
             },
@@ -669,6 +677,14 @@ function getShortcutGroups(
             />
           ),
           subItems: [
+            {
+              shortcut: `${modifier} + Click`,
+              label: "Toggle asset in picker",
+            },
+            {
+              shortcut: "Shift + Click",
+              label: "Select asset range in picker",
+            },
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
@@ -703,6 +719,14 @@ function getShortcutGroups(
           label: defaultTools.color.name,
           icon: <ColorToolIcon className="h-5 w-5" />,
           subItems: [
+            {
+              shortcut: `${modifier} + Click`,
+              label: "Toggle asset in picker",
+            },
+            {
+              shortcut: "Shift + Click",
+              label: "Select asset range in picker",
+            },
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
