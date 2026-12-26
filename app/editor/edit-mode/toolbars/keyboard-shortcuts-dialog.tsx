@@ -643,7 +643,7 @@ function getShortcutGroups(
           ),
           subItems: [
             {
-              shortcut: `${modifier} + Click`,
+              shortcut: `${modifier} + Click / Long press`,
               label: "Toggle asset in picker",
             },
             {
@@ -678,7 +678,7 @@ function getShortcutGroups(
           ),
           subItems: [
             {
-              shortcut: `${modifier} + Click`,
+              shortcut: `${modifier} + Click / Long press`,
               label: "Toggle asset in picker",
             },
             {
@@ -720,7 +720,7 @@ function getShortcutGroups(
           icon: <ColorToolIcon className="h-5 w-5" />,
           subItems: [
             {
-              shortcut: `${modifier} + Click`,
+              shortcut: `${modifier} + Click / Long press`,
               label: "Toggle asset in picker",
             },
             {

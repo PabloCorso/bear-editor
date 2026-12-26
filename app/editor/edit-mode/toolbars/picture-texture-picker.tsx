@@ -2,7 +2,7 @@ import { PictureIcon } from "~/components/sprite-icon";
 import { Toolbar } from "~/components/ui/toolbar";
 import { Clip } from "~/editor/elma-types";
 import { checkModifierKey, cn } from "~/utils/misc";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { useToolSelection } from "./tool";
 
@@ -12,6 +12,8 @@ const PICKER_PREVIEW_MAX_WIDTH_PX = 96;
 const PICKER_PREVIEW_MAX_HEIGHT_PX = 86;
 const PICKER_PREVIEW_MIN_SIZE_PX = 34;
 const TRUE_SIZE_PREVIEW_WEIGHT = 0.3;
+const LONG_PRESS_DELAY_MS = 500;
+const LONG_PRESS_MOVE_TOLERANCE_PX = 8;
 const spriteTitles: Record<string, string> = {
   qgrass: "Grass",
   st3top: "Stone 3 top",
@@ -84,11 +86,81 @@ export function PictureTexturePicker({
   const onSelect = useToolSelection();
   const anchor = useRef<string | undefined>(undefined);
   const rangeBase = useRef<string[] | undefined>(undefined);
+  const pendingPress = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    timer: number;
+  } | null>(null);
+  // A long press toggles selection on the timer, not on the ensuing click.
+  const suppressClick = useRef(false);
+
+  function cancelLongPress() {
+    const pending = pendingPress.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingPress.current = null;
+  }
+
+  useEffect(() => {
+    return cancelLongPress;
+  }, []);
+
+  function toggleItem(key: string) {
+    if (!onSelectionChange || !selectedKeys) return;
+    rangeBase.current = undefined;
+    anchor.current = key;
+    const next = selectedKeys.includes(key)
+      ? selectedKeys.filter((selected) => selected !== key)
+      : [...selectedKeys, key];
+    if (next.length) onSelectionChange(next);
+  }
+
+  function startLongPress(
+    item: PickerItem,
+    event: React.PointerEvent<HTMLButtonElement>,
+  ) {
+    cancelLongPress();
+    suppressClick.current = false;
+    if (event.pointerType !== "touch" || !event.isPrimary || !onSelectionChange)
+      return;
+    pendingPress.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      timer: window.setTimeout(() => {
+        pendingPress.current = null;
+        suppressClick.current = true;
+        toggleItem(item.key);
+      }, LONG_PRESS_DELAY_MS),
+    };
+  }
+
+  function moveLongPress(event: React.PointerEvent<HTMLButtonElement>) {
+    const pending = pendingPress.current;
+    if (
+      pending?.pointerId === event.pointerId &&
+      Math.hypot(event.clientX - pending.x, event.clientY - pending.y) >
+        LONG_PRESS_MOVE_TOLERANCE_PX
+    ) {
+      suppressClick.current = true;
+      cancelLongPress();
+    }
+  }
+
+  function finishLongPress(event: React.PointerEvent<HTMLButtonElement>) {
+    if (pendingPress.current?.pointerId === event.pointerId) cancelLongPress();
+  }
 
   function selectItem(
     item: PickerItem,
     event: React.MouseEvent<HTMLButtonElement>,
   ) {
+    if (suppressClick.current && event.detail !== 0) {
+      suppressClick.current = false;
+      event.preventDefault();
+      return;
+    }
     if (!onSelectionChange || !selectedKeys) {
       item.onActivate();
       onSelect?.();
@@ -112,10 +184,7 @@ export function PictureTexturePicker({
     rangeBase.current = undefined;
     anchor.current = item.key;
     if (checkModifierKey(event.nativeEvent)) {
-      const next = selectedKeys.includes(item.key)
-        ? selectedKeys.filter((key) => key !== item.key)
-        : [...selectedKeys, item.key];
-      if (next.length) onSelectionChange(next);
+      toggleItem(item.key);
       return;
     }
     onSelectionChange([item.key]);
@@ -156,7 +225,7 @@ export function PictureTexturePicker({
           >
             <button
               className={cn(
-                "group flex cursor-pointer flex-col items-center rounded hover:bg-primary-hover/50 hover:text-primary",
+                "group flex cursor-pointer flex-col items-center rounded select-none [-webkit-touch-callout:none] hover:bg-primary-hover/50 hover:text-primary",
                 compact
                   ? "w-full max-w-[96px] gap-1"
                   : `${pickerColumnClassName} pt-1`,
@@ -165,6 +234,12 @@ export function PictureTexturePicker({
               type="button"
               aria-label={item.title ?? item.label}
               aria-pressed={item.isSelected}
+              onPointerDown={(event) => startLongPress(item, event)}
+              onPointerMove={moveLongPress}
+              onPointerUp={finishLongPress}
+              onPointerCancel={finishLongPress}
+              onLostPointerCapture={finishLongPress}
+              onContextMenu={(event) => event.preventDefault()}
               onClick={(event) => selectItem(item, event)}
             >
               <span
