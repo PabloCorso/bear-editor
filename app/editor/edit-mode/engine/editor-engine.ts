@@ -421,9 +421,14 @@ export class EditorEngine {
     );
     this.store.getState().actions.setGridSnapBypassed(event.altKey);
     this.updateModifierPressed(checkModifierKey(event));
-    const forceObjectSelection = event.shiftKey || event.altKey;
+    const forceObjectSelection = event.shiftKey;
     const activeTool = state.actions.getActiveTool();
-    this.updateSelectHoverState(state, context.worldPos, forceObjectSelection);
+    this.updateSelectHoverState(
+      state,
+      context.worldPos,
+      forceObjectSelection,
+      event.altKey,
+    );
 
     if (phase === "down") {
       activeTool?.onPointerDown?.(event, context);
@@ -1917,7 +1922,8 @@ export class EditorEngine {
     this.updateSelectHoverState(
       state,
       state.mousePosition,
-      event.shiftKey || event.altKey,
+      event.shiftKey,
+      event.altKey,
     );
   }
 
@@ -1935,6 +1941,7 @@ export class EditorEngine {
     state: EditorState,
     worldPos: Position,
     forceObjectSelection = false,
+    selectPolygonContents = false,
   ) {
     const activeTool = state.actions.getActiveTool();
     if (activeTool?.meta.id !== "select") {
@@ -1947,11 +1954,13 @@ export class EditorEngine {
       return;
     }
 
-    const nextHover = this.resolveSelectHoverTarget(
-      state,
-      worldPos,
-      forceObjectSelection,
-    );
+    const nextHover =
+      selectPolygonContents &&
+      activeTool instanceof SelectTool &&
+      !selectState?.transformMode &&
+      activeTool.findPolygonContentsTarget(worldPos)
+        ? { hoveredObject: undefined, hoveredPictureBounds: undefined }
+        : this.resolveSelectHoverTarget(state, worldPos, forceObjectSelection);
     const currentHover = selectState;
     const currentPictureBounds = currentHover?.hoveredPictureBounds;
     const nextPictureBounds = nextHover.hoveredPictureBounds;

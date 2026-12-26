@@ -72,7 +72,7 @@ import type {
   SelectTool,
   SelectToolState,
 } from "~/editor/edit-mode/tools/select-tool";
-import { useModifier } from "~/utils/misc";
+import { useAlternateModifier, useModifier } from "~/utils/misc";
 import {
   DEFAULT_CUT_CONNECT_WIDTH_PX,
   MIN_CUT_CONNECT_WIDTH_PX,
@@ -123,8 +123,10 @@ export function ToolInfo() {
     return null;
   });
   const modifier = useModifier();
+  const alternateModifier = useAlternateModifier() || "Alt";
   const activeToolId = useEditor((state) => state.activeToolId);
   const hasPictures = useEditor((state) => state.pictures.length > 0);
+  const hasPolygons = useEditor((state) => state.polygons.length > 0);
   const registeredTools = useEditorRegisteredTools();
   const placement = useEditorToolState<PictureToolState>(activeToolId);
   const { activateTool } = useEditorActions();
@@ -199,7 +201,13 @@ export function ToolInfo() {
         {hasPictures && (
           <CanvasTipSegment>
             Pick behind images
-            <CanvasTipKey>Shift / Alt + Click</CanvasTipKey>
+            <CanvasTipKey>Shift + Click</CanvasTipKey>
+          </CanvasTipSegment>
+        )}
+        {hasPolygons && (
+          <CanvasTipSegment>
+            Select polygon contents
+            <CanvasTipKey>{alternateModifier} + Click</CanvasTipKey>
           </CanvasTipSegment>
         )}
         {!!select?.selectedVertices.length && (

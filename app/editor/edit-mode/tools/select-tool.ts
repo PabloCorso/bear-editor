@@ -58,6 +58,7 @@ import { SelectionMutations } from "./selection-mutations";
 import { SelectionHitTester } from "./selection-hit-testing";
 import {
   findAreaSelection,
+  findPolygonContentsSelection,
   type PictureDimensionsResolver,
 } from "./area-selection";
 import {
@@ -452,6 +453,24 @@ export class SelectTool extends Tool<SelectToolState> {
     }
   }
 
+  public findPolygonContentsTarget(position: Position): Polygon | null {
+    const { state } = this.getState();
+    const polygons = new SelectionVisibility(state).selectablePolygons();
+    return (
+      findVertexNearPosition(
+        position,
+        polygons,
+        selectionThresholds.vertex / state.zoom,
+      )?.polygon ??
+      findPolygonEdgeNearPosition(
+        position,
+        polygons,
+        selectionThresholds.polygonEdge / state.zoom,
+        this.isSelectablePolygonEdge,
+      )
+    );
+  }
+
   onPointerDown(event: PointerEvent, context: EventContext): boolean {
     this.pruneHiddenSelection();
     if (this.getState().toolState?.transformMode) {
@@ -483,8 +502,43 @@ export class SelectTool extends Tool<SelectToolState> {
     );
 
     const modifier = checkModifierKey(event);
-    const forceObjectSelection = event.altKey || event.shiftKey;
+    const forceObjectSelection = event.shiftKey;
     const isSingleSelect = !modifier;
+
+    if (event.altKey) {
+      const polygon = this.findPolygonContentsTarget(context.worldPos);
+      if (polygon) {
+        const selection = findPolygonContentsSelection(state, polygon);
+        if (!modifier) this.clear();
+        this.getState().setToolState(
+          modifier && toolState
+            ? {
+                selectedVertices: [
+                  ...toolState.selectedVertices,
+                  ...selection.selectedVertices.filter(
+                    (vertex) =>
+                      !isVertexSelected(vertex, toolState.selectedVertices),
+                  ),
+                ],
+                selectedObjects: [
+                  ...new Set([
+                    ...toolState.selectedObjects,
+                    ...selection.selectedObjects,
+                  ]),
+                ],
+                selectedPictures: [
+                  ...new Set([
+                    ...toolState.selectedPictures,
+                    ...selection.selectedPictures,
+                  ]),
+                ],
+              }
+            : selection,
+        );
+        this.startDragging(context.worldPos);
+        return true;
+      }
+    }
 
     if (
       isSingleSelect &&

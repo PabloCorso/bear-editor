@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-26
+
+- Alt-click a polygon edge or vertex to select the polygon and its contents; Shift-click picks objects behind images ([#174](https://github.com/PabloCorso/bear-editor/issues/174)) @Sla.
+
 ## 2026-12-21
 
 - Preview new pictures, textures, colors and objects with their actual appearance, layering, clipping and visibility settings. Dim multiplayer previews without blending artwork.
