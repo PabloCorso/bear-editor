@@ -110,8 +110,8 @@ const KEYBOARD_NUDGE_MULTIPLIER = 10;
 const keyboardNudgeDirections: Partial<Record<string, Position>> = {
   ArrowLeft: { x: -1, y: 0 } as Position,
   ArrowRight: { x: 1, y: 0 } as Position,
-  ArrowUp: { x: 0, y: 1 } as Position,
-  ArrowDown: { x: 0, y: -1 } as Position,
+  ArrowUp: { x: 0, y: -1 } as Position,
+  ArrowDown: { x: 0, y: 1 } as Position,
 };
 
 export type SelectToolState = {
