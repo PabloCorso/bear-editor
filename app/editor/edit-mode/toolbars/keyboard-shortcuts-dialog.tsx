@@ -255,6 +255,16 @@ function getShortcutGroups(
     showDesktopDevelopmentShortcuts: boolean;
   },
 ): ShortcutGroup[] {
+  const artworkPickerShortcuts: ShortcutSubItem[] = [
+    {
+      shortcut: `${modifier} + Click / Long press`,
+      label: "Toggle asset in picker (Line / Draw)",
+    },
+    {
+      shortcut: "Shift + Click",
+      label: "Select asset range in picker (Line / Draw)",
+    },
+  ];
   const pipeAppleShortcuts: ShortcutSubItem[] = [
     {
       shortcut: getAdjustmentShortcutKeys("secondary"),
@@ -642,14 +652,7 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            {
-              shortcut: `${modifier} + Click / Long press`,
-              label: "Toggle asset in picker",
-            },
-            {
-              shortcut: "Shift + Click",
-              label: "Select asset range in picker",
-            },
+            ...artworkPickerShortcuts,
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
@@ -677,14 +680,7 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            {
-              shortcut: `${modifier} + Click / Long press`,
-              label: "Toggle asset in picker",
-            },
-            {
-              shortcut: "Shift + Click",
-              label: "Select asset range in picker",
-            },
+            ...artworkPickerShortcuts,
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
@@ -719,14 +715,7 @@ function getShortcutGroups(
           label: defaultTools.color.name,
           icon: <ColorToolIcon className="h-5 w-5" />,
           subItems: [
-            {
-              shortcut: `${modifier} + Click / Long press`,
-              label: "Toggle asset in picker",
-            },
-            {
-              shortcut: "Shift + Click",
-              label: "Select asset range in picker",
-            },
+            ...artworkPickerShortcuts,
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",

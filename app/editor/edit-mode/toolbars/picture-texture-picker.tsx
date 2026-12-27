@@ -67,6 +67,7 @@ type PictureTexturePickerProps = {
   rowHeaders?: Record<string, React.ReactNode>;
   maxColumns?: 4 | 6;
   embedded?: boolean;
+  selectionScope?: string;
   selectedKeys?: string[];
   onSelectionChange?: (keys: string[]) => void;
 };
@@ -80,12 +81,14 @@ export function PictureTexturePicker({
   rowHeaders,
   maxColumns = 6,
   embedded = false,
+  selectionScope,
   selectedKeys,
   onSelectionChange,
 }: PictureTexturePickerProps) {
   const onSelect = useToolSelection();
   const anchor = useRef<string | undefined>(undefined);
   const rangeBase = useRef<string[] | undefined>(undefined);
+  const lastSelection = useRef<string[] | undefined>(undefined);
   const pendingPress = useRef<{
     pointerId: number;
     x: number;
@@ -103,8 +106,16 @@ export function PictureTexturePicker({
   }
 
   useEffect(() => {
+    anchor.current = undefined;
+    rangeBase.current = undefined;
+    lastSelection.current = undefined;
     return cancelLongPress;
-  }, []);
+  }, [selectionScope]);
+
+  function applySelection(keys: string[]) {
+    lastSelection.current = keys;
+    onSelectionChange?.(keys);
+  }
 
   function toggleItem(key: string) {
     if (!onSelectionChange || !selectedKeys) return;
@@ -113,7 +124,7 @@ export function PictureTexturePicker({
     const next = selectedKeys.includes(key)
       ? selectedKeys.filter((selected) => selected !== key)
       : [...selectedKeys, key];
-    if (next.length) onSelectionChange(next);
+    if (next.length) applySelection(next);
   }
 
   function startLongPress(
@@ -167,6 +178,15 @@ export function PictureTexturePicker({
       return;
     }
     if (event.shiftKey) {
+      const last = lastSelection.current;
+      if (
+        !last ||
+        last.length !== selectedKeys.length ||
+        !last.every((key, index) => key === selectedKeys[index])
+      ) {
+        anchor.current = undefined;
+        rangeBase.current = undefined;
+      }
       anchor.current ??= selectedKeys.at(-1);
       rangeBase.current ??= selectedKeys;
       const start = items.findIndex(({ key }) => key === anchor.current);
@@ -178,7 +198,7 @@ export function PictureTexturePicker({
               .slice(Math.min(start, end), Math.max(start, end) + 1)
               .map(({ key }) => key);
       if (start > end) range.reverse();
-      onSelectionChange([...new Set([...rangeBase.current, ...range])]);
+      applySelection([...new Set([...rangeBase.current, ...range])]);
       return;
     }
     rangeBase.current = undefined;
@@ -187,7 +207,7 @@ export function PictureTexturePicker({
       toggleItem(item.key);
       return;
     }
-    onSelectionChange([item.key]);
+    applySelection([item.key]);
     onSelect?.();
   }
 

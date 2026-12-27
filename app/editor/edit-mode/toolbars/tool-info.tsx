@@ -1,4 +1,8 @@
-import { CheckIcon, XIcon } from "@phosphor-icons/react/dist/ssr";
+import {
+  ArrowsDownUpIcon,
+  CheckIcon,
+  XIcon,
+} from "@phosphor-icons/react/dist/ssr";
 import { Button, IconButton } from "~/components/ui/button";
 import {
   allowsFillSpill,
@@ -13,6 +17,8 @@ import { ArtworkAnchorControl } from "./picture-properties-toolbar";
 import {
   ArtworkPlacementTool,
   artworkModes,
+  artworkDistancePatch,
+  artworkPropertiesPatch,
   DEFAULT_ARTWORK_SPACING,
   MIN_ARTWORK_SPACING,
   MAX_ARTWORK_SPACING,
@@ -26,9 +32,7 @@ import type { PictureToolState } from "../tools/picture-tool";
 import {
   MAX_PICTURE_DISTANCE,
   MIN_PICTURE_DISTANCE,
-  PICTURE_DISTANCE_STEP,
   nextPictureClip,
-  normalizeDistance,
   pictureClipOptions,
 } from "~/editor/helpers/picture-properties";
 import { ShapeToolInfo } from "./shape-tool-control";
@@ -262,11 +266,7 @@ export function ToolInfo() {
           min={MIN_PICTURE_DISTANCE}
           max={MAX_PICTURE_DISTANCE}
           onAdjust={(delta) =>
-            setToolState(activeToolId, {
-              distance: normalizeDistance(
-                placement.distance + delta * PICTURE_DISTANCE_STEP,
-              ),
-            })
+            setToolState(activeToolId, artworkDistancePatch(placement, delta))
           }
         />
         {!fillMode && !grassMode && (
@@ -279,9 +279,12 @@ export function ToolInfo() {
               aria-label="Change clipping"
               title="Change clipping (Space)"
               onClick={() =>
-                setToolState(activeToolId, {
-                  clip: nextPictureClip(placement.clip),
-                })
+                setToolState(
+                  activeToolId,
+                  artworkPropertiesPatch(placement, {
+                    clip: nextPictureClip(placement.clip),
+                  }),
+                )
               }
             >
               space
@@ -337,6 +340,25 @@ export function ToolInfo() {
               })
             }
           />
+          {!!placement.alternateArtwork?.length && (
+            <CanvasTipSegment>
+              <IconButton
+                size="sm"
+                className="size-6 aria-pressed:bg-primary-hover/80"
+                aria-label="Reverse stacking order"
+                title="Reverse stacking order"
+                aria-pressed={!!placement.reverseStacking}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  setToolState(activeToolId, {
+                    reverseStacking: !placement.reverseStacking,
+                  })
+                }
+              >
+                <ArrowsDownUpIcon />
+              </IconButton>
+            </CanvasTipSegment>
+          )}
           {strokePreview && (
             <CanvasTipSegment>
               {strokePreview.error ??

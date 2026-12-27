@@ -1,4 +1,10 @@
-import { getArtworkChoices } from "../tools/artwork-placement-tool";
+import {
+  artworkPropertiesPatch,
+  artworkSelectionPatch,
+  getArtworkChoices,
+  isArtworkStrokeMode,
+  pruneArtworkAlternates,
+} from "../tools/artwork-placement-tool";
 import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import { Clip } from "~/editor/elma-types";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
@@ -96,82 +102,48 @@ function ColorListControl({
   useEffect(
     function synchronizeColorSelection() {
       if (!isLoaded) return;
-      const alternates = state?.alternateArtwork?.filter(({ name }) =>
-        colors.some(({ picture }) => picture.name === name),
-      );
-      if (alternates?.length !== state?.alternateArtwork?.length)
-        setToolState<ColorToolState>(defaultTools.color.id, {
-          alternateArtwork: alternates,
-          stampIndex: 0,
-        });
       if (!selectedColor) {
         if (state?.name) {
           setToolState<ColorToolState>(defaultTools.color.id, {
             name: "",
             alternateArtwork: undefined,
-            stampIndex: 0,
             propertiesMenu: undefined,
           });
         }
         return;
       }
-      if (state?.name === selectedColor.picture.name) return;
+      if (state?.name === selectedColor.picture.name) {
+        const patch = pruneArtworkAlternates(state, ({ name }) =>
+          colors.some(({ picture }) => picture.name === name),
+        );
+        if (patch) setToolState<ColorToolState>(defaultTools.color.id, patch);
+        return;
+      }
       setToolState<ColorToolState>(defaultTools.color.id, {
         name: selectedColor.picture.name,
         alternateArtwork: undefined,
-        stampIndex: 0,
         distance,
         clip,
       });
     },
-    [
-      isLoaded,
-      colors,
-      selectedColor,
-      state?.name,
-      state?.alternateArtwork,
-      distance,
-      clip,
-      setToolState,
-    ],
+    [isLoaded, colors, selectedColor, state, distance, clip, setToolState],
   );
 
   function updateColor(patch: Partial<ColorToolState>) {
     setToolState<ColorToolState>(defaultTools.color.id, patch);
   }
 
-  function activate(color: ColorSprite) {
-    updateColor({
-      name: color.picture.name,
-      distance,
-      clip,
-      alternateArtwork: undefined,
-      stampIndex: 0,
-    });
-  }
-
   function selectColors(keys: string[]) {
-    const [name, ...rest] = keys;
-    if (!name) return;
-    updateColor({
-      name,
-      distance,
-      clip,
-      alternateArtwork: rest.map((name) => ({ name, distance, clip })),
-      stampIndex: 0,
-    });
+    const patch = artworkSelectionPatch(
+      keys.map((name) => ({ name, distance, clip })),
+    );
+    if (patch) updateColor(patch);
   }
 
   function updateColorProperties(
     patch: Pick<Partial<ColorToolState>, "distance" | "clip">,
   ) {
-    updateColor({
-      ...patch,
-      alternateArtwork: state?.alternateArtwork?.map((choice) => ({
-        ...choice,
-        ...patch,
-      })),
-    });
+    updateColor(artworkPropertiesPatch(state, patch));
   }
 
   const menuOpen = useEditor(
@@ -192,7 +164,7 @@ function ColorListControl({
       isSelected: isFill
         ? selectedName === picture.name
         : selectedKeys.includes(picture.name),
-      onActivate: () => activate(color),
+      onActivate: () => selectColors([picture.name]),
     };
   });
 
@@ -231,9 +203,14 @@ function ColorListControl({
       <div className="flex max-h-full min-h-0 flex-col gap-1">
         {colors.length ? (
           <PictureTexturePicker
+            selectionScope={state?.mode ?? "stamp"}
             items={items}
-            selectedKeys={isFill ? undefined : selectedKeys}
-            onSelectionChange={isFill ? undefined : selectColors}
+            selectedKeys={
+              isArtworkStrokeMode(state?.mode) ? selectedKeys : undefined
+            }
+            onSelectionChange={
+              isArtworkStrokeMode(state?.mode) ? selectColors : undefined
+            }
             maxSpriteDimension={201}
             compact
             maxColumns={showAll ? 6 : 4}

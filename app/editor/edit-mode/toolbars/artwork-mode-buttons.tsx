@@ -8,6 +8,7 @@ import {
 } from "~/editor/use-editor-store";
 import {
   artworkModes,
+  isArtworkStrokeMode,
   type ArtworkMode,
   type ArtworkPlacementState,
 } from "../tools/artwork-placement-tool";
@@ -34,8 +35,7 @@ export function ArtworkModeButtons({ toolId }: { toolId: string }) {
             getTool(toolId)?.clear?.();
             setToolState<ArtworkPlacementState>(toolId, {
               mode: value,
-              stampIndex: 0,
-              ...(value === "fill" || value === "grass"
+              ...(!isArtworkStrokeMode(value)
                 ? { alternateArtwork: undefined }
                 : {}),
               stroke: undefined,

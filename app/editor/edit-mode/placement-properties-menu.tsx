@@ -5,6 +5,7 @@ import {
   useEditorActions,
   useEditorToolState,
 } from "~/editor/use-editor-store";
+import { artworkPropertiesPatch } from "./tools/artwork-placement-tool";
 import { defaultTools } from "./tools/default-tools";
 import { defaultAppleState, type AppleToolState } from "./tools/apple-tools";
 import type { PictureToolState } from "./tools/picture-tool";
@@ -112,26 +113,20 @@ export function PlacementPropertiesMenu() {
                 : placementToolState.clip
             }
             onDistanceChange={(distance) =>
-              setToolState(toolId, {
-                distance,
-                alternateArtwork: placementToolState.alternateArtwork?.map(
-                  (choice) => ({ ...choice, distance }),
-                ),
-              })
+              setToolState(
+                toolId,
+                artworkPropertiesPatch(placementToolState, { distance }),
+              )
             }
             onClipChange={
               placementToolState.mode === "fill" ||
               placementToolState.mode === "grass"
                 ? undefined
                 : (clip) =>
-                    setToolState(toolId, {
-                      clip,
-                      alternateArtwork:
-                        placementToolState.alternateArtwork?.map((choice) => ({
-                          ...choice,
-                          clip,
-                        })),
-                    })
+                    setToolState(
+                      toolId,
+                      artworkPropertiesPatch(placementToolState, { clip }),
+                    )
             }
           />
         </Toolbar>
