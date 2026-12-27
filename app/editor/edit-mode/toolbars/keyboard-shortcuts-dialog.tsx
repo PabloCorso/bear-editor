@@ -257,7 +257,7 @@ function getShortcutGroups(
 ): ShortcutGroup[] {
   const artworkPickerShortcuts: ShortcutSubItem[] = [
     {
-      shortcut: `${modifier} + Click / Long press`,
+      shortcut: `${modifier} + Click`,
       label: "Toggle asset in picker (Line / Draw)",
     },
     {
@@ -652,7 +652,6 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            ...artworkPickerShortcuts,
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
@@ -666,6 +665,7 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("tertiary"),
               label: "Adjust offset (Line / Draw)",
             },
+            ...artworkPickerShortcuts,
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
           ],
@@ -680,7 +680,6 @@ function getShortcutGroups(
             />
           ),
           subItems: [
-            ...artworkPickerShortcuts,
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
@@ -688,15 +687,6 @@ function getShortcutGroups(
             {
               shortcut: "Space",
               label: "Change clipping (Single / Line / Draw)",
-            },
-            { shortcut: "Space", label: "Cycle overflow options (Fill)" },
-            {
-              shortcut: getAdjustmentShortcutKeys("secondary"),
-              label: "Adjust height (Grass)",
-            },
-            {
-              shortcut: getAdjustmentShortcutKeys("tertiary"),
-              label: "Adjust end inset (Grass)",
             },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
@@ -706,8 +696,18 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("tertiary"),
               label: "Adjust offset (Line / Draw)",
             },
+            ...artworkPickerShortcuts,
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
+            { shortcut: "Space", label: "Cycle overflow options (Fill)" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust height (Grass)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust end inset (Grass)",
+            },
           ],
         },
         {
@@ -715,7 +715,6 @@ function getShortcutGroups(
           label: defaultTools.color.name,
           icon: <ColorToolIcon className="h-5 w-5" />,
           subItems: [
-            ...artworkPickerShortcuts,
             {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust distance",
@@ -723,15 +722,6 @@ function getShortcutGroups(
             {
               shortcut: "Space",
               label: "Change clipping (Single / Line / Draw)",
-            },
-            { shortcut: "Space", label: "Cycle overflow options (Fill)" },
-            {
-              shortcut: getAdjustmentShortcutKeys("secondary"),
-              label: "Adjust height (Grass)",
-            },
-            {
-              shortcut: getAdjustmentShortcutKeys("tertiary"),
-              label: "Adjust end inset (Grass)",
             },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
@@ -741,8 +731,18 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("tertiary"),
               label: "Adjust offset (Line / Draw)",
             },
+            ...artworkPickerShortcuts,
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
+            { shortcut: "Space", label: "Cycle overflow options (Fill)" },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust height (Grass)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust end inset (Grass)",
+            },
           ],
         },
         {
