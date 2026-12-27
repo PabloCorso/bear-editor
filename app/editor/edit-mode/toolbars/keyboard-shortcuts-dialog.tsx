@@ -37,6 +37,8 @@ import { cn, useAlternateModifier, useModifier } from "~/utils/misc";
 import { VertexIcon, getVertexIconProps } from "./vertex-tool-control";
 import {
   getNewLevelShortcut,
+  PREVIOUS_LEVEL_SHORTCUT,
+  NEXT_LEVEL_SHORTCUT,
   formatShortcutCode,
   FIT_TO_VIEW_SHORTCUT,
   TOGGLE_BOUNDS_SHORTCUT,
@@ -295,6 +297,14 @@ function getShortcutGroups(
         {
           shortcut: `${modifier} + O`,
           label: "Open",
+        },
+        {
+          shortcut: PREVIOUS_LEVEL_SHORTCUT,
+          label: "Open previous level",
+        },
+        {
+          shortcut: NEXT_LEVEL_SHORTCUT,
+          label: "Open next level",
         },
         {
           shortcut: `${modifier} + S`,

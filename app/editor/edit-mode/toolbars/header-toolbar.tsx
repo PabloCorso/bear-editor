@@ -89,7 +89,13 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip.js";
 
-import { getNewLevelShortcut, isNewLevelShortcut } from "./keyboard-shortcuts";
+import {
+  getNewLevelShortcut,
+  isNewLevelShortcut,
+  PREVIOUS_LEVEL_SHORTCUT,
+  NEXT_LEVEL_SHORTCUT,
+} from "./keyboard-shortcuts";
+import { isUserTyping } from "~/editor/helpers/event-handler";
 import { LevelFolderTip } from "./level-folder-tip";
 import { ToolInfo } from "./tool-info";
 import { CanvasTipSections, CanvasTips } from "./canvas-tip";
@@ -1085,41 +1091,96 @@ function LevelFileName({
   const navigationDisabled =
     isLoading || isNavigating || documentSession.saveState === "saving";
 
-  async function navigateToLevel(name: string) {
-    if (store.getState().collaboration) {
-      alert("Leave the session before opening another level.");
-      return;
-    }
-    if (navigatingRef.current || navigationDisabled) return;
-    navigatingRef.current = true;
-    setIsNavigating(true);
-    try {
-      if (!(await confirmDiscardChanges())) return;
-      if (!(await levelFolder.hasAccess())) {
-        setFolderLevels([]);
+  const navigateToLevel = useCallback(
+    async (name: string) => {
+      if (store.getState().collaboration) {
+        alert("Leave the session before opening another level.");
         return;
       }
-      const handle = await levelFolder.getLevelFileHandle(name);
-      const level = await editorLevelFromFile(await handle.getFile());
-      const result = await store.getState().fileSession.open(handle);
-      if (!result) return;
-      store.getState().actions.getActiveTool()?.clear?.();
-      replaceDocument({
-        level,
-        origin: { kind: "file", label: "File", canOverwrite: true },
-        displayName: result.fileName,
-        hasExternalHandle: true,
-      });
-      trackEvent("level_opened");
-      entrance.onNavigate();
-      triggerFitToView();
-    } catch (error) {
-      alert(`Import failed: ${error instanceof Error ? error.message : error}`);
-    } finally {
-      navigatingRef.current = false;
-      setIsNavigating(false);
-    }
-  }
+      if (navigatingRef.current || navigationDisabled) return;
+      navigatingRef.current = true;
+      setIsNavigating(true);
+      try {
+        if (!(await confirmDiscardChanges())) return;
+        if (!(await levelFolder.hasAccess())) {
+          setFolderLevels([]);
+          return;
+        }
+        const handle = await levelFolder.getLevelFileHandle(name);
+        const level = await editorLevelFromFile(await handle.getFile());
+        const result = await store.getState().fileSession.open(handle);
+        if (!result) return;
+        store.getState().actions.getActiveTool()?.clear?.();
+        replaceDocument({
+          level,
+          origin: { kind: "file", label: "File", canOverwrite: true },
+          displayName: result.fileName,
+          hasExternalHandle: true,
+        });
+        trackEvent("level_opened");
+        entrance.onNavigate();
+        triggerFitToView();
+      } catch (error) {
+        alert(
+          `Import failed: ${error instanceof Error ? error.message : error}`,
+        );
+      } finally {
+        navigatingRef.current = false;
+        setIsNavigating(false);
+      }
+    },
+    [
+      store,
+      navigationDisabled,
+      confirmDiscardChanges,
+      levelFolder,
+      replaceDocument,
+      entrance,
+      triggerFitToView,
+    ],
+  );
+
+  useEffect(() => {
+    if (!canNavigateFolder) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey ||
+        isUserTyping(event.target) ||
+        isUserTyping() ||
+        (event.target instanceof Element &&
+          event.target.closest('[role="dialog"], [role="menu"]')) ||
+        store.getState().isPlayMode
+      )
+        return;
+
+      const name =
+        event.key === PREVIOUS_LEVEL_SHORTCUT
+          ? previousFile
+          : event.key === NEXT_LEVEL_SHORTCUT
+            ? nextFile
+            : null;
+      if (!name) return;
+
+      event.preventDefault();
+      if (!event.repeat && !navigationDisabled) void navigateToLevel(name);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    canNavigateFolder,
+    previousFile,
+    nextFile,
+    navigationDisabled,
+    navigateToLevel,
+    store,
+  ]);
 
   if (!fileName) return null;
 
@@ -1154,6 +1215,7 @@ function LevelFileName({
                   ? `Previous level: ${previousFile}`
                   : "Previous level"
               }
+              aria-keyshortcuts={PREVIOUS_LEVEL_SHORTCUT}
               disabled={navigationDisabled || !previousFile}
               onClick={() => previousFile && void navigateToLevel(previousFile)}
             >
@@ -1184,6 +1246,7 @@ function LevelFileName({
               size="sm"
               className="level-file-name-piece level-file-name-next size-7 rounded-none rounded-br-xs bg-screen/80 shadow-[0_1px_2px_rgb(0_0_0/0.12)] disabled:opacity-100"
               aria-label={nextFile ? `Next level: ${nextFile}` : "Next level"}
+              aria-keyshortcuts={NEXT_LEVEL_SHORTCUT}
               disabled={navigationDisabled || !nextFile}
               onClick={() => nextFile && void navigateToLevel(nextFile)}
             >

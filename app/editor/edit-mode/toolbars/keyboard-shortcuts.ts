@@ -60,6 +60,8 @@ export const FIT_TO_VIEW_SHORTCUT = "Z";
 export const TOGGLE_BOUNDS_SHORTCUT = "B";
 export const AI_GUIDE_SHORTCUT = "Shift + A";
 export const OPEN_KEYBOARD_SHORTCUTS_SHORTCUT = "?";
+export const PREVIOUS_LEVEL_SHORTCUT = "F2";
+export const NEXT_LEVEL_SHORTCUT = "F3";
 
 export function isAiGuideShortcut(event: KeyboardEvent) {
   return (
