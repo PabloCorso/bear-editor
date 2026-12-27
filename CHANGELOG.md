@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-27
 
+- Group image import and export under Images and add an AI guide for tracing images into polygons.
 - Open the previous or next level in the configured folder using F2 and F3 ([#118](https://github.com/PabloCorso/bear-editor/issues/118)) @Sla.
 - Add U, D, I and E shortcuts for polygon Boolean tools and apply them directly to two selected polygons ([#111](https://github.com/PabloCorso/bear-editor/issues/111)).
 - Keep collaboration rooms open without an inactivity timeout; ended room names can be reused ([#142](https://github.com/PabloCorso/bear-editor/issues/142)) @Tarogato.
