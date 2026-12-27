@@ -1,6 +1,6 @@
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr";
+import { DotsThreeIcon, PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr";
 import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import {
   ShapeTool,
@@ -27,7 +27,13 @@ import {
 } from "./tool";
 import { PictureTexturePicker } from "./picture-texture-picker";
 import { PlacementAnchorControl } from "./picture-properties-toolbar";
-import { Popover, PopoverTrigger } from "~/components/ui/popover";
+import { Popover, PopoverClose, PopoverTrigger } from "~/components/ui/popover";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import { Button, IconButton } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
@@ -37,10 +43,7 @@ import {
   CanvasTipNumberControl,
 } from "./canvas-tip";
 import { cn } from "~/utils/misc";
-import {
-  SettingsPopoverContent,
-  SettingsPopoverFields,
-} from "./settings-popover";
+import { SettingsPopoverContent } from "./settings-popover";
 
 // Toolbar icons always use the default geometry, independently of the draft.
 const builtinShapeItems = builtinShapes.map((shape) => ({
@@ -197,6 +200,7 @@ function ShapeProperties({
   onDelete: () => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
   return (
     <Popover modal={false} onOpenChange={() => setConfirmDelete(false)}>
       <PopoverTrigger>
@@ -212,10 +216,41 @@ function ShapeProperties({
         </IconButton>
       </PopoverTrigger>
       <SettingsPopoverContent
-        title="Shape properties"
-        closeLabel="Close shape properties"
+        title="Edit shape"
+        aria-label="Edit shape"
+        headerAction={
+          <DropdownMenu
+            modal={false}
+            onOpenChange={() => setConfirmDelete(false)}
+          >
+            <DropdownMenuTrigger>
+              <IconButton
+                type="button"
+                size="sm"
+                iconSize="sm"
+                className="size-6 text-secondary hover:text-primary"
+                aria-label="Shape actions"
+              >
+                <DotsThreeIcon weight="bold" />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={4}>
+              <DropdownMenuItem
+                className="text-red-300"
+                closeOnClick={confirmDelete}
+                onClick={() => {
+                  if (confirmDelete) onDelete();
+                  else setConfirmDelete(true);
+                }}
+              >
+                {confirmDelete ? "Confirm deletion" : "Delete shape"}
+              </DropdownMenuItem>
+              {confirmDelete && <DropdownMenuItem>Cancel</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
       >
-        <SettingsPopoverFields>
+        <div className="flex min-w-44 flex-col gap-1">
           <label
             htmlFor={`shape-name-${shape.id}`}
             className="text-xs font-bold text-secondary"
@@ -223,12 +258,13 @@ function ShapeProperties({
             Name
           </label>
           <Input
+            ref={nameInput}
             key={shape.name}
             id={`shape-name-${shape.id}`}
             size="sm"
             defaultValue={shape.name}
             maxLength={80}
-            className="w-32"
+            className="w-full"
             onFocus={(event) => event.currentTarget.select()}
             onBlur={(event) => {
               const name = event.currentTarget.value.trim() || shape.name;
@@ -247,22 +283,18 @@ function ShapeProperties({
               }
             }}
           />
-        </SettingsPopoverFields>
-        <div className="mt-2 border-t border-separator pt-2">
-          <Button
-            type="button"
-            size="sm"
-            className={cn(
-              "w-full text-red-300 hover:bg-red-950/50 hover:text-red-200",
-              confirmDelete && "bg-red-950/50 text-red-200",
-            )}
-            onClick={() => {
-              if (confirmDelete) onDelete();
-              else setConfirmDelete(true);
-            }}
-          >
-            {confirmDelete ? "Confirm delete" : "Delete shape"}
-          </Button>
+        </div>
+        <div className="mt-3 flex justify-end">
+          <PopoverClose>
+            <Button
+              type="button"
+              size="sm"
+              variant="accent"
+              onClick={() => nameInput.current?.blur()}
+            >
+              Done
+            </Button>
+          </PopoverClose>
         </div>
       </SettingsPopoverContent>
     </Popover>
