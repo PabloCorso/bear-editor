@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 - Rename Replace to Convert to and improve artwork selection, live previews and texture mask preservation ([#141](https://github.com/PabloCorso/bear-editor/issues/141)) @Tarogato @insguy.
 - Draw ellipses from their center, choose a placement anchor per shape, and simplify Shapes ([#175](https://github.com/PabloCorso/bear-editor/issues/175)) @Sla.
 - Show Shapes in a responsive grid and resize custom shapes containing objects and pictures.
+- Prevent mobile crashes and improve performance when placing complex custom shapes.
 - Use Page Up and Page Down for level navigation, H for shapes, Shift+H for Hand and L for level properties.
 - Set artwork placement anchors using 1–5.
 - Open topology check with Shift+C ([#173](https://github.com/PabloCorso/bear-editor/issues/173)) @Sla.

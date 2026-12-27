@@ -1,5 +1,5 @@
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
-import { Tool } from "./tool-interface";
+import { Tool, type ToolDraft } from "./tool-interface";
 import { defaultTools } from "./default-tools";
 import type { EventContext } from "~/editor/helpers/event-handler";
 import type { Polygon, Position } from "~/editor/elma-types";
@@ -29,6 +29,12 @@ import {
 } from "~/editor/constants";
 import { placementAnchors } from "~/editor/helpers/placement-anchor";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
+import { reusePolygonTriangulation } from "~/editor/render/webgl-geometry";
+import {
+  isPointVisible,
+  isPolygonVisible,
+} from "~/editor/render/world-derived-data-cache";
+import type { WorldRect } from "~/editor/render/world-geometry";
 
 export type ShapeToolState = {
   shapeId: string;
@@ -50,6 +56,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
   readonly meta = defaultTools.shape;
   private pointerDown?: Position;
   private dragged = false;
+  private draftCache?: { key: unknown[]; draft: ToolDraft };
 
   onActivate() {
     if (!this.getState().toolState)
@@ -59,6 +66,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
     this.clear();
   }
   clear() {
+    this.draftCache = undefined;
     this.pointerDown = undefined;
     this.dragged = false;
     this.getState().setToolState({
@@ -188,45 +196,80 @@ export class ShapeTool extends Tool<ShapeToolState> {
   getCursor() {
     return "crosshair";
   }
-  getDrafts(bypass?: boolean): Partial<ShapeContent> {
+  getDrafts(bypass?: boolean): ToolDraft {
     const { state, toolState } = this.getState();
-    if (!toolState) return {};
-    if (!toolState.start && !state.mouseOnCanvas) return {};
+    if (!toolState || (!toolState.start && !state.mouseOnCanvas)) {
+      this.draftCache = undefined;
+      return {};
+    }
     const shape =
       state.customShapes.find((s) => s.id === toolState.shapeId) ??
       builtinShapes.find((shape) => shape.id === toolState.shapeId)?.id;
     if (!shape) return {};
     const anchor = getShapeAnchor(state.shapeAnchors, toolState.shapeId);
-    if (toolState.start && toolState.end && this.dragged) {
-      const end = this.snapPosition(toolState.end, bypass);
-      if (typeof shape === "object") {
-        if (!isResizableShape(shape))
-          return this.getPlacementContent(shape, end);
-        return (
-          resizeShapeContent({
-            shape,
-            anchor,
-            start: toolState.start,
-            end,
-            constrain: !!toolState.constrain,
-          }) ?? {}
-        );
-      }
-      return {
-        polygons: createShapePolygons({
-          shape,
-          ...toolState,
-          anchor,
-          start: toolState.start,
-          end,
-        }),
+    const resizing = Boolean(toolState.start && toolState.end && this.dragged);
+    const position = resizing
+      ? this.snapPosition(toolState.end!, bypass)
+      : (toolState.start ?? this.snapPosition(state.mousePosition, bypass));
+    const key = [
+      shape,
+      anchor,
+      resizing,
+      position.x,
+      position.y,
+      toolState.start?.x,
+      toolState.start?.y,
+      toolState.constrain,
+      toolState.ellipseVertices,
+      toolState.starPoints,
+      toolState.starInnerRadius,
+    ];
+    // The scene, overlays and collaboration all request the same draft.
+    // Reuse geometry (and its render caches) until the placement really changes.
+    if (
+      this.draftCache &&
+      key.every((value, index) => value === this.draftCache!.key[index])
+    )
+      return this.draftCache.draft;
+
+    let draft: ToolDraft;
+    if (typeof shape === "object") {
+      draft =
+        resizing && isResizableShape(shape)
+          ? (resizeShapeContent({
+              shape,
+              anchor,
+              start: toolState.start!,
+              end: position,
+              constrain: !!toolState.constrain,
+            }) ?? {})
+          : this.getPlacementContent(shape, position);
+      // Translation and positive scaling preserve triangle indices.
+      draft.polygons?.forEach((polygon, index) => {
+        if (!polygon.grass)
+          reusePolygonTriangulation(
+            polygon.vertices,
+            shape.polygons[index].vertices,
+          );
+      });
+      // Grass bitmaps depend on world-space size, so composing one per pointer
+      // move is expensive and can exhaust mobile canvas/GPU memory.
+      draft.simpleGrassPreview = true;
+    } else {
+      draft = {
+        polygons: resizing
+          ? createShapePolygons({
+              shape,
+              ...toolState,
+              anchor,
+              start: toolState.start!,
+              end: position,
+            })
+          : this.getPlacementPolygons(shape, position),
       };
     }
-    const position =
-      toolState.start ?? this.snapPosition(state.mousePosition, bypass);
-    if (typeof shape === "object")
-      return this.getPlacementContent(shape, position);
-    return { polygons: this.getPlacementPolygons(shape, position) };
+    this.draftCache = { key, draft };
+    return draft;
   }
 
   private getPlacementPolygons(
@@ -263,30 +306,39 @@ export class ShapeTool extends Tool<ShapeToolState> {
     }));
   }
 
-  getWorldOverlays(): WorldRenderOverlayItem[] {
+  getWorldOverlays({
+    viewportRect,
+  }: {
+    viewportRect: WorldRect;
+  }): WorldRenderOverlayItem[] {
     const { state } = this.getState();
-    return (this.getDrafts().polygons ?? []).flatMap((p) => [
-      {
-        type: "polyline" as const,
-        points: [...p.vertices, p.vertices[0]],
-        color: uiColors.boundsSelected,
-        width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
-        opacity: 0.75,
-      },
-      ...p.vertices.map((v) => ({
-        type: "rect" as const,
-        position: {
-          x: v.x - uiSelectionHandle.halfWidthPx / state.zoom,
-          y: v.y - uiSelectionHandle.halfWidthPx / state.zoom,
+    return (this.getDrafts().polygons ?? [])
+      .filter((polygon) => isPolygonVisible(polygon, viewportRect))
+      .flatMap((p) => [
+        {
+          type: "polyline" as const,
+          points: p.vertices,
+          closed: true,
+          color: uiColors.boundsSelected,
+          width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
+          opacity: 0.75,
         },
-        width: (uiSelectionHandle.halfWidthPx * 2) / state.zoom,
-        height: (uiSelectionHandle.halfWidthPx * 2) / state.zoom,
-        fillColor: uiColors.vertexDraftPointFill,
-        strokeColor: uiColors.vertexDraftPointStroke,
-        lineWidth: 1 / state.zoom,
-        layer: "top" as const,
-      })),
-    ]);
+        ...p.vertices
+          .filter((v) => isPointVisible(v, viewportRect))
+          .map((v) => ({
+            type: "rect" as const,
+            position: {
+              x: v.x - uiSelectionHandle.halfWidthPx / state.zoom,
+              y: v.y - uiSelectionHandle.halfWidthPx / state.zoom,
+            },
+            width: (uiSelectionHandle.halfWidthPx * 2) / state.zoom,
+            height: (uiSelectionHandle.halfWidthPx * 2) / state.zoom,
+            fillColor: uiColors.vertexDraftPointFill,
+            strokeColor: uiColors.vertexDraftPointStroke,
+            lineWidth: 1 / state.zoom,
+            layer: "top" as const,
+          })),
+      ]);
   }
   private commit(bypass?: boolean) {
     const drafts = this.getDrafts(bypass);

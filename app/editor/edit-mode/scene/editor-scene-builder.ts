@@ -34,6 +34,7 @@ type ScenePolygon = {
   vertices: WorldPoint[];
   grass?: boolean;
   grassDepth?: number;
+  simpleGrassPreview?: boolean;
   opacity?: number;
 };
 
@@ -124,6 +125,7 @@ export function buildEditorWorldScene({
           isGrass: Boolean(polygon.grass),
           grassEdgeIndices,
           grassDepth: polygon.grassDepth,
+          simpleGrassPreview: polygon.simpleGrassPreview,
           opacity: polygon.opacity,
           layerFade:
             polygon.grass && polygon.opacity === undefined
@@ -382,6 +384,7 @@ function getScenePolygons(
     drafts?.polygons?.map((polygon) => ({
       ...polygon,
       opacity: drafts.polygonOpacity,
+      simpleGrassPreview: drafts.simpleGrassPreview,
     })) || [];
   const vertexToolState = state.actions.getToolState<VertexToolState>("vertex");
   const scenePolygons: ScenePolygon[] = vertexToolState?.editingPolygon

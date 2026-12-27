@@ -1,10 +1,7 @@
-import { useState } from "react";
+import { memo, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr";
-import {
-  useEditor,
-  useEditorActions,
-  useEditorToolState,
-} from "~/editor/use-editor-store";
+import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import {
   ShapeTool,
   defaultShapeState,
@@ -58,7 +55,7 @@ const builtinShapeItems = builtinShapes.map((shape) => ({
   }),
 }));
 
-export function ShapePreview({
+export const ShapePreview = memo(function ShapePreview({
   polygons,
   custom,
   className,
@@ -125,11 +122,14 @@ export function ShapePreview({
       ))}
     </svg>
   );
-}
+});
 
 export function ShapeToolControl(props: ToolControlButtonProps) {
-  const toolState =
-    useEditorToolState<ShapeToolState>("shape") ?? defaultShapeState;
+  const shapeId = useEditor(
+    (state) =>
+      state.actions.getToolState<ShapeToolState>("shape")?.shapeId ??
+      defaultShapeState.shapeId,
+  );
   const shapes = useEditor((state) => state.customShapes);
   const { getTool, setCustomShapes } = useEditorActions();
   const items = [
@@ -156,7 +156,7 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
           key: item.id,
           label: item.name,
           title: item.name,
-          isSelected: item.id === toolState.shapeId,
+          isSelected: item.id === shapeId,
           onActivate: () => tool()?.selectShape(item.id),
           preview: (
             <ShapePreview
@@ -176,8 +176,7 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
                 )
               }
               onDelete={() => {
-                if (item.id === toolState.shapeId)
-                  tool()?.selectShape("ellipse");
+                if (item.id === shapeId) tool()?.selectShape("ellipse");
                 setCustomShapes(shapes.filter((shape) => shape.id !== item.id));
               }}
             />
@@ -271,8 +270,14 @@ function ShapeProperties({
 }
 
 export function ShapeToolInfo() {
-  const state =
-    useEditorToolState<ShapeToolState>("shape") ?? defaultShapeState;
+  const state = useEditor(
+    useShallow((editor) => {
+      const { shapeId, ellipseVertices, starPoints, starInnerRadius } =
+        editor.actions.getToolState<ShapeToolState>("shape") ??
+        defaultShapeState;
+      return { shapeId, ellipseVertices, starPoints, starInnerRadius };
+    }),
+  );
   const { getTool, setShapeAnchor } = useEditorActions();
   const anchor = useEditor((editor) =>
     getShapeAnchor(editor.shapeAnchors, state.shapeId),

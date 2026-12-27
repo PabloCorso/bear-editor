@@ -38,6 +38,7 @@ export type WorldRenderPolygonItem = {
   isGrass: boolean;
   grassEdgeIndices: number[];
   grassDepth?: number;
+  simpleGrassPreview?: boolean;
   opacity?: number;
   layerFade?: number;
 };

@@ -20,6 +20,7 @@ export type PlacementPropertiesMenuState = {
 export type ToolDraft = {
   polygons?: Polygon[];
   polygonOpacity?: number;
+  simpleGrassPreview?: boolean;
   // Complete terrain replacement for non-destructive boolean previews.
   replacementPolygons?: Polygon[];
   // Full object/artwork lists for a non-destructive replacement preview.

@@ -51,10 +51,9 @@ export const DEFAULT_GRASS_MAX_SLOPE_DEGREES = getMaxGrassSlopeDegrees([
 ]);
 
 const grassBordersCache = new WeakMap<ImageBitmap, number[]>();
-const grassTextureCache = new WeakMap<
-  LgrAssets,
-  Map<string, GrassTextureComposition | null>
->();
+// Bound editor canvas allocations before creating either the texture or mask.
+const MAX_GRASS_TEXTURE_SIDE = 4096;
+const MAX_GRASS_TEXTURE_PIXELS = 4 * 1024 * 1024;
 
 export function getMaxGrassSlopeDegrees(variants: GrassSlopeVariant[]) {
   return variants.reduce((maxSlope, variant) => {
@@ -75,34 +74,22 @@ export function composeGrassTexture({
 }): GrassTextureComposition | null {
   if (!lgrAssets) return null;
 
-  const cacheKey = vertices
-    .map((vertex) => `${vertex.x.toFixed(4)},${vertex.y.toFixed(4)}`)
-    .join(";");
-  const cache =
-    grassTextureCache.get(lgrAssets) ??
-    new Map<string, GrassTextureComposition | null>();
-  if (!grassTextureCache.has(lgrAssets)) {
-    grassTextureCache.set(lgrAssets, cache);
+  // A resized shape can have an arbitrarily large world-space extent.
+  // Avoid building an enormous per-pixel heightmap in that case.
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (const vertex of vertices) {
+    minX = Math.min(minX, vertex.x);
+    maxX = Math.max(maxX, vertex.x);
   }
-
-  const cached = cache.get(cacheKey);
-  if (cached !== undefined) return cached;
+  if ((maxX - minX) * ELMA_PIXELS_PER_WORLD_UNIT > MAX_GRASS_TEXTURE_SIDE)
+    return null;
 
   const { qgrass, variants } = getGrassVariants(lgrAssets);
-  if (variants.length < 2) {
-    cache.set(cacheKey, null);
-    return null;
-  }
-
+  if (variants.length < 2) return null;
   const placements = calculateGrassPlacements(vertices, variants);
-  if (placements.length === 0) {
-    cache.set(cacheKey, null);
-    return null;
-  }
-
-  const composedCanvas = composeGrassCanvas({ placements, qgrass });
-  cache.set(cacheKey, composedCanvas);
-  return composedCanvas;
+  if (!placements.length) return null;
+  return composeGrassCanvas({ placements, qgrass });
 }
 
 export function composePlayGrass(
@@ -379,6 +366,14 @@ function composeGrassCanvas({
 
   const widthPx = Math.max(1, Math.round(maxXPx - minXPx));
   const heightPx = Math.max(1, Math.round(maxYPx - minYPx));
+  if (
+    !origin &&
+    (widthPx > MAX_GRASS_TEXTURE_SIDE ||
+      heightPx > MAX_GRASS_TEXTURE_SIDE ||
+      widthPx * heightPx > MAX_GRASS_TEXTURE_PIXELS)
+  )
+    return null;
+
   const canvas = document.createElement("canvas");
   canvas.width = widthPx;
   canvas.height = heightPx;
@@ -444,6 +439,7 @@ function composeGrassCanvas({
   canvasCtx.globalCompositeOperation = "destination-in";
   canvasCtx.drawImage(maskCanvas, 0, 0);
   canvasCtx.globalCompositeOperation = "source-over";
+  maskCanvas.width = maskCanvas.height = 0;
 
   for (const placement of placements) {
     canvasCtx.drawImage(

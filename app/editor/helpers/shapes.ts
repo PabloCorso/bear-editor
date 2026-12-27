@@ -70,23 +70,22 @@ export function shapeBounds(polygons: Polygon[]) {
 }
 
 export function shapeContentBounds(content: ShapeContent) {
-  const points = [
-    ...content.polygons.flatMap((polygon) => polygon.vertices),
-    ...content.apples.map((apple) => apple.position),
-    ...content.killers,
-    ...content.flowers,
-    ...content.pictures.map((picture) => picture.position),
-  ];
   let minX = Infinity,
     minY = Infinity,
     maxX = -Infinity,
     maxY = -Infinity;
-  for (const { x, y } of points) {
+  const include = ({ x, y }: Position) => {
     minX = Math.min(minX, x);
     minY = Math.min(minY, y);
     maxX = Math.max(maxX, x);
     maxY = Math.max(maxY, y);
-  }
+  };
+  for (const polygon of content.polygons)
+    for (const vertex of polygon.vertices) include(vertex);
+  for (const apple of content.apples) include(apple.position);
+  for (const killer of content.killers) include(killer);
+  for (const flower of content.flowers) include(flower);
+  for (const picture of content.pictures) include(picture.position);
   return { minX, minY, width: maxX - minX, height: maxY - minY };
 }
 

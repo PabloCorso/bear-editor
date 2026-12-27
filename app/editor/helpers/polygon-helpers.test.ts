@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
 import type { EditorState } from "../editor-state";
+import { createEditorStore } from "../editor-store";
+import { ShapeTool } from "../edit-mode/tools/shape-tool";
+import { buildEditorWorldScene } from "../edit-mode/scene/editor-scene-builder";
+import { getCachedTriangulation } from "../render/webgl-geometry";
+import { normalizeShapeContent } from "./shapes";
 import {
   emptyLayerControls,
   layerDistanceScope,
@@ -205,5 +210,97 @@ describe("Polygon contents selection", () => {
     );
     expect(restricted.selectedObjects).toEqual([apple.position]);
     expect(restricted.selectedPictures).toEqual([artwork.position]);
+  });
+});
+
+describe("Complex custom shape placement", () => {
+  it("reuses each draft and triangulation, previews grass without bitmaps and commits full geometry", () => {
+    const store = createEditorStore({ initialToolId: "shape" });
+    const shapeTool = new ShapeTool(store);
+    const polygon = {
+      grass: false,
+      vertices: Array.from({ length: 400 }, (_, index) => {
+        const angle = (index * Math.PI * 2) / 400;
+        const radius = index % 2 ? 20 : 15;
+        return {
+          x: 30 + radius * Math.cos(angle),
+          y: 30 + radius * Math.sin(angle),
+        };
+      }),
+    };
+    const shape = {
+      id: "complex",
+      name: "Complex",
+      ...normalizeShapeContent({
+        polygons: [
+          polygon,
+          ...Array.from({ length: 36 }, (_, i) => rectangle(i, i + 2, true)),
+        ],
+        apples: [
+          { position: { x: 20, y: 20 }, animation: 1, gravity: Gravity.None },
+        ],
+        killers: [{ x: 10, y: 15 }],
+        flowers: [{ x: 40, y: 40 }],
+        pictures: [
+          {
+            position: { x: 20, y: 30 },
+            name: "tree1",
+            texture: "",
+            mask: "",
+            distance: 500,
+            clip: Clip.Unclipped,
+          },
+        ],
+      })!,
+    };
+    store.setState({
+      customShapes: [shape],
+      mouseOnCanvas: true,
+      toolsMap: new Map([["shape", shapeTool]]),
+    });
+    shapeTool.onActivate();
+    shapeTool.selectShape(shape.id);
+    const event = { button: 0, shiftKey: false, altKey: true } as PointerEvent;
+    const at = (x: number, y: number) => ({
+      worldPos: { x, y },
+      screenX: x,
+      screenY: y,
+    });
+    const viewportRect = { minX: -1000, minY: -1000, maxX: 1000, maxY: 1000 };
+    const buildScene = () =>
+      buildEditorWorldScene({
+        state: store.getState(),
+        viewportRect,
+        viewportSize: { width: 2000, height: 2000 },
+      });
+    shapeTool.onPointerDown(event, at(0, 0));
+    const sourceTriangles = getCachedTriangulation(shape.polygons[0].vertices);
+    for (let i = 1; i <= 120; i++) {
+      shapeTool.onPointerMove(event, at(i + 10, i + 5));
+      const draft = shapeTool.getDrafts(true);
+      expect(shapeTool.getDrafts(true)).toBe(draft);
+      expect(getCachedTriangulation(draft.polygons![0].vertices)).toBe(
+        sourceTriangles,
+      );
+      expect(draft.polygons).toHaveLength(shape.polygons.length);
+      const grass = buildScene().polygons.filter((p) => p.isGrass);
+      expect(grass).toHaveLength(36);
+      expect(grass.every((p) => p.simpleGrassPreview)).toBe(true);
+    }
+    const finalDraft = shapeTool.getDrafts(true);
+    shapeTool.onPointerUp(event, at(130, 125));
+    expect(store.getState().polygons).toEqual(finalDraft.polygons);
+    expect(store.getState().apples).toEqual(finalDraft.apples);
+    expect(store.getState().killers).toEqual(finalDraft.killers);
+    expect(store.getState().flowers).toEqual(finalDraft.flowers);
+    expect(store.getState().pictures).toEqual(finalDraft.pictures);
+    expect(
+      buildEditorWorldScene({
+        state: store.getState(),
+        viewportRect,
+        viewportSize: { width: 2000, height: 2000 },
+        includeDrafts: false,
+      }).polygons.every((p) => !p.simpleGrassPreview),
+    ).toBe(true);
   });
 });

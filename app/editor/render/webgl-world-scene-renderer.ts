@@ -165,6 +165,7 @@ export class WebGLWorldSceneRenderer implements WorldSceneRenderer {
   }
 
   destroy() {
+    this.polygonDrawer.clearGrassTextures();
     this.renderContext.destroy();
   }
 }
