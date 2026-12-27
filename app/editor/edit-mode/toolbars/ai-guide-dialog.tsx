@@ -31,34 +31,57 @@ const AI_DOCUMENTATION_URL = "https://beareditor.com/llms.txt";
 const LINKED_AI_CONTEXT = `Context: ${AI_DOCUMENTATION_URL}`;
 const COPY_FEEDBACK_DURATION = 2000;
 
+const IMAGE_TRACE_REQUEST = "Trace my attached image into ground polygons.";
+
 const EXAMPLE_REQUESTS = [
   "What can you help me create in Bear Editor?",
-  "Turn my attached image into ground polygons.",
+  IMAGE_TRACE_REQUEST,
   "Create a quick level with few apples.",
 ];
 
-export function AiGuideDialog(props: DialogProps) {
+export function AiGuideDialog({
+  mode = "general",
+  ...props
+}: DialogProps & { mode?: "general" | "image-to-polygons" }) {
+  const isImageTrace = mode === "image-to-polygons";
   return (
     <Dialog {...props}>
       <DialogContent>
         <DialogHeader showCloseButton>
           <div>
-            <DialogTitle>Create with AI</DialogTitle>
+            <DialogTitle>
+              {isImageTrace ? "Image to polygons" : "Create with AI"}
+            </DialogTitle>
             <DialogDescription className="mt-0.5 text-secondary">
-              Copy a prompt or open it directly in your AI chat.
+              {isImageTrace
+                ? "Turn an image into editable polygons using your AI assistant."
+                : "Copy a prompt or open it directly in your AI chat."}
             </DialogDescription>
           </div>
         </DialogHeader>
         <DialogBody className="gap-5 pb-6 text-base">
-          <UniversalPrompt />
-          <ExampleRequests />
+          {isImageTrace ? (
+            <>
+              <ContextPrompt request={IMAGE_TRACE_REQUEST} />
+              <ol className="list-decimal space-y-1.5 pl-5 text-sm text-secondary">
+                <li>Attach your image in the AI chat and submit the prompt.</li>
+                <li>Copy the generated JSON.</li>
+                <li>Paste it into Bear Editor.</li>
+              </ol>
+            </>
+          ) : (
+            <>
+              <ContextPrompt />
+              <ExampleRequests />
+            </>
+          )}
         </DialogBody>
       </DialogContent>
     </Dialog>
   );
 }
 
-function UniversalPrompt() {
+function ContextPrompt({ request = "" }: { request?: string }) {
   return (
     <section className="relative rounded-md bg-primary/30 py-2 pr-20 pl-3">
       <p className="text-sm leading-6 select-text">
@@ -67,15 +90,15 @@ function UniversalPrompt() {
           href={AI_DOCUMENTATION_URL}
           target="_blank"
           rel="noreferrer"
-          className="underline underline-offset-4"
+          className="break-words underline underline-offset-4"
         >
           {AI_DOCUMENTATION_URL}
         </a>
       </p>
-      <div className="absolute top-1 right-1 flex gap-1">
-        <CopyPromptButton request="" />
-        <OpenInAiMenu text={withRequest(LINKED_AI_CONTEXT)} />
-      </div>
+      {request && (
+        <p className="mt-2 text-sm leading-6 italic select-text">{request}</p>
+      )}
+      <PromptActions request={request} />
     </section>
   );
 }
@@ -91,10 +114,7 @@ function ExampleRequests() {
             className="relative rounded-md bg-primary/30 py-2 pr-20 pl-3"
           >
             <span className="leading-6 italic select-text">{request}</span>
-            <div className="absolute top-1 right-1 flex gap-1">
-              <CopyPromptButton request={request} />
-              <OpenInAiMenu text={withRequest(LINKED_AI_CONTEXT, request)} />
-            </div>
+            <PromptActions request={request} />
           </li>
         ))}
       </ul>
@@ -102,11 +122,20 @@ function ExampleRequests() {
   );
 }
 
-function withRequest(context: string, request = "") {
-  return request ? `${context}\n\n${request}` : context;
+function PromptActions({ request }: { request: string }) {
+  const text = request
+    ? `${LINKED_AI_CONTEXT}\n\n${request}`
+    : LINKED_AI_CONTEXT;
+
+  return (
+    <div className="absolute top-1 right-1 flex gap-1">
+      <CopyPromptButton text={text} />
+      <OpenInAiMenu text={text} />
+    </div>
+  );
 }
 
-function CopyPromptButton({ request }: { request: string }) {
+function CopyPromptButton({ text }: { text: string }) {
   const [status, setStatus] = useState<"" | "copied" | "error">("");
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const resetTimer = useRef<number | undefined>(undefined);
@@ -127,7 +156,7 @@ function CopyPromptButton({ request }: { request: string }) {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(withRequest(LINKED_AI_CONTEXT, request));
+      await navigator.clipboard.writeText(text);
       showFeedback("copied");
     } catch {
       showFeedback("error");
