@@ -41,6 +41,7 @@ import {
   getNewLevelShortcut,
   PREVIOUS_LEVEL_SHORTCUT,
   NEXT_LEVEL_SHORTCUT,
+  TOPOLOGY_CHECK_SHORTCUT,
   formatShortcutCode,
   FIT_TO_VIEW_SHORTCUT,
   TOGGLE_BOUNDS_SHORTCUT,
@@ -324,6 +325,10 @@ function getShortcutGroups(
         {
           shortcut: `${modifier} + S`,
           label: "Save",
+        },
+        {
+          shortcut: TOPOLOGY_CHECK_SHORTCUT,
+          label: "Topology check",
         },
         {
           shortcut: `${modifier} + ,`,

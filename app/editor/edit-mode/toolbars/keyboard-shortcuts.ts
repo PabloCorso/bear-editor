@@ -62,6 +62,7 @@ export const AI_GUIDE_SHORTCUT = "Shift + A";
 export const OPEN_KEYBOARD_SHORTCUTS_SHORTCUT = "?";
 export const PREVIOUS_LEVEL_SHORTCUT = "F2";
 export const NEXT_LEVEL_SHORTCUT = "F3";
+export const TOPOLOGY_CHECK_SHORTCUT = "F6";
 
 export function isAiGuideShortcut(event: KeyboardEvent) {
   return (

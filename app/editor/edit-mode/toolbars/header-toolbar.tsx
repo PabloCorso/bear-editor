@@ -94,6 +94,7 @@ import {
   isNewLevelShortcut,
   PREVIOUS_LEVEL_SHORTCUT,
   NEXT_LEVEL_SHORTCUT,
+  TOPOLOGY_CHECK_SHORTCUT,
 } from "./keyboard-shortcuts";
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import { LevelFolderTip } from "./level-folder-tip";
@@ -207,6 +208,14 @@ export function HeaderToolbar({
   const [highlightLevelFolder, setHighlightLevelFolder] = useState(false);
   const topologyOpen = useEditor((state) => state.topologyInspection !== null);
   const { setTopologyInspection } = useEditorActions();
+  const openTopologyCheck = useCallback(() => {
+    setTopologyInspection({
+      activeIssueId: null,
+      activeCheckId: null,
+      previewIssueId: null,
+      showBounds: false,
+    });
+  }, [setTopologyInspection]);
   const levelImportInput = useRef<HTMLInputElement>(null);
   const importSessionId = useRef<string | null>(null);
   const importRequestId = useRef(0);
@@ -286,6 +295,28 @@ export function HeaderToolbar({
           return;
         }
 
+        if (event.key === TOPOLOGY_CHECK_SHORTCUT) {
+          if (
+            event.defaultPrevented ||
+            event.isComposing ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            event.shiftKey ||
+            isUserTyping(event.target) ||
+            isUserTyping() ||
+            (event.target instanceof Element &&
+              event.target.closest('[role="dialog"], [role="menu"]')) ||
+            isLoading ||
+            store.getState().isPlayMode
+          )
+            return;
+
+          event.preventDefault();
+          if (!event.repeat) openTopologyCheck();
+          return;
+        }
+
         const isModifierPressed = checkModifierKey(event);
         if (!isModifierPressed) return;
 
@@ -337,6 +368,9 @@ export function HeaderToolbar({
       handleSave,
       topologyOpen,
       setTopologyInspection,
+      openTopologyCheck,
+      isLoading,
+      store,
     ],
   );
 
@@ -449,7 +483,7 @@ export function HeaderToolbar({
             onOpenDetails={() => setPropertiesOpen(true)}
           />
           <LevelNameControl isLoading={isLoading} />
-          <TopologyCheck isLoading={isLoading} />
+          <TopologyCheck isLoading={isLoading} onClick={openTopologyCheck} />
           <ParticipantStack />
           <ShareButton separator />
           <TestStartPicker mobile />
@@ -485,7 +519,7 @@ export function HeaderToolbar({
               onOpenDetails={() => setPropertiesOpen(true)}
             />
             <LevelNameControl isLoading={isLoading} />
-            <TopologyCheck isLoading={isLoading} />
+            <TopologyCheck isLoading={isLoading} onClick={openTopologyCheck} />
           </Toolbar>
 
           <Toolbar className="pointer-events-auto w-fit gap-2">
