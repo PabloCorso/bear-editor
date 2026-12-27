@@ -1,6 +1,6 @@
 import { PictureIcon } from "~/components/sprite-icon";
 import { Toolbar } from "~/components/ui/toolbar";
-import { Clip } from "~/editor/elma-types";
+import { Clip, Mask } from "~/editor/elma-types";
 import { checkModifierKey, cn } from "~/utils/misc";
 import { useEffect, useRef } from "react";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
@@ -23,6 +23,10 @@ const spriteTitles: Record<string, string> = {
   suspdown: "Suspension down",
   suspup: "Suspension up",
 };
+
+export function getTexturePreviewClassName(mask: string) {
+  return mask === Mask.Litt ? "h-3 w-3" : "h-full w-full";
+}
 
 export function getTextureFillPreviewProps(width?: number, height?: number) {
   return {
@@ -359,7 +363,23 @@ export function PictureTexturePicker({
     rowHeaders &&
     groups.every((group) => group.items.length <= 3);
 
-  if (embedded) return <div className="@container">{renderGrid(items)}</div>;
+  const grids = rowHeaders ? (
+    <div className="flex flex-col gap-3">
+      {groups.map((group, index) => (
+        <section key={group.key} className="flex flex-col gap-3">
+          {index > 0 && <div className="h-px bg-separator" />}
+          <div className="flex flex-wrap items-center gap-2 pl-1.5">
+            {group.header}
+          </div>
+          {renderGrid(group.items)}
+        </section>
+      ))}
+    </div>
+  ) : (
+    renderGrid(items)
+  );
+
+  if (embedded) return <div className="@container">{grids}</div>;
 
   return (
     <Toolbar
@@ -389,20 +409,8 @@ export function PictureTexturePicker({
           <p className="text-xs text-secondary">
             No assets available in this LGR.
           </p>
-        ) : rowHeaders ? (
-          <div className="flex flex-col gap-3">
-            {groups.map((group, index) => (
-              <section key={group.key} className="flex flex-col gap-3">
-                {index > 0 && <div className="h-px bg-separator" />}
-                <div className="flex flex-wrap items-center gap-2 pl-1.5">
-                  {group.header}
-                </div>
-                {renderGrid(group.items)}
-              </section>
-            ))}
-          </div>
         ) : (
-          renderGrid(items)
+          grids
         )}
       </div>
     </Toolbar>

@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-27
 
+- Improve Replace with contextual artwork selection, live previews and preserved texture masks ([#141](https://github.com/PabloCorso/bear-editor/issues/141)) @Tarogato @insguy.
 - Open topology check with F6 ([#173](https://github.com/PabloCorso/bear-editor/issues/173)) @Sla.
 - Group image import and export under Images and add an AI guide for tracing images into polygons.
 - Open the previous or next level in the configured folder using F2 and F3 ([#118](https://github.com/PabloCorso/bear-editor/issues/118)) @Sla.

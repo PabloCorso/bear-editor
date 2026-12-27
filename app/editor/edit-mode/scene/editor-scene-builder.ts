@@ -212,7 +212,9 @@ function getDrawItemQueue(
   // and visibility rules for the preview, including ties between pictures.
   const pictureItems: EditorWorldDrawItem[] = [];
   if (showAnyPictures) {
-    const pictures = withDraftItems(state.pictures, drafts.pictures);
+    const pictures =
+      drafts.replacementContent?.pictures ??
+      withDraftItems(state.pictures, drafts.pictures);
     // Draw earlier level entries last when their distances tie.
     for (let index = pictures.length - 1; index >= 0; index--) {
       const picture = pictures[index]!;
@@ -224,7 +226,8 @@ function getDrawItemQueue(
         continue;
       // Fill tools can reuse committed picture instances in their drafts.
       // Suppress bounds only for entries appended for the preview.
-      const isDraft = index >= state.pictures.length;
+      const isDraft =
+        !drafts.replacementContent && index >= state.pictures.length;
       const layerFade = layerPictureOpacity(layers, picture);
       pictureItems.push({
         type: "picture",
@@ -250,7 +253,10 @@ function getDrawItemQueue(
   return [
     ...pictureItems,
     ...(showAnyObjects && layerKindVisible(layers, "killers")
-      ? withDraftItems(state.killers, drafts.killers)
+      ? (
+          drafts.replacementContent?.killers ??
+          withDraftItems(state.killers, drafts.killers)
+        )
           .filter(
             (killer) => !viewportRect || isPointVisible(killer, viewportRect),
           )
@@ -268,7 +274,10 @@ function getDrawItemQueue(
           }))
       : []),
     ...(showAnyObjects && layerKindVisible(layers, "apples")
-      ? withDraftItems(state.apples, drafts.apples)
+      ? (
+          drafts.replacementContent?.apples ??
+          withDraftItems(state.apples, drafts.apples)
+        )
           .filter(
             (apple) =>
               !viewportRect || isPointVisible(apple.position, viewportRect),
@@ -289,7 +298,10 @@ function getDrawItemQueue(
           }))
       : []),
     ...(showAnyObjects && layerKindVisible(layers, "flowers")
-      ? withDraftItems(state.flowers, drafts.flowers)
+      ? (
+          drafts.replacementContent?.flowers ??
+          withDraftItems(state.flowers, drafts.flowers)
+        )
           .filter(
             (flower) => !viewportRect || isPointVisible(flower, viewportRect),
           )

@@ -22,6 +22,13 @@ export type ToolDraft = {
   polygonOpacity?: number;
   // Complete terrain replacement for non-destructive boolean previews.
   replacementPolygons?: Polygon[];
+  // Full object/artwork lists for a non-destructive replacement preview.
+  replacementContent?: {
+    pictures: Picture[];
+    apples: Apple[];
+    killers: Position[];
+    flowers: Position[];
+  };
   hiddenPolygons?: Polygon[];
   apples?: Apple[];
   killers?: Position[];

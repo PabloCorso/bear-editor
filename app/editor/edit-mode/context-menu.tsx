@@ -5,7 +5,7 @@ import {
 import { isColorSpriteName } from "~/components/standard-sprites";
 import { formatSpriteTitle, formatMaskTitle } from "./toolbars/picture-texture-picker";
 import { FillSelectionPopover } from "./toolbars/fill-selection-popover";
-import { ReplaceSelectionDialog } from "./toolbars/replace-selection-dialog";
+import { ReplaceSelectionPopover } from "./toolbars/replace-selection-popover";
 import { PictureConversionDialog } from "./toolbars/picture-conversion-dialog";
 import { ImageOpacityControl } from "./toolbars/image-opacity-control";
 import { ShapeTool } from "./tools/shape-tool";
@@ -108,7 +108,10 @@ export function EditorContextMenu() {
   const sessionId = useEditor(
     (state) => state.documentSession.clipboardSessionId,
   );
-  const [replaceSession, setReplaceSession] = useState<string | null>(null);
+  const [replaceSession, setReplaceSession] = useState<{
+    sessionId: string;
+    anchor: PointAnchor;
+  } | null>(null);
   const [fillSession, setFillSession] = useState<{
     sessionId: string;
     anchor: PointAnchor;
@@ -125,7 +128,12 @@ export function EditorContextMenu() {
     !contextMenuType;
   if (fillSession && !filling) setFillSession(null);
   const [convertSession, setConvertSession] = useState<string | null>(null);
-  const replacing = replaceSession === sessionId && tool instanceof SelectTool;
+  const replacing =
+    replaceSession?.sessionId === sessionId &&
+    tool instanceof SelectTool &&
+    !isPlayMode &&
+    !contextMenuType;
+  if (replaceSession && !replacing) setReplaceSession(null);
   const converting = convertSession === sessionId && tool instanceof SelectTool;
 
   return (
@@ -139,13 +147,14 @@ export function EditorContextMenu() {
           setFillSession({ sessionId, anchor });
           tool?.closeContextMenu();
         }}
-        onReplace={() => {
-          setReplaceSession(sessionId);
+        onReplace={(anchor) => {
+          setReplaceSession({ sessionId, anchor });
           tool?.closeContextMenu();
         }}
       />
       {replacing && (
-        <ReplaceSelectionDialog
+        <ReplaceSelectionPopover
+          anchor={replaceSession.anchor}
           tool={tool}
           onClose={() => setReplaceSession(null)}
         />
@@ -172,7 +181,7 @@ function SelectionContextToolbar({
   onFill,
   onConvertPicture,
 }: {
-  onReplace: () => void;
+  onReplace: (anchor: PointAnchor) => void;
   onFill: (anchor: PointAnchor) => void;
   onConvertPicture: () => void;
 }) {
@@ -483,7 +492,7 @@ function SelectionContextToolbar({
       canConvertPicture={Boolean(selectTool?.getSelectedPictureForConversion())}
       onConvertPicture={onConvertPicture}
       canReplace={(selectTool?.getReplacementCount() ?? 0) > 0}
-      onReplace={onReplace}
+      onReplace={() => onReplace(anchor)}
       canFill={selectTool?.canFillSelectedVertices() ?? false}
       onFill={() => onFill(anchor)}
       direct={directMenu}
