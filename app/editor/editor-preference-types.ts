@@ -22,6 +22,7 @@ export type EditorPreferences = Pick<
   | "defaultLevelTitle"
   | "checkTopologyOnSave"
   | "customShapes"
+  | "shapeAnchors"
   | "animateSprites"
   | "isUIVisible"
   | "levelVisibility"

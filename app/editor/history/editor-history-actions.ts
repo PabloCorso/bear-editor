@@ -60,7 +60,7 @@ export const editorHistoryActionLabels = {
   "polygon.intersect": "Intersect polygons",
   "polygon.exclude": "Exclude polygons",
   "text.place": "Place text",
-  "library-item.place": "Place library item",
+  "shape.place": "Place shape",
   "topology.repair": "Repair topology",
 } as const;
 

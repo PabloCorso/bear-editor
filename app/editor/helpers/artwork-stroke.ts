@@ -1,6 +1,6 @@
 import type { Position } from "~/editor/elma-types";
 
-import { artworkAnchors, type ArtworkAnchor } from "./artwork-anchor";
+import { placementAnchors, type PlacementAnchor } from "./placement-anchor";
 const EPSILON = 1e-8;
 
 export const strokeDistance = (a: Position, b: Position) =>
@@ -82,13 +82,13 @@ export function sampleArtworkStroke(
 export function getAlignedArtworkPosition(
   sample: Sample,
   size: Dimensions,
-  alignment: ArtworkAnchor = "center",
+  alignment: PlacementAnchor = "center",
   offset = 0,
 ): Position {
   const { point, incoming, outgoing } = sample;
   const anchor =
-    artworkAnchors.find((option) => option.value === alignment) ??
-    artworkAnchors[0];
+    placementAnchors.find((option) => option.value === alignment) ??
+    placementAnchors[0];
   const anchored = {
     x: point.x - size.width * anchor.x,
     y: point.y - size.height * anchor.y,

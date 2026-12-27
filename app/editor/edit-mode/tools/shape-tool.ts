@@ -1,6 +1,4 @@
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
-import { SelectionVisibility } from "./selection-visibility";
-import { isPointInPolygon } from "~/editor/helpers/polygon-helpers";
 import { Tool } from "./tool-interface";
 import { defaultTools } from "./default-tools";
 import type { EventContext } from "~/editor/helpers/event-handler";
@@ -8,10 +6,10 @@ import type { Polygon, Position } from "~/editor/elma-types";
 import {
   builtinShapes,
   createShapePolygons,
-  isCompositeLibraryItem,
-  libraryContentBounds,
-  normalizeLibraryContent,
-  shapeBounds,
+  isCompositeShape,
+  shapeContentBounds,
+  normalizeShapeContent,
+  getShapeAnchor,
   DEFAULT_SHAPE_SIZE,
   DEFAULT_ARROW_ASPECT_RATIO,
   DEFAULT_ELLIPSE_VERTICES,
@@ -20,15 +18,14 @@ import {
   MAX_SHAPE_POINTS,
   type BuiltinShape,
   type CustomShape,
-  type LibraryContent,
+  type ShapeContent,
 } from "~/editor/helpers/shapes";
-import { findPolygonEdgeNearPosition } from "~/editor/helpers/selection-helpers";
 import {
-  selectionThresholds,
   uiColors,
   uiStrokeWidths,
   uiSelectionHandle,
 } from "~/editor/constants";
+import { placementAnchors } from "~/editor/helpers/placement-anchor";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 
 export type ShapeToolState = {
@@ -36,7 +33,6 @@ export type ShapeToolState = {
   ellipseVertices: number;
   starPoints: number;
   starInnerRadius: number;
-  capturing: boolean;
   start?: Position;
   end?: Position;
   constrain?: boolean;
@@ -46,7 +42,6 @@ export const defaultShapeState: ShapeToolState = {
   ellipseVertices: DEFAULT_ELLIPSE_VERTICES,
   starPoints: DEFAULT_STAR_POINTS,
   starInnerRadius: DEFAULT_STAR_INNER_RADIUS,
-  capturing: false,
 };
 
 export class ShapeTool extends Tool<ShapeToolState> {
@@ -60,7 +55,6 @@ export class ShapeTool extends Tool<ShapeToolState> {
   }
   onDeactivate() {
     this.clear();
-    this.getState().setToolState({ capturing: false });
   }
   clear() {
     this.pointerDown = undefined;
@@ -76,36 +70,19 @@ export class ShapeTool extends Tool<ShapeToolState> {
   }
   selectShape(shapeId: string) {
     this.clear();
-    this.getState().setToolState({ shapeId, capturing: false });
+    this.getState().setToolState({ shapeId });
   }
-  startCapture() {
-    this.clear();
-    this.getState().setToolState({ capturing: true });
-  }
-  cancelCapture() {
-    this.clear();
-    this.getState().setToolState({ capturing: false });
-  }
-  saveShape(polygons: Polygon[]) {
-    return this.saveLibraryItem({
-      polygons,
-      apples: [],
-      killers: [],
-      flowers: [],
-      pictures: [],
-    });
-  }
-  saveLibraryItem(content: LibraryContent) {
-    const normalized = normalizeLibraryContent(content);
+  saveShape(content: ShapeContent) {
+    const normalized = normalizeShapeContent(content);
     if (!normalized) return false;
     const { state } = this.getState();
     const id = crypto.randomUUID();
     const names = new Set(state.customShapes.map((s) => s.name));
     let number = 1;
-    while (names.has(`Item ${number}`)) number++;
+    while (names.has(`Shape ${number}`)) number++;
     state.actions.setCustomShapes([
       ...state.customShapes,
-      { id, name: `Item ${number}`, ...normalized },
+      { id, name: `Shape ${number}`, ...normalized },
     ]);
     state.actions.activateTool(this.meta.id);
     this.selectShape(id);
@@ -128,13 +105,11 @@ export class ShapeTool extends Tool<ShapeToolState> {
   }
   onPointerDown(event: PointerEvent, context: EventContext) {
     if (event.button !== 0) return false;
-    const { toolState, setToolState } = this.getState();
+    const { setToolState } = this.getState();
     this.pointerDown = { x: context.screenX, y: context.screenY };
     this.dragged = false;
     setToolState({
-      start: toolState?.capturing
-        ? context.worldPos
-        : this.snapPosition(context.worldPos, event.altKey),
+      start: this.snapPosition(context.worldPos, event.altKey),
       end: context.worldPos,
       constrain: event.shiftKey,
     });
@@ -164,25 +139,20 @@ export class ShapeTool extends Tool<ShapeToolState> {
     }
     if (!this.pointerDown) return false;
     this.onPointerMove(event, context);
-    const { toolState } = this.getState();
-    if (toolState?.capturing) {
-      const polygons = this.capturePolygons();
-      this.clear();
-      this.saveShape(polygons);
-    } else this.commit(event.altKey);
+    this.commit(event.altKey);
     return true;
   }
   onRightClick() {
     const { toolState } = this.getState();
-    if (!toolState?.start && !toolState?.capturing) return false;
-    this.cancelCapture();
+    if (!toolState?.start) return false;
+    this.clear();
     return true;
   }
   onKeyDown(event: KeyboardEvent) {
     const { toolState, setToolState } = this.getState();
     if (!toolState) return false;
-    if (event.key === "Escape" && (toolState.start || toolState.capturing)) {
-      this.cancelCapture();
+    if (event.key === "Escape" && toolState.start) {
+      this.clear();
       return true;
     }
     if (event.key === "Shift") {
@@ -192,8 +162,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
     if (
       event.metaKey ||
       (event.ctrlKey && !event.getModifierState("AltGraph")) ||
-      event.isComposing ||
-      toolState.capturing
+      event.isComposing
     )
       return false;
     const primary = getAdjustmentDelta(event.key, "primary");
@@ -217,15 +186,16 @@ export class ShapeTool extends Tool<ShapeToolState> {
   getCursor() {
     return "crosshair";
   }
-  getDrafts(bypass?: boolean): Partial<LibraryContent> {
+  getDrafts(bypass?: boolean): Partial<ShapeContent> {
     const { state, toolState } = this.getState();
-    if (!toolState || toolState.capturing) return {};
+    if (!toolState) return {};
     if (!toolState.start && !state.mouseOnCanvas) return {};
     const shape =
       state.customShapes.find((s) => s.id === toolState.shapeId) ??
       builtinShapes.find((shape) => shape.id === toolState.shapeId)?.id;
     if (!shape) return {};
-    if (typeof shape === "object" && isCompositeLibraryItem(shape)) {
+    const anchor = getShapeAnchor(state.shapeAnchors, toolState.shapeId);
+    if (typeof shape === "object" && isCompositeShape(shape)) {
       const position =
         toolState.start && toolState.end && this.dragged
           ? this.snapPosition(toolState.end, bypass)
@@ -237,55 +207,45 @@ export class ShapeTool extends Tool<ShapeToolState> {
         polygons: createShapePolygons({
           shape,
           ...toolState,
+          anchor,
           start: toolState.start,
           end: this.snapPosition(toolState.end, bypass),
         }),
       };
     }
-    return {
-      polygons: this.getPlacementPolygons(
-        shape,
-        toolState.start ?? this.snapPosition(state.mousePosition, bypass),
-      ),
-    };
+    const position =
+      toolState.start ?? this.snapPosition(state.mousePosition, bypass);
+    if (typeof shape === "object")
+      return this.getPlacementContent(shape, position);
+    return { polygons: this.getPlacementPolygons(shape, position) };
   }
   private getPlacementPolygons(
-    shape: BuiltinShape | CustomShape,
+    shape: BuiltinShape,
     position: Position,
   ): Polygon[] {
-    if (typeof shape === "object") {
-      const bounds = shapeBounds(shape.polygons);
-      const offset = {
-        x: position.x - bounds.minX - bounds.width / 2,
-        y: position.y - bounds.minY - bounds.height / 2,
-      };
-      return shape.polygons.map((polygon) => ({
-        grass: polygon.grass,
-        vertices: polygon.vertices.map((vertex) => ({
-          x: vertex.x + offset.x,
-          y: vertex.y + offset.y,
-        })),
-      }));
-    }
-    const { toolState } = this.getState();
-    const halfWidth = DEFAULT_SHAPE_SIZE / 2;
-    const halfHeight =
-      halfWidth / (shape === "arrow" ? DEFAULT_ARROW_ASPECT_RATIO : 1);
+    const { state, toolState } = this.getState();
+    const anchor = getShapeAnchor(state.shapeAnchors, shape);
+    const { x, y } = placementAnchors.find((item) => item.value === anchor)!;
+    const width = DEFAULT_SHAPE_SIZE;
+    const height = width / (shape === "arrow" ? DEFAULT_ARROW_ASPECT_RATIO : 1);
+    const start = { x: position.x - x * width, y: position.y - y * height };
     return createShapePolygons({
       ...toolState,
       shape,
-      start: { x: position.x - halfWidth, y: position.y - halfHeight },
-      end: { x: position.x + halfWidth, y: position.y + halfHeight },
+      start,
+      end: { x: start.x + width, y: start.y + height },
     });
   }
   private getPlacementContent(
     item: CustomShape,
     position: Position,
-  ): LibraryContent {
-    const bounds = libraryContentBounds(item);
+  ): ShapeContent {
+    const bounds = shapeContentBounds(item);
+    const anchor = getShapeAnchor(this.getState().state.shapeAnchors, item.id);
+    const { x, y } = placementAnchors.find((entry) => entry.value === anchor)!;
     const offset = {
-      x: position.x - bounds.minX - bounds.width / 2,
-      y: position.y - bounds.minY - bounds.height / 2,
+      x: position.x - bounds.minX - bounds.width * x,
+      y: position.y - bounds.minY - bounds.height * y,
     };
     const translate = (point: Position) => ({
       x: point.x + offset.x,
@@ -309,46 +269,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
     };
   }
   getWorldOverlays(): WorldRenderOverlayItem[] {
-    const { state, toolState } = this.getState();
-    if (toolState?.capturing && toolState.start && toolState.end) {
-      const captured = this.capturePolygons();
-      return [
-        {
-          type: "rect",
-          position: {
-            x: Math.min(toolState.start.x, toolState.end.x),
-            y: Math.min(toolState.start.y, toolState.end.y),
-          },
-          width: Math.abs(toolState.end.x - toolState.start.x),
-          height: Math.abs(toolState.end.y - toolState.start.y),
-          strokeColor: uiColors.boundsSelected,
-          lineWidth: 1 / state.zoom,
-        },
-        ...captured.map((polygon) => ({
-          type: "polyline" as const,
-          points: polygon.vertices,
-          closed: true,
-          color: uiColors.boundsHover,
-          width: uiStrokeWidths.boundsHoverScreen / state.zoom,
-          layer: "top" as const,
-        })),
-      ];
-    }
-    if (toolState?.capturing && state.mouseOnCanvas) {
-      const polygon = this.findCapturePolygon(state.mousePosition);
-      return polygon
-        ? [
-            {
-              type: "polyline" as const,
-              points: polygon.vertices,
-              closed: true,
-              color: uiColors.boundsHover,
-              width: uiStrokeWidths.boundsHoverScreen / state.zoom,
-              layer: "top" as const,
-            },
-          ]
-        : [];
-    }
+    const { state } = this.getState();
     return (this.getDrafts().polygons ?? []).flatMap((p) => [
       {
         type: "polyline" as const,
@@ -372,44 +293,6 @@ export class ShapeTool extends Tool<ShapeToolState> {
       })),
     ]);
   }
-  private capturePolygons() {
-    const { state, toolState } = this.getState();
-    if (!toolState?.start || !toolState.end) return [];
-    const { start, end } = toolState;
-    if (!this.dragged) {
-      const polygon = this.findCapturePolygon(end);
-      return polygon ? [polygon] : [];
-    }
-    const access = new SelectionVisibility(state);
-    return state.polygons.filter(
-      (p) =>
-        access.polygonVisible(p) &&
-        p.vertices.every(
-          (v) =>
-            v.x >= Math.min(start.x, end.x) &&
-            v.x <= Math.max(start.x, end.x) &&
-            v.y >= Math.min(start.y, end.y) &&
-            v.y <= Math.max(start.y, end.y),
-        ),
-    );
-  }
-  private findCapturePolygon(position: Position) {
-    const { state } = this.getState();
-    const access = new SelectionVisibility(state);
-    const polygons = state.polygons.filter((polygon) =>
-      access.polygonVisible(polygon),
-    );
-    return (
-      findPolygonEdgeNearPosition(
-        position,
-        polygons,
-        selectionThresholds.polygonEdge / state.zoom,
-      ) ??
-      [...polygons]
-        .reverse()
-        .find((polygon) => isPointInPolygon(position, polygon.vertices))
-    );
-  }
   private commit(bypass?: boolean) {
     const drafts = this.getDrafts(bypass);
     const { state } = this.getState();
@@ -421,7 +304,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
       !drafts.pictures?.length
     )
       return this.clear();
-    this.edit("library-item.place", () =>
+    this.edit("shape.place", () =>
       this.store.setState({
         polygons: [...state.polygons, ...(drafts.polygons ?? [])],
         apples: [...state.apples, ...(drafts.apples ?? [])],

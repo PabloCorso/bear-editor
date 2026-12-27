@@ -22,7 +22,7 @@ import {
 import { adjustAutoGrassOptions } from "~/editor/helpers/auto-grass";
 import { nextFillSpill } from "~/editor/helpers/fill-spill";
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
-import { artworkAnchors } from "~/editor/helpers/artwork-anchor";
+import { placementAnchors } from "~/editor/helpers/placement-anchor";
 
 export type ArtworkMode = "stamp" | "line" | "draw" | "fill" | "grass";
 export const artworkModes = [
@@ -399,7 +399,7 @@ export abstract class ArtworkPlacementTool<
       !event.ctrlKey &&
       !event.altKey &&
       (strokeMode || !toolState.mode || toolState.mode === "stamp")
-        ? artworkAnchors.find((item) => item.shortcut === event.key)
+        ? placementAnchors.find((item) => item.shortcut === event.key)
         : undefined;
     if (anchor) {
       state.actions.setArtworkAnchor(anchor.value);

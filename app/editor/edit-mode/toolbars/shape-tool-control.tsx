@@ -1,4 +1,3 @@
-import { PlusIcon } from "@phosphor-icons/react/dist/ssr";
 import {
   useEditor,
   useEditorActions,
@@ -12,8 +11,9 @@ import {
 import {
   builtinShapes,
   createShapePolygons,
-  isCompositeLibraryItem,
-  libraryContentBounds,
+  getShapeAnchor,
+  isCompositeShape,
+  shapeContentBounds,
   shapeBounds,
   DEFAULT_ARROW_ASPECT_RATIO,
   MAX_SHAPE_POINTS,
@@ -27,6 +27,7 @@ import {
   type ToolControlButtonProps,
 } from "./tool";
 import { Toolbar } from "~/components/ui/toolbar";
+import { CompactAnchorControl } from "./picture-properties-toolbar";
 import { Popover, PopoverTrigger } from "~/components/ui/popover";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -35,7 +36,6 @@ import {
   CanvasTipSegment,
   CanvasTipKey,
   CanvasTipNumberControl,
-  CanvasTipKeyButton,
 } from "./canvas-tip";
 import { cn } from "~/utils/misc";
 import {
@@ -65,9 +65,7 @@ export function ShapePreview({
   custom?: CustomShape;
   className?: string;
 }) {
-  const rawBounds = custom
-    ? libraryContentBounds(custom)
-    : shapeBounds(polygons);
+  const rawBounds = custom ? shapeContentBounds(custom) : shapeBounds(polygons);
   if (!Number.isFinite(rawBounds.minX)) return null;
   const markerSize = Math.max(rawBounds.width, rawBounds.height, 1) * 0.08;
   const width = Math.max(rawBounds.width, markerSize * 2);
@@ -157,7 +155,7 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
       <Toolbar
         orientation="vertical"
         className="w-[104px] gap-0.5 p-2"
-        aria-label="Library"
+        aria-label="Shapes"
       >
         <ul className="flex w-full flex-col gap-1 [&>li+li]:border-t [&>li+li]:border-separator [&>li+li]:pt-0.5">
           {items.map((item) => (
@@ -184,8 +182,8 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
                     </button>
                   </PopoverTrigger>
                   <SettingsPopoverContent
-                    title="Library item properties"
-                    closeLabel="Close library item properties"
+                    title="Shape properties"
+                    closeLabel="Close shape properties"
                   >
                     <SettingsPopoverFields>
                       <label
@@ -238,7 +236,7 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
                           );
                         }}
                       >
-                        Delete item
+                        Delete shape
                       </Button>
                     </div>
                   </SettingsPopoverContent>
@@ -246,17 +244,14 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
               )}
               <button
                 type="button"
-                aria-pressed={
-                  !toolState.capturing && item.id === toolState.shapeId
-                }
+                aria-pressed={item.id === toolState.shapeId}
                 onClick={() => {
                   tool()?.selectShape(item.id);
                   setToolMenuOpen(false);
                 }}
                 className={cn(
                   "flex h-[96px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded p-1 text-secondary hover:bg-primary-hover/50 hover:text-primary focus-visible:focus-ring",
-                  !toolState.capturing &&
-                    item.id === toolState.shapeId &&
+                  item.id === toolState.shapeId &&
                     "bg-primary-hover/50 text-primary",
                 )}
               >
@@ -273,24 +268,6 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
               </button>
             </li>
           ))}
-          <li>
-            <button
-              type="button"
-              aria-label="Save polygons from canvas"
-              aria-pressed={toolState.capturing}
-              className={cn(
-                "flex h-[96px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded border border-dashed border-separator text-secondary hover:bg-primary-hover/50 focus-visible:focus-ring",
-                toolState.capturing && "bg-primary-hover/50",
-              )}
-              onClick={() => {
-                tool()?.startCapture();
-                setToolMenuOpen(false);
-              }}
-            >
-              <PlusIcon className="size-6" />
-              <span className="text-[10px]">Save polygons</span>
-            </button>
-          </li>
         </ul>
       </Toolbar>
     </ToolControlMenu>
@@ -300,7 +277,10 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
 export function ShapeToolInfo() {
   const state =
     useEditorToolState<ShapeToolState>("shape") ?? defaultShapeState;
-  const { getTool } = useEditorActions();
+  const { getTool, setShapeAnchor } = useEditorActions();
+  const anchor = useEditor((editor) =>
+    getShapeAnchor(editor.shapeAnchors, state.shapeId),
+  );
   const selectedItem = useEditor((editor) =>
     editor.customShapes.find((item) => item.id === state.shapeId),
   );
@@ -308,28 +288,15 @@ export function ShapeToolInfo() {
     field: "ellipseVertices" | "starPoints" | "starInnerRadius",
     delta: number,
   ) => getTool<ShapeTool>("shape")?.adjustOption(field, delta);
-  if (state.capturing)
-    return (
-      <CanvasTipGroup title="Save polygons">
-        <CanvasTipSegment>Select whole polygons</CanvasTipSegment>
-        <CanvasTipSegment>
-          <CanvasTipKeyButton
-            onClick={() => getTool<ShapeTool>("shape")?.cancelCapture()}
-          >
-            Cancel
-          </CanvasTipKeyButton>
-        </CanvasTipSegment>
-      </CanvasTipGroup>
-    );
   return (
     <CanvasTipGroup
       title={
         builtinShapes.find((s) => s.id === state.shapeId)?.name ??
         selectedItem?.name ??
-        "Library item"
+        "Shape"
       }
     >
-      {selectedItem && isCompositeLibraryItem(selectedItem) ? (
+      {selectedItem && isCompositeShape(selectedItem) ? (
         <CanvasTipSegment>Original size</CanvasTipSegment>
       ) : (
         <CanvasTipSegment>
@@ -366,6 +333,12 @@ export function ShapeToolInfo() {
           onAdjust={(delta) => adjust("starInnerRadius", delta)}
         />
       )}
+      <CanvasTipSegment>
+        <CompactAnchorControl
+          value={anchor}
+          onValueChange={(value) => setShapeAnchor(state.shapeId, value)}
+        />
+      </CanvasTipSegment>
     </CanvasTipGroup>
   );
 }

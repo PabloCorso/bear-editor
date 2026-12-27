@@ -52,7 +52,6 @@ export function CanvasToolbar({
   const shape = useEditorToolState<ShapeToolState>("shape");
   const usesSizeShortcuts =
     (activeToolId === "shape" &&
-      !shape?.capturing &&
       ["ellipse", "star"].includes(shape?.shapeId ?? "ellipse")) ||
     (activeToolId === "vertex" &&
       (vertex?.variant === "autoGrass" ||

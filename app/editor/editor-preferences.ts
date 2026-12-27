@@ -1,11 +1,11 @@
 import { normalizeFillSpill } from "./helpers/fill-spill";
-import { normalizeArtworkAnchor } from "./helpers/artwork-anchor";
+import { normalizePlacementAnchor } from "./helpers/placement-anchor";
 import { defaultGridSettings, normalizeGridSettings } from "./grid";
 import {
   DEFAULT_LEVEL_TITLE,
   normalizeLevelTitle,
 } from "./helpers/level-title";
-import { loadCustomShapes } from "./helpers/shapes";
+import { loadCustomShapes, loadShapeAnchors } from "./helpers/shapes";
 import fastDeepEqual from "fast-deep-equal";
 import { useEffect, useRef } from "react";
 import type { EditorState } from "./editor-state";
@@ -78,6 +78,7 @@ const defaultEditorPreferences: EditorPreferences = {
   defaultLevelTitle: DEFAULT_LEVEL_TITLE,
   checkTopologyOnSave: false,
   customShapes: [],
+  shapeAnchors: {},
   animateSprites: true,
   fadeLockedLayers: true,
   isUIVisible: true,
@@ -115,12 +116,14 @@ export function loadEditorPreferences(): EditorPreferences {
     fpsLimit >= MIN_PLAY_FPS_LIMIT &&
     fpsLimit <= MAX_PLAY_FPS_LIMIT;
 
+  const customShapes = loadCustomShapes(preferences?.customShapes);
   return {
     checkTopologyOnSave:
       typeof preferences?.checkTopologyOnSave === "boolean"
         ? preferences.checkTopologyOnSave
         : defaultEditorPreferences.checkTopologyOnSave,
-    customShapes: loadCustomShapes(preferences?.customShapes),
+    customShapes,
+    shapeAnchors: loadShapeAnchors(preferences?.shapeAnchors, customShapes),
     defaultLevelTitle:
       typeof preferences?.defaultLevelTitle === "string"
         ? normalizeLevelTitle(preferences.defaultLevelTitle)
@@ -153,7 +156,7 @@ export function loadEditorPreferences(): EditorPreferences {
       preferences?.vertexEdgeClickBehavior,
     ),
     experimentalPolygonTools: preferences?.experimentalPolygonTools === true,
-    artworkAnchor: normalizeArtworkAnchor(preferences?.artworkAnchor),
+    artworkAnchor: normalizePlacementAnchor(preferences?.artworkAnchor),
     fillSpill: normalizeFillSpill(preferences?.fillSpill),
     autoGrassOptions: loadAutoGrassOptions(preferences?.autoGrassOptions),
     grid: normalizeGridSettings(preferences?.grid),
@@ -214,6 +217,7 @@ function getComparableEditorPreferences(state: EditorState): EditorPreferences {
     defaultLevelTitle: state.defaultLevelTitle,
     checkTopologyOnSave: state.checkTopologyOnSave,
     customShapes: state.customShapes,
+    shapeAnchors: state.shapeAnchors,
     animateSprites: state.animateSprites,
     fadeLockedLayers: state.layerControls.fadeLockedLayers ?? true,
     isUIVisible: state.isUIVisible,

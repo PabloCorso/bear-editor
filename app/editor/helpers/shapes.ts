@@ -1,20 +1,52 @@
+import { placementAnchors, type PlacementAnchor } from "./placement-anchor";
 import type { Apple, Picture, Polygon, Position } from "~/editor/elma-types";
 
 export type BuiltinShape = "ellipse" | "rectangle" | "star" | "arrow";
-export type LibraryContent = {
+export type ShapeContent = {
   polygons: Polygon[];
   apples: Apple[];
   killers: Position[];
   flowers: Position[];
   pictures: Picture[];
 };
-export type CustomShape = LibraryContent & { id: string; name: string };
+export type CustomShape = ShapeContent & { id: string; name: string };
 export const builtinShapes: { id: BuiltinShape; name: string }[] = [
   { id: "ellipse", name: "Ellipse" },
   { id: "rectangle", name: "Rectangle" },
   { id: "star", name: "Star" },
   { id: "arrow", name: "Arrow" },
 ];
+export type ShapeAnchors = Partial<Record<string, PlacementAnchor>>;
+
+export function getShapeAnchor(
+  anchors: ShapeAnchors,
+  shapeId: string,
+): PlacementAnchor {
+  return (
+    (Object.hasOwn(anchors, shapeId) ? anchors[shapeId] : undefined) ??
+    (shapeId !== "ellipse" &&
+    builtinShapes.some((shape) => shape.id === shapeId)
+      ? "top-left"
+      : "center")
+  );
+}
+
+export function loadShapeAnchors(
+  value: unknown,
+  customShapes: CustomShape[],
+): ShapeAnchors {
+  if (!value || typeof value !== "object") return {};
+  const ids = new Set(
+    [...builtinShapes, ...customShapes].map((shape) => shape.id),
+  );
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      ([id, anchor]) =>
+        ids.has(id) && placementAnchors.some((entry) => entry.value === anchor),
+    ),
+  );
+}
+
 export const DEFAULT_SHAPE_SIZE = 4;
 export const DEFAULT_ELLIPSE_VERTICES = 10;
 export const DEFAULT_STAR_POINTS = 5;
@@ -37,7 +69,7 @@ export function shapeBounds(polygons: Polygon[]) {
   return { minX, minY, width: maxX - minX, height: maxY - minY };
 }
 
-export function libraryContentBounds(content: LibraryContent) {
+export function shapeContentBounds(content: ShapeContent) {
   const points = [
     ...content.polygons.flatMap((polygon) => polygon.vertices),
     ...content.apples.map((apple) => apple.position),
@@ -58,7 +90,7 @@ export function libraryContentBounds(content: LibraryContent) {
   return { minX, minY, width: maxX - minX, height: maxY - minY };
 }
 
-export function isCompositeLibraryItem(item: CustomShape) {
+export function isCompositeShape(item: CustomShape) {
   return Boolean(
     item.apples.length ||
     item.killers.length ||
@@ -86,10 +118,10 @@ export function normalizeShape(polygons: Polygon[]): Polygon[] | null {
   }));
 }
 
-export function normalizeLibraryContent(
-  content: LibraryContent,
-): LibraryContent | null {
-  const bounds = libraryContentBounds(content);
+export function normalizeShapeContent(
+  content: ShapeContent,
+): ShapeContent | null {
+  const bounds = shapeContentBounds(content);
   if (!Number.isFinite(bounds.minX) || !Number.isFinite(bounds.minY))
     return null;
   const translate = ({ x, y }: Position) => ({
@@ -175,7 +207,7 @@ export function loadCustomShapes(value: unknown): CustomShape[] {
       )
     )
       return [];
-    const content = normalizeLibraryContent({
+    const content = normalizeShapeContent({
       polygons: item.polygons,
       apples,
       killers,
@@ -187,7 +219,7 @@ export function loadCustomShapes(value: unknown): CustomShape[] {
     return [
       {
         id: item.id,
-        name: item.name.trim().slice(0, 80) || "Library item",
+        name: item.name.trim().slice(0, 80) || "Shape",
         ...content,
       },
     ];
@@ -219,6 +251,7 @@ export function createShapePolygons({
   start,
   end,
   constrain = false,
+  anchor,
   ellipseVertices = DEFAULT_ELLIPSE_VERTICES,
   starPoints = DEFAULT_STAR_POINTS,
   starInnerRadius = DEFAULT_STAR_INNER_RADIUS,
@@ -227,6 +260,7 @@ export function createShapePolygons({
   start: Position;
   end: Position;
   constrain?: boolean;
+  anchor?: PlacementAnchor;
   ellipseVertices?: number;
   starPoints?: number;
   starInnerRadius?: number;
@@ -246,10 +280,12 @@ export function createShapePolygons({
     dy = (dy < 0 ? -1 : 1) * height;
   }
   if (Math.abs(dx) <= 1e-8 || Math.abs(dy) <= 1e-8) return [];
-  const left = Math.min(start.x, start.x + dx),
-    top = Math.min(start.y, start.y + dy);
-  const width = Math.abs(dx),
-    height = Math.abs(dy);
+  // A corner drag follows the pointer in any quadrant; the center stays fixed.
+  const centered = anchor === "center";
+  const left = start.x + (centered ? -Math.abs(dx) : Math.min(0, dx));
+  const top = start.y + (centered ? -Math.abs(dy) : Math.min(0, dy));
+  const width = Math.abs(dx) * (centered ? 2 : 1);
+  const height = Math.abs(dy) * (centered ? 2 : 1);
   if (typeof shape === "object" && customBounds) {
     return shape.polygons.map((p) => ({
       grass: p.grass,
