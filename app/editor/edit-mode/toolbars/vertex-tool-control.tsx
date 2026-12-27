@@ -6,7 +6,11 @@ import {
   type ToolControlButtonProps,
 } from "./tool";
 import { ToolButton } from "~/components/tool-button";
-import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
+import {
+  defaultTools,
+  polygonOperationToolIds,
+} from "~/editor/edit-mode/tools/default-tools";
+import type { PolygonOperation } from "~/editor/helpers/polygon-boolean";
 import {
   useEditor,
   useEditorActions,
@@ -25,15 +29,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-
-const polygonOperations = [
-  "union",
-  "subtract",
-  "intersect",
-  "exclude",
-] as const;
 
 export function VertexToolControl(props: ToolControlButtonProps) {
   const activeToolId = useEditor((state) => state.activeToolId);
@@ -220,7 +218,7 @@ function VertexToolbar({
         aria-orientation="horizontal"
         className="my-1 h-px self-stretch bg-separator"
       />
-      {polygonOperations.map((operation) => (
+      {polygonOperationToolIds.map((operation) => (
         <ToolControlButton
           key={operation}
           {...defaultTools[operation]}
@@ -238,11 +236,13 @@ function VertexToolbar({
 type PolygonToolbarProps = ToolbarProps & {
   onGrassToggle: () => void;
   onAutoGrass?: () => void;
+  onPolygonOperation?: (operation: PolygonOperation) => void;
 };
 
 export function VertexContextMenuToolbar({
   onAutoGrass,
   onGrassToggle,
+  onPolygonOperation,
   ...props
 }: PolygonToolbarProps) {
   return (
@@ -268,6 +268,21 @@ export function VertexContextMenuToolbar({
               AutoGrass
             </DropdownMenuItem>
           ) : null}
+          {onPolygonOperation && (
+            <>
+              <DropdownMenuSeparator />
+              {polygonOperationToolIds.map((operation) => (
+                <DropdownMenuItem
+                  key={operation}
+                  iconBefore={<PolygonOperationIcon operation={operation} />}
+                  shortcut={defaultTools[operation].shortcut}
+                  onClick={() => onPolygonOperation(operation)}
+                >
+                  {defaultTools[operation].name}
+                </DropdownMenuItem>
+              ))}
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </Toolbar>

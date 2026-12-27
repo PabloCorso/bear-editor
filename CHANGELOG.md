@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-27
 
+- Add U, D, I and E shortcuts for polygon Boolean tools and apply them directly to two selected polygons ([#111](https://github.com/PabloCorso/bear-editor/issues/111)).
 - Keep collaboration rooms open without an inactivity timeout; ended room names can be reused ([#142](https://github.com/PabloCorso/bear-editor/issues/142)) @Tarogato.
 - Fix reversed Up and Down arrow-key movement for selections ([#176](https://github.com/PabloCorso/bear-editor/issues/176)) @Sla.
 - Use O to return to the last used object tool; Space cycles Apple, Killer and Flower ([#154](https://github.com/PabloCorso/bear-editor/issues/154)) @insguy.

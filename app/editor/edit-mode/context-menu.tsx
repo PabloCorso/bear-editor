@@ -368,6 +368,11 @@ function SelectionContextToolbar({
         tabIndex={-1}
         orientation="horizontal"
         className="border-0 bg-transparent p-0 shadow-none"
+        onPolygonOperation={
+          selectTool?.canApplySelectedPolygonOperation()
+            ? (operation) => selectTool.applySelectedPolygonOperation(operation)
+            : undefined
+        }
         onAutoGrass={
           selectedAutoGrassPolygons.length > 0
             ? () => {

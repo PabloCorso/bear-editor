@@ -40,7 +40,12 @@ import type { EditorState } from "~/editor/editor-state";
 import type { EditorStore } from "~/editor/editor-store";
 import type { HistoryTransaction } from "~/editor/history/transaction-history";
 import type { EditorHistoryActionKind } from "~/editor/history/editor-history-actions";
-import { defaultTools } from "./default-tools";
+import { defaultTools, polygonOperationToolIds } from "./default-tools";
+import { getCompleteSelectedPolygons } from "~/editor/helpers/shapes";
+import {
+  applyPolygonOperation,
+  type PolygonOperation,
+} from "~/editor/helpers/polygon-boolean";
 import type { WorldRect } from "~/editor/render/world-geometry";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
@@ -799,6 +804,27 @@ export class SelectTool extends Tool<SelectToolState> {
       this.getState().setToolState({ transformMode: false });
       event.preventDefault();
       return true;
+    }
+
+    if (
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !event.isComposing &&
+      !event.defaultPrevented
+    ) {
+      const operation = polygonOperationToolIds.find(
+        (id) => defaultTools[id].shortcut === event.key.toUpperCase(),
+      );
+      if (
+        operation &&
+        (this.isInteracting() || this.getPolygonOperationPair())
+      ) {
+        if (!event.repeat) this.applySelectedPolygonOperation(operation);
+        event.preventDefault();
+        return true;
+      }
     }
 
     const nudgeDirection = keyboardNudgeDirections[event.key];
@@ -1856,6 +1882,78 @@ export class SelectTool extends Tool<SelectToolState> {
     });
     this.pruneHiddenSelection();
     return null;
+  }
+
+  private getPolygonOperationPair(): [Polygon, Polygon] | null {
+    const { state, toolState } = this.getState();
+    if (
+      !toolState ||
+      this.isInteracting() ||
+      this.transformDrag ||
+      toolState.fillDraft
+    )
+      return null;
+
+    const polygons = getCompleteSelectedPolygons(toolState, state.polygons);
+    const visibility = new SelectionVisibility(state);
+    if (
+      polygons.length !== 2 ||
+      polygons.some(
+        (polygon) => polygon.grass || !visibility.polygonSelectable(polygon),
+      )
+    )
+      return null;
+
+    // Selection order determines the minuend for Subtract.
+    const first = toolState.selectedVertices[0]?.polygon;
+    return first === polygons[1]
+      ? [polygons[1], polygons[0]]
+      : [polygons[0], polygons[1]];
+  }
+
+  public canApplySelectedPolygonOperation(): boolean {
+    const pair = this.getPolygonOperationPair();
+    return (
+      !!pair && applyPolygonOperation("intersect", ...pair).status === "ready"
+    );
+  }
+
+  public applySelectedPolygonOperation(operation: PolygonOperation): boolean {
+    this.pruneHiddenSelection();
+    if (this.isInteracting() || this.transformDrag) return false;
+    this.endKeyboardMove(true);
+    const pair = this.getPolygonOperationPair();
+    if (!pair) return false;
+    const [source, target] = pair;
+    const result = applyPolygonOperation(operation, source, target);
+    if (result.status !== "ready") return false;
+
+    const { state, setToolState } = this.getState();
+    this.edit(`polygon.${operation}`, () => {
+      state.actions.setPolygons(
+        state.polygons.flatMap((polygon) =>
+          polygon === source
+            ? result.polygons
+            : polygon === target
+              ? []
+              : [polygon],
+        ),
+      );
+      this.transformFrame = null;
+      this.transformOrigin = null;
+      setToolState({
+        selectedVertices: result.polygons.flatMap((polygon) =>
+          polygon.vertices.map((vertex) => ({ polygon, vertex })),
+        ),
+        transformMode: false,
+        skewMode: false,
+        hoveredObject: undefined,
+        hoveredPictureBounds: undefined,
+        contextMenuType: undefined,
+        contextMenuPosition: undefined,
+      });
+    });
+    return true;
   }
 
   public canArrangeSelection(): boolean {

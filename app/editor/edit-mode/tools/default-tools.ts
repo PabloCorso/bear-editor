@@ -33,10 +33,10 @@ export const defaultTools = {
       autoGrass: { name: "AutoGrass", shortcut: "Shift + G" },
     },
   },
-  union: { id: "union", name: "Union", shortcut: "" },
-  subtract: { id: "subtract", name: "Subtract", shortcut: "" },
-  exclude: { id: "exclude", name: "Exclude", shortcut: "" },
-  intersect: { id: "intersect", name: "Intersect", shortcut: "" },
+  union: { id: "union", name: "Union", shortcut: "U" },
+  subtract: { id: "subtract", name: "Subtract", shortcut: "D" },
+  exclude: { id: "exclude", name: "Exclude", shortcut: "E" },
+  intersect: { id: "intersect", name: "Intersect", shortcut: "I" },
   apple: {
     menuBehavior: "options",
     id: "apple",
@@ -96,6 +96,13 @@ export const defaultToolOrder: string[] = [
   defaultTools.text.id,
   defaultTools.shape.id,
 ];
+
+export const polygonOperationToolIds = [
+  "union",
+  "subtract",
+  "intersect",
+  "exclude",
+] as const;
 
 export const objectToolGroup = { name: "Objects", shortcut: "O" } as const;
 

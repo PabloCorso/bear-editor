@@ -25,7 +25,9 @@ import { useLgrToolIcons, useLgrSprite } from "~/components/use-lgr-assets";
 import {
   defaultTools,
   objectToolGroup,
+  polygonOperationToolIds,
 } from "~/editor/edit-mode/tools/default-tools";
+import { PolygonOperationIcon } from "./polygon-operation-icon";
 import { ColorToolIcon } from "./color-tool-control";
 import {
   usePlaySettings,
@@ -424,6 +426,13 @@ function getShortcutGroups(
               shortcut: "Shift + Drag",
               label: "Move selected vertices along an edge",
             },
+            ...polygonOperationToolIds.map((operation) => ({
+              shortcut: defaultTools[operation].shortcut,
+              label:
+                operation === "subtract"
+                  ? "Subtract second selected polygon from first"
+                  : `${defaultTools[operation].name} two selected polygons`,
+            })),
             {
               shortcut: "R",
               label: "Toggle resize & rotate",
@@ -611,6 +620,11 @@ function getShortcutGroups(
             },
           ],
         },
+        ...polygonOperationToolIds.map((operation) => ({
+          shortcut: defaultTools[operation].shortcut,
+          label: defaultTools[operation].name,
+          icon: <PolygonOperationIcon operation={operation} />,
+        })),
         {
           shortcut: objectToolGroup.shortcut,
           label: objectToolGroup.name,
