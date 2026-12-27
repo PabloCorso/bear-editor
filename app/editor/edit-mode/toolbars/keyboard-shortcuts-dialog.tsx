@@ -262,6 +262,16 @@ function getShortcutGroups(
     showDesktopDevelopmentShortcuts: boolean;
   },
 ): ShortcutGroup[] {
+  const artworkPickerShortcuts: ShortcutSubItem[] = [
+    {
+      shortcut: `${modifier} + Click`,
+      label: "Toggle asset in picker (Line / Draw)",
+    },
+    {
+      shortcut: "Shift + Click",
+      label: "Select asset range in picker (Line / Draw)",
+    },
+  ];
   const pipeAppleShortcuts: ShortcutSubItem[] = [
     {
       shortcut: getAdjustmentShortcutKeys("secondary"),
@@ -699,6 +709,7 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("tertiary"),
               label: "Adjust offset (Line / Draw)",
             },
+            ...artworkPickerShortcuts,
             { shortcut: "Enter", label: "Apply stroke" },
             { shortcut: "Esc", label: "Cancel stroke" },
           ],
@@ -721,6 +732,17 @@ function getShortcutGroups(
               shortcut: "Space",
               label: "Change clipping (Single / Line / Draw)",
             },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust spacing (Line / Draw)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust offset (Line / Draw)",
+            },
+            ...artworkPickerShortcuts,
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
             { shortcut: "Space", label: "Cycle overflow options (Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
@@ -730,16 +752,6 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("tertiary"),
               label: "Adjust end inset (Grass)",
             },
-            {
-              shortcut: getAdjustmentShortcutKeys("secondary"),
-              label: "Adjust spacing (Line / Draw)",
-            },
-            {
-              shortcut: getAdjustmentShortcutKeys("tertiary"),
-              label: "Adjust offset (Line / Draw)",
-            },
-            { shortcut: "Enter", label: "Apply stroke" },
-            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {
@@ -755,6 +767,17 @@ function getShortcutGroups(
               shortcut: "Space",
               label: "Change clipping (Single / Line / Draw)",
             },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust spacing (Line / Draw)",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("tertiary"),
+              label: "Adjust offset (Line / Draw)",
+            },
+            ...artworkPickerShortcuts,
+            { shortcut: "Enter", label: "Apply stroke" },
+            { shortcut: "Esc", label: "Cancel stroke" },
             { shortcut: "Space", label: "Cycle overflow options (Fill)" },
             {
               shortcut: getAdjustmentShortcutKeys("secondary"),
@@ -764,16 +787,6 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("tertiary"),
               label: "Adjust end inset (Grass)",
             },
-            {
-              shortcut: getAdjustmentShortcutKeys("secondary"),
-              label: "Adjust spacing (Line / Draw)",
-            },
-            {
-              shortcut: getAdjustmentShortcutKeys("tertiary"),
-              label: "Adjust offset (Line / Draw)",
-            },
-            { shortcut: "Enter", label: "Apply stroke" },
-            { shortcut: "Esc", label: "Cancel stroke" },
           ],
         },
         {

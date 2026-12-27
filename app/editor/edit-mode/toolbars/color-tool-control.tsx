@@ -1,3 +1,10 @@
+import {
+  artworkPropertiesPatch,
+  artworkSelectionPatch,
+  getArtworkChoices,
+  isArtworkStrokeMode,
+  pruneArtworkAlternates,
+} from "../tools/artwork-placement-tool";
 import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import { Clip } from "~/editor/elma-types";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
@@ -73,11 +80,18 @@ function ColorListControl({
   const selectedColor =
     colors.find(({ picture }) => picture.name === selectedName) ??
     ordered.find(({ picture }) => baseNames.has(picture.name));
+  const selectedKeys = state
+    ? getArtworkChoices(state)
+        .map(({ name }) => name)
+        .filter(Boolean)
+    : selectedColor
+      ? [selectedColor.picture.name]
+      : [];
   const visibleColors = showAll
     ? ordered
     : ordered.filter(
         ({ picture }) =>
-          baseNames.has(picture.name) || picture.name === selectedName,
+          baseNames.has(picture.name) || selectedKeys.includes(picture.name),
       );
 
   const distance = state?.distance ?? selectedColor?.picture.distance ?? 0;
@@ -92,27 +106,44 @@ function ColorListControl({
         if (state?.name) {
           setToolState<ColorToolState>(defaultTools.color.id, {
             name: "",
+            alternateArtwork: undefined,
             propertiesMenu: undefined,
           });
         }
         return;
       }
-      if (state?.name === selectedColor.picture.name) return;
+      if (state?.name === selectedColor.picture.name) {
+        const patch = pruneArtworkAlternates(state, ({ name }) =>
+          colors.some(({ picture }) => picture.name === name),
+        );
+        if (patch) setToolState<ColorToolState>(defaultTools.color.id, patch);
+        return;
+      }
       setToolState<ColorToolState>(defaultTools.color.id, {
         name: selectedColor.picture.name,
+        alternateArtwork: undefined,
         distance,
         clip,
       });
     },
-    [isLoaded, selectedColor, state?.name, distance, clip, setToolState],
+    [isLoaded, colors, selectedColor, state, distance, clip, setToolState],
   );
 
   function updateColor(patch: Partial<ColorToolState>) {
     setToolState<ColorToolState>(defaultTools.color.id, patch);
   }
 
-  function activate(color: ColorSprite) {
-    updateColor({ name: color.picture.name, distance, clip });
+  function selectColors(keys: string[]) {
+    const patch = artworkSelectionPatch(
+      keys.map((name) => ({ name, distance, clip })),
+    );
+    if (patch) updateColor(patch);
+  }
+
+  function updateColorProperties(
+    patch: Pick<Partial<ColorToolState>, "distance" | "clip">,
+  ) {
+    updateColor(artworkPropertiesPatch(state, patch));
   }
 
   const menuOpen = useEditor(
@@ -130,8 +161,10 @@ function ColorListControl({
       previewSrc: lgr.getSpritePreview(picture.name),
       width: color.width,
       height: color.height,
-      isSelected: selectedName === picture.name,
-      onActivate: () => activate(color),
+      isSelected: isFill
+        ? selectedName === picture.name
+        : selectedKeys.includes(picture.name),
+      onActivate: () => selectColors([picture.name]),
     };
   });
 
@@ -170,7 +203,14 @@ function ColorListControl({
       <div className="flex max-h-full min-h-0 flex-col gap-1">
         {colors.length ? (
           <PictureTexturePicker
+            selectionScope={state?.mode ?? "stamp"}
             items={items}
+            selectedKeys={
+              isArtworkStrokeMode(state?.mode) ? selectedKeys : undefined
+            }
+            onSelectionChange={
+              isArtworkStrokeMode(state?.mode) ? selectColors : undefined
+            }
             maxSpriteDimension={201}
             compact
             maxColumns={showAll ? 6 : 4}
@@ -180,9 +220,11 @@ function ColorListControl({
                 variant="compact-inline"
                 distance={distance}
                 clip={isFill ? undefined : clip}
-                onDistanceChange={(distance) => updateColor({ distance })}
+                onDistanceChange={(distance) =>
+                  updateColorProperties({ distance })
+                }
                 onClipChange={
-                  isFill ? undefined : (clip) => updateColor({ clip })
+                  isFill ? undefined : (clip) => updateColorProperties({ clip })
                 }
               />
             }

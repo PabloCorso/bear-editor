@@ -1,4 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import {
+  artworkPropertiesPatch,
+  artworkSelectionPatch,
+  artworkSettingsByKey,
+  getArtworkChoices,
+  isArtworkStrokeMode,
+  pruneArtworkAlternates,
+} from "../tools/artwork-placement-tool";
 import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import { PicturePropertiesToolbar } from "./picture-properties-toolbar";
 import { MissingAssetsSwitch } from "./missing-assets-switch";
@@ -68,11 +76,22 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       if (!isLoaded || !textureTool) return;
       const visibleTextures = showMissing && !isFill ? allTextures : textures;
       const visibleMasks = showMissing && !isFill ? allMasks : masks;
-      if (
-        visibleTextures.some((item) => item.texture === textureTool.texture) &&
-        visibleMasks.includes(textureTool.mask)
-      )
+      const allowed = ({
+        texture,
+        mask,
+      }: {
+        texture?: string;
+        mask?: string;
+      }) =>
+        visibleTextures.some((item) => item.texture === texture) &&
+        !!mask &&
+        visibleMasks.includes(mask);
+      if (allowed(textureTool)) {
+        const patch = pruneArtworkAlternates(textureTool, allowed);
+        if (patch)
+          setToolState<TextureToolState>(defaultTools.texture.id, patch);
         return;
+      }
       const texture = textures.find(
         (item) => item.texture === textureTool.texture,
       );
@@ -84,6 +103,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
         setToolState<TextureToolState>(defaultTools.texture.id, {
           ...next,
           mask,
+          alternateArtwork: undefined,
           ...(texture
             ? { distance: textureTool.distance, clip: textureTool.clip }
             : {}),
@@ -91,6 +111,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       } else if (textureTool.texture) {
         setToolState<TextureToolState>(defaultTools.texture.id, {
           texture: "",
+          alternateArtwork: undefined,
         });
       }
     },
@@ -119,39 +140,87 @@ export function TextureToolControl(props: ToolControlButtonProps) {
   const selectedMask = textureTool?.mask ?? standardSprites.textureMasks[0];
   const selectedDistance =
     textureTool?.distance ?? defaultTextureState.distance;
-  const selectedClip = textureTool?.clip ?? defaultTextureState.clip;
+  const selection = getArtworkChoices(textureTool ?? defaultTextureState);
+  const keyFor = (texture: string, mask: string) => `${mask}-${texture}`;
+  const selectedKeys = selection
+    .filter(({ texture, mask }) => !!texture && !!mask)
+    .map(({ texture, mask }) => keyFor(texture, mask));
   const rowHeaders: Record<string, React.ReactNode> = {};
   const groupedTextures = new Set<string>();
   const settingsFor = (texture: (typeof textureSprites)[number]["texture"]) =>
-    texture.texture === selectedTexture
-      ? { distance: selectedDistance, clip: selectedClip }
-      : (rowSettings[texture.texture] ?? {
-          distance: texture.distance,
-          clip: texture.clip,
-        });
+    selection.find((choice) => choice.texture === texture.texture) ??
+    rowSettings[texture.texture] ?? {
+      distance: texture.distance,
+      clip: texture.clip,
+    };
+
+  function selectTextures(keys: string[]) {
+    const choices = keys.flatMap((key) => {
+      const existing = selection.find(
+        ({ texture, mask }) => keyFor(texture, mask) === key,
+      );
+      const sprite = textureSprites.find(
+        ({ texture, mask }) => keyFor(texture.texture, mask) === key,
+      );
+      if (existing) {
+        const { texture, mask, distance, clip } = existing;
+        return [{ texture, mask, distance, clip }];
+      }
+      if (!sprite) return [];
+      const { distance, clip } = settingsFor(sprite.texture);
+      return [
+        { texture: sprite.texture.texture, mask: sprite.mask, distance, clip },
+      ];
+    });
+    const patch = artworkSelectionPatch(choices);
+    if (!patch) return;
+    setRowSettings((previous) => ({
+      ...previous,
+      ...artworkSettingsByKey(selection, ({ texture }) => texture),
+    }));
+    setToolState<TextureToolState>(defaultTools.texture.id, patch);
+  }
 
   function activate(
     texture: (typeof textureSprites)[number]["texture"],
     mask: string,
     patch: Partial<Pick<TextureToolState, "distance" | "clip">> = {},
   ) {
-    const settings = { ...settingsFor(texture), ...patch };
+    const { distance, clip } = { ...settingsFor(texture), ...patch };
+    const settings = { distance, clip };
     setRowSettings((previous) => ({
       ...previous,
-      [selectedTexture]: { distance: selectedDistance, clip: selectedClip },
+      ...artworkSettingsByKey(selection, ({ texture }) => texture),
       [texture.texture]: settings,
     }));
-    setToolState<TextureToolState>(defaultTools.texture.id, {
-      texture: texture.texture,
-      mask,
-      ...settings,
-    });
+    if (
+      textureTool &&
+      Object.keys(patch).length &&
+      selection.some((choice) => choice.texture === texture.texture)
+    ) {
+      setToolState<TextureToolState>(
+        defaultTools.texture.id,
+        artworkPropertiesPatch(
+          textureTool,
+          settings,
+          (choice) => choice.texture === texture.texture,
+        ),
+      );
+    } else {
+      setToolState<TextureToolState>(
+        defaultTools.texture.id,
+        artworkSelectionPatch([
+          { texture: texture.texture, mask, ...settings },
+        ])!,
+      );
+    }
   }
 
   const pickerItems = textureSprites.map(
     ({ texture, mask: textureMask, ...sprite }) => {
-      const isSelected =
-        texture.texture === selectedTexture && textureMask === selectedMask;
+      const isSelected = selectedKeys.includes(
+        keyFor(texture.texture, textureMask),
+      );
       const textureLabel = formatSpriteTitle(texture.texture);
       const activateTexture = () => activate(texture, textureMask);
       if (!groupedTextures.has(texture.texture)) {
@@ -236,6 +305,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       }
     >
       <PictureTexturePicker
+        selectionScope={textureTool?.mode ?? "stamp"}
         header={
           <>
             <ArtworkModeButtons toolId={defaultTools.texture.id} />
@@ -264,6 +334,12 @@ export function TextureToolControl(props: ToolControlButtonProps) {
         }
         rowHeaders={isFill ? undefined : rowHeaders}
         items={isFill ? fillItems : pickerItems}
+        selectedKeys={
+          isArtworkStrokeMode(textureTool?.mode) ? selectedKeys : undefined
+        }
+        onSelectionChange={
+          isArtworkStrokeMode(textureTool?.mode) ? selectTextures : undefined
+        }
         maxSpriteDimension={maxTextureSpriteDimension}
       />
     </ToolControlMenu>

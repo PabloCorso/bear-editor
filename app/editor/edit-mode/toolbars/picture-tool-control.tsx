@@ -1,4 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import {
+  artworkPropertiesPatch,
+  artworkSelectionPatch,
+  artworkSettingsByKey,
+  getArtworkChoices,
+  isArtworkStrokeMode,
+  pruneArtworkAlternates,
+} from "../tools/artwork-placement-tool";
 import { ArtworkModeButtons } from "./artwork-mode-buttons";
 import {
   useEditorActions,
@@ -43,7 +51,6 @@ export function PictureToolControl(props: ToolControlButtonProps) {
     Record<string, Pick<PictureToolState, "distance" | "clip">>
   >({});
 
-  const selectedPictureName = pictureTool?.name ?? defaultPictureState.name;
   const [showMissing, setShowMissing] = useState(false);
   const { lgr, isLoaded } = lgrAssets;
   const menuOpen = useEditor(
@@ -74,18 +81,29 @@ export function PictureToolControl(props: ToolControlButtonProps) {
     function synchronizePictureSelection() {
       if (!isLoaded || !pictureTool) return;
       const choices = showMissing ? all : available;
-      if (
-        choices.some((picture) => picture.name === pictureTool.name) ||
+      const allowed = (name: string | undefined) =>
+        choices.some((picture) => picture.name === name) ||
         (showMissing &&
-          missingReferences.some(
-            (picture) => picture.name === pictureTool.name,
-          ))
-      )
+          missingReferences.some((picture) => picture.name === name));
+      if (allowed(pictureTool.name)) {
+        const patch = pruneArtworkAlternates(pictureTool, ({ name }) =>
+          allowed(name),
+        );
+        if (patch)
+          setToolState<PictureToolState>(defaultTools.picture.id, patch);
         return;
+      }
       const next = available[0];
-      if (next) setToolState<PictureToolState>(defaultTools.picture.id, next);
+      if (next)
+        setToolState<PictureToolState>(defaultTools.picture.id, {
+          ...next,
+          alternateArtwork: undefined,
+        });
       else if (pictureTool.name)
-        setToolState<PictureToolState>(defaultTools.picture.id, { name: "" });
+        setToolState<PictureToolState>(defaultTools.picture.id, {
+          name: "",
+          alternateArtwork: undefined,
+        });
     },
     [
       isLoaded,
@@ -124,26 +142,59 @@ export function PictureToolControl(props: ToolControlButtonProps) {
     ),
     1,
   );
-  const selectedDistance =
-    pictureTool?.distance ?? defaultPictureState.distance;
-  const selectedClip = pictureTool?.clip ?? defaultPictureState.clip;
+  const selection = getArtworkChoices(pictureTool ?? defaultPictureState);
+  const selectedKeys = selection.map(({ name }) => name).filter(Boolean);
+
+  function selectPictures(keys: string[]) {
+    const choices = keys.flatMap((key) => {
+      const existing = selection.find(({ name }) => name === key);
+      const sprite = pictureSprites.find(({ picture }) => picture.name === key);
+      const choice =
+        existing ?? (sprite && { ...sprite.picture, ...pictureSettings[key] });
+      return choice
+        ? [{ name: key, distance: choice.distance, clip: choice.clip }]
+        : [];
+    });
+    const patch = artworkSelectionPatch(choices);
+    if (!patch) return;
+    setPictureSettings((previous) => ({
+      ...previous,
+      ...artworkSettingsByKey(selection, ({ name }) => name),
+    }));
+    setToolState<PictureToolState>(defaultTools.picture.id, patch);
+  }
 
   function updatePicture(
     next: Pick<PictureToolState, "name" | "distance" | "clip">,
   ) {
     setPictureSettings((previous) => ({
       ...previous,
-      [selectedPictureName]: { distance: selectedDistance, clip: selectedClip },
+      ...artworkSettingsByKey(selection, ({ name }) => name),
       [next.name]: { distance: next.distance, clip: next.clip },
     }));
-    setToolState<PictureToolState>(defaultTools.picture.id, next);
+    if (pictureTool && selectedKeys.includes(next.name)) {
+      const { distance, clip } = next;
+      setToolState<PictureToolState>(
+        defaultTools.picture.id,
+        artworkPropertiesPatch(
+          pictureTool,
+          { distance, clip },
+          ({ name }) => name === next.name,
+        ),
+      );
+    } else {
+      setToolState<PictureToolState>(
+        defaultTools.picture.id,
+        artworkSelectionPatch([next])!,
+      );
+    }
   }
 
   const pickerItems = pictureSprites.map(({ picture, ...sprite }) => {
-    const isSelected = picture.name === selectedPictureName;
-    const { distance, clip } = isSelected
-      ? { distance: selectedDistance, clip: selectedClip }
-      : (pictureSettings[picture.name] ?? picture);
+    const selected = selection.find(({ name }) => name === picture.name);
+    const isSelected = !!selected;
+    const { distance, clip } =
+      selected ?? pictureSettings[picture.name] ?? picture;
     const pictureLabel = formatSpriteTitle(picture.name);
     const activatePicture = () => {
       updatePicture({ name: picture.name, distance, clip });
@@ -188,6 +239,7 @@ export function PictureToolControl(props: ToolControlButtonProps) {
       }
     >
       <PictureTexturePicker
+        selectionScope={pictureTool?.mode ?? "stamp"}
         header={
           <>
             <ArtworkModeButtons toolId={defaultTools.picture.id} />
@@ -200,6 +252,12 @@ export function PictureToolControl(props: ToolControlButtonProps) {
           </>
         }
         items={pickerItems}
+        selectedKeys={
+          isArtworkStrokeMode(pictureTool?.mode) ? selectedKeys : undefined
+        }
+        onSelectionChange={
+          isArtworkStrokeMode(pictureTool?.mode) ? selectPictures : undefined
+        }
         maxSpriteDimension={maxPictureSpriteDimension}
       />
     </ToolControlMenu>

@@ -72,6 +72,7 @@ import {
   defaultTextureState,
   type TextureToolState,
 } from "../tools/texture-tool";
+import { artworkPropertiesPatch } from "../tools/artwork-placement-tool";
 import type { SelectTool } from "../tools/select-tool";
 
 type LayerGrouping = "type" | "distance";
@@ -357,17 +358,19 @@ function LayersPanel({
   }
   function setPlacementDistance(distance: number) {
     const { actions } = store.getState();
-    setToolState<PictureToolState>("picture", {
-      ...(actions.getToolState<PictureToolState>("picture") ??
-        defaultPictureState),
-      distance,
-    });
-    setToolState<TextureToolState>("texture", {
-      ...(actions.getToolState<TextureToolState>("texture") ??
-        defaultTextureState),
-      distance,
-    });
-    setToolState<PictureToolState>("color", { distance });
+    for (const [toolId, defaults] of [
+      ["picture", defaultPictureState],
+      ["texture", defaultTextureState],
+      ["color", undefined],
+    ] as const) {
+      const placement =
+        actions.getToolState<PictureToolState | TextureToolState>(toolId) ??
+        defaults;
+      setToolState(toolId, {
+        ...placement,
+        ...artworkPropertiesPatch(placement, { distance }),
+      });
+    }
     for (const toolId of ["textureFill", "pictureFill", "colorFill"]) {
       if (actions.getToolState<PictureToolState>(toolId))
         setToolState<PictureToolState>(toolId, { distance });
