@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr";
 import {
   useEditor,
   useEditorActions,
@@ -12,7 +14,7 @@ import {
   builtinShapes,
   createShapePolygons,
   getShapeAnchor,
-  isCompositeShape,
+  isResizableShape,
   shapeContentBounds,
   shapeBounds,
   DEFAULT_ARROW_ASPECT_RATIO,
@@ -26,10 +28,10 @@ import {
   ToolControlMenu,
   type ToolControlButtonProps,
 } from "./tool";
-import { Toolbar } from "~/components/ui/toolbar";
-import { CompactAnchorControl } from "./picture-properties-toolbar";
+import { PictureTexturePicker } from "./picture-texture-picker";
+import { PlacementAnchorControl } from "./picture-properties-toolbar";
 import { Popover, PopoverTrigger } from "~/components/ui/popover";
-import { Button } from "~/components/ui/button";
+import { Button, IconButton } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
   CanvasTipGroup,
@@ -129,14 +131,9 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
   const toolState =
     useEditorToolState<ShapeToolState>("shape") ?? defaultShapeState;
   const shapes = useEditor((state) => state.customShapes);
-  const { getTool, setCustomShapes, setToolMenuOpen } = useEditorActions();
-  const items: {
-    id: string;
-    name: string;
-    polygons: Polygon[];
-    custom?: CustomShape;
-  }[] = [
-    ...builtinShapeItems,
+  const { getTool, setCustomShapes } = useEditorActions();
+  const items = [
+    ...builtinShapeItems.map((shape) => ({ ...shape, custom: undefined })),
     ...shapes.map((shape) => ({ ...shape, custom: shape })),
   ];
   const tool = () => getTool<ShapeTool>("shape");
@@ -152,125 +149,124 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
         </ToolControlButton>
       }
     >
-      <Toolbar
-        orientation="vertical"
-        className="w-[104px] gap-0.5 p-2"
-        aria-label="Shapes"
-      >
-        <ul className="flex w-full flex-col gap-1 [&>li+li]:border-t [&>li+li]:border-separator [&>li+li]:pt-0.5">
-          {items.map((item) => (
-            <li
-              key={item.id}
-              ref={
-                item.id === toolState.shapeId
-                  ? scrollSelectedShapeIntoView
-                  : undefined
+      <PictureTexturePicker
+        label="Shapes"
+        maxColumns={4}
+        items={items.map((item) => ({
+          key: item.id,
+          label: item.name,
+          title: item.name,
+          isSelected: item.id === toolState.shapeId,
+          onActivate: () => tool()?.selectShape(item.id),
+          preview: (
+            <ShapePreview
+              polygons={item.polygons}
+              custom={item.custom}
+              className="h-full w-full p-1"
+            />
+          ),
+          actions: item.custom && (
+            <ShapeProperties
+              shape={item.custom}
+              onRename={(name) =>
+                setCustomShapes(
+                  shapes.map((shape) =>
+                    shape.id === item.id ? { ...shape, name } : shape,
+                  ),
+                )
               }
-            >
-              {item.custom && (
-                <Popover modal={false}>
-                  <PopoverTrigger>
-                    <button
-                      type="button"
-                      className="flex h-5 w-full cursor-pointer items-center justify-center truncate rounded px-1.5 text-center text-[10px] font-medium text-secondary outline-hidden hover:bg-primary-hover/50 hover:text-primary focus-visible:focus-ring aria-expanded:bg-primary-hover/50 aria-expanded:text-primary"
-                      aria-label={`Edit ${item.name}`}
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      <span className="w-full truncate text-center">
-                        {item.name}
-                      </span>
-                    </button>
-                  </PopoverTrigger>
-                  <SettingsPopoverContent
-                    title="Shape properties"
-                    closeLabel="Close shape properties"
-                  >
-                    <SettingsPopoverFields>
-                      <label
-                        htmlFor={`shape-name-${item.id}`}
-                        className="text-xs font-bold text-secondary"
-                      >
-                        Name
-                      </label>
-                      <Input
-                        key={item.name}
-                        id={`shape-name-${item.id}`}
-                        size="sm"
-                        defaultValue={item.name}
-                        maxLength={80}
-                        className="w-32"
-                        onFocus={(event) => event.currentTarget.select()}
-                        onBlur={(event) => {
-                          const name =
-                            event.currentTarget.value.trim() || item.name;
-                          setCustomShapes(
-                            shapes.map((shape) =>
-                              shape.id === item.id ? { ...shape, name } : shape,
-                            ),
-                          );
-                          event.currentTarget.value = name;
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            event.currentTarget.blur();
-                          }
-                          if (event.key === "Escape") {
-                            event.preventDefault();
-                            event.currentTarget.value = item.name;
-                            event.currentTarget.blur();
-                          }
-                        }}
-                      />
-                    </SettingsPopoverFields>
-                    <div className="mt-2 border-t border-separator pt-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="w-full text-red-300 hover:bg-red-950/50 hover:text-red-200"
-                        onClick={() => {
-                          if (item.id === toolState.shapeId)
-                            tool()?.selectShape("ellipse");
-                          setCustomShapes(
-                            shapes.filter((shape) => shape.id !== item.id),
-                          );
-                        }}
-                      >
-                        Delete shape
-                      </Button>
-                    </div>
-                  </SettingsPopoverContent>
-                </Popover>
-              )}
-              <button
-                type="button"
-                aria-pressed={item.id === toolState.shapeId}
-                onClick={() => {
-                  tool()?.selectShape(item.id);
-                  setToolMenuOpen(false);
-                }}
-                className={cn(
-                  "flex h-[96px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded p-1 text-secondary hover:bg-primary-hover/50 hover:text-primary focus-visible:focus-ring",
-                  item.id === toolState.shapeId &&
-                    "bg-primary-hover/50 text-primary",
-                )}
-              >
-                {!item.custom && (
-                  <span className="max-w-full truncate text-[10px] font-medium">
-                    {item.name}
-                  </span>
-                )}
-                <ShapePreview
-                  polygons={item.polygons}
-                  custom={item.custom}
-                  className="h-20 w-20"
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Toolbar>
+              onDelete={() => {
+                if (item.id === toolState.shapeId)
+                  tool()?.selectShape("ellipse");
+                setCustomShapes(shapes.filter((shape) => shape.id !== item.id));
+              }}
+            />
+          ),
+        }))}
+      />
     </ToolControlMenu>
+  );
+}
+
+function ShapeProperties({
+  shape,
+  onRename,
+  onDelete,
+}: {
+  shape: CustomShape;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+}) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  return (
+    <Popover modal={false} onOpenChange={() => setConfirmDelete(false)}>
+      <PopoverTrigger>
+        <IconButton
+          type="button"
+          size="sm"
+          iconSize="sm"
+          className="size-6 rounded bg-screen/90 text-secondary hover:text-primary"
+          aria-label={`Edit ${shape.name}`}
+          title={`Edit ${shape.name}`}
+        >
+          <PencilSimpleIcon />
+        </IconButton>
+      </PopoverTrigger>
+      <SettingsPopoverContent
+        title="Shape properties"
+        closeLabel="Close shape properties"
+      >
+        <SettingsPopoverFields>
+          <label
+            htmlFor={`shape-name-${shape.id}`}
+            className="text-xs font-bold text-secondary"
+          >
+            Name
+          </label>
+          <Input
+            key={shape.name}
+            id={`shape-name-${shape.id}`}
+            size="sm"
+            defaultValue={shape.name}
+            maxLength={80}
+            className="w-32"
+            onFocus={(event) => event.currentTarget.select()}
+            onBlur={(event) => {
+              const name = event.currentTarget.value.trim() || shape.name;
+              if (name !== shape.name) onRename(name);
+              event.currentTarget.value = name;
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.currentTarget.value = shape.name;
+                event.currentTarget.blur();
+              }
+            }}
+          />
+        </SettingsPopoverFields>
+        <div className="mt-2 border-t border-separator pt-2">
+          <Button
+            type="button"
+            size="sm"
+            className={cn(
+              "w-full text-red-300 hover:bg-red-950/50 hover:text-red-200",
+              confirmDelete && "bg-red-950/50 text-red-200",
+            )}
+            onClick={() => {
+              if (confirmDelete) onDelete();
+              else setConfirmDelete(true);
+            }}
+          >
+            {confirmDelete ? "Confirm delete" : "Delete shape"}
+          </Button>
+        </div>
+      </SettingsPopoverContent>
+    </Popover>
   );
 }
 
@@ -296,7 +292,7 @@ export function ShapeToolInfo() {
         "Shape"
       }
     >
-      {selectedItem && isCompositeShape(selectedItem) ? (
+      {selectedItem && !isResizableShape(selectedItem) ? (
         <CanvasTipSegment>Original size</CanvasTipSegment>
       ) : (
         <CanvasTipSegment>
@@ -334,15 +330,14 @@ export function ShapeToolInfo() {
         />
       )}
       <CanvasTipSegment>
-        <CompactAnchorControl
+        <PlacementAnchorControl
+          label="Anchor"
+          preserveCanvasFocus
+          className="h-6"
           value={anchor}
           onValueChange={(value) => setShapeAnchor(state.shapeId, value)}
         />
       </CanvasTipSegment>
     </CanvasTipGroup>
   );
-}
-
-function scrollSelectedShapeIntoView(node: HTMLLIElement | null) {
-  node?.scrollIntoView({ block: "nearest" });
 }

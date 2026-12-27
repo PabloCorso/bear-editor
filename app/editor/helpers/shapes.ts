@@ -90,13 +90,11 @@ export function shapeContentBounds(content: ShapeContent) {
   return { minX, minY, width: maxX - minX, height: maxY - minY };
 }
 
-export function isCompositeShape(item: CustomShape) {
-  return Boolean(
-    item.apples.length ||
-    item.killers.length ||
-    item.flowers.length ||
-    item.pictures.length,
-  );
+const MIN_SHAPE_SIZE = 1e-8;
+
+export function isResizableShape(item: ShapeContent) {
+  const { width, height } = shapeContentBounds(item);
+  return width > MIN_SHAPE_SIZE || height > MIN_SHAPE_SIZE;
 }
 
 export function normalizeShape(polygons: Polygon[]): Polygon[] | null {
@@ -110,7 +108,7 @@ export function normalizeShape(polygons: Polygon[]): Polygon[] | null {
   )
     return null;
   const { minX, minY, width, height } = shapeBounds(polygons);
-  if (width <= 1e-8 || height <= 1e-8) return null;
+  if (width <= MIN_SHAPE_SIZE || height <= MIN_SHAPE_SIZE) return null;
   // Translate only: keep the original proportions, winding and relative layout.
   return polygons.map((p) => ({
     grass: p.grass,
@@ -124,24 +122,30 @@ export function normalizeShapeContent(
   const bounds = shapeContentBounds(content);
   if (!Number.isFinite(bounds.minX) || !Number.isFinite(bounds.minY))
     return null;
-  const translate = ({ x, y }: Position) => ({
+  return transformShapeContent(content, ({ x, y }) => ({
     x: x - bounds.minX,
     y: y - bounds.minY,
-  });
+  }));
+}
+
+export function transformShapeContent(
+  content: ShapeContent,
+  transform: (position: Position) => Position,
+): ShapeContent {
   return {
     polygons: content.polygons.map((polygon) => ({
       grass: polygon.grass,
-      vertices: polygon.vertices.map(translate),
+      vertices: polygon.vertices.map(transform),
     })),
     apples: content.apples.map((apple) => ({
       ...apple,
-      position: translate(apple.position),
+      position: transform(apple.position),
     })),
-    killers: content.killers.map(translate),
-    flowers: content.flowers.map(translate),
+    killers: content.killers.map(transform),
+    flowers: content.flowers.map(transform),
     pictures: content.pictures.map((picture) => ({
       ...picture,
-      position: translate(picture.position),
+      position: transform(picture.position),
     })),
   };
 }
@@ -246,6 +250,70 @@ export function getCompleteSelectedPolygons(
     : [];
 }
 
+function dragBounds(
+  start: Position,
+  end: Position,
+  anchor?: PlacementAnchor,
+  aspectRatio?: number,
+) {
+  let dx = end.x - start.x,
+    dy = end.y - start.y;
+  if (aspectRatio) {
+    const height = Math.max(Math.abs(dy), Math.abs(dx) / aspectRatio);
+    dx = (dx < 0 ? -1 : 1) * height * aspectRatio;
+    dy = (dy < 0 ? -1 : 1) * height;
+  }
+  // A corner drag follows the pointer in any quadrant; the center stays fixed.
+  const centered = anchor === "center";
+  return {
+    left: start.x + (centered ? -Math.abs(dx) : Math.min(0, dx)),
+    top: start.y + (centered ? -Math.abs(dy) : Math.min(0, dy)),
+    width: Math.abs(dx) * (centered ? 2 : 1),
+    height: Math.abs(dy) * (centered ? 2 : 1),
+  };
+}
+
+export function resizeShapeContent({
+  shape,
+  start,
+  end,
+  constrain,
+  anchor,
+}: {
+  shape: ShapeContent;
+  start: Position;
+  end: Position;
+  constrain: boolean;
+  anchor: PlacementAnchor;
+}): ShapeContent | null {
+  const bounds = shapeContentBounds(shape);
+  const resizeX = bounds.width > MIN_SHAPE_SIZE;
+  const resizeY = bounds.height > MIN_SHAPE_SIZE;
+  const { left, top, width, height } = dragBounds(
+    start,
+    end,
+    anchor,
+    constrain && resizeX && resizeY ? bounds.width / bounds.height : undefined,
+  );
+  if (
+    (!resizeX && !resizeY) ||
+    (resizeX && width <= MIN_SHAPE_SIZE) ||
+    (resizeY && height <= MIN_SHAPE_SIZE)
+  )
+    return null;
+
+  // Artwork and objects have fixed sprite sizes in level files. Resize their
+  // positions with the polygons, keeping the rest of their properties intact.
+  return transformShapeContent(shape, (point) => ({
+    x: resizeX
+      ? left + ((point.x - bounds.minX) / bounds.width) * width
+      : start.x,
+    y: resizeY
+      ? top + ((point.y - bounds.minY) / bounds.height) * height
+      : start.y,
+  }));
+}
+
 export function createShapePolygons({
   shape,
   start,
@@ -256,7 +324,7 @@ export function createShapePolygons({
   starPoints = DEFAULT_STAR_POINTS,
   starInnerRadius = DEFAULT_STAR_INNER_RADIUS,
 }: {
-  shape: BuiltinShape | CustomShape;
+  shape: BuiltinShape;
   start: Position;
   end: Position;
   constrain?: boolean;
@@ -265,36 +333,17 @@ export function createShapePolygons({
   starPoints?: number;
   starInnerRadius?: number;
 }): Polygon[] {
-  let dx = end.x - start.x,
-    dy = end.y - start.y;
-  const customBounds =
-    typeof shape === "object" ? shapeBounds(shape.polygons) : undefined;
-  if (constrain) {
-    const ratio = customBounds
-      ? customBounds.width / customBounds.height
-      : shape === "arrow"
+  const { left, top, width, height } = dragBounds(
+    start,
+    end,
+    anchor,
+    constrain
+      ? shape === "arrow"
         ? DEFAULT_ARROW_ASPECT_RATIO
-        : 1;
-    const height = Math.max(Math.abs(dy), Math.abs(dx) / ratio);
-    dx = (dx < 0 ? -1 : 1) * height * ratio;
-    dy = (dy < 0 ? -1 : 1) * height;
-  }
-  if (Math.abs(dx) <= 1e-8 || Math.abs(dy) <= 1e-8) return [];
-  // A corner drag follows the pointer in any quadrant; the center stays fixed.
-  const centered = anchor === "center";
-  const left = start.x + (centered ? -Math.abs(dx) : Math.min(0, dx));
-  const top = start.y + (centered ? -Math.abs(dy) : Math.min(0, dy));
-  const width = Math.abs(dx) * (centered ? 2 : 1);
-  const height = Math.abs(dy) * (centered ? 2 : 1);
-  if (typeof shape === "object" && customBounds) {
-    return shape.polygons.map((p) => ({
-      grass: p.grass,
-      vertices: p.vertices.map((v) => ({
-        x: left + ((v.x - customBounds.minX) / customBounds.width) * width,
-        y: top + ((v.y - customBounds.minY) / customBounds.height) * height,
-      })),
-    }));
-  }
+        : 1
+      : undefined,
+  );
+  if (width <= MIN_SHAPE_SIZE || height <= MIN_SHAPE_SIZE) return [];
   if (shape === "rectangle")
     return [
       {

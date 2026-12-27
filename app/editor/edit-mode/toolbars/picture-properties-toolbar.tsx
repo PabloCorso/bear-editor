@@ -3,11 +3,6 @@ import {
   type PlacementAnchor,
 } from "~/editor/helpers/placement-anchor";
 import { useState } from "react";
-import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-} from "~/components/ui/popover";
 import { NumberInput } from "~/components/ui/number-input";
 import {
   SegmentedControl,
@@ -302,44 +297,5 @@ function AnchorIcon({ x, y }: { x: number; y: number }) {
       />
       <circle cx={3 + 10 * x} cy={3 + 10 * y} r="2.2" fill="currentColor" />
     </svg>
-  );
-}
-
-export function CompactAnchorControl({
-  value,
-  onValueChange,
-}: {
-  value: PlacementAnchor;
-  onValueChange: (anchor: PlacementAnchor) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const anchor = placementAnchors.find((item) => item.value === value)!;
-  return (
-    <Popover open={open} onOpenChange={setOpen} modal={false}>
-      <PopoverTrigger>
-        <button
-          type="button"
-          aria-label={`Anchor · ${anchor.label}`}
-          title={`Anchor · ${anchor.label}`}
-          className="flex size-6 cursor-pointer items-center justify-center rounded border border-separator hover:bg-primary-hover/50 focus-visible:focus-ring"
-        >
-          <AnchorIcon x={anchor.x} y={anchor.y} />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        sideOffset={6}
-        className="rounded-md border border-default bg-screen p-1 shadow-sm"
-      >
-        <PlacementAnchorControl
-          label="Anchor"
-          value={value}
-          onValueChange={(next) => {
-            onValueChange(next);
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
   );
 }

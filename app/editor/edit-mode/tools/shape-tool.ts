@@ -6,7 +6,9 @@ import type { Polygon, Position } from "~/editor/elma-types";
 import {
   builtinShapes,
   createShapePolygons,
-  isCompositeShape,
+  isResizableShape,
+  resizeShapeContent,
+  transformShapeContent,
   shapeContentBounds,
   normalizeShapeContent,
   getShapeAnchor,
@@ -195,21 +197,28 @@ export class ShapeTool extends Tool<ShapeToolState> {
       builtinShapes.find((shape) => shape.id === toolState.shapeId)?.id;
     if (!shape) return {};
     const anchor = getShapeAnchor(state.shapeAnchors, toolState.shapeId);
-    if (typeof shape === "object" && isCompositeShape(shape)) {
-      const position =
-        toolState.start && toolState.end && this.dragged
-          ? this.snapPosition(toolState.end, bypass)
-          : (toolState.start ?? this.snapPosition(state.mousePosition, bypass));
-      return this.getPlacementContent(shape, position);
-    }
     if (toolState.start && toolState.end && this.dragged) {
+      const end = this.snapPosition(toolState.end, bypass);
+      if (typeof shape === "object") {
+        if (!isResizableShape(shape))
+          return this.getPlacementContent(shape, end);
+        return (
+          resizeShapeContent({
+            shape,
+            anchor,
+            start: toolState.start,
+            end,
+            constrain: !!toolState.constrain,
+          }) ?? {}
+        );
+      }
       return {
         polygons: createShapePolygons({
           shape,
           ...toolState,
           anchor,
           start: toolState.start,
-          end: this.snapPosition(toolState.end, bypass),
+          end,
         }),
       };
     }
@@ -219,6 +228,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
       return this.getPlacementContent(shape, position);
     return { polygons: this.getPlacementPolygons(shape, position) };
   }
+
   private getPlacementPolygons(
     shape: BuiltinShape,
     position: Position,
@@ -247,27 +257,12 @@ export class ShapeTool extends Tool<ShapeToolState> {
       x: position.x - bounds.minX - bounds.width * x,
       y: position.y - bounds.minY - bounds.height * y,
     };
-    const translate = (point: Position) => ({
+    return transformShapeContent(item, (point) => ({
       x: point.x + offset.x,
       y: point.y + offset.y,
-    });
-    return {
-      polygons: item.polygons.map((polygon) => ({
-        grass: polygon.grass,
-        vertices: polygon.vertices.map(translate),
-      })),
-      apples: item.apples.map((apple) => ({
-        ...apple,
-        position: translate(apple.position),
-      })),
-      killers: item.killers.map(translate),
-      flowers: item.flowers.map(translate),
-      pictures: item.pictures.map((picture) => ({
-        ...picture,
-        position: translate(picture.position),
-      })),
-    };
+    }));
   }
+
   getWorldOverlays(): WorldRenderOverlayItem[] {
     const { state } = this.getState();
     return (this.getDrafts().polygons ?? []).flatMap((p) => [

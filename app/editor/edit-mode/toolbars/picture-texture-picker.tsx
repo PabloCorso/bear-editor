@@ -44,6 +44,8 @@ type PictureTexturePickerItem = {
   secondaryLabel?: string;
   title?: string;
   previewSrc?: string;
+  preview?: React.ReactNode;
+  actions?: React.ReactNode;
   previewClassName?: string;
   previewStyle?: React.CSSProperties;
   width?: number;
@@ -64,7 +66,8 @@ type PickerItem = PictureTexturePickerItem &
 
 type PictureTexturePickerProps = {
   items: PickerItem[];
-  maxSpriteDimension: number;
+  maxSpriteDimension?: number;
+  label?: string;
   header?: React.ReactNode;
   compact?: boolean;
   placementSettings?: React.ReactNode;
@@ -78,7 +81,8 @@ type PictureTexturePickerProps = {
 
 export function PictureTexturePicker({
   items,
-  maxSpriteDimension,
+  maxSpriteDimension = 1,
+  label,
   header,
   compact = false,
   placementSettings,
@@ -245,7 +249,7 @@ export function PictureTexturePicker({
                 ? scrollSelectedPickerItemIntoView
                 : undefined
             }
-            className="group/tile flex min-w-0 flex-col items-center gap-1"
+            className="group/tile relative flex min-w-0 flex-col items-center gap-1"
           >
             <button
               className={cn(
@@ -312,14 +316,21 @@ export function PictureTexturePicker({
                         })
                   }
                 >
-                  <PictureIcon
-                    className={item.previewClassName ?? "h-full w-full"}
-                    src={item.previewSrc}
-                    style={item.previewStyle}
-                  />
+                  {item.preview ?? (
+                    <PictureIcon
+                      className={item.previewClassName ?? "h-full w-full"}
+                      src={item.previewSrc}
+                      style={item.previewStyle}
+                    />
+                  )}
                 </span>
               </span>
             </button>
+            {item.actions && (
+              <div className="absolute top-4 left-1/2 ml-12 -translate-x-full">
+                {item.actions}
+              </div>
+            )}
             {item.distance !== undefined && item.clip !== undefined && (
               <div
                 className={cn(
@@ -384,6 +395,7 @@ export function PictureTexturePicker({
   return (
     <Toolbar
       orientation="vertical"
+      aria-label={label}
       className={cn(
         "pointer-events-auto max-h-[calc(100dvh-var(--toolbar-space)-1rem)] min-h-0 overflow-hidden p-0",
         "max-w-[calc(100vw-6rem)]",
