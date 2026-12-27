@@ -19,12 +19,17 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "~/components/ui/popover";
-import { useEditorActions } from "~/editor/use-editor-store";
+import { Switch } from "~/components/ui/switch";
+import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import { GridMenuGroup } from "./grid-menu";
 import { FIT_TO_VIEW_SHORTCUT } from "./keyboard-shortcuts";
 
 export function CanvasOptionsMenu() {
-  const { triggerFitToView } = useEditorActions();
+  const { triggerFitToView, setShowLegacyScanlines } = useEditorActions();
+  const experimentalPolygonTools = useEditor(
+    (state) => state.experimentalPolygonTools,
+  );
+  const showLegacyScanlines = useEditor((state) => state.showLegacyScanlines);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenEnabled, setFullscreenEnabled] = useState(false);
 
@@ -80,6 +85,18 @@ export function CanvasOptionsMenu() {
         className="max-h-[var(--available-height)] min-w-48 overflow-y-auto rounded-md border border-default bg-screen p-1 shadow-md outline-hidden"
       >
         <GridMenuGroup />
+        {experimentalPolygonTools && (
+          <>
+            <div className="-mx-1 my-1 h-px bg-[var(--border-separator)]" />
+            <label className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm">
+              <span>Legacy scanline preview</span>
+              <Switch
+                checked={showLegacyScanlines}
+                onCheckedChange={setShowLegacyScanlines}
+              />
+            </label>
+          </>
+        )}
         {(fullscreenEnabled || fullscreen) && (
           <>
             <div className="-mx-1 my-1 h-px bg-[var(--border-separator)]" />
