@@ -400,7 +400,12 @@ function GeneralSettingsPanel({
           <span className="font-medium text-primary">Bear Level Editor</span>
           {desktopVersion && <span>{desktopVersion}</span>}
           <span>by Pab</span>
-          <img src={datGif} alt="" className="h-3 w-auto shrink-0 rounded-sm" />
+          <img
+            src={datGif}
+            alt=""
+            draggable={false}
+            className="h-3 w-auto shrink-0 rounded-sm"
+          />
         </p>
       </footer>
     </TabsContent>

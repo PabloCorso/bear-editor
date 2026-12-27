@@ -60,6 +60,7 @@ export function ElmaAvatar({
       <img
         src={helmetAvatars[avatar]}
         alt=""
+        draggable={false}
         className="size-full object-contain"
       />
     </span>
