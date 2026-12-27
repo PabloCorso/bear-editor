@@ -780,9 +780,9 @@ function PreferencesSettingsPanel() {
       </section>
       <CameraNavigationSettings />
       <section className="flex flex-col gap-3">
-        <SettingsSectionHeading title="Advanced" />
+        <SettingsSectionHeading title="Experimental" />
         <label className="flex items-center justify-between gap-4 text-sm">
-          <span>Hidden passages and polygon ordering (experimental)</span>
+          <span>Bug line tool</span>
           <Switch
             checked={experimentalPolygonTools}
             onCheckedChange={

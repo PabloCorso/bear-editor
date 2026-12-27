@@ -33,7 +33,7 @@ export const defaultTools = {
       autoGrass: { name: "AutoGrass", shortcut: "Shift + G" },
     },
   },
-  hiddenPassage: { id: "hiddenPassage", name: "Hide passage", shortcut: "" },
+  hiddenPassage: { id: "hiddenPassage", name: "Bug line", shortcut: "" },
   union: { id: "union", name: "Union", shortcut: "U" },
   subtract: { id: "subtract", name: "Subtract", shortcut: "D" },
   exclude: { id: "exclude", name: "Exclude", shortcut: "E" },

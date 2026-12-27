@@ -46,7 +46,7 @@ export const editorHistoryActionLabels = {
   "picture.convert": "Convert picture",
   "selection.delete": "Delete selection",
   "polygon.edit": "Edit polygon",
-  "polygon.hidden-passage": "Hide passage",
+  "polygon.hidden-passage": "Bug line",
   "polygon.order": "Change polygon order",
   "polygon.edit-grass": "Edit grass",
   "polygon.draw": "Draw polygon",
