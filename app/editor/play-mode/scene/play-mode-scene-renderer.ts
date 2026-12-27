@@ -1,3 +1,8 @@
+import {
+  buildLegacyScanlineRects,
+  type LegacyScanlineRect,
+} from "~/editor/helpers/legacy-scanline";
+import { writeLegacyScanlineStencil } from "~/editor/render/webgl-legacy-scanlines";
 import type { LgrAssets } from "~/components/lgr-assets";
 import { colors, OBJECT_FRAME_PX } from "~/editor/constants";
 import type { EditorState } from "~/editor/editor-state";
@@ -56,6 +61,7 @@ export class PlayModeSceneRenderer {
   private height = 0;
   private dpr = 1;
   private polygons: GameState["level"]["polygons"] | undefined;
+  private legacyScanlines?: { ppm: number; rects: LegacyScanlineRect[] };
   private sprites: GameState["level"]["sprites"] | undefined;
   private assetsReady = false;
   private playfield: ReturnType<typeof getPlayfield> | undefined;
@@ -143,6 +149,7 @@ export class PlayModeSceneRenderer {
       for (const chunk of this.grass ?? [])
         this.context.releaseTexture(chunk.canvas);
       this.polygons = level.polygons;
+      this.legacyScanlines = undefined;
       this.sprites = level.sprites;
       this.assetsReady = this.assets.isReady();
       this.playfield = getPlayfield(level, this.assets);
@@ -199,6 +206,16 @@ export class PlayModeSceneRenderer {
     gl.stencilFunc(gl.ALWAYS, 0, 1);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
     this.stencil?.draw(scene);
+    if (this.legacyScanlines?.ppm !== ppm) {
+      this.legacyScanlines = {
+        ppm,
+        rects: buildLegacyScanlineRects(
+          level.polygons.filter((polygon) => !polygon.isGrass),
+          ppm,
+        ),
+      };
+    }
+    writeLegacyScanlineStencil(this.context, scene, this.legacyScanlines.rects);
     gl.colorMask(true, true, true, true);
     gl.stencilMask(0);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);

@@ -1,5 +1,8 @@
 import { isPolygonBooleanTool } from "../tools/polygon-boolean-tool";
-import { PolygonOperationIcon } from "./polygon-operation-icon";
+import {
+  HiddenPassageIcon,
+  PolygonOperationIcon,
+} from "./polygon-operation-icon";
 import {
   ToolControlButton,
   ToolControlMenu,
@@ -57,7 +60,8 @@ export function VertexToolControl(props: ToolControlButtonProps) {
           }}
           isActive={
             activeToolId === defaultTools.vertex.id ||
-            isPolygonBooleanTool(activeToolId)
+            isPolygonBooleanTool(activeToolId) ||
+            activeToolId === defaultTools.hiddenPassage.id
           }
         >
           <VertexIcon {...getVertexIconProps("normal")} />
@@ -91,6 +95,9 @@ function VertexToolbar({
   ...props
 }: VertexToolbarProps) {
   const { getTool } = useEditorActions();
+  const experimentalPolygonTools = useEditor(
+    (state) => state.experimentalPolygonTools,
+  );
   const activeToolId = useEditor((state) => state.activeToolId);
   const isVertexActive = activeToolId === defaultTools.vertex.id;
   const vertexTool = useEditorToolState<VertexToolState>(
@@ -229,6 +236,23 @@ function VertexToolbar({
           <PolygonOperationIcon operation={operation} />
         </ToolControlButton>
       ))}
+      {experimentalPolygonTools && (
+        <>
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            className="my-1 h-px self-stretch bg-separator"
+          />
+          <ToolControlButton
+            {...defaultTools.hiddenPassage}
+            tooltipSide="right"
+            size="sm"
+            showLabel
+          >
+            <HiddenPassageIcon />
+          </ToolControlButton>
+        </>
+      )}
     </Toolbar>
   );
 }

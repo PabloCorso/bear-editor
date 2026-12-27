@@ -17,10 +17,19 @@ import {
   elmaLevelFromEditorState,
 } from "./level-parser";
 import {
+  buildLegacyScanlineRects,
   createHiddenPassage,
   getLegacyScanlineDifferences,
   getLegacyScanlinePolygons,
 } from "./legacy-scanline";
+import { buildEditorWorldScene } from "../edit-mode/scene/editor-scene-builder";
+import { convertLevelToGameData } from "../play-mode/level-converter";
+import {
+  DEFAULT_PLAY_MODE_ZOOM,
+  PLAY_MODE_PIXELS_PER_METER,
+} from "../play-mode/play-settings";
+import { writeLegacyScanlineStencil } from "../render/webgl-legacy-scanlines";
+import type { WebGLRenderContext } from "../render/webgl-render-context";
 import { validateLevelTopology } from "./level-topology";
 
 function readFixture(name: string) {
@@ -235,7 +244,19 @@ it("models the existing seam and creates a standalone ordered pair in air", asyn
     );
   expect(hiddenAt(seam.polygons, 8, -3)).toBe(true);
   expect(hiddenAt(control.polygons, 8, -3)).toBe(false);
+  const containsGround = (polygons: EditorLevel["polygons"]) =>
+    buildLegacyScanlineRects(getLegacyScanlinePolygons(polygons)).some(
+      (rect) =>
+        rect.ground &&
+        rect.from <= 8 &&
+        rect.to > 8 &&
+        rect.minY <= -3 &&
+        rect.maxY > -3,
+    );
+  expect(containsGround(seam.polygons)).toBe(true);
+  expect(containsGround(control.polygons)).toBe(false);
   const room = [seam.polygons[0]];
+  expect(buildLegacyScanlineRects(getLegacyScanlinePolygons(room))).toEqual([]);
   const islands = createHiddenPassage({ x: 6, y: -5 }, { x: 6, y: -2 }, room);
   expect(islands).toHaveLength(2);
   if (!islands) throw new Error("Expected standalone passage");
@@ -294,6 +315,58 @@ it("creates a passage with two touch pointer events and undoes the pair", async 
   expect(tap(6, -2)).toBe(true);
   expect(store.getState().polygons).toHaveLength(3);
   expect(store.getState().showLegacyScanlines).toBe(true);
+  const state = store.getState();
+  const scene = buildEditorWorldScene({
+    state,
+    viewportSize: { width: 800, height: 600 },
+    viewportRect: { minX: 0, maxX: 10, minY: -6, maxY: 0 },
+  });
+  const containsPassage = (
+    rects: ReturnType<typeof buildLegacyScanlineRects>,
+  ) =>
+    rects.some(
+      (rect) =>
+        rect.ground &&
+        rect.from <= 8 &&
+        rect.to > 8 &&
+        rect.minY <= -3 &&
+        rect.maxY > -3,
+    );
+  expect(containsPassage(scene.legacyScanlines ?? [])).toBe(true);
+  const game = convertLevelToGameData(elmaLevelFromEditorState(state));
+  expect(
+    containsPassage(
+      buildLegacyScanlineRects(
+        game.polygons.filter((p) => !p.isGrass),
+        DEFAULT_PLAY_MODE_ZOOM * PLAY_MODE_PIXELS_PER_METER,
+      ),
+    ),
+  ).toBe(true);
+  const gl = {
+    stencilMask: vi.fn(),
+    stencilOp: vi.fn(),
+    stencilFunc: vi.fn(),
+    KEEP: 1,
+    REPLACE: 2,
+    ALWAYS: 3,
+  };
+  const drawVertices = vi.fn();
+  writeLegacyScanlineStencil(
+    { gl, drawVertices } as unknown as WebGLRenderContext,
+    scene,
+    scene.legacyScanlines ?? [],
+  );
+  expect(gl.stencilFunc).toHaveBeenCalledWith(gl.ALWAYS, 0, 1);
+  expect(drawVertices).toHaveBeenCalled();
+  actions.setShowLegacyScanlines(false);
+  expect(
+    buildEditorWorldScene({
+      state: store.getState(),
+      viewportSize: scene.viewport,
+      viewportRect: scene.viewport.rect,
+    }).legacyScanlines,
+  ).toBeUndefined();
+  actions.setShowLegacyScanlines(true);
   store.history.undo();
   expect(store.getState().polygons).toHaveLength(1);
   store.history.redo();

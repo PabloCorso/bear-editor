@@ -89,7 +89,7 @@ export function CanvasOptionsMenu() {
           <>
             <div className="-mx-1 my-1 h-px bg-[var(--border-separator)]" />
             <label className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm">
-              <span>Legacy scanline preview</span>
+              <span>Legacy ground/sky rendering</span>
               <Switch
                 checked={showLegacyScanlines}
                 onCheckedChange={setShowLegacyScanlines}

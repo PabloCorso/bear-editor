@@ -782,7 +782,7 @@ function PreferencesSettingsPanel() {
       <section className="flex flex-col gap-3">
         <SettingsSectionHeading title="Advanced" />
         <label className="flex items-center justify-between gap-4 text-sm">
-          <span>Experimental polygon tools</span>
+          <span>Hidden passages and polygon ordering (experimental)</span>
           <Switch
             checked={experimentalPolygonTools}
             onCheckedChange={

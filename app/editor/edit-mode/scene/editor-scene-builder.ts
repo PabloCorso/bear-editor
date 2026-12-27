@@ -5,6 +5,7 @@ import {
   layerPictureOpacity,
   layerPictureVisible,
 } from "~/editor/layer-controls";
+import { getEditorLegacyScanlineRects } from "~/editor/helpers/legacy-scanline";
 import { compareEditorDrawItems } from "~/editor/render/picture-layering";
 import { buildGridOverlays } from "~/editor/grid";
 import { uiColors, uiStrokeWidths } from "~/editor/constants";
@@ -107,6 +108,13 @@ export function buildEditorWorldScene({
       rect: viewportRect,
       zoom: state.zoom,
     },
+    legacyScanlines:
+      state.experimentalPolygonTools &&
+      state.showLegacyScanlines &&
+      scenePolygons.length === state.polygons.length &&
+      scenePolygons.every((polygon, index) => polygon === state.polygons[index])
+        ? getEditorLegacyScanlineRects(state.polygons)
+        : undefined,
     polygons: scenePolygons
       .filter((polygon) => isPolygonVisible(polygon, viewportRect))
       .map((polygon) => {

@@ -88,7 +88,6 @@ export const defaultToolOrder: string[] = [
   defaultTools.select.id,
   defaultTools.hand.id,
   defaultTools.vertex.id,
-  defaultTools.hiddenPassage.id,
   defaultTools.apple.id,
   defaultTools.killer.id,
   defaultTools.flower.id,

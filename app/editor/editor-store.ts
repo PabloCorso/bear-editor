@@ -243,7 +243,8 @@ export function createEditorStore({
         ("default" as VertexEdgeClickBehavior),
       experimentalPolygonTools:
         initialPreferences?.experimentalPolygonTools ?? false,
-      showLegacyScanlines: false,
+      showLegacyScanlines:
+        initialPreferences?.experimentalPolygonTools ?? false,
       artworkAnchor: initialPreferences?.artworkAnchor ?? "center",
       fillSpill: initialPreferences?.fillSpill ?? "none",
       autoGrassOptions:
@@ -678,7 +679,7 @@ export function createEditorStore({
             get().actions.activateTool("select");
           set({
             experimentalPolygonTools,
-            ...(!experimentalPolygonTools && { showLegacyScanlines: false }),
+            showLegacyScanlines: experimentalPolygonTools,
           });
         },
         setShowLegacyScanlines: (showLegacyScanlines) =>

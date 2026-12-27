@@ -1,7 +1,10 @@
 import { uiColors } from "~/editor/constants";
 import type { Polygon, Position } from "~/editor/elma-types";
 import type { EventContext } from "~/editor/helpers/event-handler";
-import { createHiddenPassage } from "~/editor/helpers/legacy-scanline";
+import {
+  createHiddenPassage,
+  LEGACY_SCANLINE_SCALE,
+} from "~/editor/helpers/legacy-scanline";
 import { validateLevelTopology } from "~/editor/helpers/level-topology";
 import { isPointInPolygon } from "~/editor/helpers/polygon-helpers";
 import { defaultTools } from "./default-tools";
@@ -42,6 +45,7 @@ export class HiddenPassageTool extends Tool<HiddenPassageState> {
       toolState.start,
       position,
       state.polygons,
+      LEGACY_SCANLINE_SCALE * state.playModeZoom,
     );
     if (!islands) return true;
     const objects = [
