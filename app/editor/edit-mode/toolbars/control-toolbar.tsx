@@ -57,6 +57,7 @@ export function ControlToolbar({ className, ...props }: ControlToolbarProps) {
         (navigationTool) => navigationTool.id === tool.id,
       ) &&
       !isPolygonBooleanTool(tool.id) &&
+      tool.id !== defaultTools.hiddenPassage.id &&
       tool.id !== "killer" &&
       tool.id !== "flower" &&
       tool.id !== defaultTools.textureFill.id &&

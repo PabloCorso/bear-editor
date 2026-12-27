@@ -1,3 +1,4 @@
+import type { LegacyScanlineRect } from "../helpers/legacy-scanline";
 import type { ReferenceImage } from "../reference-images";
 import type { BikeCoords } from "~/editor/kuski-geometry";
 import type { Gravity } from "~/editor/elma-types";
@@ -177,6 +178,7 @@ export type WorldRenderScene = {
   viewport: WorldRenderViewport;
   visibility: WorldRenderVisibility;
   polygons: WorldRenderPolygonItem[];
+  legacyScanlines?: LegacyScanlineRect[];
   drawItems: WorldRenderDrawItem[];
   overlays?: WorldRenderOverlayItem[];
   backgroundOverlays?: WorldRenderOverlayItem[];

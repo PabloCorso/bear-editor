@@ -191,6 +191,7 @@ function SelectionContextToolbar({
   const polygons = useEditor((state) => state.polygons);
   const pictures = useEditor((state) => state.pictures);
   const autoGrassOptions = useEditor((state) => state.autoGrassOptions);
+  const experimentalPolygonTools = useEditor((state) => state.experimentalPolygonTools);
   const [selectionFilterSource, setSelectionFilterSource] = useState<{
     key: string;
     selection: SelectionFilterSource;
@@ -477,6 +478,8 @@ function SelectionContextToolbar({
   const selectionActionsIndex = toolbarSections.length;
   toolbarSections.push(
     <SelectionActionsMenu
+      canOrderPolygon={experimentalPolygonTools && (selectTool?.canOrderPolygon() ?? false)}
+      onOrderPolygon={() => selectTool?.togglePolygonOrder()}
       canConvertPicture={Boolean(selectTool?.getSelectedPictureForConversion())}
       onConvertPicture={onConvertPicture}
       canReplace={(selectTool?.getReplacementCount() ?? 0) > 0}
@@ -878,6 +881,8 @@ function SelectionGroupsMenu({
 }
 
 function SelectionActionsMenu({
+  canOrderPolygon,
+  onOrderPolygon,
   canConvertPicture,
   onConvertPicture,
   canReplace,
@@ -904,6 +909,8 @@ function SelectionActionsMenu({
   onDuplicate,
   onDelete,
 }: {
+  canOrderPolygon: boolean;
+  onOrderPolygon: () => void;
   canConvertPicture: boolean;
   onConvertPicture: () => void;
   canReplace: boolean;
@@ -960,6 +967,15 @@ function SelectionActionsMenu({
   const MenuRoot = direct ? ContextMenu.Root : DropdownMenu;
 
   const actionGroups = [
+    {
+      key: "polygon-order",
+      visible: canOrderPolygon,
+      content: (
+        <DropdownMenuItem shortcut="0" onClick={onOrderPolygon}>
+          Polygon order
+        </DropdownMenuItem>
+      ),
+    },
     {
       key: "transform",
       visible: canTransform || canArrange,

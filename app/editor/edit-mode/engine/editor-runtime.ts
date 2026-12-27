@@ -4,6 +4,7 @@ import {
   IntersectTool,
   ExcludeTool,
 } from "../tools/polygon-boolean-tool";
+import { HiddenPassageTool } from "../tools/hidden-passage-tool";
 import { ShapeTool } from "../tools/shape-tool";
 import { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import { VertexTool } from "~/editor/edit-mode/tools/vertex-tool";
@@ -27,6 +28,7 @@ export const editorTools = [
   SelectTool,
   HandTool,
   VertexTool,
+  HiddenPassageTool,
   UnionTool,
   SubtractTool,
   IntersectTool,

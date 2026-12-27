@@ -32,3 +32,23 @@ export function PolygonOperationIcon({
     </svg>
   );
 }
+
+export function HiddenPassageIcon(props: ComponentPropsWithoutRef<"svg">) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <rect width="24" height="24" rx="4" fill={colors.sky} />
+      <path d="M5 5H20V19H5Z" fill={colors.ground} />
+      <path
+        d="M5 5V19M8 5V19"
+        stroke={uiColors.vertexDraftLine}
+        strokeWidth="1.5"
+      />
+      <path
+        d="M10 6H19M10 18H19"
+        stroke={colors.sky}
+        strokeWidth="1"
+        strokeDasharray="2 2"
+      />
+    </svg>
+  );
+}

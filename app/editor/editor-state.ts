@@ -117,6 +117,8 @@ export type EditorState = EditorHistoryContent & {
   layerControls: LayerControls;
   playSettings: PlaySettings;
   vertexEdgeClickBehavior: VertexEdgeClickBehavior;
+  experimentalPolygonTools: boolean;
+  showLegacyScanlines: boolean;
   cameraNavigation: CameraNavigation;
   autoGrassOptions: AutoGrassOptions;
   artworkAnchor: ArtworkAnchor;
@@ -224,6 +226,8 @@ export type EditorState = EditorHistoryContent & {
       },
     ) => void;
     setVertexEdgeClickBehavior: (behavior: VertexEdgeClickBehavior) => void;
+    setExperimentalPolygonTools: (enabled: boolean) => void;
+    setShowLegacyScanlines: (visible: boolean) => void;
     setCameraNavigation: (settings: Partial<CameraNavigation>) => void;
     setGrid: (settings: Partial<GridSettings>) => void;
     setGridSnapBypassed: (bypassed: boolean) => void;

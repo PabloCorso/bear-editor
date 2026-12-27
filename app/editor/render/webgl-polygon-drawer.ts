@@ -13,6 +13,7 @@ import { PICTURE_SCALE } from "~/editor/render/picture-metrics";
 import { type WebGLRenderContext } from "~/editor/render/webgl-render-context";
 import { getSimpleGrassFillQuads } from "~/editor/render/webgl-geometry";
 import { WebGLShapeDrawer } from "~/editor/render/webgl-shape-drawer";
+import { writeLegacyScanlineStencil } from "./webgl-legacy-scanlines";
 import type { WorldRenderScene } from "~/editor/render/world-scene";
 
 const MIN_ZOOM_EPSILON = 0.0001;
@@ -129,6 +130,8 @@ export class WebGLPolygonDrawer {
       this.shapes.drawPolygon(polygon.vertices, "#ffffff", scene);
     }
 
+    if (scene.legacyScanlines)
+      writeLegacyScanlineStencil(this.context, scene, scene.legacyScanlines);
     gl.colorMask(true, true, true, true);
     gl.stencilMask(0x00);
     gl.disable(gl.STENCIL_TEST);
