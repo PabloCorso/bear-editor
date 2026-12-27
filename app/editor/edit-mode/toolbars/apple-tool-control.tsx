@@ -10,7 +10,11 @@ import {
   useToolSelection,
   type ToolControlButtonProps,
 } from "./tool";
-import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
+import {
+  defaultTools,
+  objectToolGroup,
+  objectToolIds,
+} from "~/editor/edit-mode/tools/default-tools";
 import {
   useAppleSprites,
   useLgrSprite,
@@ -34,6 +38,7 @@ import {
 export function AppleToolControl(props: ToolControlButtonProps) {
   const { setToolState, activateTool } = useEditorActions();
   const activeToolId = useEditor((state) => state.activeToolId);
+  const lastObjectToolId = useEditor((state) => state.lastObjectToolId);
   const killer = useLgrSprite("qkiller");
   const flower = useLgrSprite("qexit");
 
@@ -56,23 +61,18 @@ export function AppleToolControl(props: ToolControlButtonProps) {
       closeOnSelect={false}
       button={
         <ToolControlButton
-          isActive={["apple", "killer", "flower"].includes(activeToolId)}
+          isActive={objectToolIds.includes(activeToolId)}
           isLoading={!isLoaded}
           {...defaultTools.apple}
-          id={
-            ["apple", "killer", "flower"].includes(activeToolId)
-              ? activeToolId
-              : "apple"
-          }
-          name="Objects"
-          shortcut="A / K / F"
+          id={lastObjectToolId}
+          {...objectToolGroup}
           {...props}
         >
           <SpriteIcon src={apple} />
         </ToolControlButton>
       }
     >
-      <Toolbar orientation="vertical" aria-label="Objects">
+      <Toolbar orientation="vertical" aria-label={objectToolGroup.name}>
         <AppleToolbar
           className="border-0 bg-transparent p-0 shadow-none"
           isSelected={activeToolId === "apple"}

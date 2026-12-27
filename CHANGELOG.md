@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-27
+
+- Use O to return to the last used object tool; Space cycles Apple, Killer and Flower ([#154](https://github.com/PabloCorso/bear-editor/issues/154)) @insguy.
+
 ## 2026-12-26
 
 - Alt-click a polygon edge or vertex to select the polygon and its contents; Shift-click picks objects behind images ([#174](https://github.com/PabloCorso/bear-editor/issues/174)) @Sla.

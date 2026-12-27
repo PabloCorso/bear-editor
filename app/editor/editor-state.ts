@@ -93,6 +93,7 @@ export type EditorState = EditorHistoryContent & {
   // Editor state
   topologyInspection: TopologyInspection | null;
   activeToolId: string;
+  lastObjectToolId: string;
   openToolMenuId: string | null;
   mousePosition: Position;
   mouseOnCanvas: boolean;
