@@ -228,14 +228,14 @@ export function PictureTexturePicker({
           pickerLabelClassName,
           compact && "max-w-full",
           item.labelAction &&
-            "pointer-events-none absolute top-1 left-1/2 h-3 w-max max-w-[96px] -translate-x-1/2 items-center gap-0.5",
+            "pointer-events-none absolute top-1 left-1/2 h-3 w-[96px] -translate-x-1/2 items-center px-4",
           item.labelAction && compact && "top-0 max-w-full",
         )}
       >
         <span
           className={cn(
             "min-w-0 flex-1 truncate text-left font-medium text-secondary group-hover:text-primary",
-            item.labelAction && "group-hover/tile:text-primary",
+            item.labelAction && "text-center group-hover/tile:text-primary",
             item.isSelected && "text-primary",
           )}
         >
@@ -253,7 +253,7 @@ export function PictureTexturePicker({
           </span>
         ) : null}
         {item.labelAction && (
-          <span className="pointer-events-auto inline-flex shrink-0">
+          <span className="pointer-events-auto absolute right-0 inline-flex">
             {item.labelAction}
           </span>
         )}
