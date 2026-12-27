@@ -95,6 +95,8 @@ import {
   PREVIOUS_LEVEL_SHORTCUT,
   NEXT_LEVEL_SHORTCUT,
   TOPOLOGY_CHECK_SHORTCUT,
+  LEVEL_PROPERTIES_SHORTCUT,
+  matchesKeyboardShortcut,
 } from "./keyboard-shortcuts";
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import { LevelFolderTip } from "./level-folder-tip";
@@ -203,6 +205,8 @@ export function HeaderToolbar({
   if (settingsOpen && !settingsRequested) setSettingsRequested(true);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const mobilePropertiesTrigger = useRef<HTMLButtonElement>(null);
+  const desktopPropertiesTrigger = useRef<HTMLButtonElement>(null);
   const [propertiesRequested, setPropertiesRequested] = useState(false);
   if (propertiesOpen && !propertiesRequested) setPropertiesRequested(true);
   const [highlightLevelFolder, setHighlightLevelFolder] = useState(false);
@@ -295,14 +299,17 @@ export function HeaderToolbar({
           return;
         }
 
-        if (event.key === TOPOLOGY_CHECK_SHORTCUT) {
+        const topologyShortcut = matchesKeyboardShortcut(
+          event,
+          TOPOLOGY_CHECK_SHORTCUT,
+        );
+        const propertiesShortcut = matchesKeyboardShortcut(
+          event,
+          LEVEL_PROPERTIES_SHORTCUT,
+        );
+        if (topologyShortcut || propertiesShortcut) {
           if (
             event.defaultPrevented ||
-            event.isComposing ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.altKey ||
-            event.shiftKey ||
             isUserTyping(event.target) ||
             isUserTyping() ||
             (event.target instanceof Element &&
@@ -313,7 +320,17 @@ export function HeaderToolbar({
             return;
 
           event.preventDefault();
-          if (!event.repeat) openTopologyCheck();
+          if (!event.repeat) {
+            if (topologyShortcut) {
+              openTopologyCheck();
+            } else {
+              const trigger = [
+                desktopPropertiesTrigger.current,
+                mobilePropertiesTrigger.current,
+              ].find((button) => button && button.getClientRects().length > 0);
+              trigger?.click();
+            }
+          }
           return;
         }
 
@@ -479,6 +496,7 @@ export function HeaderToolbar({
           <LevelVisibilityControl />
           <LayersControl />
           <LevelPropertiesControl
+            triggerRef={mobilePropertiesTrigger}
             detailsOpen={propertiesOpen}
             onOpenDetails={() => setPropertiesOpen(true)}
           />
@@ -515,6 +533,7 @@ export function HeaderToolbar({
 
           <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">
             <LevelPropertiesControl
+              triggerRef={desktopPropertiesTrigger}
               detailsOpen={propertiesOpen}
               onOpenDetails={() => setPropertiesOpen(true)}
             />

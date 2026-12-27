@@ -42,6 +42,7 @@ import {
   PREVIOUS_LEVEL_SHORTCUT,
   NEXT_LEVEL_SHORTCUT,
   TOPOLOGY_CHECK_SHORTCUT,
+  LEVEL_PROPERTIES_SHORTCUT,
   formatShortcutCode,
   FIT_TO_VIEW_SHORTCUT,
   TOGGLE_BOUNDS_SHORTCUT,
@@ -270,6 +271,10 @@ function getShortcutGroups(
 ): ShortcutGroup[] {
   const artworkPickerShortcuts: ShortcutSubItem[] = [
     {
+      shortcut: "1–5",
+      label: "Placement anchor (Single / Line / Draw)",
+    },
+    {
       shortcut: `${modifier} + Click`,
       label: "Toggle asset in picker (Line / Draw)",
     },
@@ -315,16 +320,20 @@ function getShortcutGroups(
           label: "Open",
         },
         {
-          shortcut: PREVIOUS_LEVEL_SHORTCUT,
+          shortcut: formatShortcutCode(PREVIOUS_LEVEL_SHORTCUT),
           label: "Open previous level",
         },
         {
-          shortcut: NEXT_LEVEL_SHORTCUT,
+          shortcut: formatShortcutCode(NEXT_LEVEL_SHORTCUT),
           label: "Open next level",
         },
         {
           shortcut: `${modifier} + S`,
           label: "Save",
+        },
+        {
+          shortcut: LEVEL_PROPERTIES_SHORTCUT,
+          label: "Level properties",
         },
         {
           shortcut: TOPOLOGY_CHECK_SHORTCUT,

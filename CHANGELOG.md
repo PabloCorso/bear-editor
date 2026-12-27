@@ -4,9 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-27
 
-- Open topology check with F6 ([#173](https://github.com/PabloCorso/bear-editor/issues/173)) @Sla.
+- Use Page Up and Page Down for level navigation, H for shapes, Shift+H for Hand and L for level properties.
+- Set artwork placement anchors using 1–5.
+- Open topology check with Shift+C ([#173](https://github.com/PabloCorso/bear-editor/issues/173)) @Sla.
 - Group image import and export under Images and add an AI guide for tracing images into polygons.
-- Open the previous or next level in the configured folder using F2 and F3 ([#118](https://github.com/PabloCorso/bear-editor/issues/118)) @Sla.
+- Open the previous or next level in the configured folder using Page Up and Page Down ([#118](https://github.com/PabloCorso/bear-editor/issues/118)) @Sla.
 - Add U, D, I and E shortcuts for polygon Boolean tools and apply them directly to two selected polygons ([#111](https://github.com/PabloCorso/bear-editor/issues/111)).
 - Keep collaboration rooms open without an inactivity timeout; ended room names can be reused ([#142](https://github.com/PabloCorso/bear-editor/issues/142)) @Tarogato.
 - Fix reversed Up and Down arrow-key movement for selections ([#176](https://github.com/PabloCorso/bear-editor/issues/176)) @Sla.
