@@ -16,7 +16,6 @@ const roomPath =
   /^\/parties\/rooms\/bear-editor-(?:v1-[a-f0-9-]{36}\.[a-f0-9-]{36}|name-[a-z0-9][a-z0-9-]{0,31})$/;
 const maxMessage = 8 * 1024 * 1024;
 const dayInMilliseconds = 24 * 60 * 60 * 1000;
-const emptyRoomRetention = 7 * dayInMilliseconds;
 const chunkSize = 64 * 1024;
 type PresenceState = { __ypsAwarenessIds?: number[]; presence?: number[] };
 type Access = { owner: string; password?: string; salt?: string };
@@ -324,7 +323,6 @@ export class Rooms extends YServer {
       this.access = access;
       this.grants.add(token);
       Y.applyUpdate(this.document, bytes);
-      await this.ctx.storage.setAlarm(Date.now() + emptyRoomRetention);
       return Response.json({
         created: true,
         playerNumber: 1,
@@ -362,7 +360,6 @@ export class Rooms extends YServer {
       connection.close(4001, "Room access denied");
       return;
     }
-    await this.ctx.storage.deleteAlarm();
     if (connection.readyState !== WebSocket.OPEN || this.ended) return;
     this.sendCustomMessage(connection, confirmedEditsReady);
     void super.onConnect(connection, context);
@@ -538,33 +535,13 @@ export class Rooms extends YServer {
     )
       return;
     void super.onClose(connection, code, reason, clean);
-    if (
-      !this.ended &&
-      ![...this.getConnections()].some(
-        (c) => c !== connection && c.readyState === WebSocket.OPEN,
-      )
-    )
-      await this.ctx.storage.setAlarm(Date.now() + emptyRoomRetention);
   }
 
   async onAlarm() {
-    if (
-      this.ended ||
-      ![...this.getConnections()].some((c) => c.readyState === WebSocket.OPEN)
-    ) {
-      this.ended = true;
-      this.discardValidationDocument();
+    // Ignore alarms scheduled by the old inactivity policy. Only clean up
+    // the temporary marker for explicitly ended legacy invitation rooms.
+    if (this.ended && !this.name.startsWith("bear-editor-name-"))
       await this.ctx.storage.deleteAll();
-      if (this.name.startsWith("bear-editor-name-")) {
-        this.needsFreshDocument = true;
-        this.writes = 0;
-        this.generation = undefined;
-        this.access = undefined;
-        this.grants.clear();
-        this.revoked.clear();
-        this.ended = false;
-      }
-    }
   }
 
   private async endRoom() {

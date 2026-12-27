@@ -262,7 +262,7 @@ it("confirms already-saved edits on retry and skips unshared edits if the room c
   }
 });
 
-it("restores edits and presence across hibernation with live sockets, retains empty rooms, and expires them", async () => {
+it("restores edits and presence across hibernation and retains empty legacy rooms", async () => {
   const room = newRoom();
   const stub = env.Rooms.getByName(room.split("/").at(-1)!);
   const a = await connect(room);
@@ -286,31 +286,33 @@ it("restores edits and presence across hibernation with live sockets, retains em
   b.doc.getMap("level").set("sky", "sky2");
   await expect.poll(() => c.doc.getMap("level").get("ground")).toBe("brick");
   await expect.poll(() => c.doc.getMap("level").get("sky")).toBe("sky2");
-  const disconnectedAt = Date.now();
   a.close();
   b.close();
   c.close();
   const alarm = () =>
     runInDurableObject(stub, (_, state) => state.storage.getAlarm());
-  await expect.poll(alarm).not.toBeNull();
-  const expiresAt = await alarm();
-  const week = 7 * 24 * 60 * 60 * 1000;
-  expect(expiresAt).toBeGreaterThanOrEqual(disconnectedAt + week);
-  expect(expiresAt).toBeLessThanOrEqual(Date.now() + week);
+  await expect
+    .poll(() =>
+      runInDurableObject(stub, (_, state) =>
+        state.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN)
+          .length,
+      ),
+    )
+    .toBe(0);
+  expect(await alarm()).toBeNull();
+  // Simulate a pending alarm from a deployment with inactivity expiration.
+  await runInDurableObject(stub, (_, state) =>
+    state.storage.setAlarm(Date.now() + 7 * 24 * 60 * 60 * 1000),
+  );
+  await evictDurableObject(stub);
+  expect(await runDurableObjectAlarm(stub)).toBe(true);
   await evictDurableObject(stub);
   const d = await connect(room);
   await expect.poll(() => d.doc.getMap("level").get("levelName")).toBe("Saved");
+  expect(d.doc.getMap("level").get("ground")).toBe("brick");
+  expect(d.doc.getMap("level").get("sky")).toBe("sky2");
   expect(await alarm()).toBeNull();
   d.close();
-  await expect.poll(alarm).not.toBeNull();
-  expect(await runDurableObjectAlarm(stub)).toBe(true);
-  expect(
-    await runInDurableObject(stub, (_, state) =>
-      state.storage.sql
-        .exec("SELECT name FROM sqlite_master WHERE name = 'updates'")
-        .toArray(),
-    ),
-  ).toEqual([]);
   for (const client of [a, b, c, d]) client.doc.destroy();
 });
 
@@ -362,7 +364,7 @@ it("reports health and rejects invalid room requests", async () => {
   ).toBe(403);
 });
 
-it("atomically opens named rooms and prevents stale reconnects after expiration", async () => {
+it("retains named rooms, allows explicit ending and prevents stale reconnects after recreation", async () => {
   const room = `https://example.com/parties/rooms/bear-editor-name-${crypto.randomUUID().slice(0, 8)}`;
   const stub = env.Rooms.getByName(room.split("/").at(-1)!);
   const requestRoom = (token: string, password: string, doc?: Y.Doc) =>
@@ -411,6 +413,9 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   expect(a.generation).toBe(b.generation);
   expect(a.playerNumber).toBe(a.created ? 1 : 2);
   expect(b.playerNumber).toBe(b.created ? 1 : 2);
+  expect(
+    await runInDurableObject(stub, (_, state) => state.storage.getAlarm()),
+  ).toBeNull();
   const client = await connect(
     `${room}?generation=${a.generation}&token=${a.token}`,
   );
@@ -429,10 +434,50 @@ it("atomically opens named rooms and prevents stale reconnects after expiration"
   client.close();
   await expect
     .poll(() =>
-      runInDurableObject(stub, (_, state) => state.storage.getAlarm()),
+      runInDurableObject(stub, (_, state) =>
+        state.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN)
+          .length,
+      ),
     )
-    .not.toBeNull();
+    .toBe(0);
+  expect(
+    await runInDurableObject(stub, (_, state) => state.storage.getAlarm()),
+  ).toBeNull();
+  await runInDurableObject(stub, (_, state) =>
+    state.storage.setAlarm(Date.now() + 7 * 24 * 60 * 60 * 1000),
+  );
+  await evictDurableObject(stub);
   expect(await runDurableObjectAlarm(stub)).toBe(true);
+  await evictDurableObject(stub);
+  const owner = a.owner ? a : b;
+  expect(await prepare({ token: owner.token })).toMatchObject({
+    generation: owner.generation,
+    playerNumber: 1,
+    owner: true,
+  });
+  const retained = await connect(
+    `${room}?generation=${owner.generation}&token=${owner.token}`,
+  );
+  await expect
+    .poll(() => retained.doc.getMap("level").get("levelName"))
+    .toBe(a.created ? "A" : "B");
+  const end = await SELF.fetch(room, {
+    method: "POST",
+    headers: {
+      Origin: "http://localhost:5173",
+      "X-Room-Token": owner.token,
+      "X-Room-Generation": owner.generation,
+      "X-Room-Action": "end",
+    },
+  });
+  expect(end.status).toBe(200);
+  await end.text();
+  await expect.poll(() => retained.closeCode).toBe(4000);
+  retained.presence.destroy();
+  retained.doc.destroy();
+  const absent = await requestRoom(crypto.randomUUID(), "");
+  expect(absent.status).toBe(404);
+  await absent.text();
   const next = await prepare({ levelName: "New" });
   expect(next.created).toBe(true);
   expect(next.playerNumber).toBe(1);

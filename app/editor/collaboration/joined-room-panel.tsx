@@ -149,9 +149,6 @@ export function JoinedRoomPanel({
                   </Button>
                 </div>
               )}
-              <p className="text-xs text-secondary">
-                The room expires after 7 days with no one connected.
-              </p>
             </div>
           )}
         </>

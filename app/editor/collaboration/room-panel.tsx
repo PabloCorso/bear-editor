@@ -198,6 +198,11 @@ export default function RoomPanel({
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof RoomNotFound) {
+          // A missing named invitation can be opened as a new room, but only
+          // after the user explicitly chooses Open room.
+          history.replaceState(history.state, "", editorUrlWithoutInvite());
+          setInvite(null);
+          setRoomInput(key);
           setPassword("");
           setPasswordRequired(false);
         }

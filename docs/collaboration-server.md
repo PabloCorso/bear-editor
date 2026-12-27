@@ -69,7 +69,7 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
   Existing authorized participants retain access when locked. Removal revokes
   that credential; it is not an account ban, so lock the room to prevent
   strangers from rejoining with a new browser identity.
-  The name can be reused after expiry or explicit ending. Each incarnation has
+  The name can be reused immediately after explicit ending. Each incarnation has
   a server-generated connection generation so stale clients cannot reconnect
   into a newly created room under the same name.
 
@@ -79,9 +79,9 @@ use the [multiplayer deploy preview](https://deploy-preview-65--bear-editor.netl
   broadcast and periodically compacted into a snapshot. No D1 database is used.
 - The packaged desktop app runs local editing. Open a room link in the web
   editor to collaborate.
-- Leaving a room does not end it. Once its last participant disconnects, an
-  alarm deletes its state after 7 days. Rejoining before the deadline cancels
-  the alarm. The next empty period starts a new 7-day countdown.
+- Leaving a room does not end it. Rooms remain stored even when everyone
+  disconnects; there is no inactivity timeout. They can be reopened using
+  the same room name or invitation link.
 - Undo and Redo apply one of your own edits at a time. The room skips the edit
   if the affected values have changed or match more than one object. A skipped
   edit is removed from that history direction. Unrelated peer edits stay in the
@@ -138,9 +138,9 @@ offline editing pause, automatic reconnect, and Continue solo/export.
 
 The runtime suite also forces Durable Object eviction with live sockets, checks
 document and presence recovery, heartbeat responses, simultaneous editing after
-hibernation, empty-room reconnect and alarm cancellation, and runs the scheduled
-expiration alarm without waiting 7 days. It checks explicit ending closes
-all sockets and removes the stored document.
+hibernation, empty-room reconnect, and retention even when an alarm from the
+former inactivity policy fires. It checks explicit ending closes all sockets,
+removes the stored document, and allows a named room to be recreated.
 
 References: [PartyServer](https://github.com/cloudflare/partyserver),
 [y-partyserver](https://www.npmjs.com/package/y-partyserver).

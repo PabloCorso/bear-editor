@@ -120,7 +120,7 @@ export async function prepareRoom(
     throw new Error("Couldn’t connect to room.", { cause });
   });
   if (response.status === 404 && !creation)
-    throw new RoomNotFound("This room is unavailable. It may have expired.");
+    throw new RoomNotFound("This room does not exist.");
   if (response.status === 401)
     throw new RoomPasswordRequired(
       password ? "Incorrect password." : "Password required.",
@@ -132,7 +132,7 @@ export async function prepareRoom(
   if (!response.ok)
     throw new Error(
       response.status === 410
-        ? "Room recently ended. Choose another name."
+        ? "Room is ending. Try again."
         : response.status === 409 && creation?.locked
           ? "That room already exists. Choose another name or turn off the lock to join."
           : response.status === 403 && !creation?.locked
