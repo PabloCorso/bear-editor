@@ -97,6 +97,8 @@ export const defaultToolOrder: string[] = [
   defaultTools.shape.id,
 ];
 
+export const objectToolGroup = { name: "Objects", shortcut: "O" } as const;
+
 export const objectToolIds: readonly string[] = ["apple", "killer", "flower"];
 
 export const materialToolIds: readonly string[] = [

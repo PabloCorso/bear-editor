@@ -71,6 +71,7 @@ import {
 import {
   defaultTools,
   objectToolIds,
+  objectToolGroup,
 } from "~/editor/edit-mode/tools/default-tools";
 import type { EditorDocumentInput } from "~/editor/editor-state";
 import { buildEditorWorldScene } from "~/editor/edit-mode/scene/editor-scene-builder";
@@ -1258,6 +1259,21 @@ export class EditorEngine {
       const screenPoint = this.getCurrentMouseScreenPoint(state);
       goToTestStart(this.store, activeTestStart(state).position, this.canvas);
       this.syncMousePositionFromScreenPoint(screenPoint);
+      event.preventDefault();
+      return;
+    }
+
+    if (matchesToolShortcut(event, objectToolGroup.shortcut)) {
+      if (!event.repeat) {
+        const isObjectToolActive = objectToolIds.includes(state.activeToolId);
+        if (!isObjectToolActive) {
+          state.actions.activateTool(state.lastObjectToolId);
+        }
+        state.actions.setToolMenuOpen(
+          !isObjectToolActive || state.openToolMenuId !== defaultTools.apple.id,
+          defaultTools.apple.id,
+        );
+      }
       event.preventDefault();
       return;
     }

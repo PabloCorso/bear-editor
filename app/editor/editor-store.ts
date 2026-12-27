@@ -1,4 +1,4 @@
-import { objectToolIds } from "./edit-mode/tools/default-tools";
+import { defaultTools, objectToolIds } from "./edit-mode/tools/default-tools";
 import { defaultGridSettings, normalizeGridSettings } from "./grid";
 import {
   DEFAULT_LEVEL_TITLE,
@@ -206,6 +206,9 @@ export function createEditorStore({
       // Editor state
       topologyInspection: null,
       activeToolId: initialToolId,
+      lastObjectToolId: objectToolIds.includes(initialToolId)
+        ? initialToolId
+        : defaultTools.apple.id,
       openToolMenuId: null,
       mousePosition: { x: 0, y: 0 },
       mouseOnCanvas: false,
@@ -531,6 +534,9 @@ export function createEditorStore({
           // Update store with new tool
           set({
             activeToolId: toolId,
+            lastObjectToolId: objectToolIds.includes(toolId)
+              ? toolId
+              : state.lastObjectToolId,
             openToolMenuId:
               state.openToolMenuId === "apple" && objectToolIds.includes(toolId)
                 ? "apple"

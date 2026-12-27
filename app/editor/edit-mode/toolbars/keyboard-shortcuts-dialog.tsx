@@ -22,7 +22,10 @@ import {
 import { Icon } from "~/components/ui/icon";
 import { PictureIcon, SpriteIcon } from "~/components/sprite-icon";
 import { useLgrToolIcons, useLgrSprite } from "~/components/use-lgr-assets";
-import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
+import {
+  defaultTools,
+  objectToolGroup,
+} from "~/editor/edit-mode/tools/default-tools";
 import { ColorToolIcon } from "./color-tool-control";
 import {
   usePlaySettings,
@@ -609,11 +612,32 @@ function getShortcutGroups(
           ],
         },
         {
-          shortcut: defaultTools.apple.shortcut,
-          label: defaultTools.apple.name,
+          shortcut: objectToolGroup.shortcut,
+          label: objectToolGroup.name,
           icon: <SpriteIcon className="h-5 w-5" src={toolIcons.appleSprite} />,
           subItems: [
-            { shortcut: "Space", label: "Switch to Killer" },
+            { shortcut: "Space", label: "Cycle Apple / Killer / Flower" },
+            {
+              shortcut: defaultTools.apple.shortcut,
+              label: defaultTools.apple.name,
+              icon: (
+                <SpriteIcon className="h-5 w-5" src={toolIcons.appleSprite} />
+              ),
+            },
+            {
+              shortcut: defaultTools.killer.shortcut,
+              label: defaultTools.killer.name,
+              icon: (
+                <SpriteIcon className="h-5 w-5" src={toolIcons.killerSprite} />
+              ),
+            },
+            {
+              shortcut: defaultTools.flower.shortcut,
+              label: defaultTools.flower.name,
+              icon: (
+                <SpriteIcon className="h-5 w-5" src={toolIcons.flowerSprite} />
+              ),
+            },
             {
               shortcut: "1-9",
               label: "Change apple animation",
@@ -627,18 +651,6 @@ function getShortcutGroups(
               label: "Set directional gravity",
             },
           ],
-        },
-        {
-          shortcut: defaultTools.killer.shortcut,
-          label: defaultTools.killer.name,
-          icon: <SpriteIcon className="h-5 w-5" src={toolIcons.killerSprite} />,
-          subItems: [{ shortcut: "Space", label: "Switch to Flower" }],
-        },
-        {
-          shortcut: defaultTools.flower.shortcut,
-          label: defaultTools.flower.name,
-          icon: <SpriteIcon className="h-5 w-5" src={toolIcons.flowerSprite} />,
-          subItems: [{ shortcut: "Space", label: "Switch to Apple" }],
         },
         {
           shortcut: defaultTools.picture.shortcut,
