@@ -1078,11 +1078,11 @@ function SelectionActionsMenu({
             <DropdownMenuItem onClick={onFill}>Fill</DropdownMenuItem>
           )}
           {canReplace && (
-            <DropdownMenuItem onClick={onReplace}>Replace</DropdownMenuItem>
+            <DropdownMenuItem onClick={onReplace}>Convert to</DropdownMenuItem>
           )}
           {canConvertPicture && (
             <DropdownMenuItem onClick={onConvertPicture}>
-              Convert picture…
+              Convert picture to polygons
             </DropdownMenuItem>
           )}
         </>

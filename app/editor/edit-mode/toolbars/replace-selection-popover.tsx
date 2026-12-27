@@ -344,7 +344,7 @@ export function ReplaceSelectionPopover({
 
   return (
     <SelectionPreviewPopover
-      title="Replace"
+      title="Convert to"
       anchor={anchor}
       onClose={onClose}
       onApply={apply}

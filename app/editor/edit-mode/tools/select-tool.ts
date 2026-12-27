@@ -1869,7 +1869,7 @@ export class SelectTool extends Tool<SelectToolState> {
     const { state, toolState } = this.getState();
     const targets = this.getReplacementTargets();
     if (!toolState || targets.length === 0)
-      return "Select vertices or elements to replace.";
+      return "Select vertices or elements to convert.";
     const center = getClipboardCenter(content);
     if (!center) return "Copy level elements in Bear first.";
     const pointCount =
@@ -1882,7 +1882,7 @@ export class SelectTool extends Tool<SelectToolState> {
       content.flowers.length +
       content.pictures.length;
     if (pointCount * targets.length > 20000)
-      return "Replacement is too large. Select fewer elements or copy a smaller group.";
+      return "Conversion is too large. Select fewer elements or copy a smaller group.";
     const added: SelectionClipboard = {
       polygons: [],
       apples: [],
@@ -1948,7 +1948,7 @@ export class SelectTool extends Tool<SelectToolState> {
         ...added.pictures.map((p) => p.position),
       ].some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))
     ) {
-      return "Replacement contains invalid coordinates.";
+      return "Conversion contains invalid coordinates.";
     }
     const vertices = new Map<Polygon, Set<Position>>();
     for (const { polygon, vertex } of toolState.selectedVertices) {
@@ -2000,7 +2000,7 @@ export class SelectTool extends Tool<SelectToolState> {
         added.pictures.length >
         EOL_LEVEL_LIMITS.pictures
     )
-      return "Replacement exceeds Elma level limits.";
+      return "Conversion exceeds Elma level limits.";
 
     const inPlacePictures = new Set(pictureReplacements.values());
     return {
