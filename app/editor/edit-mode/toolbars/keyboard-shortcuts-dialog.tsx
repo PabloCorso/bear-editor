@@ -434,8 +434,8 @@ function getShortcutGroups(
               shortcut: "Right click",
               label: "Complete area selection",
             },
-            { shortcut: "Enter", label: "Apply selection fill" },
-            { shortcut: "Esc", label: "Cancel selection fill" },
+            { shortcut: "Enter", label: "Apply fill or conversion" },
+            { shortcut: "Esc", label: "Cancel fill or conversion" },
             {
               shortcut: `${modifier} + C`,
               label: "Copy selection (excluding starts and session artifacts)",

@@ -31,7 +31,6 @@ import {
 } from "~/editor/constants";
 import {
   Clip,
-  type Apple,
   type Picture,
   type Polygon,
   type Position,
@@ -145,6 +144,46 @@ export type SelectToolState = {
   contextMenuPosition?: Position;
   contextMenuWorldPosition?: Position;
   fillDraft?: { regions: SelectionFillRegion[]; pictures: Picture[] };
+  replacementDraft?: ReplacementPlan;
+};
+
+export type ReplacementSource = Pick<
+  EditorState,
+  "polygons" | "apples" | "killers" | "flowers" | "pictures" | "start"
+> &
+  Pick<
+    SelectToolState,
+    "selectedVertices" | "selectedObjects" | "selectedPictures"
+  > & {
+    sessionId: string;
+  };
+
+export function getConvertibleSelectedObjects(
+  source: Pick<
+    ReplacementSource,
+    "apples" | "killers" | "flowers" | "selectedObjects" | "start"
+  >,
+): Position[] {
+  const objects = new Set([
+    ...source.apples.map(({ position }) => position),
+    ...source.killers,
+    ...source.flowers,
+  ]);
+  return source.selectedObjects.filter(
+    (position) => position !== source.start && objects.has(position),
+  );
+}
+
+type ReplacementPictureOverrides = Partial<
+  Pick<Picture, "distance" | "clip">
+> & {
+  keepMasks?: boolean;
+};
+
+export type ReplacementPlan = {
+  source: ReplacementSource;
+  content: SelectionClipboard;
+  added: SelectionClipboard;
 };
 
 type VertexSelection = { polygon: Polygon; vertex: Position };
@@ -247,6 +286,7 @@ export class SelectTool extends Tool<SelectToolState> {
       isDragging: false,
       isMarqueeSelecting: false,
       fillDraft: undefined,
+      // The popover owns its replacement preview, including across window blur.
     });
   }
 
@@ -262,6 +302,7 @@ export class SelectTool extends Tool<SelectToolState> {
       hoveredPictureBounds: undefined,
       contextMenuType: undefined,
       contextMenuPosition: undefined,
+      replacementDraft: undefined,
     });
   }
 
@@ -1641,23 +1682,20 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   private getReplacementTargets(): Position[] {
-    const { state, toolState } = this.getState();
-    if (!toolState) return [];
+    const source = this.getReplacementSource();
+    if (!source) return [];
     return [
       ...new Set([
-        ...toolState.selectedVertices
+        ...source.selectedVertices
           .filter(
             ({ polygon, vertex }) =>
-              state.polygons.includes(polygon) &&
+              source.polygons.includes(polygon) &&
               polygon.vertices.includes(vertex),
           )
           .map(({ vertex }) => vertex),
-        ...toolState.selectedObjects.filter(
-          (position) =>
-            position !== state.start && this.isObjectPresent(position),
-        ),
-        ...toolState.selectedPictures.filter((position) =>
-          state.pictures.some((picture) => picture.position === position),
+        ...getConvertibleSelectedObjects(source),
+        ...source.selectedPictures.filter((position) =>
+          source.pictures.some((picture) => picture.position === position),
         ),
       ]),
     ];
@@ -1783,82 +1821,69 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   getDrafts() {
-    const draft = this.getState().toolState?.fillDraft;
+    const { toolState } = this.getState();
+    const replacement = toolState?.replacementDraft;
+    if (replacement && this.isReplacementSourceCurrent(replacement.source)) {
+      return {
+        replacementPolygons: replacement.content.polygons,
+        replacementContent: replacement.content,
+      };
+    }
+    const draft = toolState?.fillDraft;
     return draft ? { pictures: draft.pictures, showPictureBounds: false } : {};
   }
 
-  public replaceSelectionWithObject(
-    kind: "apples" | "killers" | "flowers",
-    apple: Omit<Apple, "position">,
-  ): string | null {
-    const origin = { x: 0, y: 0 };
-    return this.replaceSelectionWithContent({
-      polygons: [],
-      apples: kind === "apples" ? [{ ...apple, position: origin }] : [],
-      killers: kind === "killers" ? [origin] : [],
-      flowers: kind === "flowers" ? [origin] : [],
-      pictures: [],
-    });
-  }
-
-  public replaceSelectionWithPicture(
-    picture: Omit<Picture, "position">,
-    overrides: Partial<Pick<Picture, "distance" | "clip">> = {},
-  ): string | null {
-    return this.replaceSelectionWithContent(
-      {
-        polygons: [],
-        apples: [],
-        killers: [],
-        flowers: [],
-        pictures: [{ ...picture, position: { x: 0, y: 0 } }],
-      },
-      overrides,
-    );
-  }
-
-  public async replaceSelectionWithCopiedContent(
-    signal?: AbortSignal,
-  ): Promise<string | null> {
+  public getReplacementSource(): ReplacementSource | null {
     const { state, toolState } = this.getState();
-    if (!toolState) return "Select vertices or elements to replace.";
-    const sessionId = state.documentSession.clipboardSessionId;
-    const documentSnapshot = {
+    if (!toolState) return null;
+    return {
+      sessionId: state.documentSession.clipboardSessionId,
       polygons: state.polygons,
       apples: state.apples,
       killers: state.killers,
       flowers: state.flowers,
       pictures: state.pictures,
+      start: state.start,
+      selectedVertices: toolState.selectedVertices,
+      selectedObjects: toolState.selectedObjects,
+      selectedPictures: toolState.selectedPictures,
     };
-    // Reading a copy does not consume the source or change normal paste offsets.
-    const content = await this.clipboard.readForReplacement();
-    const current = this.getState();
-    if (signal?.aborted) return "Replacement cancelled.";
-    if (
-      current.state.documentSession.clipboardSessionId !== sessionId ||
-      current.state.activeToolId !== this.meta.id ||
-      !fastDeepEqual(toolState, current.toolState) ||
-      current.state.polygons !== documentSnapshot.polygons ||
-      current.state.apples !== documentSnapshot.apples ||
-      current.state.killers !== documentSnapshot.killers ||
-      current.state.flowers !== documentSnapshot.flowers ||
-      current.state.pictures !== documentSnapshot.pictures
-    ) {
-      return "The selection or level changed. Try again.";
-    }
-    if (!content) return "Copy level elements in Bear first.";
-    return this.replaceSelectionWithContent(content);
   }
 
-  private replaceSelectionWithContent(
+  public isReplacementSourceCurrent(source: ReplacementSource) {
+    const { state } = this.getState();
+    const current = this.getReplacementSource();
+    return (
+      !!current &&
+      state.activeToolId === this.meta.id &&
+      !state.isPlayMode &&
+      Object.keys(source).every((key) => {
+        const field = key as keyof ReplacementSource;
+        return current[field] === source[field];
+      })
+    );
+  }
+
+  public setReplacementDraft(plan?: ReplacementPlan) {
+    this.getState().setToolState({ replacementDraft: plan });
+  }
+
+  public async readReplacementClipboard() {
+    // Reading a copy does not consume the source or change normal paste offsets.
+    return this.clipboard.readForReplacement();
+  }
+
+  public planReplacement(
+    source: ReplacementSource,
     content: SelectionClipboard,
-    pictureOverrides?: Partial<Pick<Picture, "distance" | "clip">>,
-  ): string | null {
-    this.pruneHiddenSelection();
-    const { state, toolState, setToolState } = this.getState();
+    pictureOverrides?: ReplacementPictureOverrides,
+  ): ReplacementPlan | string {
+    if (!this.isReplacementSourceCurrent(source))
+      return "The selection or level changed. Try again.";
+    const { state, toolState } = this.getState();
     const targets = this.getReplacementTargets();
     if (!toolState || targets.length === 0)
-      return "Select vertices or elements to replace.";
+      return "Select vertices or elements to convert.";
     const center = getClipboardCenter(content);
     if (!center) return "Copy level elements in Bear first.";
     const pointCount =
@@ -1871,7 +1896,7 @@ export class SelectTool extends Tool<SelectToolState> {
       content.flowers.length +
       content.pictures.length;
     if (pointCount * targets.length > 20000)
-      return "Replacement is too large. Select fewer elements or copy a smaller group.";
+      return "Conversion is too large. Select fewer elements or copy a smaller group.";
     const added: SelectionClipboard = {
       polygons: [],
       apples: [],
@@ -1886,6 +1911,7 @@ export class SelectTool extends Tool<SelectToolState> {
     const originalPictures = pictureOverrides
       ? this.getReplacementSourcePictures()
       : undefined;
+    const pictureReplacements = new Map<Position, Picture>();
     for (const target of targets) {
       const original = originalPictures?.get(target);
       added.polygons.push(
@@ -1914,9 +1940,18 @@ export class SelectTool extends Tool<SelectToolState> {
             original?.distance ??
             picture.distance,
           clip: pictureOverrides?.clip ?? original?.clip ?? picture.clip,
+          mask:
+            pictureOverrides?.keepMasks && original?.texture && original.mask
+              ? original.mask
+              : picture.mask,
           position: atTarget(picture.position, target),
         })),
       );
+      if (original && content.pictures.length === 1)
+        pictureReplacements.set(
+          target,
+          added.pictures[added.pictures.length - 1],
+        );
     }
     if (
       [
@@ -1927,7 +1962,7 @@ export class SelectTool extends Tool<SelectToolState> {
         ...added.pictures.map((p) => p.position),
       ].some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))
     ) {
-      return "Replacement contains invalid coordinates.";
+      return "Conversion contains invalid coordinates.";
     }
     const vertices = new Map<Polygon, Set<Position>>();
     for (const { polygon, vertex } of toolState.selectedVertices) {
@@ -1935,7 +1970,7 @@ export class SelectTool extends Tool<SelectToolState> {
       selected.add(vertex);
       vertices.set(polygon, selected);
     }
-    const objects = new Set(toolState.selectedObjects);
+    const objects = new Set(getConvertibleSelectedObjects(source));
     const pictures = new Set(toolState.selectedPictures);
     // Build the complete result before touching the document. Partial polygons follow Delete rules.
     const remainingPolygons = state.polygons.flatMap((polygon) => {
@@ -1979,46 +2014,76 @@ export class SelectTool extends Tool<SelectToolState> {
         added.pictures.length >
         EOL_LEVEL_LIMITS.pictures
     )
-      return "Replacement exceeds Elma level limits.";
+      return "Conversion exceeds Elma level limits.";
 
-    this.edit("selection.replace", () => {
-      state.actions.setPolygons([...remainingPolygons, ...added.polygons]);
-      state.actions.setApples([
-        ...state.apples.filter((apple) => !objects.has(apple.position)),
-        ...added.apples,
-      ]);
-      state.actions.setKillers([
-        ...state.killers.filter((point) => !objects.has(point)),
-        ...added.killers,
-      ]);
-      state.actions.setFlowers([
-        ...state.flowers.filter((point) => !objects.has(point)),
-        ...added.flowers,
-      ]);
-      state.actions.setPictures([
-        ...state.pictures.filter((picture) => !pictures.has(picture.position)),
-        ...added.pictures,
-      ]);
-    });
+    const inPlacePictures = new Set(pictureReplacements.values());
+    return {
+      source,
+      added,
+      content: {
+        polygons: [...remainingPolygons, ...added.polygons],
+        apples: [
+          ...state.apples.filter((apple) => !objects.has(apple.position)),
+          ...added.apples,
+        ],
+        killers: [
+          ...state.killers.filter((point) => !objects.has(point)),
+          ...added.killers,
+        ],
+        flowers: [
+          ...state.flowers.filter((point) => !objects.has(point)),
+          ...added.flowers,
+        ],
+        pictures: [
+          ...state.pictures.flatMap((picture) => {
+            const replacement = pictureReplacements.get(picture.position);
+            return replacement
+              ? [replacement]
+              : pictures.has(picture.position)
+                ? []
+                : [picture];
+          }),
+          ...added.pictures.filter((picture) => !inPlacePictures.has(picture)),
+        ],
+      },
+    };
+  }
+
+  public applyReplacement(plan: ReplacementPlan): boolean {
+    this.pruneHiddenSelection();
+    if (!this.isReplacementSourceCurrent(plan.source)) return false;
+    const { state, setToolState } = this.getState();
+    const { content, added, source } = plan;
+    const convertedObjects = new Set(getConvertibleSelectedObjects(source));
+    this.setReplacementDraft();
     this.transformFrame = null;
-    setToolState({
-      selectedVertices: added.polygons.flatMap((polygon) =>
-        polygon.vertices.map((vertex) => ({ polygon, vertex })),
-      ),
-      selectedObjects: [
-        ...added.apples.map((apple) => apple.position),
-        ...added.killers,
-        ...added.flowers,
-        ...(objects.has(state.start) ? [state.start] : []),
-      ],
-      selectedPictures: added.pictures.map((picture) => picture.position),
-      hoveredObject: undefined,
-      hoveredPictureBounds: undefined,
-      contextMenuType: undefined,
-      transformMode: false,
+    this.edit("selection.replace", () => {
+      state.actions.setPolygons(content.polygons);
+      state.actions.setApples(content.apples);
+      state.actions.setKillers(content.killers);
+      state.actions.setFlowers(content.flowers);
+      state.actions.setPictures(content.pictures);
+      setToolState({
+        selectedVertices: added.polygons.flatMap((polygon) =>
+          polygon.vertices.map((vertex) => ({ polygon, vertex })),
+        ),
+        selectedObjects: [
+          ...added.apples.map((apple) => apple.position),
+          ...added.killers,
+          ...added.flowers,
+          ...source.selectedObjects.filter(
+            (position) => !convertedObjects.has(position),
+          ),
+        ],
+        selectedPictures: added.pictures.map((picture) => picture.position),
+        hoveredObject: undefined,
+        hoveredPictureBounds: undefined,
+        contextMenuType: undefined,
+        transformMode: false,
+      });
     });
     this.pruneHiddenSelection();
-    return null;
+    return true;
   }
 
   private getPolygonOperationPair(): [Polygon, Polygon] | null {
@@ -2027,7 +2092,8 @@ export class SelectTool extends Tool<SelectToolState> {
       !toolState ||
       this.isInteracting() ||
       this.transformDrag ||
-      toolState.fillDraft
+      toolState.fillDraft ||
+      toolState.replacementDraft
     )
       return null;
 
@@ -2207,6 +2273,11 @@ export class SelectTool extends Tool<SelectToolState> {
     this.pruneHiddenSelection();
     const { state, toolState } = this.getState();
     if (!toolState) return [];
+    if (
+      toolState.replacementDraft &&
+      this.isReplacementSourceCurrent(toolState.replacementDraft.source)
+    )
+      return [];
     const overlays = createSelectionOverlays({
       state,
       selection: toolState,
@@ -2430,10 +2501,6 @@ export class SelectTool extends Tool<SelectToolState> {
     return new SelectionVisibility(this.getState().state).pictureSelectable(
       picture,
     );
-  }
-
-  private isObjectPresent(object: Position): boolean {
-    return new SelectionVisibility(this.getState().state).objectPresent(object);
   }
 
   private hasObjects(): boolean {

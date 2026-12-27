@@ -29,7 +29,6 @@ import {
 } from "~/components/use-lgr-assets";
 import { useEditorActiveTool } from "~/editor/use-editor-store";
 import { standardSprites } from "~/components/standard-sprites";
-import { Mask } from "~/editor/elma-types";
 import {
   defaultTextureState,
   type TextureToolState,
@@ -38,6 +37,7 @@ import {
   formatMaskTitle,
   formatSpriteTitle,
   getTextureFillPreviewProps,
+  getTexturePreviewClassName,
   PictureTexturePicker,
 } from "./picture-texture-picker";
 
@@ -344,8 +344,4 @@ export function TextureToolControl(props: ToolControlButtonProps) {
       />
     </ToolControlMenu>
   );
-}
-
-function getTexturePreviewClassName(mask: string) {
-  return mask === Mask.Litt ? "h-3 w-3" : "h-full w-full";
 }

@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-27
 
+- Rename Replace to Convert to and improve artwork selection, live previews and texture mask preservation ([#141](https://github.com/PabloCorso/bear-editor/issues/141)) @Tarogato @insguy.
 - Use Page Up and Page Down for level navigation, H for shapes, Shift+H for Hand and L for level properties.
 - Set artwork placement anchors using 1–5.
 - Open topology check with Shift+C ([#173](https://github.com/PabloCorso/bear-editor/issues/173)) @Sla.
