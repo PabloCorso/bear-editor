@@ -329,8 +329,7 @@ function ShapeProperties({
             </DialogHeader>
             <DialogBody>
               <DialogDescription className="break-words">
-                “{shape.name}” will be removed from Shapes. Existing placements
-                are unaffected.
+                “{shape.name}” will be removed from Shapes.
               </DialogDescription>
             </DialogBody>
             <DialogFooter>
