@@ -35,6 +35,15 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Button, IconButton } from "~/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import {
   CanvasTipGroup,
@@ -190,6 +199,8 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
   );
 }
 
+const MAX_SHAPE_NAME_LENGTH = 32;
+
 function ShapeProperties({
   shape,
   onRename,
@@ -199,10 +210,22 @@ function ShapeProperties({
   onRename: (name: string) => void;
   onDelete: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
+  const actionsButton = useRef<HTMLButtonElement>(null);
   return (
-    <Popover modal={false} onOpenChange={() => setConfirmDelete(false)}>
+    <Popover
+      modal={false}
+      open={open}
+      onOpenChange={(nextOpen, eventDetails) => {
+        if (!nextOpen && confirmDelete) {
+          eventDetails.cancel();
+          return;
+        }
+        setOpen(nextOpen);
+      }}
+    >
       <PopoverTrigger>
         <IconButton
           type="button"
@@ -218,39 +241,38 @@ function ShapeProperties({
       <SettingsPopoverContent
         title="Edit shape"
         aria-label="Edit shape"
+        className="w-44 p-3"
+        positionerClassName={confirmDelete ? "z-40" : "z-60"}
         headerAction={
-          <DropdownMenu
-            modal={false}
-            onOpenChange={() => setConfirmDelete(false)}
-          >
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger>
               <IconButton
                 type="button"
                 size="sm"
                 iconSize="sm"
                 className="size-6 text-secondary hover:text-primary"
+                ref={actionsButton}
                 aria-label="Shape actions"
               >
                 <DotsThreeIcon weight="bold" />
               </IconButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={4}>
+            <DropdownMenuContent
+              align="end"
+              sideOffset={4}
+              finalFocus={confirmDelete ? false : undefined}
+            >
               <DropdownMenuItem
                 className="text-red-300"
-                closeOnClick={confirmDelete}
-                onClick={() => {
-                  if (confirmDelete) onDelete();
-                  else setConfirmDelete(true);
-                }}
+                onClick={() => setConfirmDelete(true)}
               >
-                {confirmDelete ? "Confirm deletion" : "Delete shape"}
+                Delete shape
               </DropdownMenuItem>
-              {confirmDelete && <DropdownMenuItem>Cancel</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         }
       >
-        <div className="flex min-w-44 flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           <label
             htmlFor={`shape-name-${shape.id}`}
             className="text-xs font-bold text-secondary"
@@ -261,13 +283,17 @@ function ShapeProperties({
             ref={nameInput}
             key={shape.name}
             id={`shape-name-${shape.id}`}
-            size="sm"
+            size="md"
             defaultValue={shape.name}
-            maxLength={80}
+            maxLength={MAX_SHAPE_NAME_LENGTH}
             className="w-full"
             onFocus={(event) => event.currentTarget.select()}
             onBlur={(event) => {
-              const name = event.currentTarget.value.trim() || shape.name;
+              const value = event.currentTarget.value.trim();
+              const name =
+                !value || value === shape.name
+                  ? shape.name
+                  : value.slice(0, MAX_SHAPE_NAME_LENGTH);
               if (name !== shape.name) onRename(name);
               event.currentTarget.value = name;
             }}
@@ -296,6 +322,39 @@ function ShapeProperties({
             </Button>
           </PopoverClose>
         </div>
+        <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+          <DialogContent className="sm:max-w-sm" finalFocus={actionsButton}>
+            <DialogHeader>
+              <DialogTitle>Delete shape?</DialogTitle>
+            </DialogHeader>
+            <DialogBody>
+              <DialogDescription className="break-words">
+                “{shape.name}” will be removed from Shapes. Existing placements
+                are unaffected.
+              </DialogDescription>
+            </DialogBody>
+            <DialogFooter>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setConfirmDelete(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="accent"
+                onClick={() => {
+                  setConfirmDelete(false);
+                  onDelete();
+                }}
+              >
+                Delete shape
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </SettingsPopoverContent>
     </Popover>
   );
