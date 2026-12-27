@@ -127,6 +127,9 @@ const ElmaOnlineImportDialog = lazy(() =>
     default: module.ElmaOnlineImportDialog,
   })),
 );
+const AiGuideDialog = lazy(() =>
+  import("./ai-guide-dialog").then((module) => ({ default: module.AiGuideDialog })),
+);
 const ExportImageDialog = lazy(() =>
   import("./export-image-dialog").then((module) => ({
     default: module.ExportImageDialog,
@@ -209,6 +212,9 @@ export function HeaderToolbar({
   const importRequestId = useRef(0);
   const [onlineImportOpen, setOnlineImportOpen] = useState(false);
   const imageInput = useRef<HTMLInputElement>(null);
+  const [imageTraceOpen, setImageTraceOpen] = useState(false);
+  const [imageTraceRequested, setImageTraceRequested] = useState(false);
+  if (imageTraceOpen && !imageTraceRequested) setImageTraceRequested(true);
   const menuActions = useMainMenuActions();
   const { handleNew, handleOpenFile, handleSave } = menuActions;
   const store = useEditorStore();
@@ -399,6 +405,15 @@ export function HeaderToolbar({
           />
         </Suspense>
       )}
+      {(imageTraceRequested || imageTraceOpen) && (
+        <Suspense fallback={null}>
+          <AiGuideDialog
+            mode="image-to-polygons"
+            open={imageTraceOpen}
+            onOpenChange={setImageTraceOpen}
+          />
+        </Suspense>
+      )}
       {imageExport && (
         <Suspense fallback={null}>
           <ExportImageDialog
@@ -415,6 +430,7 @@ export function HeaderToolbar({
             onImportInternalLevel={handleImportInternalLevel}
             onImportElmaOnline={() => setOnlineImportOpen(true)}
             onImportImage={() => imageInput.current?.click()}
+            onTraceImage={() => setImageTraceOpen(true)}
             actions={menuActions}
             onDownloadDesktop={
               isDesktop ? undefined : () => setDownloadOpen(true)
@@ -447,6 +463,7 @@ export function HeaderToolbar({
               onImportInternalLevel={handleImportInternalLevel}
               onImportElmaOnline={() => setOnlineImportOpen(true)}
               onImportImage={() => imageInput.current?.click()}
+              onTraceImage={() => setImageTraceOpen(true)}
               actions={menuActions}
               onDownloadDesktop={
                 isDesktop ? undefined : () => setDownloadOpen(true)
@@ -794,6 +811,7 @@ function MainDropdownMenu({
   onImportInternalLevel,
   onImportElmaOnline,
   onImportImage,
+  onTraceImage,
   onDownloadDesktop,
   onOpenSettings,
   actions,
@@ -804,6 +822,7 @@ function MainDropdownMenu({
   onImportInternalLevel: (assetName: string) => void;
   onImportElmaOnline: () => void;
   onImportImage: () => void;
+  onTraceImage: () => void;
   onDownloadDesktop?: () => void;
   onOpenSettings: () => void;
   actions: ReturnType<typeof useMainMenuActions>;
@@ -907,22 +926,28 @@ function MainDropdownMenu({
               </DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-          <DropdownMenuItem
-            iconBefore={<ImageIcon />}
-            disabled={isLoading}
-            onClick={onImportImage}
-          >
-            Import image…
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            iconBefore={<ImageIcon />}
-            disabled={isLoading}
-            onClick={() => {
-              void onExportImage();
-            }}
-          >
-            Export image
-          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger
+              iconBefore={<ImageIcon />}
+              disabled={isLoading}
+            >
+              Images
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent
+              collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
+            >
+              <DropdownMenuItem onClick={onImportImage}>
+                Import image…
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onExportImage}>
+                Export image
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onTraceImage}>
+                Image to polygons
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {onDownloadDesktop && (
