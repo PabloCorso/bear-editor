@@ -45,7 +45,7 @@ type PictureTexturePickerItem = {
   title?: string;
   previewSrc?: string;
   preview?: React.ReactNode;
-  actions?: React.ReactNode;
+  labelAction?: React.ReactNode;
   previewClassName?: string;
   previewStyle?: React.CSSProperties;
   width?: number;
@@ -219,6 +219,48 @@ export function PictureTexturePicker({
     onSelect?.();
   }
 
+  function renderLabel(item: PickerItem) {
+    return (
+      <span
+        title={item.title}
+        className={cn(
+          "flex items-baseline justify-between gap-1 text-[10px] leading-3",
+          pickerLabelClassName,
+          compact && "max-w-full",
+          item.labelAction &&
+            "pointer-events-none absolute top-1 left-1/2 h-3 w-max max-w-[96px] -translate-x-1/2 items-center gap-0.5",
+          item.labelAction && compact && "top-0 max-w-full",
+        )}
+      >
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-left font-medium text-secondary group-hover:text-primary",
+            item.labelAction && "group-hover/tile:text-primary",
+            item.isSelected && "text-primary",
+          )}
+        >
+          {item.label}
+        </span>
+        {item.secondaryLabel ? (
+          <span
+            className={cn(
+              "shrink-0 text-right text-[9px] font-normal text-secondary/70 group-hover:text-primary/70",
+              item.labelAction && "group-hover/tile:text-primary/70",
+              item.isSelected && "text-primary/70",
+            )}
+          >
+            {item.secondaryLabel}
+          </span>
+        ) : null}
+        {item.labelAction && (
+          <span className="pointer-events-auto inline-flex shrink-0">
+            {item.labelAction}
+          </span>
+        )}
+      </span>
+    );
+  }
+
   function renderGrid(gridItems: PickerItem[]) {
     const compactProperties =
       compact && gridItems.some((item) => item.distance !== undefined);
@@ -261,6 +303,7 @@ export function PictureTexturePicker({
               )}
               type="button"
               aria-label={item.title ?? item.label}
+              title={item.labelAction ? item.title : undefined}
               aria-pressed={item.isSelected}
               onPointerDown={(event) => startLongPress(item, event)}
               onPointerMove={moveLongPress}
@@ -270,33 +313,11 @@ export function PictureTexturePicker({
               onContextMenu={(event) => event.preventDefault()}
               onClick={(event) => selectItem(item, event)}
             >
-              <span
-                title={item.title}
-                className={cn(
-                  "flex items-baseline justify-between gap-1 text-[10px] leading-3",
-                  pickerLabelClassName,
-                  compact && "max-w-full",
-                )}
-              >
-                <span
-                  className={cn(
-                    "min-w-0 flex-1 truncate text-left font-medium text-secondary group-hover:text-primary",
-                    item.isSelected && "text-primary",
-                  )}
-                >
-                  {item.label}
-                </span>
-                {item.secondaryLabel ? (
-                  <span
-                    className={cn(
-                      "shrink-0 text-right text-[9px] font-normal text-secondary/70 group-hover:text-primary/70",
-                      item.isSelected && "text-primary/70",
-                    )}
-                  >
-                    {item.secondaryLabel}
-                  </span>
-                ) : null}
-              </span>
+              {item.labelAction ? (
+                <span aria-hidden className="h-3" />
+              ) : (
+                renderLabel(item)
+              )}
               <span
                 className={cn(
                   "inline-flex items-center justify-center rounded",
@@ -326,11 +347,7 @@ export function PictureTexturePicker({
                 </span>
               </span>
             </button>
-            {item.actions && (
-              <div className="absolute top-4 left-1/2 ml-12 -translate-x-full">
-                {item.actions}
-              </div>
-            )}
+            {item.labelAction && renderLabel(item)}
             {item.distance !== undefined && item.clip !== undefined && (
               <div
                 className={cn(

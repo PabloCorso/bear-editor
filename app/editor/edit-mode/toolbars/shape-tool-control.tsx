@@ -165,7 +165,7 @@ export function ShapeToolControl(props: ToolControlButtonProps) {
               className="h-full w-full p-1"
             />
           ),
-          actions: item.custom && (
+          labelAction: item.custom && (
             <ShapeProperties
               shape={item.custom}
               onRename={(name) =>
@@ -203,8 +203,8 @@ function ShapeProperties({
         <IconButton
           type="button"
           size="sm"
-          iconSize="sm"
-          className="size-6 rounded bg-screen/90 text-secondary hover:text-primary"
+          iconSize="xs"
+          className="size-4 rounded text-secondary hover:text-primary"
           aria-label={`Edit ${shape.name}`}
           title={`Edit ${shape.name}`}
         >
