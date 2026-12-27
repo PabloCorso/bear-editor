@@ -111,6 +111,7 @@ import {
   TOGGLE_BOUNDS_SHORTCUT,
   isGoToPlayStartShortcut,
   getAdjustmentDelta,
+  matchesKeyboardShortcut,
 } from "../toolbars/keyboard-shortcuts";
 
 type EditorEngineOptions = {
@@ -156,23 +157,6 @@ export function settleLostPointerCapture(
   if (!interaction.active()) return;
   if (event.buttons === 0) interaction.complete();
   if (interaction.active()) interaction.cancel();
-}
-
-function matchesToolShortcut(event: KeyboardEvent, shortcut: string) {
-  const normalized = shortcut.toUpperCase();
-  const shiftPrefix = "SHIFT + ";
-  const requiresShift = normalized.startsWith(shiftPrefix);
-  const key = requiresShift ? normalized.slice(shiftPrefix.length) : normalized;
-
-  return (
-    key !== "" &&
-    event.key.toUpperCase() === key &&
-    event.shiftKey === requiresShift &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.altKey &&
-    !event.isComposing
-  );
 }
 
 type CachedLongestGrassEdge = {
@@ -1263,7 +1247,7 @@ export class EditorEngine {
       return;
     }
 
-    if (matchesToolShortcut(event, objectToolGroup.shortcut)) {
+    if (matchesKeyboardShortcut(event, objectToolGroup.shortcut)) {
       if (!event.repeat) {
         const isObjectToolActive = objectToolIds.includes(state.activeToolId);
         if (!isObjectToolActive) {
@@ -1281,7 +1265,7 @@ export class EditorEngine {
     const currentTool = state.actions.getActiveTool();
     if (
       currentTool?.meta.menuBehavior === "options" &&
-      matchesToolShortcut(event, currentTool.meta.shortcut)
+      matchesKeyboardShortcut(event, currentTool.meta.shortcut)
     ) {
       if (!event.repeat) {
         state.actions.setToolMenuOpen(
@@ -1345,7 +1329,7 @@ export class EditorEngine {
     }
 
     for (const tool of state.toolsMap.values()) {
-      if (matchesToolShortcut(event, tool.meta.shortcut)) {
+      if (matchesKeyboardShortcut(event, tool.meta.shortcut)) {
         if (
           !event.repeat &&
           (tool.meta.id !== defaultTools.select.id ||

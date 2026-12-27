@@ -16,7 +16,7 @@ export const defaultTools = {
     name: "Select tool",
     shortcut: "S",
   },
-  hand: { id: "hand", name: "Hand tool", shortcut: "H" },
+  hand: { id: "hand", name: "Hand tool", shortcut: "Shift + H" },
   vertex: {
     id: "vertex",
     name: "Vertex",
@@ -53,7 +53,7 @@ export const defaultTools = {
   shape: {
     id: "shape",
     name: "Library",
-    shortcut: "L",
+    shortcut: "H",
     menuBehavior: "options",
   },
   killer: { id: "killer", name: "Killer", shortcut: "K" },

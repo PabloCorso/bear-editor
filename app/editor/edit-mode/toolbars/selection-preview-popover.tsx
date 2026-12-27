@@ -26,7 +26,7 @@ export function SelectionPreviewPopover({
         onClose();
       } else if (
         event.key === "Enter" &&
-        !event.repeat &&
+        !event.isComposing &&
         !event.ctrlKey &&
         !event.metaKey &&
         !event.altKey &&
@@ -36,7 +36,7 @@ export function SelectionPreviewPopover({
       ) {
         event.preventDefault();
         event.stopPropagation();
-        apply();
+        if (!event.repeat) apply();
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
@@ -81,11 +81,16 @@ export function SelectionPreviewPopover({
             // buttons retain their normal keyboard activation.
             if (
               event.key === "Enter" &&
+              !event.nativeEvent.isComposing &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.altKey &&
+              !event.shiftKey &&
               event.target instanceof Element &&
               event.target.closest('button[aria-pressed="true"]')
             ) {
               event.preventDefault();
-              apply();
+              if (!event.repeat) apply();
             }
           }}
         >

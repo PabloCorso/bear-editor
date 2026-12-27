@@ -60,9 +60,27 @@ export const FIT_TO_VIEW_SHORTCUT = "Z";
 export const TOGGLE_BOUNDS_SHORTCUT = "B";
 export const AI_GUIDE_SHORTCUT = "Shift + A";
 export const OPEN_KEYBOARD_SHORTCUTS_SHORTCUT = "?";
-export const PREVIOUS_LEVEL_SHORTCUT = "F2";
-export const NEXT_LEVEL_SHORTCUT = "F3";
-export const TOPOLOGY_CHECK_SHORTCUT = "F6";
+export const PREVIOUS_LEVEL_SHORTCUT = "PageUp";
+export const NEXT_LEVEL_SHORTCUT = "PageDown";
+export const LEVEL_PROPERTIES_SHORTCUT = "L";
+export const TOPOLOGY_CHECK_SHORTCUT = "Shift + C";
+
+export function matchesKeyboardShortcut(event: KeyboardEvent, shortcut: string) {
+  const normalized = shortcut.toUpperCase();
+  const shiftPrefix = "SHIFT + ";
+  const requiresShift = normalized.startsWith(shiftPrefix);
+  const key = requiresShift ? normalized.slice(shiftPrefix.length) : normalized;
+
+  return (
+    key !== "" &&
+    event.key.toUpperCase() === key &&
+    event.shiftKey === requiresShift &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.isComposing
+  );
+}
 
 export function isAiGuideShortcut(event: KeyboardEvent) {
   return (
@@ -102,6 +120,8 @@ export function isNewLevelShortcut(event: KeyboardEvent, isMac: boolean) {
 
 export function formatShortcutCode(code: string): string {
   if (code === "") return "Unassigned";
+  if (code === "PageUp") return "Page Up";
+  if (code === "PageDown") return "Page Down";
   if (code === "ArrowLeft") return "←";
   if (code === "ArrowUp") return "↑";
   if (code === "ArrowRight") return "→";

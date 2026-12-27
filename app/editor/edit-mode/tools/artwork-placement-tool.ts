@@ -22,6 +22,7 @@ import {
 import { adjustAutoGrassOptions } from "~/editor/helpers/auto-grass";
 import { nextFillSpill } from "~/editor/helpers/fill-spill";
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
+import { artworkAnchors } from "~/editor/helpers/artwork-anchor";
 
 export type ArtworkMode = "stamp" | "line" | "draw" | "fill" | "grass";
 export const artworkModes = [
@@ -394,7 +395,15 @@ export abstract class ArtworkPlacementTool<
     const tertiary = getAdjustmentDelta(event.key, "tertiary");
     const strokeMode = isArtworkStrokeMode(toolState.mode);
 
-    if (primary) {
+    const anchor =
+      !event.ctrlKey &&
+      !event.altKey &&
+      (strokeMode || !toolState.mode || toolState.mode === "stamp")
+        ? artworkAnchors.find((item) => item.shortcut === event.key)
+        : undefined;
+    if (anchor) {
+      state.actions.setArtworkAnchor(anchor.value);
+    } else if (primary) {
       setToolState(artworkDistancePatch(toolState, primary) as Partial<T>);
     } else if (toolState.mode === "grass" && secondary) {
       state.actions.setAutoGrassOptions(

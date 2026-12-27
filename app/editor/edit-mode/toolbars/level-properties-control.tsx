@@ -1,5 +1,5 @@
 import { InfoIcon, WarningIcon } from "@phosphor-icons/react/dist/ssr";
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { ToolbarButton } from "~/components/ui/toolbar";
 import { cn } from "~/utils/misc";
 import { useLgrAssets, useTextureSprites } from "~/components/use-lgr-assets";
@@ -26,11 +26,14 @@ import { LgrSelect } from "~/components/lgr-select";
 import { MissingAssetsSwitch } from "./missing-assets-switch";
 import { GroundSkyTexturesIcon } from "./ground-sky-textures-icon";
 import { formatSpriteTitle } from "./picture-texture-picker";
+import { LEVEL_PROPERTIES_SHORTCUT } from "./keyboard-shortcuts";
 
 export function LevelPropertiesControl({
   detailsOpen,
   onOpenDetails,
+  triggerRef,
 }: {
+  triggerRef?: Ref<HTMLButtonElement>;
   detailsOpen: boolean;
   onOpenDetails: () => void;
 }) {
@@ -118,7 +121,9 @@ export function LevelPropertiesControl({
           <TooltipTrigger>
             <FloatingToolbarTrigger>
               <ToolbarButton
+                ref={triggerRef}
                 aria-label="Level properties"
+                aria-keyshortcuts={LEVEL_PROPERTIES_SHORTCUT}
                 aria-expanded={open}
                 isLoading={isLoading}
                 disabled={isLoading}
@@ -127,7 +132,10 @@ export function LevelPropertiesControl({
               </ToolbarButton>
             </FloatingToolbarTrigger>
           </TooltipTrigger>
-          <TooltipContent side="bottom">Level properties</TooltipContent>
+          <TooltipContent side="bottom" className="flex items-center gap-2">
+            Level properties
+            <span className="text-secondary">{LEVEL_PROPERTIES_SHORTCUT}</span>
+          </TooltipContent>
         </Tooltip>
       </FloatingToolbarAnchor>
       <FloatingToolbarContent side="bottom" align="center">

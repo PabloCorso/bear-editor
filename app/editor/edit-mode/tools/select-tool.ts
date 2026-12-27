@@ -158,6 +158,22 @@ export type ReplacementSource = Pick<
     sessionId: string;
   };
 
+export function getConvertibleSelectedObjects(
+  source: Pick<
+    ReplacementSource,
+    "apples" | "killers" | "flowers" | "selectedObjects" | "start"
+  >,
+): Position[] {
+  const objects = new Set([
+    ...source.apples.map(({ position }) => position),
+    ...source.killers,
+    ...source.flowers,
+  ]);
+  return source.selectedObjects.filter(
+    (position) => position !== source.start && objects.has(position),
+  );
+}
+
 type ReplacementPictureOverrides = Partial<
   Pick<Picture, "distance" | "clip">
 > & {
@@ -270,7 +286,7 @@ export class SelectTool extends Tool<SelectToolState> {
       isDragging: false,
       isMarqueeSelecting: false,
       fillDraft: undefined,
-      replacementDraft: undefined,
+      // The popover owns its replacement preview, including across window blur.
     });
   }
 
@@ -286,6 +302,7 @@ export class SelectTool extends Tool<SelectToolState> {
       hoveredPictureBounds: undefined,
       contextMenuType: undefined,
       contextMenuPosition: undefined,
+      replacementDraft: undefined,
     });
   }
 
@@ -1665,23 +1682,20 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   private getReplacementTargets(): Position[] {
-    const { state, toolState } = this.getState();
-    if (!toolState) return [];
+    const source = this.getReplacementSource();
+    if (!source) return [];
     return [
       ...new Set([
-        ...toolState.selectedVertices
+        ...source.selectedVertices
           .filter(
             ({ polygon, vertex }) =>
-              state.polygons.includes(polygon) &&
+              source.polygons.includes(polygon) &&
               polygon.vertices.includes(vertex),
           )
           .map(({ vertex }) => vertex),
-        ...toolState.selectedObjects.filter(
-          (position) =>
-            position !== state.start && this.isObjectPresent(position),
-        ),
-        ...toolState.selectedPictures.filter((position) =>
-          state.pictures.some((picture) => picture.position === position),
+        ...getConvertibleSelectedObjects(source),
+        ...source.selectedPictures.filter((position) =>
+          source.pictures.some((picture) => picture.position === position),
         ),
       ]),
     ];
@@ -1956,7 +1970,7 @@ export class SelectTool extends Tool<SelectToolState> {
       selected.add(vertex);
       vertices.set(polygon, selected);
     }
-    const objects = new Set(toolState.selectedObjects);
+    const objects = new Set(getConvertibleSelectedObjects(source));
     const pictures = new Set(toolState.selectedPictures);
     // Build the complete result before touching the document. Partial polygons follow Delete rules.
     const remainingPolygons = state.polygons.flatMap((polygon) => {
@@ -2040,6 +2054,7 @@ export class SelectTool extends Tool<SelectToolState> {
     if (!this.isReplacementSourceCurrent(plan.source)) return false;
     const { state, setToolState } = this.getState();
     const { content, added, source } = plan;
+    const convertedObjects = new Set(getConvertibleSelectedObjects(source));
     this.setReplacementDraft();
     this.transformFrame = null;
     this.edit("selection.replace", () => {
@@ -2056,9 +2071,9 @@ export class SelectTool extends Tool<SelectToolState> {
           ...added.apples.map((apple) => apple.position),
           ...added.killers,
           ...added.flowers,
-          ...(source.selectedObjects.includes(state.start)
-            ? [state.start]
-            : []),
+          ...source.selectedObjects.filter(
+            (position) => !convertedObjects.has(position),
+          ),
         ],
         selectedPictures: added.pictures.map((picture) => picture.position),
         hoveredObject: undefined,
@@ -2486,10 +2501,6 @@ export class SelectTool extends Tool<SelectToolState> {
     return new SelectionVisibility(this.getState().state).pictureSelectable(
       picture,
     );
-  }
-
-  private isObjectPresent(object: Position): boolean {
-    return new SelectionVisibility(this.getState().state).objectPresent(object);
   }
 
   private hasObjects(): boolean {

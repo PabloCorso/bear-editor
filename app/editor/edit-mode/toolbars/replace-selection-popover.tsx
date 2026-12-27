@@ -21,7 +21,11 @@ import {
 } from "~/components/use-lgr-assets";
 import type { Picture } from "~/editor/elma-types";
 import { useEditor } from "~/editor/use-editor-store";
-import type { SelectTool, ReplacementSource } from "../tools/select-tool";
+import {
+  getConvertibleSelectedObjects,
+  type SelectTool,
+  type ReplacementSource,
+} from "../tools/select-tool";
 import type { SelectionClipboard } from "../tools/selection-clipboard";
 import { AppleToolbar } from "./apple-tool-control";
 import { MissingAssetsSwitch } from "./missing-assets-switch";
@@ -73,9 +77,7 @@ function getInitialChoice(source: ReplacementSource | null) {
         ? "colors"
         : "pictures";
   const first = pictures[0];
-  const selectedObjects =
-    source?.selectedObjects.filter((position) => position !== source.start) ??
-    [];
+  const selectedObjects = source ? getConvertibleSelectedObjects(source) : [];
   const kind =
     first &&
     !selectedObjects.length &&
@@ -231,10 +233,10 @@ export function ReplaceSelectionPopover({
         ? JSON.stringify([initial.picture.texture])
         : initial.picture.name
       : null;
-  const choice =
-    choices.find(({ key }) => key === selection) ??
-    choices.find(({ key }) => key === initialKey) ??
-    choices[0];
+  const preferredKey = selection ?? initialKey;
+  const choice = preferredKey
+    ? choices.find(({ key }) => key === preferredKey)
+    : choices[0];
   const picture = choice?.picture;
   const visibleChoices =
     kind === "colors" && !showAllColors
