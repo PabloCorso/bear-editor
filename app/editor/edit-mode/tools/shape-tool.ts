@@ -252,9 +252,6 @@ export class ShapeTool extends Tool<ShapeToolState> {
             shape.polygons[index].vertices,
           );
       });
-      // Grass bitmaps depend on world-space size, so composing one per pointer
-      // move is expensive and can exhaust mobile canvas/GPU memory.
-      draft.simpleGrassPreview = true;
     } else {
       draft = {
         polygons: resizing

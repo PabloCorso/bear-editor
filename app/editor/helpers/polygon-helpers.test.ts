@@ -5,6 +5,11 @@ import { createEditorStore } from "../editor-store";
 import { ShapeTool } from "../edit-mode/tools/shape-tool";
 import { buildEditorWorldScene } from "../edit-mode/scene/editor-scene-builder";
 import { getCachedTriangulation } from "../render/webgl-geometry";
+import {
+  getEditorGrassBatches,
+  getEditorGrassPlacements,
+  type EditorGrassAssets,
+} from "../render/grass-renderer";
 import { normalizeShapeContent } from "./shapes";
 import {
   emptyLayerControls,
@@ -214,7 +219,7 @@ describe("Polygon contents selection", () => {
 });
 
 describe("Complex custom shape placement", () => {
-  it("reuses each draft and triangulation, previews grass without bitmaps and commits full geometry", () => {
+  it("reuses each draft and triangulation and commits the same grass geometry", () => {
     const store = createEditorStore({ initialToolId: "shape" });
     const shapeTool = new ShapeTool(store);
     const polygon = {
@@ -285,7 +290,7 @@ describe("Complex custom shape placement", () => {
       expect(draft.polygons).toHaveLength(shape.polygons.length);
       const grass = buildScene().polygons.filter((p) => p.isGrass);
       expect(grass).toHaveLength(36);
-      expect(grass.every((p) => p.simpleGrassPreview)).toBe(true);
+      expect(grass.every((p) => p.grassEdgeIndices.length > 0)).toBe(true);
     }
     const finalDraft = shapeTool.getDrafts(true);
     shapeTool.onPointerUp(event, at(130, 125));
@@ -294,13 +299,50 @@ describe("Complex custom shape placement", () => {
     expect(store.getState().killers).toEqual(finalDraft.killers);
     expect(store.getState().flowers).toEqual(finalDraft.flowers);
     expect(store.getState().pictures).toEqual(finalDraft.pictures);
+    const committed = buildEditorWorldScene({
+      state: store.getState(),
+      viewportRect,
+      viewportSize: { width: 2000, height: 2000 },
+      includeDrafts: false,
+    });
     expect(
-      buildEditorWorldScene({
-        state: store.getState(),
-        viewportRect,
-        viewportSize: { width: 2000, height: 2000 },
-        includeDrafts: false,
-      }).polygons.every((p) => !p.simpleGrassPreview),
-    ).toBe(true);
+      committed.polygons.filter((p) => p.isGrass).map((p) => p.vertices),
+    ).toEqual(finalDraft.polygons!.filter((p) => p.grass).map((p) => p.vertices));
+  });
+});
+
+describe("Editor grass rendering", () => {
+  it("batches large grass polygons into reusable sprite quads without losing coverage", () => {
+    const variant = {
+      sprite: {} as ImageBitmap,
+      widthPx: 10,
+      heightPx: 20,
+      fallPx: 0,
+      bordersPx: Array(10).fill(2),
+    };
+    const atlas = { width: 10, height: 76 } as HTMLCanvasElement;
+    const assets: EditorGrassAssets = {
+      base: { width: 8, height: 8 } as HTMLCanvasElement,
+      variants: [variant],
+      textures: new Map([[variant, atlas]]),
+    };
+    const polygon = rectangle(0, 200, true);
+    const placements = getEditorGrassPlacements(polygon.vertices, assets);
+    expect(placements.length).toBeGreaterThan(4096 / variant.widthPx);
+    const batches = getEditorGrassBatches(placements, assets, {
+      minX: -1,
+      maxX: 201,
+      minY: -201,
+      maxY: 201,
+    });
+    expect(batches.size).toBe(1);
+    expect(batches.get(atlas)).toHaveLength(placements.length * 6 * 6);
+    const visible = getEditorGrassBatches(placements, assets, {
+      minX: 100,
+      maxX: 101,
+      minY: -201,
+      maxY: 201,
+    });
+    expect(visible.get(atlas)!.length).toBeLessThan(batches.get(atlas)!.length);
   });
 });

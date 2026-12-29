@@ -6,9 +6,11 @@ import {
   uiStrokeWidths,
 } from "~/editor/constants";
 import {
-  composeGrassTexture,
-  type GrassTextureComposition,
-  pixelsToWorldUnits,
+  createEditorGrassAssets,
+  getEditorGrassBatches,
+  getEditorGrassPlacements,
+  type EditorGrassAssets,
+  type GrassPlacement,
 } from "~/editor/render/grass-renderer";
 import { PICTURE_SCALE } from "~/editor/render/picture-metrics";
 import {
@@ -26,13 +28,14 @@ import type { WorldRenderScene } from "~/editor/render/world-scene";
 const MIN_ZOOM_EPSILON = 0.0001;
 const GRASS_COVERAGE_STENCIL_BIT = 0x02;
 const DRAFT_COVERAGE_STENCIL_BIT = 0x02;
-const GRASS_CACHE_PIXEL_BUDGET = 8 * 1024 * 1024;
-const GRASS_CACHE_MAX_ENTRIES = 256;
 
 export class WebGLPolygonDrawer {
   private shapes: WebGLShapeDrawer;
-  private grassTextures = new Map<string, GrassTextureComposition | null>();
-  private grassCachePixels = 0;
+  private grassAssets?: EditorGrassAssets | null;
+  private grassPlacements = new WeakMap<
+    WorldRenderScene["polygons"][number]["vertices"],
+    GrassPlacement[]
+  >();
 
   constructor(
     private context: WebGLRenderContext,
@@ -48,50 +51,35 @@ export class WebGLPolygonDrawer {
   }
 
   clearGrassTextures() {
-    for (const key of this.grassTextures.keys()) this.evictGrassTexture(key);
-  }
-
-  private evictGrassTexture(key: string) {
-    const composition = this.grassTextures.get(key);
-    if (composition) {
-      const { canvas } = composition;
-      this.grassCachePixels -= canvas.width * canvas.height;
-      this.context.releaseTexture(canvas);
-      canvas.width = canvas.height = 0;
+    if (this.grassAssets) {
+      const { base, textures } = this.grassAssets;
+      for (const canvas of [base, ...textures.values()]) {
+        this.context.releaseTexture(canvas);
+        canvas.width = canvas.height = 0;
+      }
     }
-    this.grassTextures.delete(key);
+    this.grassAssets = undefined;
+    this.grassPlacements = new WeakMap();
   }
 
-  private getGrassTexture(
+  private getGrassAssets() {
+    if (this.grassAssets === undefined)
+      this.grassAssets = this.lgrAssets
+        ? createEditorGrassAssets(this.lgrAssets)
+        : null;
+    return this.grassAssets;
+  }
+
+  private getGrassPlacements(
     vertices: WorldRenderScene["polygons"][number]["vertices"],
+    assets: EditorGrassAssets,
   ) {
-    const key = vertices
-      .map(({ x, y }) => `${x.toFixed(4)},${y.toFixed(4)}`)
-      .join(";");
-    const cached = this.grassTextures.get(key);
-    if (cached !== undefined) {
-      this.grassTextures.delete(key);
-      this.grassTextures.set(key, cached);
-      return cached;
+    let placements = this.grassPlacements.get(vertices);
+    if (!placements) {
+      placements = getEditorGrassPlacements(vertices, assets);
+      this.grassPlacements.set(vertices, placements);
     }
-    const composition = composeGrassTexture({
-      lgrAssets: this.lgrAssets,
-      vertices,
-    });
-    const pixels = composition
-      ? composition.canvas.width * composition.canvas.height
-      : 0;
-    while (
-      this.grassTextures.size >= GRASS_CACHE_MAX_ENTRIES ||
-      this.grassCachePixels + pixels > GRASS_CACHE_PIXEL_BUDGET
-    ) {
-      const oldest = this.grassTextures.keys().next().value;
-      if (oldest === undefined) break;
-      this.evictGrassTexture(oldest);
-    }
-    this.grassTextures.set(key, composition);
-    this.grassCachePixels += pixels;
-    return composition;
+    return placements;
   }
 
   drawWorldFill(
@@ -367,19 +355,33 @@ export class WebGLPolygonDrawer {
     scene: WorldRenderScene,
   ) {
     const gl = this.context.gl;
-    const grassTexture =
-      scene.visibility.useGrassTextures &&
-      this.lgrAssets &&
-      !polygon.simpleGrassPreview
-        ? this.getGrassTexture(polygon.vertices)
-        : null;
+    const assets = scene.visibility.useGrassTextures
+      ? this.getGrassAssets()
+      : null;
+    const placements = assets
+      ? this.getGrassPlacements(polygon.vertices, assets)
+      : [];
 
     gl.enable(gl.STENCIL_TEST);
     gl.stencilMask(0x00);
     gl.stencilFunc(gl.EQUAL, 0, 0xff);
 
-    if (grassTexture) {
-      this.drawGrassTexture(grassTexture, scene, polygon.opacity);
+    if (assets && placements.length) {
+      const texture = this.context.getTexture(assets.base, { immutable: true });
+      for (const [atlas, vertices] of getEditorGrassBatches(
+        placements,
+        assets,
+        scene.viewport.rect,
+      )) {
+        this.context.drawVerticesWithMask({
+          vertices,
+          color: [1, 1, 1, polygon.opacity ?? 1],
+          texture,
+          maskTexture: this.context.getTexture(atlas, { immutable: true }),
+          grassTexture: true,
+          scene,
+        });
+      }
       gl.disable(gl.STENCIL_TEST);
       return;
     }
@@ -438,56 +440,6 @@ export class WebGLPolygonDrawer {
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
     }
     gl.disable(gl.STENCIL_TEST);
-  }
-
-  private drawGrassTexture(
-    composed: {
-      canvas: HTMLCanvasElement;
-      minXPx: number;
-      minYPx: number;
-    },
-    scene: WorldRenderScene,
-    opacity = 1,
-  ) {
-    const texture = this.context.getTexture(composed.canvas, {
-      immutable: true,
-    });
-    const minX = pixelsToWorldUnits(composed.minXPx);
-    const minY = pixelsToWorldUnits(composed.minYPx);
-    const width = pixelsToWorldUnits(composed.canvas.width);
-    const height = pixelsToWorldUnits(composed.canvas.height);
-
-    this.context.drawVertices({
-      vertices: [
-        minX,
-        minY,
-        0,
-        0,
-        minX + width,
-        minY,
-        1,
-        0,
-        minX,
-        minY + height,
-        0,
-        1,
-        minX,
-        minY + height,
-        0,
-        1,
-        minX + width,
-        minY,
-        1,
-        0,
-        minX + width,
-        minY + height,
-        1,
-        1,
-      ],
-      color: [1, 1, 1, opacity],
-      texture,
-      scene,
-    });
   }
 }
 
