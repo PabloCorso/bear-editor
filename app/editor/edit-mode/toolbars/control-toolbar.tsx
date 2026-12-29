@@ -1,3 +1,4 @@
+import React from "react";
 import { AiGuideControl } from "./ai-guide-control";
 import { isPolygonBooleanTool } from "../tools/polygon-boolean-tool";
 import { HandIcon } from "@phosphor-icons/react/dist/ssr";
@@ -36,9 +37,19 @@ const SPRITE_TOOL_IDS = new Set<string>([
   defaultTools.colorFill.id,
 ]);
 
-type ControlToolbarProps = ToolbarProps;
+type ControlToolbarProps = ToolbarProps & {
+  renderTool?: (tool: ToolMeta) => React.ReactNode;
+  auxiliaryTools?: React.ReactNode;
+  extraNavigationToolIds?: string[];
+};
 
-export function ControlToolbar({ className, ...props }: ControlToolbarProps) {
+export function ControlToolbar({
+  className,
+  renderTool,
+  auxiliaryTools,
+  extraNavigationToolIds = [],
+  ...props
+}: ControlToolbarProps) {
   const toolMetas = useEditorRegisteredTools();
   const { isLoaded: areSpritesReady } = useLgrAssets();
   const orderedTools = sortToolMetas(
@@ -47,6 +58,7 @@ export function ControlToolbar({ className, ...props }: ControlToolbarProps) {
   const navigationToolIds = new Set<string>([
     defaultTools.select.id,
     defaultTools.hand.id,
+    ...extraNavigationToolIds,
   ]);
   const navigationTools = orderedTools.filter((tool) =>
     navigationToolIds.has(tool.id),
@@ -75,26 +87,38 @@ export function ControlToolbar({ className, ...props }: ControlToolbarProps) {
       {...props}
     >
       {navigationTools.map((tool) => (
-        <RegisteredToolControl
-          key={tool.id}
-          meta={tool}
-          tooltipSide="right"
-          disabled={SPRITE_TOOL_IDS.has(tool.id) && !areSpritesReady}
-        />
+        <React.Fragment key={tool.id}>
+          {renderTool?.(tool) ?? (
+            <RegisteredToolControl
+              meta={tool}
+              tooltipSide="right"
+              disabled={SPRITE_TOOL_IDS.has(tool.id) && !areSpritesReady}
+            />
+          )}
+        </React.Fragment>
       ))}
 
       {drawingTools.length > 0 && <ToolbarSeparator />}
 
       {drawingTools.map((tool) => (
-        <RegisteredToolControl
-          key={tool.id}
-          meta={tool}
-          tooltipSide="right"
-          disabled={SPRITE_TOOL_IDS.has(tool.id) && !areSpritesReady}
-        />
+        <React.Fragment key={tool.id}>
+          {renderTool?.(tool) ?? (
+            <RegisteredToolControl
+              meta={tool}
+              tooltipSide="right"
+              disabled={SPRITE_TOOL_IDS.has(tool.id) && !areSpritesReady}
+            />
+          )}
+        </React.Fragment>
       ))}
-      <ToolbarSeparator />
-      <AiGuideControl />
+      {auxiliaryTools === undefined ? (
+        <>
+          <ToolbarSeparator />
+          <AiGuideControl />
+        </>
+      ) : (
+        auxiliaryTools
+      )}
     </Toolbar>
   );
 }

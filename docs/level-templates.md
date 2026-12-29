@@ -8,9 +8,9 @@ is a versioned JSON `.bear` file, not a replacement for `.lev`.
 
 - Draw a block boundary using two points, or create a block with automatic
   bounds. Import a `.lev` to bring in existing geometry.
-- Select a block and choose **Edit geometry** to focus its local coordinate
-  system in the normal editor. Apply the block to return to the template.
-  All other definitions are isolated from the active block while editing.
+- Select a block with the Blocks tool, then use the normal editor tools on
+  its geometry directly on the authoring canvas. Other definitions remain
+  visible but locked. Changes are recorded in template history.
 - Add a connection by choosing both endpoints on the block. The outward
   marker must point away from the block's enclosed air. Edit its direction,
   type, endpoints and outward orientation in the inspector. Connections
@@ -41,17 +41,17 @@ Playtest or Generate level. The example is a demonstration, not a verified
 playable challenge. The template must be saved separately from generated levels.
 
 Generate level opens an independent ordinary editing workspace. The source
-template remains in memory and can be returned to using Template. The regular
-LEV serializer handles saving, and the explicit Download .lev action downloads
-the current generated level.
+template remains in memory and can be returned to using Back to template. The regular
+level editor menu and LEV serializer handle saving.
 
 ## Architecture and limitations
 
 Template documents, undo/redo, definition positions, instances, connections,
 conditional elements and generation are owned by `app/template-editor`.
-A focused block and compiled level use a fresh existing EditorProvider and
-the shared EditorWorkspace; the normal EditorStore has no template state.
-The authoring/assembly overview uses the existing WebGL world renderer.
+Authoring, assembly and compiled levels use the existing EditorProvider,
+shared EditorWorkspace, rendering, toolbars and tools. The normal EditorStore
+has no template state; authoring projects only the selected block into it.
+A scoped brown theme changes only the UI tokens.
 The game receives ordinary compiled level data only.
 
 Compilation reconstructs each block's alternating enclosed air contours via
@@ -62,9 +62,9 @@ unchanged. This models connections between closed air regions that meet at
 matching edges; arbitrary open outlines and partial overlapping modules
 are not supported. Overlap detection uses conservative transformed bounds.
 
-- Focused geometry editing is isolated, not an in-place multi-block editing
-  overlay. The overview retains independent authoring positions. Other blocks
-  are not rendered during focus.
+- Block geometry is edited in place; conditional groups use a separate focused
+  editing workspace. Other block definitions cannot be individually edited
+  until selected.
 - Port edits use two canvas points or numeric endpoints. Snapping is applied
   on release; there is no live snap preview. Quarter-turn rotations and
   horizontal mirrors are supported for geometry; blocks with pictures or
@@ -78,6 +78,5 @@ are not supported. Overlap detection uses conservative transformed bounds.
   physical playability. Conditional geometry may still fail topology.
 - The template is in-memory until explicitly downloaded; no folder persistence,
   template collaboration, or native Save As handle is introduced.
-- The overview supports drag or touch placement, panning and zoom controls.
-  It does not support multi-touch pinch gestures or individual geometry
-  selection; use Edit geometry for existing editor interactions.
+- The authoring and assembly canvases use existing pan, pinch and zoom
+  interactions. Individual geometry selection is available during authoring only.

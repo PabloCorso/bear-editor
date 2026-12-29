@@ -1,0 +1,10 @@
+:root.bear-template-theme {
+  --primary: #efc18d;
+  --text-secondary: #c4b3a3;
+  --background-screen: #352c26;
+  --background-primary: #48382e;
+  --background-primary-hover: #76573f;
+  --background-primary-active: #9a7451;
+  --border-default: #3f3027;
+  --border-separator: #6b5140;
+}

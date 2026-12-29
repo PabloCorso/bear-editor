@@ -9,12 +9,18 @@ import { getLevelSnapshot } from "~/editor/editor-store";
 import { DefaultLevelPresetProvider } from "~/editor/edit-mode/default-level-preset";
 import { EditorDocumentGuardProvider } from "~/editor/session/document-guard";
 import { LevelLgrSync } from "~/editor/level-lgr-sync";
-import { Button } from "~/components/ui/button";
+import { ToolButton } from "~/components/tool-button";
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  PlayIcon,
+} from "@phosphor-icons/react/dist/ssr";
+import { HeaderToolbarLayout } from "~/editor/edit-mode/toolbars/header-layout";
+import { LevelVisibilityControl } from "~/editor/edit-mode/toolbars/level-visibility-control";
+import { LayersControl } from "~/editor/edit-mode/toolbars/layers-panel";
 import type { EditorLevel } from "~/editor/elma-types";
 import type { InitialDocument } from "~/editor/edit-mode/editor-view";
 import type { BlockGeometry } from "./document";
-import { downloadLevel } from "~/editor/helpers/download-level";
-import { elmaLevelFromEditorState } from "~/editor/helpers/level-parser";
 
 export function LevelWorkspace({
   level,
@@ -54,7 +60,6 @@ function Workspace({
   onApply,
 }: Parameters<typeof LevelWorkspace>[0]) {
   const store = useEditorStore();
-  const play = useEditor((s) => s.isPlayMode);
   const dirty = useEditor((s) => s.documentSession.dirty);
   const [initialDocument] = useState<InitialDocument>(() => ({
     status: "done",
@@ -68,7 +73,6 @@ function Workspace({
       displayName: level.levelName,
     },
   }));
-  const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const started = useRef(false);
   const onReady = useCallback(() => {
@@ -83,24 +87,25 @@ function Workspace({
       return;
     onReturn();
   }
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-violet-500/40 bg-screen px-2 py-1">
-        <Button onClick={back}>
-          ← {purpose === "block" ? "Blocks" : "Template"}
-        </Button>
-        <span className="text-sm font-semibold">
-          {level.levelName} ·{" "}
-          {purpose === "block"
-            ? "Block"
-            : purpose === "test"
-              ? "Playtest"
-              : "Generated level"}
-        </span>
-        <div className="grow" />
-        {purpose === "block" && !play && (
-          <Button
-            variant="accent"
+  const backButton = (
+    <ToolButton name="Back to template" onClick={back}>
+      <ArrowLeftIcon />
+    </ToolButton>
+  );
+  const header = (
+    <HeaderToolbarLayout
+      left={
+        <>
+          {backButton}
+          <LevelVisibilityControl />
+          <LayersControl />
+        </>
+      }
+      center={<span className="px-2 text-sm">{level.levelName}</span>}
+      right={
+        purpose === "block" ? (
+          <ToolButton
+            name="Apply block"
             disabled={!ready}
             onClick={() => {
               const { polygons, apples, killers, flowers, start, pictures } =
@@ -118,46 +123,29 @@ function Workspace({
               });
             }}
           >
-            Apply block
-          </Button>
-        )}
-        {!play && purpose !== "block" && (
-          <Button
+            <CheckIcon />
+          </ToolButton>
+        ) : (
+          <ToolButton
+            name="Play"
             disabled={!ready}
             onClick={() => store.getState().actions.startPlayMode()}
           >
-            Play
-          </Button>
-        )}
-        {purpose === "generated" && (
-          <Button
-            disabled={!ready}
-            onClick={() => {
-              try {
-                downloadLevel(elmaLevelFromEditorState(store.getState()));
-                store.getState().actions.markDocumentSaved();
-              } catch (e) {
-                setError(String(e));
-              }
-            }}
-          >
-            Download .lev
-          </Button>
-        )}
-        {error && (
-          <span role="alert" className="text-red-300">
-            {error}
-          </span>
-        )}
-      </div>
-      <div className="relative flex min-h-0 flex-1">
-        <EditorWorkspace
-          initialDocument={initialDocument}
-          onInitialLevelLoaded={onReady}
-          controls={purpose === "generated" ? undefined : LocalControls}
-          header={purpose === "generated" ? undefined : <div />}
-        />
-      </div>
+            <PlayIcon />
+          </ToolButton>
+        )
+      }
+    />
+  );
+  return (
+    <div className="relative flex min-h-0 flex-1">
+      <EditorWorkspace
+        initialDocument={initialDocument}
+        onInitialLevelLoaded={onReady}
+        controls={purpose === "generated" ? undefined : LocalControls}
+        header={purpose === "generated" ? undefined : header}
+        extraHeaderActions={purpose === "generated" ? backButton : undefined}
+      />
     </div>
   );
 }

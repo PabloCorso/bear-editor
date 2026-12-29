@@ -1,3 +1,4 @@
+import { HeaderToolbarLayout } from "./header-layout";
 import { useNavigate } from "react-router";
 import type { SelectToolState } from "../tools/select-tool";
 import { trackEvent } from "~/analytics";
@@ -24,11 +25,7 @@ import {
 } from "~/editor/use-editor-store";
 import { useEditorDocumentGuard } from "~/editor/session/document-guard";
 import { getLevelSnapshot } from "~/editor/editor-store";
-import {
-  Toolbar,
-  ToolbarButton,
-  type ToolbarProps,
-} from "~/components/ui/toolbar";
+import { ToolbarButton, type ToolbarProps } from "~/components/ui/toolbar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -152,6 +149,7 @@ const TopologyResultPanel = lazy(() =>
 const HEADER_DROPDOWN_COLLISION_PADDING = 16;
 
 type HeaderToolbarProps = ToolbarProps & {
+  extraActions?: React.ReactNode;
   isLoading?: boolean;
   engineRef: React.RefObject<EditorEngine | null>;
   fileNameEntrance: ReturnType<typeof useLevelFileNameEntrance>;
@@ -197,6 +195,7 @@ export function HeaderToolbar({
   isLoading,
   fileNameEntrance,
   engineRef,
+  extraActions,
   ...props
 }: HeaderToolbarProps) {
   const [downloadOpen, setDownloadOpen] = useState(false);
@@ -479,87 +478,100 @@ export function HeaderToolbar({
         </Suspense>
       )}
       <div className={cn("relative z-10 col-span-full", className)} {...props}>
-        <Toolbar className="pointer-events-auto relative max-w-full min-w-0 gap-2 overflow-x-auto sm:hidden [&>*]:shrink-0">
-          <MainDropdownMenu
-            onImportLevel={openLevelImportPicker}
-            onImportInternalLevel={handleImportInternalLevel}
-            onImportElmaOnline={() => setOnlineImportOpen(true)}
-            onImportImage={() => imageInput.current?.click()}
-            onTraceImage={() => setImageTraceOpen(true)}
-            actions={menuActions}
-            onDownloadDesktop={
-              isDesktop ? undefined : () => setDownloadOpen(true)
-            }
-            onExportImage={handleExportImage}
-            isLoading={isLoading}
-            onOpenSettings={() => {
-              setSettingsTab("general");
-              setSettingsOpen(true);
-            }}
-          />
-          <LevelVisibilityControl />
-          <LayersControl />
-          <LevelPropertiesControl
-            triggerRef={mobilePropertiesTrigger}
-            detailsOpen={propertiesOpen}
-            onOpenDetails={() => setPropertiesOpen(true)}
-          />
-          <LevelNameControl isLoading={isLoading} />
-          <TopologyCheck isLoading={isLoading} onClick={openTopologyCheck} />
-          <ParticipantStack />
-          <ShareButton separator />
-          <TestStartPicker mobile />
-          <PlayModeControl />
-        </Toolbar>
-
-        <div className="hidden grid-cols-[auto_minmax(0,1fr)_auto] gap-4 sm:grid">
-          <Toolbar className="pointer-events-auto w-fit gap-2">
-            <MainDropdownMenu
-              onImportLevel={openLevelImportPicker}
-              onImportInternalLevel={handleImportInternalLevel}
-              onImportElmaOnline={() => setOnlineImportOpen(true)}
-              onImportImage={() => imageInput.current?.click()}
-              onTraceImage={() => setImageTraceOpen(true)}
-              actions={menuActions}
-              onDownloadDesktop={
-                isDesktop ? undefined : () => setDownloadOpen(true)
-              }
-              onExportImage={handleExportImage}
+        <HeaderToolbarLayout
+          mobile={
+            <>
+              <MainDropdownMenu
+                onImportLevel={openLevelImportPicker}
+                onImportInternalLevel={handleImportInternalLevel}
+                onImportElmaOnline={() => setOnlineImportOpen(true)}
+                onImportImage={() => imageInput.current?.click()}
+                onTraceImage={() => setImageTraceOpen(true)}
+                actions={menuActions}
+                onDownloadDesktop={
+                  isDesktop ? undefined : () => setDownloadOpen(true)
+                }
+                onExportImage={handleExportImage}
+                isLoading={isLoading}
+                onOpenSettings={() => {
+                  setSettingsTab("general");
+                  setSettingsOpen(true);
+                }}
+              />
+              <LevelVisibilityControl />
+              <LayersControl />
+              <LevelPropertiesControl
+                triggerRef={mobilePropertiesTrigger}
+                detailsOpen={propertiesOpen}
+                onOpenDetails={() => setPropertiesOpen(true)}
+              />
+              <LevelNameControl isLoading={isLoading} />
+              <TopologyCheck
+                isLoading={isLoading}
+                onClick={openTopologyCheck}
+              />
+              <ParticipantStack />
+              <ShareButton separator />
+              <TestStartPicker mobile />
+              <PlayModeControl />
+              {extraActions}
+            </>
+          }
+          left={
+            <>
+              <MainDropdownMenu
+                onImportLevel={openLevelImportPicker}
+                onImportInternalLevel={handleImportInternalLevel}
+                onImportElmaOnline={() => setOnlineImportOpen(true)}
+                onImportImage={() => imageInput.current?.click()}
+                onTraceImage={() => setImageTraceOpen(true)}
+                actions={menuActions}
+                onDownloadDesktop={
+                  isDesktop ? undefined : () => setDownloadOpen(true)
+                }
+                onExportImage={handleExportImage}
+                isLoading={isLoading}
+                onOpenSettings={() => {
+                  setSettingsTab("general");
+                  setSettingsOpen(true);
+                }}
+              />
+              <LevelVisibilityControl />
+              <LayersControl />
+            </>
+          }
+          center={
+            <>
+              <LevelPropertiesControl
+                triggerRef={desktopPropertiesTrigger}
+                detailsOpen={propertiesOpen}
+                onOpenDetails={() => setPropertiesOpen(true)}
+              />
+              <LevelNameControl isLoading={isLoading} />
+              <TopologyCheck
+                isLoading={isLoading}
+                onClick={openTopologyCheck}
+              />
+            </>
+          }
+          right={
+            <>
+              <ParticipantStack />
+              <ShareButton separator />
+              <TestStartPicker />
+              <PlayModeControl />
+              {extraActions}
+            </>
+          }
+          fileName={
+            <LevelFileName
+              key={fileNameEntrance.sessionId}
+              className="justify-center"
               isLoading={isLoading}
-              onOpenSettings={() => {
-                setSettingsTab("general");
-                setSettingsOpen(true);
-              }}
+              entrance={fileNameEntrance}
             />
-            <LevelVisibilityControl />
-            <LayersControl />
-          </Toolbar>
-
-          <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">
-            <LevelPropertiesControl
-              triggerRef={desktopPropertiesTrigger}
-              detailsOpen={propertiesOpen}
-              onOpenDetails={() => setPropertiesOpen(true)}
-            />
-            <LevelNameControl isLoading={isLoading} />
-            <TopologyCheck isLoading={isLoading} onClick={openTopologyCheck} />
-          </Toolbar>
-
-          <Toolbar className="pointer-events-auto w-fit gap-2">
-            <ParticipantStack />
-            <ShareButton separator />
-            <TestStartPicker />
-            <PlayModeControl />
-          </Toolbar>
-        </div>
-
-        <LevelFileName
-          key={fileNameEntrance.sessionId}
-          className="justify-center"
-          isLoading={isLoading}
-          entrance={fileNameEntrance}
+          }
         />
-
         <div className="absolute inset-x-0 top-full mt-2 flex justify-center">
           {topologyOpen && (
             <Suspense fallback={null}>

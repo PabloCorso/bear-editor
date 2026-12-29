@@ -114,7 +114,20 @@ import {
   matchesKeyboardShortcut,
 } from "../toolbars/keyboard-shortcuts";
 
-type EditorEngineOptions = {
+export type EditorWorkspaceOptions = {
+  customizeTools?: (
+    tools: Array<new (store: EditorStore) => Tool>,
+  ) => Array<new (store: EditorStore) => Tool>;
+  initialToolId?: string;
+  decorateScene?: (
+    scene: import("~/editor/edit-mode/scene/editor-scene").EditorWorldScene,
+    state: EditorState,
+  ) => void;
+  fitPoints?: () => Position[];
+  onPlayRequest?: () => void;
+  history?: { undo: () => void; redo: () => void };
+};
+type EditorEngineOptions = Omit<EditorWorkspaceOptions, "customizeTools"> & {
   initialDocument?: EditorDocumentInput;
   initialToolId?: string;
   defaultLevelPreset?: DefaultLevelPreset;
@@ -210,6 +223,7 @@ export class EditorEngine {
   private store: EditorStore;
   private lgrAssets: LgrAssets;
   private currentCursor: string | null = null;
+  private workspaceOptions: Omit<EditorWorkspaceOptions, "customizeTools">;
   private unsubscribeStore?: () => void;
 
   // Camera system
@@ -276,8 +290,10 @@ export class EditorEngine {
       store,
       lgrAssets,
       rendererBackend = "webgl",
+      ...workspaceOptions
     }: EditorEngineOptions = {},
   ) {
+    this.workspaceOptions = workspaceOptions;
     this.lgrAssets = lgrAssets || new LgrAssets();
     const worldRenderer = createWorldSceneRenderer({
       canvas,
@@ -1319,7 +1335,7 @@ export class EditorEngine {
 
     this.refreshSelectionHoverForModifierKeys(state, event);
 
-    if (modifier && key === "A") {
+    if (modifier && key === "A" && state.toolsMap.has("select")) {
       if (state.activeToolId !== "select") {
         state.actions.activateTool("select");
       }
@@ -1452,10 +1468,14 @@ export class EditorEngine {
             }
           }
         }
-        state.actions.startPlayMode();
+        if (this.workspaceOptions.onPlayRequest)
+          this.workspaceOptions.onPlayRequest();
+        else state.actions.startPlayMode();
         event.preventDefault();
       },
-      Escape: () => state.actions.activateTool("select"),
+      Escape: () => {
+        if (state.toolsMap.has("select")) state.actions.activateTool("select");
+      },
     };
     const zoomDelta = getAdjustmentDelta(event.key, "primary");
     if (zoomDelta) this.zoomInOut(zoomDelta * this.zoomStep);
@@ -1547,11 +1567,13 @@ export class EditorEngine {
   }
 
   public undo() {
-    this.store.history.undo();
+    if (this.workspaceOptions.history) this.workspaceOptions.history.undo();
+    else this.store.history.undo();
   }
 
   public redo() {
-    this.store.history.redo();
+    if (this.workspaceOptions.history) this.workspaceOptions.history.redo();
+    else this.store.history.redo();
   }
 
   public importLevel(level: EditorLevel): void {
@@ -1586,7 +1608,9 @@ export class EditorEngine {
       canvas: this.canvas,
       polygons: state.polygons,
       apples: state.apples,
-      killers: state.killers,
+      killers: this.workspaceOptions.fitPoints
+        ? [...state.killers, ...this.workspaceOptions.fitPoints()]
+        : state.killers,
       flowers: state.flowers,
       start: state.start,
       minZoom: this.minZoom,
@@ -1897,6 +1921,7 @@ export class EditorEngine {
         !state.isPlayMode &&
         !getSpectatedRider(state.collaboration),
     );
+    this.workspaceOptions.decorateScene?.(scene, state);
     addRemoteDrafts(scene, state);
     const riders = this.remoteRiders.sample(
       state.collaboration?.participants,

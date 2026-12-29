@@ -1,4 +1,7 @@
-import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
+import type {
+  EditorEngine,
+  EditorWorkspaceOptions,
+} from "~/editor/edit-mode/engine/editor-engine";
 import { DEFAULT_LEVEL_TITLE } from "~/editor/helpers/level-title";
 import React from "react";
 import { useEffect, useRef, useState } from "react";
@@ -35,11 +38,13 @@ export function EditorView({ className, ...props }: EditorViewProps) {
 }
 
 type UseEditorViewOptions = {
+  workspaceOptions?: EditorWorkspaceOptions;
   initialDocument?: InitialDocument;
   rendererBackend?: WorldSceneRendererBackend;
 };
 
 export function useEditorView({
+  workspaceOptions,
   initialDocument,
   rendererBackend = "webgl",
 }: UseEditorViewOptions) {
@@ -126,7 +131,10 @@ export function useEditorView({
       performance.mark("bear:engine-start");
       engineRef.current = new runtime.EditorEngine(canvas, {
         store,
-        tools: runtime.editorTools,
+        ...workspaceOptions,
+        tools:
+          workspaceOptions?.customizeTools?.(runtime.editorTools) ??
+          runtime.editorTools,
         lgrAssets: editorLgrAssets ?? undefined,
         initialDocument: initialDocument?.document,
         rendererBackend,
@@ -159,6 +167,7 @@ export function useEditorView({
       initialDocument?.status,
       editorLgrAssets,
       rendererBackend,
+      workspaceOptions,
     ],
   );
 

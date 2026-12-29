@@ -33,18 +33,28 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 const KeyboardShortcutsDialog = lazy(() =>
-  import("./keyboard-shortcuts-dialog").then((module) => ({ default: module.KeyboardShortcutsDialog })),
+  import("./keyboard-shortcuts-dialog").then((module) => ({
+    default: module.KeyboardShortcutsDialog,
+  })),
 );
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import { OPEN_KEYBOARD_SHORTCUTS_SHORTCUT } from "./keyboard-shortcuts";
 
+type HistoryControls = {
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+};
 type CanvasToolbarProps = ToolbarProps & {
+  historyControls?: HistoryControls;
   engineRef: React.RefObject<EditorEngine | null>;
 };
 
 export function CanvasToolbar({
   className,
   engineRef,
+  historyControls,
   ...props
 }: CanvasToolbarProps) {
   const activeToolId = useEditor((state) => state.activeToolId);
@@ -95,8 +105,8 @@ export function CanvasToolbar({
         {...props}
       >
         <Toolbar className="pointer-events-auto shrink-0 gap-1 sm:gap-2">
-          <UndoToolButton />
-          <RedoToolButton />
+          <UndoToolButton historyControls={historyControls} />
+          <RedoToolButton historyControls={historyControls} />
         </Toolbar>
         <Toolbar className="pointer-events-auto shrink-0 gap-1 sm:gap-2">
           <ToolButton
@@ -120,7 +130,10 @@ export function CanvasToolbar({
 
       {(shortcutsRequested || shortcutsOpen) && (
         <Suspense fallback={null}>
-          <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+          <KeyboardShortcutsDialog
+            open={shortcutsOpen}
+            onOpenChange={setShortcutsOpen}
+          />
         </Suspense>
       )}
     </>
@@ -175,7 +188,10 @@ function CanvasHelpMenu({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
   );
 }
 
-function UndoToolButton(props: ToolButtonProps) {
+function UndoToolButton({
+  historyControls,
+  ...props
+}: ToolButtonProps & { historyControls?: HistoryControls }) {
   const { undo } = useEditorHistory();
   const canUndo = useEditorCanUndo();
   const modifier = useModifier();
@@ -184,8 +200,8 @@ function UndoToolButton(props: ToolButtonProps) {
       id="undo"
       name="Undo"
       shortcut={`${modifier} + Z`}
-      onClick={undo}
-      disabled={!canUndo}
+      onClick={historyControls?.undo ?? undo}
+      disabled={!(historyControls?.canUndo ?? canUndo)}
       {...props}
     >
       <ArrowArcLeftIcon />
@@ -193,7 +209,10 @@ function UndoToolButton(props: ToolButtonProps) {
   );
 }
 
-function RedoToolButton(props: ToolButtonProps) {
+function RedoToolButton({
+  historyControls,
+  ...props
+}: ToolButtonProps & { historyControls?: HistoryControls }) {
   const { redo } = useEditorHistory();
   const canRedo = useEditorCanRedo();
   const modifier = useModifier();
@@ -202,8 +221,8 @@ function RedoToolButton(props: ToolButtonProps) {
       id="redo"
       name="Redo"
       shortcut={`${modifier} + Y`}
-      onClick={redo}
-      disabled={!canRedo}
+      onClick={historyControls?.redo ?? redo}
+      disabled={!(historyControls?.canRedo ?? canRedo)}
       {...props}
     >
       <ArrowArcRightIcon />

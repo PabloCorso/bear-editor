@@ -19,7 +19,10 @@ import {
 } from "~/editor/edit-mode/toolbars/header-toolbar";
 import { CanvasToolbar } from "~/editor/edit-mode/toolbars/canvas-toolbar";
 import { PlacementPropertiesMenu } from "~/editor/edit-mode/placement-properties-menu";
-import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
+import type {
+  EditorEngine,
+  EditorWorkspaceOptions,
+} from "~/editor/edit-mode/engine/editor-engine";
 import {
   useEditor,
   useEditorActions,
@@ -81,6 +84,11 @@ export function EditorWorkspace({
   onInitialLevelLoaded,
   rendererBackend = "webgl",
   header,
+  extraHeaderActions,
+  workspaceOptions,
+  canvasOverlay,
+  controlToolbar,
+  historyControls,
   controls: WorkspaceControls = CollaborationControls,
 }: {
   controls?: React.ComponentType<
@@ -90,6 +98,13 @@ export function EditorWorkspace({
   onInitialLevelLoaded?: () => void;
   rendererBackend?: WorldSceneRendererBackend;
   header?: React.ReactNode;
+  extraHeaderActions?: React.ReactNode;
+  workspaceOptions?: EditorWorkspaceOptions;
+  canvasOverlay?: React.ReactNode;
+  controlToolbar?: React.ReactNode;
+  historyControls?: React.ComponentProps<
+    typeof CanvasToolbar
+  >["historyControls"];
 }) {
   useEffect(() => {
     performance.mark("bear:ui-mounted");
@@ -102,6 +117,7 @@ export function EditorWorkspace({
   const { canvasRef, engineRef, engineReady } = useEditorView({
     initialDocument,
     rendererBackend,
+    workspaceOptions,
   });
   useEffect(
     function finishDeepLink() {
@@ -142,6 +158,7 @@ export function EditorWorkspace({
     <WorkspaceControls canvasRef={canvasRef} ready={engineReady}>
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
+        {canvasOverlay}
         <PolygonOrderOverlay />
         {!engineReady && <CanvasLoadingIndicator />}
         {rider === undefined && <FollowCameraBorder />}
@@ -183,6 +200,9 @@ export function EditorWorkspace({
           engineRef={engineRef}
           isLoading={!engineReady}
           header={header}
+          extraHeaderActions={extraHeaderActions}
+          controlToolbar={controlToolbar}
+          historyControls={historyControls}
         />
       )}
       <FollowCameraBanner />
@@ -234,8 +254,16 @@ function EditorToolbars({
   engineRef,
   isLoading,
   header,
+  extraHeaderActions,
+  controlToolbar,
+  historyControls,
 }: {
   header?: React.ReactNode;
+  extraHeaderActions?: React.ReactNode;
+  controlToolbar?: React.ReactNode;
+  historyControls?: React.ComponentProps<
+    typeof CanvasToolbar
+  >["historyControls"];
   engineRef: React.RefObject<EditorEngine | null>;
   isLoading?: boolean;
 }) {
@@ -254,14 +282,16 @@ function EditorToolbars({
           engineRef={engineRef}
           isLoading={isLoading}
           fileNameEntrance={fileNameEntrance}
+          extraActions={extraHeaderActions}
         />
       )}
       <div className="relative col-span-full row-start-2 flex min-h-0 items-center">
-        <ControlToolbar />
+        {controlToolbar ?? <ControlToolbar />}
       </div>
       <CanvasToolbar
         className="row-start-4 self-end justify-self-end sm:col-start-2 sm:row-start-3"
         engineRef={engineRef}
+        historyControls={historyControls}
       />
     </div>
   );
