@@ -15,14 +15,12 @@ import { cn } from "~/utils/misc";
 
 type SettingsPopoverContentProps = PopoverContentProps & {
   title: string;
-  closeLabel?: string;
-  headerAction?: React.ReactNode;
+  closeLabel: string;
 };
 
 export function SettingsPopoverContent({
   title,
-  closeLabel = "Close",
-  headerAction,
+  closeLabel,
   className,
   children,
   ...props
@@ -43,24 +41,22 @@ export function SettingsPopoverContent({
     >
       <div className="flex items-center gap-2 pb-3">
         <p className="flex-1 text-xs font-bold text-primary">{title}</p>
-        {headerAction ?? (
-          <Tooltip>
-            <TooltipTrigger>
-              <PopoverClose>
-                <IconButton
-                  type="button"
-                  size="sm"
-                  iconSize="sm"
-                  className="h-5 w-5 text-secondary hover:text-primary"
-                  aria-label={closeLabel}
-                >
-                  <XIcon aria-hidden="true" />
-                </IconButton>
-              </PopoverClose>
-            </TooltipTrigger>
-            <TooltipContent side="top">Close</TooltipContent>
-          </Tooltip>
-        )}
+        <Tooltip>
+          <TooltipTrigger>
+            <PopoverClose>
+              <IconButton
+                type="button"
+                size="sm"
+                iconSize="sm"
+                className="h-5 w-5 text-secondary hover:text-primary"
+                aria-label={closeLabel}
+              >
+                <XIcon aria-hidden="true" />
+              </IconButton>
+            </PopoverClose>
+          </TooltipTrigger>
+          <TooltipContent side="top">Close</TooltipContent>
+        </Tooltip>
       </div>
       {children}
     </PopoverContent>
