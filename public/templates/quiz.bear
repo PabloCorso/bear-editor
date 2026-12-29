@@ -1,0 +1,417 @@
+{
+  "version": 1,
+  "name": "Quiz",
+  "settings": {
+    "lgr": "default",
+    "ground": "ground",
+    "sky": "sky"
+  },
+  "blocks": [
+    {
+      "id": "start",
+      "name": "Start",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "geometry": {
+        "polygons": [
+          {
+            "grass": false,
+            "vertices": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 12,
+                "y": 0
+              },
+              {
+                "x": 12,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ]
+          }
+        ],
+        "apples": [],
+        "killers": [],
+        "flowers": [],
+        "pictures": [],
+        "start": {
+          "x": 3,
+          "y": 10
+        }
+      },
+      "connections": [
+        {
+          "id": "out",
+          "type": "passage",
+          "direction": "output",
+          "edge": [
+            {
+              "x": 12,
+              "y": 0
+            },
+            {
+              "x": 12,
+              "y": 12
+            }
+          ],
+          "outward": -1
+        }
+      ],
+      "text": [],
+      "conditional": [],
+      "allowMirror": false,
+      "rotations": [
+        0
+      ],
+      "boundary": {
+        "minX": 0,
+        "minY": 0,
+        "maxX": 12,
+        "maxY": 12
+      }
+    },
+    {
+      "id": "question",
+      "name": "Question",
+      "position": {
+        "x": 16,
+        "y": 0
+      },
+      "geometry": {
+        "polygons": [
+          {
+            "grass": false,
+            "vertices": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 26,
+                "y": 0
+              },
+              {
+                "x": 26,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ]
+          },
+          {
+            "grass": false,
+            "vertices": [
+              {
+                "x": 7,
+                "y": 5
+              },
+              {
+                "x": 19,
+                "y": 5
+              },
+              {
+                "x": 19,
+                "y": 6
+              },
+              {
+                "x": 7,
+                "y": 6
+              }
+            ]
+          }
+        ],
+        "apples": [],
+        "killers": [],
+        "flowers": [],
+        "pictures": []
+      },
+      "connections": [
+        {
+          "id": "in",
+          "type": "passage",
+          "direction": "input",
+          "edge": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 12
+            }
+          ],
+          "outward": 1
+        },
+        {
+          "id": "out",
+          "type": "passage",
+          "direction": "output",
+          "edge": [
+            {
+              "x": 26,
+              "y": 0
+            },
+            {
+              "x": 26,
+              "y": 12
+            }
+          ],
+          "outward": -1
+        }
+      ],
+      "text": [
+        {
+          "id": "question",
+          "position": {
+            "x": 2,
+            "y": 0.8
+          },
+          "width": 22,
+          "height": 1.4,
+          "text": "",
+          "variable": "question",
+          "size": 65,
+          "align": "center"
+        },
+        {
+          "id": "A",
+          "position": {
+            "x": 1,
+            "y": 3.1
+          },
+          "width": 5,
+          "height": 1.4,
+          "text": "",
+          "variable": "answerA",
+          "size": 50,
+          "align": "center"
+        },
+        {
+          "id": "B",
+          "position": {
+            "x": 1,
+            "y": 7
+          },
+          "width": 5,
+          "height": 1.4,
+          "text": "",
+          "variable": "answerB",
+          "size": 50,
+          "align": "center"
+        }
+      ],
+      "conditional": [
+        {
+          "id": "wrong-a",
+          "condition": {
+            "variable": "correct",
+            "equals": "B"
+          },
+          "geometry": {
+            "polygons": [],
+            "apples": [],
+            "killers": [
+              {
+                "x": 14,
+                "y": 2.8
+              },
+              {
+                "x": 14,
+                "y": 3.7
+              },
+              {
+                "x": 14,
+                "y": 4.6
+              }
+            ],
+            "flowers": [],
+            "pictures": []
+          }
+        },
+        {
+          "id": "wrong-b",
+          "condition": {
+            "variable": "correct",
+            "equals": "A"
+          },
+          "geometry": {
+            "polygons": [],
+            "apples": [],
+            "killers": [
+              {
+                "x": 14,
+                "y": 7.6
+              },
+              {
+                "x": 14,
+                "y": 8.5
+              },
+              {
+                "x": 14,
+                "y": 9.4
+              },
+              {
+                "x": 14,
+                "y": 10.3
+              },
+              {
+                "x": 14,
+                "y": 11.2
+              }
+            ],
+            "flowers": [],
+            "pictures": []
+          }
+        }
+      ],
+      "allowMirror": false,
+      "rotations": [
+        0
+      ],
+      "boundary": {
+        "minX": 0,
+        "minY": 0,
+        "maxX": 26,
+        "maxY": 12
+      }
+    },
+    {
+      "id": "end",
+      "name": "Finish",
+      "position": {
+        "x": 46,
+        "y": 0
+      },
+      "geometry": {
+        "polygons": [
+          {
+            "grass": false,
+            "vertices": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 12,
+                "y": 0
+              },
+              {
+                "x": 12,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ]
+          }
+        ],
+        "apples": [],
+        "killers": [],
+        "flowers": [
+          {
+            "x": 9,
+            "y": 10.5
+          }
+        ],
+        "pictures": []
+      },
+      "connections": [
+        {
+          "id": "in",
+          "type": "passage",
+          "direction": "input",
+          "edge": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 12
+            }
+          ],
+          "outward": 1
+        }
+      ],
+      "text": [],
+      "conditional": [],
+      "allowMirror": false,
+      "rotations": [
+        0
+      ],
+      "boundary": {
+        "minX": 0,
+        "minY": 0,
+        "maxX": 12,
+        "maxY": 12
+      }
+    }
+  ],
+  "connectionTypes": [
+    {
+      "id": "passage",
+      "name": "Passage",
+      "compatibleWith": []
+    }
+  ],
+  "variables": {
+    "question": "Question",
+    "answerA": "A",
+    "answerB": "B",
+    "correct": "A"
+  },
+  "composition": {
+    "instances": [],
+    "connections": []
+  },
+  "generator": {
+    "seed": 42,
+    "steps": [
+      {
+        "blockIds": [
+          "start"
+        ],
+        "values": {}
+      },
+      {
+        "blockIds": [
+          "question"
+        ],
+        "values": {
+          "question": "2 + 2?",
+          "answerA": "4",
+          "answerB": "5",
+          "correct": "A"
+        }
+      },
+      {
+        "blockIds": [
+          "question"
+        ],
+        "values": {
+          "question": "3 + 1?",
+          "answerA": "3",
+          "answerB": "4",
+          "correct": "B"
+        }
+      },
+      {
+        "blockIds": [
+          "end"
+        ],
+        "values": {}
+      }
+    ]
+  }
+}

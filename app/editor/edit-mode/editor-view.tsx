@@ -189,7 +189,7 @@ export function useEditorView({
   return { canvasRef, engineRef, engineReady };
 }
 
-type InitialDocument = {
+export type InitialDocument = {
   document: EditorDocumentInput | undefined;
   status: "loading" | "done" | "error";
 };

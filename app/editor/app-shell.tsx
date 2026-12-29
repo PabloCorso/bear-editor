@@ -29,6 +29,7 @@ import {
 import {
   EditorView,
   type InitialLevelSource,
+  type InitialDocument,
   useEditorView,
   useInitialLevel,
 } from "~/editor/edit-mode/editor-view";
@@ -65,6 +66,31 @@ export function EditorShell({
   rendererBackend = "webgl",
 }: EditorShellProps) {
   const initialDocument = useInitialLevel(initialLevel);
+  return (
+    <EditorWorkspace
+      initialDocument={initialDocument}
+      onInitialLevelLoaded={onInitialLevelLoaded}
+      rendererBackend={rendererBackend}
+    />
+  );
+}
+
+/** The regular level workspace can also be opened with an in-memory document. */
+export function EditorWorkspace({
+  initialDocument,
+  onInitialLevelLoaded,
+  rendererBackend = "webgl",
+  header,
+  controls: WorkspaceControls = CollaborationControls,
+}: {
+  controls?: React.ComponentType<
+    React.ComponentProps<typeof CollaborationControls>
+  >;
+  initialDocument: InitialDocument & { retry?: () => void };
+  onInitialLevelLoaded?: () => void;
+  rendererBackend?: WorldSceneRendererBackend;
+  header?: React.ReactNode;
+}) {
   useEffect(() => {
     performance.mark("bear:ui-mounted");
   }, []);
@@ -113,7 +139,7 @@ export function EditorShell({
   }
 
   return (
-    <CollaborationControls canvasRef={canvasRef} ready={engineReady}>
+    <WorkspaceControls canvasRef={canvasRef} ready={engineReady}>
       <div className="relative flex-1">
         <EditorView ref={canvasRef} />
         <PolygonOrderOverlay />
@@ -153,7 +179,11 @@ export function EditorShell({
         ) : null}
       </div>
       {rider === undefined && (
-        <EditorToolbars engineRef={engineRef} isLoading={!engineReady} />
+        <EditorToolbars
+          engineRef={engineRef}
+          isLoading={!engineReady}
+          header={header}
+        />
       )}
       <FollowCameraBanner />
       {(contextRequested || contextMenuOpen) && (
@@ -163,7 +193,7 @@ export function EditorShell({
       )}
       <PlacementPropertiesMenu />
       <TestStartContextMenu />
-    </CollaborationControls>
+    </WorkspaceControls>
   );
 }
 
@@ -203,7 +233,9 @@ function PlayModeOverlayFallback() {
 function EditorToolbars({
   engineRef,
   isLoading,
+  header,
 }: {
+  header?: React.ReactNode;
   engineRef: React.RefObject<EditorEngine | null>;
   isLoading?: boolean;
 }) {
@@ -217,11 +249,13 @@ function EditorToolbars({
   if (!isUIVisible || isPlayMode) return null;
   return (
     <div className="pointer-events-none absolute inset-4 z-10 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto_auto] gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:grid-rows-[auto_minmax(0,1fr)_auto] sm:gap-x-4">
-      <HeaderToolbar
-        engineRef={engineRef}
-        isLoading={isLoading}
-        fileNameEntrance={fileNameEntrance}
-      />
+      {header ?? (
+        <HeaderToolbar
+          engineRef={engineRef}
+          isLoading={isLoading}
+          fileNameEntrance={fileNameEntrance}
+        />
+      )}
       <div className="relative col-span-full row-start-2 flex min-h-0 items-center">
         <ControlToolbar />
       </div>

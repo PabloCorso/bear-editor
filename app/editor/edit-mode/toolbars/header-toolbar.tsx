@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router";
+import type { SelectToolState } from "../tools/select-tool";
 import { trackEvent } from "~/analytics";
 import { ShareButton } from "~/editor/collaboration/controls";
 import { canEditRoom } from "~/editor/collaboration/types";
@@ -131,7 +133,9 @@ const ElmaOnlineImportDialog = lazy(() =>
   })),
 );
 const AiGuideDialog = lazy(() =>
-  import("./ai-guide-dialog").then((module) => ({ default: module.AiGuideDialog })),
+  import("./ai-guide-dialog").then((module) => ({
+    default: module.AiGuideDialog,
+  })),
 );
 const ExportImageDialog = lazy(() =>
   import("./export-image-dialog").then((module) => ({
@@ -884,6 +888,43 @@ function MainDropdownMenu({
 }) {
   const { handleNew, handleOpenFile, handleSave, handleSaveAs } = actions;
   const modifier = useModifier();
+  const navigate = useNavigate();
+  const store = useEditorStore();
+  function openTemplates(fromLevel: boolean) {
+    const state = store.getState();
+    const level = getLevelSnapshot(state);
+    const selection = state.actions.getToolState<SelectToolState>("select");
+    let includeStart = true;
+    if (
+      fromLevel &&
+      selection &&
+      (selection.selectedVertices.length ||
+        selection.selectedObjects.length ||
+        selection.selectedPictures.length)
+    ) {
+      includeStart = selection.selectedObjects.includes(state.start);
+      const polygons = new Set(
+        selection.selectedVertices.map((v) => v.polygon),
+      );
+      level.polygons = level.polygons.filter((p) => polygons.has(p));
+      level.apples = level.apples.filter((a) =>
+        selection.selectedObjects.includes(a.position),
+      );
+      level.killers = level.killers.filter((p) =>
+        selection.selectedObjects.includes(p),
+      );
+      level.flowers = level.flowers.filter((p) =>
+        selection.selectedObjects.includes(p),
+      );
+      level.pictures = level.pictures.filter((p) =>
+        selection.selectedPictures.includes(p.position),
+      );
+    }
+    // The existing route guard handles unsaved level changes.
+    void navigate("/templates", {
+      state: fromLevel ? { level, includeStart } : undefined,
+    });
+  }
 
   return (
     <DropdownMenu>
@@ -945,6 +986,19 @@ function MainDropdownMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger iconBefore={<FilePlusIcon />}>
+              Templates
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem onClick={() => openTemplates(false)}>
+                New or open template
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => openTemplates(true)}>
+                Create from level or selection
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger
               iconBefore={<FileArrowDownIcon />}
