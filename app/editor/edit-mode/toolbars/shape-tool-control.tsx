@@ -1,6 +1,6 @@
 import { memo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { DotsThreeIcon, PencilSimpleIcon } from "@phosphor-icons/react/dist/ssr";
+import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react/dist/ssr";
 import { useEditor, useEditorActions } from "~/editor/use-editor-store";
 import {
   ShapeTool,
@@ -28,12 +28,6 @@ import {
 import { PictureTexturePicker } from "./picture-texture-picker";
 import { PlacementAnchorControl } from "./picture-properties-toolbar";
 import { Popover, PopoverClose, PopoverTrigger } from "~/components/ui/popover";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu";
 import { Button, IconButton } from "~/components/ui/button";
 import {
   Dialog,
@@ -213,7 +207,7 @@ function ShapeProperties({
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
-  const actionsButton = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   return (
     <Popover
       modal={false}
@@ -243,34 +237,7 @@ function ShapeProperties({
         aria-label="Edit shape"
         className="w-44 p-3"
         positionerClassName={confirmDelete ? "z-40" : "z-60"}
-        headerAction={
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger>
-              <IconButton
-                type="button"
-                size="sm"
-                iconSize="sm"
-                className="size-6 text-secondary hover:text-primary"
-                ref={actionsButton}
-                aria-label="Shape actions"
-              >
-                <DotsThreeIcon weight="bold" />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              sideOffset={4}
-              finalFocus={confirmDelete ? false : undefined}
-            >
-              <DropdownMenuItem
-                className="text-red-300"
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete shape
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        }
+        closeLabel="Close shape properties"
       >
         <div className="flex flex-col gap-1.5">
           <label
@@ -310,7 +277,19 @@ function ShapeProperties({
             }}
           />
         </div>
-        <div className="mt-3 flex justify-end">
+        <div className="mt-3 flex items-center justify-between">
+          <IconButton
+            type="button"
+            size="sm"
+            iconSize="sm"
+            ref={deleteButton}
+            className="text-secondary hover:text-red-300"
+            aria-label="Delete shape"
+            title="Delete shape"
+            onClick={() => setConfirmDelete(true)}
+          >
+            <TrashIcon aria-hidden="true" />
+          </IconButton>
           <PopoverClose>
             <Button
               type="button"
@@ -323,7 +302,7 @@ function ShapeProperties({
           </PopoverClose>
         </div>
         <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-          <DialogContent className="sm:max-w-sm" finalFocus={actionsButton}>
+          <DialogContent className="sm:max-w-sm" finalFocus={deleteButton}>
             <DialogHeader>
               <DialogTitle>Delete shape?</DialogTitle>
             </DialogHeader>
