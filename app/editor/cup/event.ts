@@ -402,9 +402,10 @@ export function createWarmUpEvent(level: EditorLevel): CupEvent {
       },
     };
   });
-  // Keep the original level layout, with a gap between each block.
-  const initialPositions = blocks.map((_, index) => ({
-    x: index * 3,
+  // Arrange the scrambled blocks horizontally with a gap between each.
+  const order = [2, 4, 3, 1];
+  const initialPositions = blocks.map((block, index) => ({
+    x: left + order.indexOf(index + 1) * (width + 3) - block.bounds.min.x,
     y: 0,
   }));
   return {
