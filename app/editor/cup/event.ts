@@ -402,12 +402,10 @@ export function createWarmUpEvent(level: EditorLevel): CupEvent {
       },
     };
   });
-  // Compact, scrambled two-by-two starting layout.
-  const slots = [2, 0, 3, 1];
-  const height = maxY - minY;
-  const initialPositions = blocks.map((block, index) => ({
-    x: left + (slots[index] % 2) * (width + 3) - block.bounds.min.x,
-    y: Math.floor(slots[index] / 2) * (height + 3),
+  // Keep the original level layout, with a gap between each block.
+  const initialPositions = blocks.map((_, index) => ({
+    x: index * 3,
+    y: 0,
   }));
   return {
     id: 1,
