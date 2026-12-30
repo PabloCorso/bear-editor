@@ -41,6 +41,7 @@ import {
 import { downloadLevel } from "~/editor/helpers/download-level";
 import { elmaLevelFromEditorState } from "~/editor/helpers/level-parser";
 import { useModifier } from "~/utils/misc";
+import { defaultLevelVisibility } from "~/editor/level-visibility";
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import {
   assembleLevel,
@@ -106,7 +107,14 @@ function CupCanvas({ event }: { event: CupEvent }) {
   const store = useEditorStore();
   const navigate = useNavigate();
   useEffect(() => {
-    store.getState().actions.resetLevelVisibility();
+    store.getState().actions.setLevelVisibility({
+      ...defaultLevelVisibility,
+      showGroundBounds: false,
+      showGrassBounds: false,
+      showObjectBounds: false,
+      showPictureBounds: false,
+      showTextureBounds: false,
+    });
   }, [store]);
   const initial = useMemo(() => {
     const positions = loadAssembly(event);

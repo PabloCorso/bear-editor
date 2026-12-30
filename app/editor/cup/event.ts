@@ -78,15 +78,6 @@ export function equalAssembly(a: CupAssembly, b: CupAssembly) {
   );
 }
 
-export function getBlockBounds(
-  event: CupEvent,
-  positions: CupAssembly,
-  index: number,
-) {
-  const { min, max } = event.blocks[index].bounds;
-  return { min: add(min, positions[index]), max: add(max, positions[index]) };
-}
-
 export function hitBlock(
   event: CupEvent,
   positions: CupAssembly,

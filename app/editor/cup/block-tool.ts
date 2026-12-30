@@ -1,3 +1,4 @@
+import { uiColors, uiStrokeWidths } from "~/editor/constants";
 import { Tool } from "~/editor/edit-mode/tools/tool-interface";
 import type { EditorStore } from "~/editor/editor-store";
 import type { Position } from "~/editor/elma-types";
@@ -18,7 +19,6 @@ import {
   connectedPorts,
   equalAssembly,
   findSnap,
-  getBlockBounds,
   hitBlock,
   saveAssembly,
   type CupAssembly,
@@ -97,8 +97,10 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         const doubleTap =
           previous?.index === index &&
           input.timeStamp - previous.time <= 350 &&
-          Math.hypot(screen.x - previous.point.x, screen.y - previous.point.y) <=
-            12;
+          Math.hypot(
+            screen.x - previous.point.x,
+            screen.y - previous.point.y,
+          ) <= 12;
         this.lastTap = undefined;
         if (input.shiftKey) {
           if (this.selected.has(index)) this.selected.delete(index);
@@ -139,7 +141,10 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       if (!drag) return false;
       if (!drag.transaction) {
         if (
-          Math.hypot(input.clientX - drag.screen.x, input.clientY - drag.screen.y) < 4
+          Math.hypot(
+            input.clientX - drag.screen.x,
+            input.clientY - drag.screen.y,
+          ) < 4
         )
           return true;
         drag.transaction = this.history.begin({
@@ -262,6 +267,11 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       const state = this.store.getState();
       const zoom = state.zoom;
       const overlays: WorldRenderOverlayItem[] = [];
+      const connectors: WorldRenderOverlayItem[] = [];
+      const hovered =
+        !this.drag && !this.pan && state.mouseOnCanvas
+          ? hitBlock(event, this.positions, state.mousePosition)
+          : -1;
       const connected = connectedPorts(event, this.positions);
       const available = this.drag
         ? availablePorts(event, this.positions, this.drag.indices)
@@ -269,17 +279,27 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       event.blocks.forEach((block, index) => {
         const position = this.positions[index];
         const selected = this.selected.has(index);
-        const { min, max } = getBlockBounds(event, this.positions, index);
-        overlays.push({
-          type: "rect",
-          position: min,
-          width: max.x - min.x,
-          height: max.y - min.y,
-          strokeColor: GOLD,
-          opacity: selected ? 0.95 : 0.35,
-          lineWidth: (selected ? 2 : 1) / zoom,
-          layer: "top",
-        });
+        const isHovered = !selected && hovered === index;
+        for (const [outer] of block.terrain) {
+          overlays.push({
+            type: "polyline",
+            points: outer.slice(0, -1).map(([x, y]) => add({ x, y }, position)),
+            closed: true,
+            color: selected
+              ? uiColors.boundsSelected
+              : isHovered
+                ? uiColors.boundsHover
+                : uiColors.boundsIdle,
+            opacity: selected || isHovered ? 1 : 0.55,
+            width:
+              (selected
+                ? uiStrokeWidths.boundsSelectedScreen
+                : isHovered
+                  ? uiStrokeWidths.boundsHoverScreen
+                  : uiStrokeWidths.boundsIdleScreen) / zoom,
+            layer: "top",
+          });
+        }
         for (const port of block.ports) {
           const snapped =
             this.snap &&
@@ -296,7 +316,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
               ),
             );
           const color = snapped || attached ? CONNECTED : GOLD;
-          overlays.push({
+          connectors.push({
             type: "line",
             from: add(port.from, position),
             to: add(port.to, position),
@@ -307,7 +327,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
           });
         }
       });
-      overlays.push(...getIntersectionOverlays(state));
+      overlays.push(...connectors, ...getIntersectionOverlays(state));
       return overlays;
     }
   };
