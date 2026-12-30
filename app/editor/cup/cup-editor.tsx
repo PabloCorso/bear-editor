@@ -250,14 +250,14 @@ function CupCanvas({ event }: { event: CupEvent }) {
               {
                 title: "Blocks",
                 items: [
-                  { shortcut: "Double-click", label: "Select individual block" },
+                  { shortcut: "Double-click", label: "Select connected group" },
                   {
                     shortcut: `${modifier} + Drag`,
-                    label: "Move individual block",
+                    label: "Move connected group",
                   },
                   {
                     shortcut: "Shift + Click",
-                    label: "Toggle group in selection",
+                    label: "Toggle block in selection",
                   },
                   { shortcut: `${modifier} + Z`, label: "Undo" },
                   {

@@ -12,14 +12,15 @@ import { checkModifierKey } from "~/utils/misc";
 import {
   add,
   assembleLevel,
+  availablePorts,
   compatible,
   connectedGroup,
+  connectedPorts,
   equalAssembly,
   findSnap,
   getBlockBounds,
   getBlockOverlaps,
   hitBlock,
-  isConnected,
   saveAssembly,
   type CupAssembly,
   type CupEvent,
@@ -41,6 +42,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       origins: CupAssembly;
       pointer: Position;
       screen: Position;
+      selectSingleOnClick: boolean;
       transaction?: HistoryTransaction;
     };
     private pan?: Position;
@@ -92,7 +94,6 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         this.lastTap = undefined;
         this.pan = screen;
       } else {
-        const group = connectedGroup(event, this.positions, [index]);
         const previous = this.lastTap;
         const doubleTap =
           previous?.index === index &&
@@ -101,18 +102,16 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
             12;
         this.lastTap = undefined;
         if (input.shiftKey) {
-          if ([...group].every((i) => this.selected.has(i))) {
-            for (const i of group) this.selected.delete(i);
-          } else {
-            for (const i of group) this.selected.add(i);
-          }
+          if (this.selected.has(index)) this.selected.delete(index);
+          else this.selected.add(index);
           this.notify();
           return true;
         }
-        if (doubleTap || checkModifierKey(input)) {
-          this.selected = new Set([index]);
+        const selectGroup = doubleTap || checkModifierKey(input);
+        if (selectGroup) {
+          this.selected = connectedGroup(event, this.positions, [index]);
         } else if (!this.selected.has(index)) {
-          this.selected = group;
+          this.selected = new Set([index]);
         }
         this.drag = {
           index,
@@ -120,6 +119,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
           origins: this.positions,
           pointer: context.worldPos,
           screen,
+          selectSingleOnClick: !selectGroup,
         };
       }
       this.notify();
@@ -175,10 +175,8 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       this.pan = undefined;
       if (drag?.transaction) {
         drag.transaction.complete();
-        if (this.snap && !equalAssembly(drag.origins, this.positions)) {
-          this.selected = connectedGroup(event, this.positions, drag.indices);
-        }
       } else if (drag) {
+        if (drag.selectSingleOnClick) this.selected = new Set([drag.index]);
         this.lastTap = {
           index: drag.index,
           point: { x: input.clientX, y: input.clientY },
@@ -264,6 +262,10 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
     getWorldOverlays(): WorldRenderOverlayItem[] {
       const zoom = this.store.getState().zoom;
       const overlays: WorldRenderOverlayItem[] = [];
+      const connected = connectedPorts(event, this.positions);
+      const available = this.drag
+        ? availablePorts(event, this.positions, this.drag.indices)
+        : undefined;
       event.blocks.forEach((block, index) => {
         const position = this.positions[index];
         const selected = this.selected.has(index);
@@ -283,21 +285,24 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
             this.snap &&
             ((index === this.snap.sourceIndex && port === this.snap.source) ||
               (index === this.snap.targetIndex && port === this.snap.target));
-          const connected = isConnected(event, this.positions, index, port);
+          const attached = connected.has(port);
           const target =
             this.drag &&
             !selected &&
+            available?.has(port) &&
             [...this.drag.indices].some((i) =>
-              event.blocks[i].ports.some((source) => compatible(source, port)),
+              event.blocks[i].ports.some(
+                (source) => available?.has(source) && compatible(source, port),
+              ),
             );
-          const color = snapped || connected ? CONNECTED : GOLD;
+          const color = snapped || attached ? CONNECTED : GOLD;
           overlays.push({
             type: "line",
             from: add(port.from, position),
             to: add(port.to, position),
             color,
             width: (snapped ? 5 : selected || target ? 3 : 1.5) / zoom,
-            opacity: snapped || selected || target || connected ? 1 : 0.55,
+            opacity: snapped || selected || target || attached ? 1 : 0.55,
             layer: "top",
           });
         }

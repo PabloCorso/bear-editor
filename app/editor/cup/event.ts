@@ -115,6 +115,78 @@ export function compatible(a: CupPort, b: CupPort) {
   return a.direction !== b.direction && a.connection === b.connection;
 }
 
+type Connection = {
+  sourceIndex: number;
+  source: CupPort;
+  targetIndex: number;
+  target: CupPort;
+};
+
+// Each connector can belong to at most one connection. Resolve from the
+// assembly so saved positions, history and selection use the same rules.
+export function getConnections(
+  event: CupEvent,
+  positions: CupAssembly,
+  indices?: ReadonlySet<number>,
+) {
+  const connections: Connection[] = [];
+  const occupied = new Set<CupPort>();
+  for (const [sourceIndex, block] of event.blocks.entries()) {
+    if (indices && !indices.has(sourceIndex)) continue;
+    for (const source of block.ports) {
+      if (source.direction !== "output" || occupied.has(source)) continue;
+      for (const [targetIndex, targetBlock] of event.blocks.entries()) {
+        if (
+          sourceIndex === targetIndex ||
+          (indices && !indices.has(targetIndex))
+        )
+          continue;
+        const target = targetBlock.ports.find(
+          (port) =>
+            !occupied.has(port) &&
+            portsMeet(
+              source,
+              positions[sourceIndex],
+              port,
+              positions[targetIndex],
+            ),
+        );
+        if (!target) continue;
+        connections.push({ sourceIndex, source, targetIndex, target });
+        occupied.add(source);
+        occupied.add(target);
+        break;
+      }
+    }
+  }
+  return connections;
+}
+
+function occupiedPorts(connections: Connection[]) {
+  return new Set(connections.flatMap(({ source, target }) => [source, target]));
+}
+
+// Internal connections travel with the group; external connections may be
+// detached by dragging, but stationary connectors cannot accept a second block.
+export function availablePorts(
+  event: CupEvent,
+  positions: CupAssembly,
+  moving: ReadonlySet<number>,
+) {
+  const stationary = new Set(
+    event.blocks.flatMap((_, index) => (moving.has(index) ? [] : [index])),
+  );
+  const occupied = occupiedPorts([
+    ...getConnections(event, positions, moving),
+    ...getConnections(event, positions, stationary),
+  ]);
+  return new Set(
+    event.blocks.flatMap((block) =>
+      block.ports.filter((port) => !occupied.has(port)),
+    ),
+  );
+}
+
 export function findSnap(
   event: CupEvent,
   positions: CupAssembly,
@@ -131,12 +203,14 @@ export function findSnap(
         distance: number;
       }
     | undefined;
+  const available = availablePorts(event, positions, moving);
   for (const sourceIndex of moving) {
     for (const source of event.blocks[sourceIndex].ports) {
+      if (!available.has(source)) continue;
       for (const [targetIndex, targetBlock] of event.blocks.entries()) {
         if (moving.has(targetIndex)) continue;
         for (const target of targetBlock.ports) {
-          if (!compatible(source, target)) continue;
+          if (!available.has(target) || !compatible(source, target)) continue;
           const offset = subtract(
             add(midpoint(target.from, target.to), positions[targetIndex]),
             add(midpoint(source.from, source.to), positions[sourceIndex]),
@@ -156,39 +230,20 @@ export function connectedGroup(
   event: CupEvent,
   positions: CupAssembly,
   seeds: Iterable<number>,
+  connections = getConnections(event, positions),
 ) {
   const connected = new Set(seeds);
-  // Set iteration visits newly added blocks, so this also follows chains.
   for (const index of connected) {
-    const block = event.blocks[index];
-    for (const [other, candidate] of event.blocks.entries()) {
-      if (connected.has(other)) continue;
-      if (
-        block.ports.some((port) =>
-          candidate.ports.some((target) =>
-            portsMeet(port, positions[index], target, positions[other]),
-          ),
-        )
-      )
-        connected.add(other);
+    for (const { sourceIndex, targetIndex } of connections) {
+      if (sourceIndex === index) connected.add(targetIndex);
+      if (targetIndex === index) connected.add(sourceIndex);
     }
   }
   return connected;
 }
 
-export function isConnected(
-  event: CupEvent,
-  positions: CupAssembly,
-  index: number,
-  port: CupPort,
-) {
-  return event.blocks.some(
-    (block, other) =>
-      other !== index &&
-      block.ports.some((otherPort) =>
-        portsMeet(port, positions[index], otherPort, positions[other]),
-      ),
-  );
+export function connectedPorts(event: CupEvent, positions: CupAssembly) {
+  return occupiedPorts(getConnections(event, positions));
 }
 
 export function assembleLevel(
@@ -206,9 +261,22 @@ export function assembleLevel(
         ),
       ),
   );
-  // The sky region is the enclosed polygon area in Elma. Union removes the
-  // temporary cut walls, while preserving holes and islands in the level.
-  const merged = polygonClipping.union(terrain[0], ...terrain.slice(1));
+  // Only connected blocks are joined. If unrelated blocks overlap, preserve
+  // their separate outlines instead of silently turning them into a connection.
+  const connections = getConnections(event, positions);
+  const visited = new Set<number>();
+  const merged: MultiPolygon = [];
+  for (const index of terrain.keys()) {
+    if (visited.has(index)) continue;
+    const group = connectedGroup(event, positions, [index], connections);
+    for (const member of group) visited.add(member);
+    const parts = [...group].map((member) => terrain[member]);
+    const joined =
+      parts.length === 1
+        ? parts[0]
+        : polygonClipping.union(parts[0], ...parts.slice(1));
+    merged.push(...joined);
+  }
   const level: EditorLevel = {
     ...event.level,
     levelName: event.name,
