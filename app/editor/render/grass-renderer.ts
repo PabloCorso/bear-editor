@@ -7,6 +7,7 @@ import {
   QGRASS_TOP_EXTRA_PX,
 } from "~/editor/constants";
 import type { WorldPoint } from "~/editor/render/world-scene";
+import type { WorldRect } from "~/editor/render/world-geometry";
 
 type GrassVariant = {
   sprite: ImageBitmap;
@@ -21,7 +22,7 @@ type GrassSlopeVariant = {
   fallPx: number;
 };
 
-type GrassPlacement = {
+export type GrassPlacement = {
   xPx: number;
   topYPx: number;
   variant: GrassVariant;
@@ -30,7 +31,6 @@ type GrassPlacement = {
 type PolygonHeightmap = {
   xOriginPx: number;
   x0Px: number;
-  yByXPx: number[];
   lengthPx: number;
   yAtLocalXPx: (xPx: number) => number | undefined;
 };
@@ -51,10 +51,6 @@ export const DEFAULT_GRASS_MAX_SLOPE_DEGREES = getMaxGrassSlopeDegrees([
 ]);
 
 const grassBordersCache = new WeakMap<ImageBitmap, number[]>();
-const grassTextureCache = new WeakMap<
-  LgrAssets,
-  Map<string, GrassTextureComposition | null>
->();
 
 export function getMaxGrassSlopeDegrees(variants: GrassSlopeVariant[]) {
   return variants.reduce((maxSlope, variant) => {
@@ -66,43 +62,104 @@ export function getMaxGrassSlopeDegrees(variants: GrassSlopeVariant[]) {
   }, 0);
 }
 
-export function composeGrassTexture({
-  lgrAssets,
-  vertices,
-}: {
-  lgrAssets: LgrAssets | null;
-  vertices: WorldPoint[];
-}): GrassTextureComposition | null {
-  if (!lgrAssets) return null;
-
-  const cacheKey = vertices
-    .map((vertex) => `${vertex.x.toFixed(4)},${vertex.y.toFixed(4)}`)
-    .join(";");
-  const cache =
-    grassTextureCache.get(lgrAssets) ??
-    new Map<string, GrassTextureComposition | null>();
-  if (!grassTextureCache.has(lgrAssets)) {
-    grassTextureCache.set(lgrAssets, cache);
-  }
-
-  const cached = cache.get(cacheKey);
-  if (cached !== undefined) return cached;
-
+// Editor grass uses the same placements as the composed bitmap, but only
+// uploads the small, reusable source textures. No polygon-sized canvases.
+export function createEditorGrassAssets(lgrAssets: LgrAssets) {
   const { qgrass, variants } = getGrassVariants(lgrAssets);
-  if (variants.length < 2) {
-    cache.set(cacheKey, null);
-    return null;
+  if (variants.length < 2) return null;
+
+  const base = qgrass
+    ? scaleQgrass(qgrass, ELMA_PIXELS_PER_WORLD_UNIT / 100)
+    : document.createElement("canvas");
+  if (!qgrass) {
+    base.width = base.height = 1;
+    const ctx = base.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = colors.grass;
+    ctx.fillRect(0, 0, 1, 1);
   }
 
-  const placements = calculateGrassPlacements(vertices, variants);
-  if (placements.length === 0) {
-    cache.set(cacheKey, null);
-    return null;
+  const textures = new Map<GrassVariant, HTMLCanvasElement>();
+  for (const variant of variants) {
+    const height = variant.heightPx + QGRASS_TOP_EXTRA_PX;
+    const atlas = document.createElement("canvas");
+    atlas.width = variant.widthPx;
+    atlas.height = height * 2;
+    const ctx = atlas.getContext("2d");
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    // Upper half: original grass sprite, lower half: qgrass coverage.
+    ctx.drawImage(variant.sprite, 0, QGRASS_TOP_EXTRA_PX);
+    ctx.fillStyle = "#ffffff";
+    drawLocalGrassTextureMask(
+      ctx,
+      { xPx: 0, topYPx: height + QGRASS_TOP_EXTRA_PX, variant },
+      0,
+      0,
+      QGRASS_TOP_EXTRA_PX,
+      1,
+    );
+    textures.set(variant, atlas);
   }
+  return { base, variants, textures };
+}
 
-  const composedCanvas = composeGrassCanvas({ placements, qgrass });
-  cache.set(cacheKey, composedCanvas);
-  return composedCanvas;
+export type EditorGrassAssets = NonNullable<
+  ReturnType<typeof createEditorGrassAssets>
+>;
+
+export function getEditorGrassPlacements(
+  vertices: WorldPoint[],
+  assets: EditorGrassAssets,
+) {
+  return calculateGrassPlacements(vertices, assets.variants);
+}
+
+// Each sprite quad covers precisely its original pixel span. Adjacent
+// placements never overlap, and the repeated base stays world-aligned.
+export function getEditorGrassBatches(
+  placements: GrassPlacement[],
+  assets: EditorGrassAssets,
+  viewport: WorldRect,
+) {
+  const batches = new Map<HTMLCanvasElement, number[]>();
+  const { width: tileWidth, height: tileHeight } = assets.base;
+  const mod = (value: number, size: number) => ((value % size) + size) % size;
+
+  for (const { xPx, topYPx, variant } of placements) {
+    const yPx = topYPx - QGRASS_TOP_EXTRA_PX;
+    const width = variant.widthPx;
+    const height = variant.heightPx + QGRASS_TOP_EXTRA_PX;
+    const x0 = pixelsToWorldUnits(xPx);
+    const y0 = pixelsToWorldUnits(yPx);
+    const x1 = pixelsToWorldUnits(xPx + width);
+    const y1 = pixelsToWorldUnits(yPx + height);
+    if (
+      x1 < viewport.minX ||
+      x0 > viewport.maxX ||
+      y1 < viewport.minY ||
+      y0 > viewport.maxY
+    )
+      continue;
+
+    const u0 = mod(xPx, tileWidth) / tileWidth;
+    const v0 = mod(yPx, tileHeight) / tileHeight;
+    const u1 = u0 + width / tileWidth;
+    const v1 = v0 + height / tileHeight;
+    const atlas = assets.textures.get(variant)!;
+    const vertices = batches.get(atlas) ?? [];
+    if (!batches.has(atlas)) batches.set(atlas, vertices);
+    // prettier-ignore
+    vertices.push(
+      x0, y0, u0, v0, 0, 0,
+      x1, y0, u1, v0, 1, 0,
+      x0, y1, u0, v1, 0, 1,
+      x0, y1, u0, v1, 0, 1,
+      x1, y0, u1, v0, 1, 0,
+      x1, y1, u1, v1, 1, 1,
+    );
+  }
+  return batches;
 }
 
 export function composePlayGrass(
@@ -146,6 +203,8 @@ function scaleQgrass(qgrass: ImageBitmap, scale: number): HTMLCanvasElement {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not get canvas context");
   ctx.imageSmoothingEnabled = true;
+  ctx.fillStyle = colors.grass;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(qgrass, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
@@ -156,13 +215,11 @@ function createGrassPolygonHeightmap(
 ): PolygonHeightmap | null {
   if (vertices.length < 3) return null;
 
+  let minX = Infinity;
+  for (const vertex of vertices) minX = Math.min(minX, vertex.x);
   const xOriginPx = origin
     ? origin.x * ELMA_PIXELS_PER_WORLD_UNIT
-    : Math.floor(
-        Math.min(
-          ...vertices.map((vertex) => vertex.x * ELMA_PIXELS_PER_WORLD_UNIT),
-        ),
-      );
+    : Math.floor(minX * ELMA_PIXELS_PER_WORLD_UNIT);
 
   let longestEdgeIndex = 0;
   let longestHorizontalSpan = 0;
@@ -194,7 +251,9 @@ function createGrassPolygonHeightmap(
 
   let x0Px = -1;
   let currentXPx = -1;
-  const yByXPx: number[] = [];
+  const segments: GrassHeightSegment[] = [];
+  // Keep the classic playfield's origin-relative rounding and dense indexing.
+  const playSamples: number[] | undefined = origin ? [] : undefined;
 
   for (let index = 0; index < vertices.length - 1; index += 1) {
     if (polygonIsCounterclockwise) {
@@ -218,16 +277,17 @@ function createGrassPolygonHeightmap(
       xOriginPx,
       x0Px,
       currentXPx,
-      yByXPx,
+      segments,
+      playSamples,
       origin,
     );
 
-    if (x0Px < 0 && yByXPx.length > 0) {
+    if (x0Px < 0 && (playSamples?.length ?? segments.length) > 0) {
       x0Px = toLocalPixel(vertices[leftVertexIndex]!.x, xOriginPx);
     }
   }
 
-  if (x0Px < 0 || yByXPx.length === 0) {
+  if (x0Px < 0 || (playSamples?.length ?? segments.length) === 0) {
     return null;
   }
 
@@ -236,12 +296,23 @@ function createGrassPolygonHeightmap(
   return {
     xOriginPx,
     x0Px,
-    yByXPx,
     lengthPx,
     yAtLocalXPx(xPx) {
       const localIndex = xPx - x0Px;
       if (localIndex < 0 || localIndex >= lengthPx) return undefined;
-      return yByXPx[localIndex];
+      if (playSamples) return playSamples[localIndex];
+      // Adjacent edges may overwrite their shared endpoint. Select the
+      // last segment starting at or before x, just as the dense map did.
+      let lo = 0;
+      let hi = segments.length - 1;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (segments[mid].start <= xPx) lo = mid;
+        else hi = mid - 1;
+      }
+      const segment = segments[lo];
+      if (xPx > segment.end) return undefined;
+      return segment.sample(xPx);
     },
   };
 }
@@ -266,10 +337,9 @@ function calculateGrassPlacements(
 
     for (const variant of variants) {
       const targetXPx = currentXPx + variant.widthPx;
-      const targetYPx =
-        targetXPx >= heightmap.x0Px + heightmap.lengthPx
-          ? heightmap.yByXPx[heightmap.lengthPx - 1]!
-          : heightmap.yAtLocalXPx(targetXPx)!;
+      const targetYPx = heightmap.yAtLocalXPx(
+        Math.min(targetXPx, heightmap.x0Px + heightmap.lengthPx - 1),
+      )!;
       const distance = Math.abs(targetYPx - (currentYPx + variant.fallPx));
       if (distance < bestDistance) {
         bestDistance = distance;
@@ -379,6 +449,7 @@ function composeGrassCanvas({
 
   const widthPx = Math.max(1, Math.round(maxXPx - minXPx));
   const heightPx = Math.max(1, Math.round(maxYPx - minYPx));
+
   const canvas = document.createElement("canvas");
   canvas.width = widthPx;
   canvas.height = heightPx;
@@ -444,6 +515,7 @@ function composeGrassCanvas({
   canvasCtx.globalCompositeOperation = "destination-in";
   canvasCtx.drawImage(maskCanvas, 0, 0);
   canvasCtx.globalCompositeOperation = "source-over";
+  maskCanvas.width = maskCanvas.height = 0;
 
   for (const placement of placements) {
     canvasCtx.drawImage(
@@ -479,13 +551,20 @@ function drawLocalGrassTextureMask(
   }
 }
 
+type GrassHeightSegment = {
+  start: number;
+  end: number;
+  sample: (x: number) => number;
+};
+
 function appendGrassLineHeightmap(
   from: WorldPoint,
   to: WorldPoint,
   xOriginPx: number,
   x0Px: number,
   currentXPx: number,
-  yByXPx: number[],
+  segments: GrassHeightSegment[],
+  playSamples: number[] | undefined,
   origin?: WorldPoint,
 ) {
   const x1Px = toLocalPixel(from.x, xOriginPx);
@@ -508,7 +587,11 @@ function appendGrassLineHeightmap(
   if (nextCurrentXPx < 0) {
     nextCurrentXPx = x1Px;
     nextX0Px = x1Px;
-    yByXPx[0] = origin ? Math.ceil(y1Px) + yOriginPx : y1Px;
+    if (playSamples) {
+      playSamples[0] = Math.ceil(y1Px) + yOriginPx;
+    } else {
+      segments.push({ start: x1Px, end: x1Px, sample: () => y1Px });
+    }
   }
 
   if (x1Px >= x2Px) {
@@ -520,18 +603,28 @@ function appendGrassLineHeightmap(
   }
 
   const endXPx = origin ? Math.min(x2Px, nextX0Px + 9999) : x2Px;
-  for (let xPx = x1Px; xPx <= endXPx; xPx += 1) {
-    if (xPx < nextCurrentXPx) continue;
-
-    const t = (xPx - x1Px) / (x2Px - x1Px);
-    const yPx = Math.trunc(y1Px + (y2Px - y1Px) * t);
-    yByXPx[xPx - nextX0Px] = origin
-      ? Math.ceil(y1Px + (y2Px - y1Px) * t) + yOriginPx
-      : yPx;
-    nextCurrentXPx = xPx;
+  if (playSamples) {
+    for (let xPx = x1Px; xPx <= endXPx; xPx++) {
+      if (xPx < nextCurrentXPx) continue;
+      const t = (xPx - x1Px) / (x2Px - x1Px);
+      playSamples[xPx - nextX0Px] =
+        Math.ceil(y1Px + (y2Px - y1Px) * t) + yOriginPx;
+      nextCurrentXPx = xPx;
+    }
+    return nextCurrentXPx;
   }
-
-  return nextCurrentXPx;
+  const startXPx = Math.max(x1Px, nextCurrentXPx);
+  if (startXPx > endXPx) return nextCurrentXPx;
+  segments.push({
+    start: startXPx,
+    end: endXPx,
+    sample(xPx) {
+      const t = (xPx - x1Px) / (x2Px - x1Px);
+      const y = y1Px + (y2Px - y1Px) * t;
+      return Math.trunc(y);
+    },
+  });
+  return endXPx;
 }
 
 function toPixel(value: number) {

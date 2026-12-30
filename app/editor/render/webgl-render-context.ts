@@ -24,6 +24,7 @@ precision mediump float;
 
 uniform bool u_useTexture;
 uniform bool u_useMaskTexture;
+uniform bool u_grassTexture;
 uniform bool u_repeatTexture;
 uniform highp vec2 u_repeatTileSize;
 uniform vec4 u_color;
@@ -41,7 +42,7 @@ out vec4 fragColor;
 void main() {
   vec4 color = u_color;
   if (u_useTexture) {
-    vec2 texCoord = u_repeatTexture ? fract(v_texCoord) : v_texCoord;
+    highp vec2 texCoord = u_repeatTexture ? fract(v_texCoord) : v_texCoord;
     vec4 sprite;
     if (u_repeatTileSize.y > 0.0) {
       // Elma resizes the source in whole pixels before repeating it.
@@ -67,7 +68,15 @@ void main() {
       vec3 tint = mix(vec3(tintLuminance), u_color.rgb, 0.8);
       color = vec4(tint * shade, sprite.a * u_color.a);
     }
-    if (u_useMaskTexture) {
+    if (u_grassTexture) {
+      // Compose the original grass sprite over the world-aligned base using
+      // its coverage mask. Both halves of the atlas are reusable per sprite.
+      highp vec2 atlasCoord = vec2(v_maskTexCoord.x, v_maskTexCoord.y * 0.5);
+      vec4 edge = texture(u_maskTexture, atlasCoord);
+      float coverage = texture(u_maskTexture, atlasCoord + vec2(0.0, 0.5)).a;
+      float baseAlpha = coverage * (1.0 - edge.a);
+      color = vec4(edge.rgb + sprite.rgb * baseAlpha, edge.a + baseAlpha) * u_color;
+    } else if (u_useMaskTexture) {
       float maskAlpha = texture(u_maskTexture, v_maskTexCoord).a;
       color.a *= step(0.001, maskAlpha);
     }
@@ -90,6 +99,7 @@ type ProgramInfo = {
   recolorKuskiUniform: WebGLUniformLocation;
   spriteSilhouetteUniform: WebGLUniformLocation;
   maskTextureUniform: WebGLUniformLocation;
+  grassTextureUniform: WebGLUniformLocation;
   repeatTextureUniform: WebGLUniformLocation;
   repeatTileSizeUniform: WebGLUniformLocation;
   useMaskTextureUniform: WebGLUniformLocation;
@@ -287,6 +297,7 @@ export class WebGLRenderContext {
     gl.uniform1i(programInfo.recolorKuskiUniform, recolorKuski ? 1 : 0);
     gl.uniform1i(programInfo.spriteSilhouetteUniform, spriteSilhouette ? 1 : 0);
     gl.uniform1i(programInfo.useMaskTextureUniform, 0);
+    gl.uniform1i(programInfo.grassTextureUniform, 0);
     gl.uniform1i(programInfo.repeatTextureUniform, repeatTexture ? 1 : 0);
     gl.uniform2f(
       programInfo.repeatTileSizeUniform,
@@ -308,11 +319,13 @@ export class WebGLRenderContext {
     maskTexture,
     repeatTileSize,
     scene,
+    grassTexture = false,
   }: {
     vertices: number[];
     color: WebGLColor;
     texture: WebGLTexture;
     maskTexture: WebGLTexture;
+    grassTexture?: boolean;
     repeatTileSize?: [width: number, height: number];
     scene: WorldRenderScene;
   }) {
@@ -328,6 +341,7 @@ export class WebGLRenderContext {
     gl.uniform1i(programInfo.recolorKuskiUniform, 0);
     gl.uniform1i(programInfo.spriteSilhouetteUniform, 0);
     gl.uniform1i(programInfo.useMaskTextureUniform, 1);
+    gl.uniform1i(programInfo.grassTextureUniform, grassTexture ? 1 : 0);
     gl.uniform1i(programInfo.repeatTextureUniform, 1);
     gl.uniform2f(
       programInfo.repeatTileSizeUniform,
@@ -492,6 +506,7 @@ function createProgramInfo(gl: WebGL2RenderingContext): ProgramInfo {
   const fadeColorUniform = gl.getUniformLocation(program, "u_fadeColor");
   const layerFadeUniform = gl.getUniformLocation(program, "u_layerFade");
   const maskTextureUniform = gl.getUniformLocation(program, "u_maskTexture");
+  const grassTextureUniform = gl.getUniformLocation(program, "u_grassTexture");
   const repeatTextureUniform = gl.getUniformLocation(
     program,
     "u_repeatTexture",
@@ -514,6 +529,7 @@ function createProgramInfo(gl: WebGL2RenderingContext): ProgramInfo {
     !fadeColorUniform ||
     !layerFadeUniform ||
     !maskTextureUniform ||
+    !grassTextureUniform ||
     !repeatTextureUniform ||
     !repeatTileSizeUniform ||
     !useMaskTextureUniform ||
@@ -535,6 +551,7 @@ function createProgramInfo(gl: WebGL2RenderingContext): ProgramInfo {
     recolorKuskiUniform,
     spriteSilhouetteUniform,
     maskTextureUniform,
+    grassTextureUniform,
     repeatTextureUniform,
     repeatTileSizeUniform,
     useMaskTextureUniform,

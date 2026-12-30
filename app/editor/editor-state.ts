@@ -1,6 +1,6 @@
 import type { TopologyInspection } from "./helpers/level-topology";
 import type { GridSettings } from "./grid";
-import type { CustomShape } from "./helpers/shapes";
+import type { CustomShape, ShapeAnchors } from "./helpers/shapes";
 import type { ReferenceImage } from "./reference-images";
 import type { Tool, ToolState } from "./edit-mode/tools/tool-interface";
 import type {
@@ -23,7 +23,7 @@ import type {
   VertexEdgeClickBehavior,
 } from "./editor-preference-types";
 import type { FillSpill } from "./helpers/fill-spill";
-import type { ArtworkAnchor } from "./helpers/artwork-anchor";
+import type { PlacementAnchor } from "./helpers/placement-anchor";
 import type { AutoGrassOptions } from "./helpers/auto-grass";
 import type { PlayKeyBindings, PlaySettings } from "./play-mode/play-settings";
 
@@ -109,6 +109,7 @@ export type EditorState = EditorHistoryContent & {
   grid: GridSettings;
   gridSnapBypassed: boolean;
   customShapes: CustomShape[];
+  shapeAnchors: ShapeAnchors;
 
   // View settings
   animateSprites: boolean;
@@ -121,7 +122,7 @@ export type EditorState = EditorHistoryContent & {
   showLegacyScanlines: boolean;
   cameraNavigation: CameraNavigation;
   autoGrassOptions: AutoGrassOptions;
-  artworkAnchor: ArtworkAnchor;
+  artworkAnchor: PlacementAnchor;
   fillSpill: FillSpill;
   isUIVisible: boolean;
   isPlayMode: boolean;
@@ -231,7 +232,8 @@ export type EditorState = EditorHistoryContent & {
     setCameraNavigation: (settings: Partial<CameraNavigation>) => void;
     setGrid: (settings: Partial<GridSettings>) => void;
     setGridSnapBypassed: (bypassed: boolean) => void;
-    setArtworkAnchor: (anchor: ArtworkAnchor) => void;
+    setShapeAnchor: (shapeId: string, anchor: PlacementAnchor) => void;
+    setArtworkAnchor: (anchor: PlacementAnchor) => void;
     setFillSpill: (spill: FillSpill) => void;
     setAutoGrassOptions: (options: Partial<AutoGrassOptions>) => void;
     toggleLevelVisibility: (key: keyof LevelVisibilitySettings) => void;

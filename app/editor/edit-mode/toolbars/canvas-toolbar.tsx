@@ -33,7 +33,9 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 const KeyboardShortcutsDialog = lazy(() =>
-  import("./keyboard-shortcuts-dialog").then((module) => ({ default: module.KeyboardShortcutsDialog })),
+  import("./keyboard-shortcuts-dialog").then((module) => ({
+    default: module.KeyboardShortcutsDialog,
+  })),
 );
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import { OPEN_KEYBOARD_SHORTCUTS_SHORTCUT } from "./keyboard-shortcuts";
@@ -49,11 +51,12 @@ export function CanvasToolbar({
 }: CanvasToolbarProps) {
   const activeToolId = useEditor((state) => state.activeToolId);
   const vertex = useEditorToolState<VertexToolState>("vertex");
-  const shape = useEditorToolState<ShapeToolState>("shape");
+  const shapeId = useEditor(
+    (state) => state.actions.getToolState<ShapeToolState>("shape")?.shapeId,
+  );
   const usesSizeShortcuts =
     (activeToolId === "shape" &&
-      !shape?.capturing &&
-      ["ellipse", "star"].includes(shape?.shapeId ?? "ellipse")) ||
+      ["ellipse", "star"].includes(shapeId ?? "ellipse")) ||
     (activeToolId === "vertex" &&
       (vertex?.variant === "autoGrass" ||
         vertex?.variant === "pipe" ||
@@ -120,7 +123,10 @@ export function CanvasToolbar({
 
       {(shortcutsRequested || shortcutsOpen) && (
         <Suspense fallback={null}>
-          <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+          <KeyboardShortcutsDialog
+            open={shortcutsOpen}
+            onOpenChange={setShortcutsOpen}
+          />
         </Suspense>
       )}
     </>

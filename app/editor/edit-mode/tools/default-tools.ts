@@ -52,7 +52,7 @@ export const defaultTools = {
   },
   shape: {
     id: "shape",
-    name: "Library",
+    name: "Shapes",
     shortcut: "H",
     menuBehavior: "options",
   },

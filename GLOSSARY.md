@@ -24,10 +24,10 @@ A place where ground polygon edges intersect, including an edge intersecting
 another edge of the same polygon.
 _Avoid_: Crossing
 
-**Library**:
+**Shapes**:
 The collection of built-in shapes and saved reusable level content.
 
-**Library item**:
+**Custom shape**:
 A reusable arrangement of duplicable level content, such as polygons, objects,
 pictures, textures, and colors.
-_Avoid_: Custom shape, stamp, preset
+_Avoid_: Stamp, preset

@@ -1,3 +1,4 @@
+import { loadShapeAnchors } from "./helpers/shapes";
 import { defaultTools, objectToolIds } from "./edit-mode/tools/default-tools";
 import { defaultGridSettings, normalizeGridSettings } from "./grid";
 import {
@@ -229,6 +230,7 @@ export function createEditorStore({
       ),
       gridSnapBypassed: false,
       customShapes: initialPreferences?.customShapes ?? [],
+      shapeAnchors: initialPreferences?.shapeAnchors ?? {},
 
       // View settings
       animateSprites: initialPreferences?.animateSprites ?? true,
@@ -271,7 +273,11 @@ export function createEditorStore({
       actions: {
         setCheckTopologyOnSave: (checkTopologyOnSave) =>
           set({ checkTopologyOnSave }),
-        setCustomShapes: (customShapes) => set({ customShapes }),
+        setCustomShapes: (customShapes) =>
+          set((state) => ({
+            customShapes,
+            shapeAnchors: loadShapeAnchors(state.shapeAnchors, customShapes),
+          })),
         // Level data operations
         setDefaultLevelTitle: (title) =>
           set({ defaultLevelTitle: normalizeLevelTitle(title) }),
@@ -701,6 +707,10 @@ export function createEditorStore({
             set({ gridSnapBypassed });
         },
 
+        setShapeAnchor: (shapeId, anchor) =>
+          set((state) => ({
+            shapeAnchors: { ...state.shapeAnchors, [shapeId]: anchor },
+          })),
         setArtworkAnchor: (artworkAnchor) => set({ artworkAnchor }),
         setFillSpill: (fillSpill) => set({ fillSpill }),
         setAutoGrassOptions: (options) =>

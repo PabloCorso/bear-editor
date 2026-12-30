@@ -1178,6 +1178,7 @@ function LevelPresetPreview({
               defaultLevelTitle: DEFAULT_LEVEL_TITLE,
               checkTopologyOnSave: false,
               customShapes: [],
+              shapeAnchors: {},
               animateSprites: false,
               fadeLockedLayers: true,
               isUIVisible: true,

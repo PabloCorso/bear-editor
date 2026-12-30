@@ -6,12 +6,21 @@ import {
   uiStrokeWidths,
 } from "~/editor/constants";
 import {
-  composeGrassTexture,
-  pixelsToWorldUnits,
+  createEditorGrassAssets,
+  getEditorGrassBatches,
+  getEditorGrassPlacements,
+  type EditorGrassAssets,
+  type GrassPlacement,
 } from "~/editor/render/grass-renderer";
 import { PICTURE_SCALE } from "~/editor/render/picture-metrics";
-import { type WebGLRenderContext } from "~/editor/render/webgl-render-context";
-import { getSimpleGrassFillQuads } from "~/editor/render/webgl-geometry";
+import {
+  colorToRgba,
+  type WebGLRenderContext,
+} from "~/editor/render/webgl-render-context";
+import {
+  appendLineVertices,
+  getSimpleGrassFillQuads,
+} from "~/editor/render/webgl-geometry";
 import { WebGLShapeDrawer } from "~/editor/render/webgl-shape-drawer";
 import { writeLegacyScanlineStencil } from "./webgl-legacy-scanlines";
 import type { WorldRenderScene } from "~/editor/render/world-scene";
@@ -22,6 +31,11 @@ const DRAFT_COVERAGE_STENCIL_BIT = 0x02;
 
 export class WebGLPolygonDrawer {
   private shapes: WebGLShapeDrawer;
+  private grassAssets?: EditorGrassAssets | null;
+  private grassPlacements = new WeakMap<
+    WorldRenderScene["polygons"][number]["vertices"],
+    GrassPlacement[]
+  >();
 
   constructor(
     private context: WebGLRenderContext,
@@ -31,7 +45,41 @@ export class WebGLPolygonDrawer {
   }
 
   setLgrAssets(lgrAssets: LgrAssets | null) {
+    if (this.lgrAssets === lgrAssets) return;
+    this.clearGrassTextures();
     this.lgrAssets = lgrAssets;
+  }
+
+  clearGrassTextures() {
+    if (this.grassAssets) {
+      const { base, textures } = this.grassAssets;
+      for (const canvas of [base, ...textures.values()]) {
+        this.context.releaseTexture(canvas);
+        canvas.width = canvas.height = 0;
+      }
+    }
+    this.grassAssets = undefined;
+    this.grassPlacements = new WeakMap();
+  }
+
+  private getGrassAssets() {
+    if (this.grassAssets === undefined)
+      this.grassAssets = this.lgrAssets
+        ? createEditorGrassAssets(this.lgrAssets)
+        : null;
+    return this.grassAssets;
+  }
+
+  private getGrassPlacements(
+    vertices: WorldRenderScene["polygons"][number]["vertices"],
+    assets: EditorGrassAssets,
+  ) {
+    let placements = this.grassPlacements.get(vertices);
+    if (!placements) {
+      placements = getEditorGrassPlacements(vertices, assets);
+      this.grassPlacements.set(vertices, placements);
+    }
+    return placements;
   }
 
   drawWorldFill(
@@ -270,38 +318,35 @@ export class WebGLPolygonDrawer {
             ? (polygon.layerFade ?? 1)
             : (scene.visibility.groundOpacity ?? 1))) *
         idlePolygonBoundsOpacity;
-      if (polygon.isGrass) {
-        if (!scene.visibility.showGrassBounds) continue;
-
-        for (const index of polygon.grassEdgeIndices) {
-          const from = polygon.vertices[index]!;
-          const to = polygon.vertices[(index + 1) % polygon.vertices.length]!;
-          this.shapes.drawLine(
-            from,
-            to,
-            lineWidth,
-            colors.grass,
-            scene,
-            boundsOpacity,
-          );
-        }
+      if (
+        polygon.isGrass
+          ? !scene.visibility.showGrassBounds
+          : !scene.visibility.showGroundBounds
+      )
         continue;
-      }
-
-      if (!scene.visibility.showGroundBounds) continue;
-
-      for (let index = 0; index < polygon.vertices.length; index += 1) {
-        const from = polygon.vertices[index]!;
-        const to = polygon.vertices[(index + 1) % polygon.vertices.length]!;
-        this.shapes.drawLine(
-          from,
-          to,
+      const vertices: number[] = [];
+      const appendEdge = (index: number) => {
+        appendLineVertices(
+          vertices,
+          polygon.vertices[index]!,
+          polygon.vertices[(index + 1) % polygon.vertices.length]!,
           lineWidth,
-          uiColors.boundsIdle,
-          scene,
-          boundsOpacity,
         );
+      };
+      if (polygon.isGrass) {
+        for (const index of polygon.grassEdgeIndices) appendEdge(index);
+      } else {
+        for (let index = 0; index < polygon.vertices.length; index++)
+          appendEdge(index);
       }
+      this.context.drawVertices({
+        vertices,
+        color: colorToRgba(
+          polygon.isGrass ? colors.grass : uiColors.boundsIdle,
+          boundsOpacity,
+        ),
+        scene,
+      });
     }
   }
 
@@ -310,20 +355,33 @@ export class WebGLPolygonDrawer {
     scene: WorldRenderScene,
   ) {
     const gl = this.context.gl;
-    const grassTexture =
-      scene.visibility.useGrassTextures && this.lgrAssets
-        ? composeGrassTexture({
-            lgrAssets: this.lgrAssets,
-            vertices: polygon.vertices,
-          })
-        : null;
+    const assets = scene.visibility.useGrassTextures
+      ? this.getGrassAssets()
+      : null;
+    const placements = assets
+      ? this.getGrassPlacements(polygon.vertices, assets)
+      : [];
 
     gl.enable(gl.STENCIL_TEST);
     gl.stencilMask(0x00);
     gl.stencilFunc(gl.EQUAL, 0, 0xff);
 
-    if (grassTexture) {
-      this.drawGrassTexture(grassTexture, scene, polygon.opacity);
+    if (assets && placements.length) {
+      const texture = this.context.getTexture(assets.base, { immutable: true });
+      for (const [atlas, vertices] of getEditorGrassBatches(
+        placements,
+        assets,
+        scene.viewport.rect,
+      )) {
+        this.context.drawVerticesWithMask({
+          vertices,
+          color: [1, 1, 1, polygon.opacity ?? 1],
+          texture,
+          maskTexture: this.context.getTexture(atlas, { immutable: true }),
+          grassTexture: true,
+          scene,
+        });
+      }
       gl.disable(gl.STENCIL_TEST);
       return;
     }
@@ -336,28 +394,45 @@ export class WebGLPolygonDrawer {
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
     }
 
+    const vertices: number[] = [];
     for (const [from, to, innerTo, innerFrom] of getSimpleGrassFillQuads({
       vertices: polygon.vertices,
       grassEdgeIndices: polygon.grassEdgeIndices,
       zoom: scene.viewport.zoom,
       depth: polygon.grassDepth ?? GRASS_FILL_DEPTH,
     })) {
-      this.shapes.drawQuad(
-        [
-          from.x,
-          from.y,
-          to.x,
-          to.y,
-          innerTo.x,
-          innerTo.y,
-          innerFrom.x,
-          innerFrom.y,
-        ],
-        colors.grass,
-        scene,
-        polygon.opacity,
+      vertices.push(
+        from.x,
+        from.y,
+        0,
+        0,
+        to.x,
+        to.y,
+        0,
+        0,
+        innerTo.x,
+        innerTo.y,
+        0,
+        0,
+        from.x,
+        from.y,
+        0,
+        0,
+        innerTo.x,
+        innerTo.y,
+        0,
+        0,
+        innerFrom.x,
+        innerFrom.y,
+        0,
+        0,
       );
     }
+    this.context.drawVertices({
+      vertices,
+      color: colorToRgba(colors.grass, polygon.opacity),
+      scene,
+    });
 
     if (trackCoverage) {
       gl.clear(gl.STENCIL_BUFFER_BIT);
@@ -365,54 +440,6 @@ export class WebGLPolygonDrawer {
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
     }
     gl.disable(gl.STENCIL_TEST);
-  }
-
-  private drawGrassTexture(
-    composed: {
-      canvas: HTMLCanvasElement;
-      minXPx: number;
-      minYPx: number;
-    },
-    scene: WorldRenderScene,
-    opacity = 1,
-  ) {
-    const texture = this.context.getTexture(composed.canvas);
-    const minX = pixelsToWorldUnits(composed.minXPx);
-    const minY = pixelsToWorldUnits(composed.minYPx);
-    const width = pixelsToWorldUnits(composed.canvas.width);
-    const height = pixelsToWorldUnits(composed.canvas.height);
-
-    this.context.drawVertices({
-      vertices: [
-        minX,
-        minY,
-        0,
-        0,
-        minX + width,
-        minY,
-        1,
-        0,
-        minX,
-        minY + height,
-        0,
-        1,
-        minX,
-        minY + height,
-        0,
-        1,
-        minX + width,
-        minY,
-        1,
-        0,
-        minX + width,
-        minY + height,
-        1,
-        1,
-      ],
-      color: [1, 1, 1, opacity],
-      texture,
-      scene,
-    });
   }
 }
 

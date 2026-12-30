@@ -15,11 +15,26 @@ const triangulationCache = new WeakMap<
   Array<readonly [number, number, number]>
 >();
 
-export function getCachedTriangulation(vertices: WorldPoint[]) {
+const triangulationSources = new WeakMap<WorldPoint[], WorldPoint[]>();
+
+// Positive affine transforms preserve the source polygon's triangle indices.
+export function reusePolygonTriangulation(
+  transformed: WorldPoint[],
+  source: WorldPoint[],
+) {
+  triangulationSources.set(transformed, source);
+}
+
+export function getCachedTriangulation(
+  vertices: WorldPoint[],
+): Array<readonly [number, number, number]> {
   const cached = triangulationCache.get(vertices);
   if (cached) return cached;
 
-  const computed = triangulatePolygon(vertices);
+  const source = triangulationSources.get(vertices);
+  const computed = source
+    ? getCachedTriangulation(source)
+    : triangulatePolygon(vertices);
   triangulationCache.set(vertices, computed);
   return computed;
 }

@@ -44,6 +44,8 @@ type PictureTexturePickerItem = {
   secondaryLabel?: string;
   title?: string;
   previewSrc?: string;
+  preview?: React.ReactNode;
+  labelAction?: React.ReactNode;
   previewClassName?: string;
   previewStyle?: React.CSSProperties;
   width?: number;
@@ -64,7 +66,8 @@ type PickerItem = PictureTexturePickerItem &
 
 type PictureTexturePickerProps = {
   items: PickerItem[];
-  maxSpriteDimension: number;
+  maxSpriteDimension?: number;
+  label?: string;
   header?: React.ReactNode;
   compact?: boolean;
   placementSettings?: React.ReactNode;
@@ -78,7 +81,8 @@ type PictureTexturePickerProps = {
 
 export function PictureTexturePicker({
   items,
-  maxSpriteDimension,
+  maxSpriteDimension = 1,
+  label,
   header,
   compact = false,
   placementSettings,
@@ -215,6 +219,48 @@ export function PictureTexturePicker({
     onSelect?.();
   }
 
+  function renderLabel(item: PickerItem) {
+    return (
+      <span
+        title={item.title}
+        className={cn(
+          "flex items-baseline justify-between gap-1 text-[10px] leading-3",
+          pickerLabelClassName,
+          compact && "max-w-full",
+          item.labelAction &&
+            "pointer-events-none absolute top-1 left-1/2 h-3 w-[96px] -translate-x-1/2 items-center px-4",
+          item.labelAction && compact && "top-0 max-w-full",
+        )}
+      >
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-left font-medium text-secondary group-hover:text-primary",
+            item.labelAction && "text-center group-hover/tile:text-primary",
+            item.isSelected && "text-primary",
+          )}
+        >
+          {item.label}
+        </span>
+        {item.secondaryLabel ? (
+          <span
+            className={cn(
+              "shrink-0 text-right text-[9px] font-normal text-secondary/70 group-hover:text-primary/70",
+              item.labelAction && "group-hover/tile:text-primary/70",
+              item.isSelected && "text-primary/70",
+            )}
+          >
+            {item.secondaryLabel}
+          </span>
+        ) : null}
+        {item.labelAction && (
+          <span className="pointer-events-auto absolute right-0 inline-flex">
+            {item.labelAction}
+          </span>
+        )}
+      </span>
+    );
+  }
+
   function renderGrid(gridItems: PickerItem[]) {
     const compactProperties =
       compact && gridItems.some((item) => item.distance !== undefined);
@@ -245,7 +291,7 @@ export function PictureTexturePicker({
                 ? scrollSelectedPickerItemIntoView
                 : undefined
             }
-            className="group/tile flex min-w-0 flex-col items-center gap-1"
+            className="group/tile relative flex min-w-0 flex-col items-center gap-1"
           >
             <button
               className={cn(
@@ -257,6 +303,7 @@ export function PictureTexturePicker({
               )}
               type="button"
               aria-label={item.title ?? item.label}
+              title={item.labelAction ? item.title : undefined}
               aria-pressed={item.isSelected}
               onPointerDown={(event) => startLongPress(item, event)}
               onPointerMove={moveLongPress}
@@ -266,33 +313,11 @@ export function PictureTexturePicker({
               onContextMenu={(event) => event.preventDefault()}
               onClick={(event) => selectItem(item, event)}
             >
-              <span
-                title={item.title}
-                className={cn(
-                  "flex items-baseline justify-between gap-1 text-[10px] leading-3",
-                  pickerLabelClassName,
-                  compact && "max-w-full",
-                )}
-              >
-                <span
-                  className={cn(
-                    "min-w-0 flex-1 truncate text-left font-medium text-secondary group-hover:text-primary",
-                    item.isSelected && "text-primary",
-                  )}
-                >
-                  {item.label}
-                </span>
-                {item.secondaryLabel ? (
-                  <span
-                    className={cn(
-                      "shrink-0 text-right text-[9px] font-normal text-secondary/70 group-hover:text-primary/70",
-                      item.isSelected && "text-primary/70",
-                    )}
-                  >
-                    {item.secondaryLabel}
-                  </span>
-                ) : null}
-              </span>
+              {item.labelAction ? (
+                <span aria-hidden className="h-3" />
+              ) : (
+                renderLabel(item)
+              )}
               <span
                 className={cn(
                   "inline-flex items-center justify-center rounded",
@@ -312,14 +337,17 @@ export function PictureTexturePicker({
                         })
                   }
                 >
-                  <PictureIcon
-                    className={item.previewClassName ?? "h-full w-full"}
-                    src={item.previewSrc}
-                    style={item.previewStyle}
-                  />
+                  {item.preview ?? (
+                    <PictureIcon
+                      className={item.previewClassName ?? "h-full w-full"}
+                      src={item.previewSrc}
+                      style={item.previewStyle}
+                    />
+                  )}
                 </span>
               </span>
             </button>
+            {item.labelAction && renderLabel(item)}
             {item.distance !== undefined && item.clip !== undefined && (
               <div
                 className={cn(
@@ -384,6 +412,7 @@ export function PictureTexturePicker({
   return (
     <Toolbar
       orientation="vertical"
+      aria-label={label}
       className={cn(
         "pointer-events-auto max-h-[calc(100dvh-var(--toolbar-space)-1rem)] min-h-0 overflow-hidden p-0",
         "max-w-[calc(100vw-6rem)]",

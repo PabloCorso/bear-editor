@@ -498,9 +498,9 @@ function SelectionContextToolbar({
       direct={directMenu}
       anchor={anchor}
       onClose={() => selectTool?.closeContextMenu()}
-      canSaveToLibrary={selectionCanBeSaved}
-      onSaveToLibrary={() =>
-        getTool<ShapeTool>("shape")?.saveLibraryItem({
+      canSaveAsShape={selectionCanBeSaved}
+      onSaveAsShape={() =>
+        getTool<ShapeTool>("shape")?.saveShape({
           polygons: completeSelectedPolygons,
           apples: selectedApples,
           killers: selectedKillers,
@@ -901,8 +901,8 @@ function SelectionActionsMenu({
   direct,
   anchor,
   onClose,
-  canSaveToLibrary,
-  onSaveToLibrary,
+  canSaveAsShape,
+  onSaveAsShape,
   canTransform,
   canSkewOrMirror,
   transforming,
@@ -929,8 +929,8 @@ function SelectionActionsMenu({
   direct: boolean;
   anchor: PointAnchor;
   onClose: () => void;
-  canSaveToLibrary: boolean;
-  onSaveToLibrary: () => void;
+  canSaveAsShape: boolean;
+  onSaveAsShape: () => void;
   canTransform: boolean;
   canSkewOrMirror: boolean;
   transforming: boolean;
@@ -1089,12 +1089,12 @@ function SelectionActionsMenu({
       ),
     },
     {
-      key: "library",
-      visible: canSaveToLibrary,
+      key: "shape",
+      visible: canSaveAsShape,
       content: (
         <>
-          <DropdownMenuItem onClick={onSaveToLibrary}>
-            Save to library
+          <DropdownMenuItem onClick={onSaveAsShape}>
+            Save as shape
           </DropdownMenuItem>
         </>
       ),

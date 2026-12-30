@@ -13,7 +13,7 @@ import {
   adjustAutoGrassOptions,
   autoGrassOptionLimits,
 } from "~/editor/helpers/auto-grass";
-import { ArtworkAnchorControl } from "./picture-properties-toolbar";
+import { PlacementAnchorControl } from "./picture-properties-toolbar";
 import {
   ArtworkPlacementTool,
   artworkModes,
@@ -303,7 +303,7 @@ export function ToolInfo() {
     );
     const alignment = (
       <CanvasTipSegment>
-        <ArtworkAnchorControl
+        <PlacementAnchorControl
           label="Anchor"
           preserveCanvasFocus
           value={artworkAnchor}

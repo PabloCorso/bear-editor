@@ -1,7 +1,7 @@
 import {
-  artworkAnchors,
-  type ArtworkAnchor,
-} from "~/editor/helpers/artwork-anchor";
+  placementAnchors,
+  type PlacementAnchor,
+} from "~/editor/helpers/placement-anchor";
 import { useState } from "react";
 import { NumberInput } from "~/components/ui/number-input";
 import {
@@ -226,7 +226,7 @@ function ClipControl({
   );
 }
 
-export function ArtworkAnchorControl({
+export function PlacementAnchorControl({
   label,
   value,
   onValueChange,
@@ -234,13 +234,13 @@ export function ArtworkAnchorControl({
   preserveCanvasFocus = false,
 }: {
   label: string;
-  value: ArtworkAnchor;
-  onValueChange: (anchor: ArtworkAnchor) => void;
+  value: PlacementAnchor;
+  onValueChange: (anchor: PlacementAnchor) => void;
   className?: string;
   preserveCanvasFocus?: boolean;
 }) {
   return (
-    <SegmentedControl<ArtworkAnchor>
+    <SegmentedControl<PlacementAnchor>
       aria-label={label}
       value={value}
       onValueChange={onValueChange}
@@ -261,7 +261,7 @@ export function ArtworkAnchorControl({
           event.stopPropagation();
       }}
     >
-      {artworkAnchors.map(({ value, label, x, y }) => (
+      {placementAnchors.map(({ value, label, x, y }) => (
         <Tooltip key={value}>
           <TooltipTrigger>
             <SegmentedControlItem
@@ -272,34 +272,30 @@ export function ArtworkAnchorControl({
               }}
               className="size-6 flex-none px-0"
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                aria-hidden="true"
-              >
-                <rect
-                  x="3"
-                  y="3"
-                  width="10"
-                  height="10"
-                  rx="0.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeOpacity="0.6"
-                />
-                <circle
-                  cx={3 + 10 * x}
-                  cy={3 + 10 * y}
-                  r="2.2"
-                  fill="currentColor"
-                />
-              </svg>
+              <AnchorIcon x={x} y={y} />
             </SegmentedControlItem>
           </TooltipTrigger>
           <TooltipContent side="top">Anchor · {label}</TooltipContent>
         </Tooltip>
       ))}
     </SegmentedControl>
+  );
+}
+
+function AnchorIcon({ x, y }: { x: number; y: number }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <rect
+        x="3"
+        y="3"
+        width="10"
+        height="10"
+        rx="0.5"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.6"
+      />
+      <circle cx={3 + 10 * x} cy={3 + 10 * y} r="2.2" fill="currentColor" />
+    </svg>
   );
 }
