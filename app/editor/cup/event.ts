@@ -1,9 +1,12 @@
 import polygonClipping, {
   type MultiPolygon,
   type Polygon as ClipPolygon,
+  type Ring,
 } from "polygon-clipping";
 import type { EditorLevel, Polygon, Position } from "~/editor/elma-types";
+import { getClosestPointOnLineSegment } from "~/editor/helpers/coordinate-helpers";
 import { getBuiltinLevel } from "~/editor/helpers/level-parser";
+import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import { getInternalLevelAssetName } from "~/levels/internal-levels";
 
 export type CupPort = {
@@ -61,7 +64,9 @@ function portsMeet(a: CupPort, posA: Position, b: CupPort, posB: Position) {
 }
 
 export function equalAssembly(a: CupAssembly, b: CupAssembly) {
-  return a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y);
+  return (
+    a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y)
+  );
 }
 
 export function getBlockBounds(
@@ -196,7 +201,14 @@ export function findSnap(
           const distance = Math.hypot(offset.x, offset.y);
           if (distance > radius || (result && distance >= result.distance))
             continue;
-          result = { offset, source, sourceIndex, target, targetIndex, distance };
+          result = {
+            offset,
+            source,
+            sourceIndex,
+            target,
+            targetIndex,
+            distance,
+          };
         }
       }
     }
@@ -224,6 +236,60 @@ export function connectedPorts(event: CupEvent, positions: CupAssembly) {
   return occupiedPorts(getConnections(event, positions));
 }
 
+// Clipping a sloped edge can introduce a vertex that is numerically, rather
+// than exactly, collinear after reunion. Drop only redundant points that lie
+// on the segment between their neighbours; keep corners and short edges.
+function removeRedundantVertices(ring: Ring): Ring {
+  const vertices = ring.slice(0, -1);
+  for (let index = 0; vertices.length > 3 && index < vertices.length; index++) {
+    const [x, y] = vertices[index];
+    const [ax, ay] = vertices[(index + vertices.length - 1) % vertices.length];
+    const [bx, by] = vertices[(index + 1) % vertices.length];
+    const closest = getClosestPointOnLineSegment(
+      { x, y },
+      { x: ax, y: ay },
+      { x: bx, y: by },
+    );
+    if (Math.hypot(x - closest.x, y - closest.y) < EPSILON) {
+      vertices.splice(index, 1);
+      index = Math.max(-1, index - 2);
+    }
+  }
+  return [...vertices, vertices[0]];
+}
+
+// Polygon clipping expects exact shared edges. A snap calculated from translated
+// midpoints can leave coordinates a few floating-point units apart. Coalesce
+// nearly equal coordinates within a connected group before taking its union.
+// Do not round or weld unrelated blocks: their intersections are intentional
+// topology findings until the player separates or connects them.
+function unionConnectedTerrain(parts: MultiPolygon[]): MultiPolygon {
+  const points = parts.flat(3);
+  const canonicalize = (axis: 0 | 1) => {
+    const values = [...new Set(points.map((point) => point[axis]))].sort(
+      (a, b) => a - b,
+    );
+    const coordinates = new Map<number, number>();
+    let anchor = -Infinity;
+    for (const value of values) {
+      if (value - anchor >= EPSILON) anchor = value;
+      coordinates.set(value, anchor);
+    }
+    return coordinates;
+  };
+  const xs = canonicalize(0);
+  const ys = canonicalize(1);
+  const aligned = parts.map(
+    (part): MultiPolygon =>
+      part.map((polygon) =>
+        polygon.map((ring) => ring.map(([x, y]) => [xs.get(x)!, ys.get(y)!])),
+      ),
+  );
+  return polygonClipping
+    .union(aligned[0], ...aligned.slice(1))
+    .map((polygon) => polygon.map(removeRedundantVertices));
+}
+
 export function assembleLevel(
   event: CupEvent,
   positions: CupAssembly,
@@ -249,10 +315,7 @@ export function assembleLevel(
     const group = connectedGroup(event, positions, [index], connections);
     for (const member of group) visited.add(member);
     const parts = [...group].map((member) => terrain[member]);
-    const joined =
-      parts.length === 1
-        ? parts[0]
-        : polygonClipping.union(parts[0], ...parts.slice(1));
+    const joined = parts.length === 1 ? parts[0] : unionConnectedTerrain(parts);
     merged.push(...joined);
   }
   const level: EditorLevel = {
@@ -336,15 +399,12 @@ export function createWarmUpEvent(level: EditorLevel): CupEvent {
     toRing(solid[0]),
     ...solid.slice(1).map(toRing),
   );
-  const vertices = solid.flatMap((p) => p.vertices);
-  // Inset the original slanted outer walls slightly to give every block a
-  // vertical mating edge, including the two end blocks.
-  const left = Math.min(...vertices.map((p) => p.x)) + 0.06;
-  const right = Math.max(...vertices.map((p) => p.x)) - 0.06;
-  const minY = Math.min(...vertices.map((p) => p.y)) - 0.5;
-  const maxY =
-    Math.max(...level.polygons.flatMap((p) => p.vertices.map((v) => v.y))) +
-    0.5;
+  const {
+    minX: left,
+    maxX: right,
+    minY,
+    maxY,
+  } = getPolygonBounds(solid.flatMap((polygon) => polygon.vertices));
   const count = 4,
     width = (right - left) / count;
   const blocks = Array.from({ length: count }, (_, index): CupBlock => {
@@ -385,9 +445,21 @@ export function createWarmUpEvent(level: EditorLevel): CupEvent {
         }
       }
     }
+    // Use the actual outer contour(s), not the clipping rectangle or grass.
+    const {
+      minX,
+      minY: blockMinY,
+      maxX,
+      maxY: blockMaxY,
+    } = getPolygonBounds(
+      terrain.flatMap(([outer]) => outer.map(([x, y]) => ({ x, y }))),
+    );
     return {
       id: String(index + 1),
-      bounds: { min: { x: x1, y: minY }, max: { x: x2, y: maxY } },
+      bounds: {
+        min: { x: minX, y: blockMinY },
+        max: { x: maxX, y: blockMaxY },
+      },
       ports,
       terrain,
       grass: level.polygons
@@ -404,10 +476,13 @@ export function createWarmUpEvent(level: EditorLevel): CupEvent {
   });
   // Arrange the scrambled blocks horizontally with a gap between each.
   const order = [2, 4, 3, 1];
-  const initialPositions = blocks.map((block, index) => ({
-    x: left + order.indexOf(index + 1) * (width + 3) - block.bounds.min.x,
-    y: 0,
-  }));
+  const initialPositions: CupAssembly = [];
+  let nextX = left;
+  for (const id of order) {
+    const { min, max } = blocks[id - 1].bounds;
+    initialPositions[id - 1] = { x: nextX - min.x, y: 0 };
+    nextX += max.x - min.x + 3;
+  }
   return {
     id: 1,
     name: "Bear Cup 01",
