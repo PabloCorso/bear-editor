@@ -117,12 +117,12 @@ function CupCanvas({ event }: { event: CupEvent }) {
     });
   }, [store]);
   const initial = useMemo(() => {
-    const positions = loadAssembly(event);
+    const assembly = loadAssembly(event);
     return {
       document: {
         status: "done" as const,
         document: {
-          level: assembleLevel(event, positions),
+          level: assembleLevel(event, assembly),
           origin: {
             kind: "builtin" as const,
             label: "Bear Cup",
@@ -132,7 +132,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
           hasExternalHandle: false,
         },
       },
-      tools: [createBlockTool(event, positions)],
+      tools: [createBlockTool(event, assembly)],
     };
   }, [event]);
   const { canvasRef, engineRef, engineReady } = useEditorView({

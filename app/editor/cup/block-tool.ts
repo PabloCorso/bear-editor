@@ -17,6 +17,9 @@ import {
   availablePorts,
   compatible,
   connectedGroup,
+  connectSnap,
+  detachedAssembly,
+  initialAssembly,
   connectedPorts,
   equalAssembly,
   findSnap,
@@ -24,16 +27,15 @@ import {
   saveAssembly,
   type CupAssembly,
   type CupEvent,
+  type CupPort,
 } from "./event";
 
 export const CUP_TOOL_ID = "cup-block";
-const portColors = { input: testStartColors[0], output: testStartColors[1] };
-const CONNECTED = "#9ed8a1";
 
 export function createBlockTool(event: CupEvent, initial: CupAssembly) {
   return class BlockTool extends Tool {
     readonly meta = { id: CUP_TOOL_ID, name: "Move blocks", shortcut: "" };
-    private positions = initial;
+    private assembly = initial;
     private selected = new Set<number>();
     private lastTap?: { index: number; point: Position; time: number };
     private drag?: {
@@ -48,9 +50,9 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
     private pan?: Position;
     private snap?: ReturnType<typeof findSnap>;
     private history = createTransactionHistory<CupAssembly>({
-      capture: () => this.positions,
-      restore: (positions) => {
-        this.apply(positions);
+      capture: () => this.assembly,
+      restore: (assembly) => {
+        this.apply(assembly);
         this.persist();
       },
       equal: equalAssembly,
@@ -70,24 +72,24 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         revision: ((this.getState().toolState?.revision as number) ?? 0) + 1,
         canUndo: this.history.state.getState().canUndo,
         canRedo: this.history.state.getState().canRedo,
-        canReset: !equalAssembly(this.positions, event.initialPositions),
+        canReset: !equalAssembly(this.assembly, initialAssembly(event)),
       });
     }
 
-    private apply(positions: CupAssembly) {
-      const level = assembleLevel(event, positions);
-      this.positions = positions;
+    private apply(assembly: CupAssembly) {
+      const level = assembleLevel(event, assembly);
+      this.assembly = assembly;
       this.store.setState(level);
       this.notify();
     }
 
     private persist() {
-      if (saveAssembly(event, this.positions))
+      if (saveAssembly(event, this.assembly))
         this.store.getState().actions.markDocumentSaved();
     }
 
     onPointerDown(input: PointerEvent, context: EventContext) {
-      const index = hitBlock(event, this.positions, context.worldPos);
+      const index = hitBlock(event, this.assembly.positions, context.worldPos);
       const screen = { x: input.clientX, y: input.clientY };
       if (index < 0) {
         this.selected.clear();
@@ -111,14 +113,14 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         }
         const selectGroup = doubleTap || checkModifierKey(input);
         if (selectGroup) {
-          this.selected = connectedGroup(event, this.positions, [index]);
+          this.selected = connectedGroup(event, this.assembly, [index]);
         } else if (!this.selected.has(index)) {
           this.selected = new Set([index]);
         }
         this.drag = {
           index,
           indices: new Set(this.selected),
-          origins: this.positions,
+          origins: this.assembly,
           pointer: context.worldPos,
           screen,
           selectSingleOnClick: !selectGroup,
@@ -157,8 +159,14 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         x: context.worldPos.x - drag.pointer.x,
         y: context.worldPos.y - drag.pointer.y,
       };
-      const raw = drag.origins.map((p, i) =>
-        drag.indices.has(i) ? add(p, delta) : p,
+      const raw = detachedAssembly(
+        {
+          ...drag.origins,
+          positions: drag.origins.positions.map((p, i) =>
+            drag.indices.has(i) ? add(p, delta) : p,
+          ),
+        },
+        drag.indices,
       );
       this.snap = findSnap(
         event,
@@ -166,10 +174,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         drag.indices,
         24 / this.store.getState().zoom,
       );
-      const offset = this.snap?.offset;
-      const next = offset
-        ? raw.map((p, i) => (drag.indices.has(i) ? add(p, offset) : p))
-        : raw;
+      const next = connectSnap(event, raw, drag.indices, this.snap);
       drag.transaction.update(() => this.apply(next));
       return true;
     }
@@ -207,7 +212,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
     reset() {
       this.clear();
       this.history.execute({ kind: "reset", label: "Reset event" }, () =>
-        this.apply(event.initialPositions),
+        this.apply(initialAssembly(event)),
       );
       this.notify();
     }
@@ -218,7 +223,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
 
     getCursor(context: EventContext) {
       if (this.drag || this.pan) return "grabbing";
-      return hitBlock(event, this.positions, context.worldPos) >= 0
+      return hitBlock(event, this.assembly.positions, context.worldPos) >= 0
         ? "grab"
         : "move";
     }
@@ -271,14 +276,32 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       const connectors: WorldRenderOverlayItem[] = [];
       const hovered =
         !this.drag && !this.pan && state.mouseOnCanvas
-          ? hitBlock(event, this.positions, state.mousePosition)
+          ? hitBlock(event, this.assembly.positions, state.mousePosition)
           : -1;
-      const connected = connectedPorts(event, this.positions);
-      const available = this.drag
-        ? availablePorts(event, this.positions, this.drag.indices)
-        : undefined;
+      const connected = connectedPorts(event, this.assembly);
+      const available = availablePorts(event, this.assembly, this.selected);
+      const selectedColors = new Map<
+        CupPort,
+        { color: string; center: Position }
+      >();
+      const center = (port: CupPort, index: number) =>
+        add(
+          {
+            x: (port.from.x + port.to.x) / 2,
+            y: (port.from.y + port.to.y) / 2,
+          },
+          this.assembly.positions[index],
+        );
+      let colorIndex = 0;
+      for (const index of this.selected) {
+        for (const port of event.blocks[index].ports) {
+          const color = testStartColors[colorIndex++ % testStartColors.length];
+          if (available.has(port) && !connected.has(port))
+            selectedColors.set(port, { color, center: center(port, index) });
+        }
+      }
       event.blocks.forEach((block, index) => {
-        const position = this.positions[index];
+        const position = this.assembly.positions[index];
         const selected = this.selected.has(index);
         const isHovered = !selected && hovered === index;
         for (const [outer] of block.terrain) {
@@ -307,24 +330,35 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
             ((index === this.snap.sourceIndex && port === this.snap.source) ||
               (index === this.snap.targetIndex && port === this.snap.target));
           const attached = connected.has(port);
-          const target =
-            this.drag &&
-            !selected &&
-            available?.has(port) &&
-            [...this.drag.indices].some((i) =>
-              event.blocks[i].ports.some(
-                (source) => available?.has(source) && compatible(source, port),
-              ),
-            );
+          let match: string | undefined;
+          if (!selected && available.has(port) && !attached) {
+            let nearest = Infinity;
+            const p = center(port, index);
+            for (const [source, style] of selectedColors) {
+              if (!compatible(source, port)) continue;
+              const distance = Math.hypot(
+                p.x - style.center.x,
+                p.y - style.center.y,
+              );
+              if (distance < nearest) {
+                nearest = distance;
+                match = style.color;
+              }
+            }
+          }
           const color =
-            snapped || attached ? CONNECTED : portColors[port.direction];
+            snapped || attached
+              ? uiColors.boundsSelected
+              : (selectedColors.get(port)?.color ??
+                match ??
+                uiColors.boundsHover);
           connectors.push({
             type: "line",
             from: add(port.from, position),
             to: add(port.to, position),
             color,
-            width: (snapped ? 5 : selected || target ? 3 : 1.5) / zoom,
-            opacity: snapped || selected || target || attached ? 1 : 0.55,
+            width: (snapped ? 5 : selected || match ? 3 : 1.5) / zoom,
+            opacity: snapped || selected || match || attached ? 1 : 0.55,
             layer: "top",
           });
         }

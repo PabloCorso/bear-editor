@@ -14,14 +14,14 @@ import { getGrassEdgeIndices } from "~/editor/render/world-geometry";
 import type { EditorLevel, Polygon, Position } from "~/editor/elma-types";
 import { getClosestPointOnLineSegment } from "~/editor/helpers/coordinate-helpers";
 import { getBuiltinLevel } from "~/editor/helpers/level-parser";
+import { validateLevelTopology } from "~/editor/helpers/level-topology";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import { getInternalLevelAssetName } from "~/levels/internal-levels";
 
 export type CupPort = {
   from: Position;
   to: Position;
-  direction: "input" | "output";
-  connection: string;
+  type?: string;
 };
 
 export type CupBlock = {
@@ -45,7 +45,21 @@ export type CupEvent = {
   initialPositions: Position[];
 };
 
-export type CupAssembly = Position[];
+export type CupAlignment = "start" | "center" | "end";
+export type CupConnection = {
+  sourceIndex: number;
+  sourcePortIndex: number;
+  targetIndex: number;
+  targetPortIndex: number;
+  alignment: CupAlignment;
+};
+export type CupAssembly = {
+  positions: Position[];
+  connections: CupConnection[];
+};
+export function initialAssembly(event: CupEvent): CupAssembly {
+  return { positions: event.initialPositions, connections: [] };
+}
 export const add = (a: Position, b: Position): Position => ({
   x: a.x + b.x,
   y: a.y + b.y,
@@ -63,24 +77,42 @@ const toRing = (polygon: Polygon): ClipPolygon => [
 ];
 const EPSILON = 1e-7;
 
-function portsMeet(a: CupPort, posA: Position, b: CupPort, posB: Position) {
-  if (!compatible(a, b)) return false;
-  const delta = subtract(
-    add(midpoint(a.from, a.to), posA),
-    add(midpoint(b.from, b.to), posB),
-  );
-  return Math.hypot(delta.x, delta.y) < EPSILON;
-}
+const dot = (a: Position, b: Position) => a.x * b.x + a.y * b.y;
+const scale = (p: Position, amount: number): Position => ({
+  x: p.x * amount,
+  y: p.y * amount,
+});
+const length = (p: Position) => Math.hypot(p.x, p.y);
+const unit = (p: Position) => scale(p, 1 / length(p));
+const outward = (port: CupPort) => {
+  const d = unit(subtract(port.to, port.from));
+  return { x: d.y, y: -d.x };
+};
+const alignments = ["center", "start", "end"] as const;
 
 export function equalAssembly(a: CupAssembly, b: CupAssembly) {
   return (
-    a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y)
+    a.positions.length === b.positions.length &&
+    a.positions.every(
+      (p, i) => p.x === b.positions[i].x && p.y === b.positions[i].y,
+    ) &&
+    a.connections.length === b.connections.length &&
+    a.connections.every((c, i) => {
+      const other = b.connections[i];
+      return (
+        c.sourceIndex === other.sourceIndex &&
+        c.sourcePortIndex === other.sourcePortIndex &&
+        c.targetIndex === other.targetIndex &&
+        c.targetPortIndex === other.targetPortIndex &&
+        c.alignment === other.alignment
+      );
+    })
   );
 }
 
 export function hitBlock(
   event: CupEvent,
-  positions: CupAssembly,
+  positions: Position[],
   point: Position,
 ) {
   const contains = (bounds: CupBlock["bounds"], index: number) => {
@@ -102,75 +134,93 @@ export function hitBlock(
     : event.blocks.findIndex((block, index) => contains(block.bounds, index));
 }
 
+// Directed edges follow the boundary winding (interior on the left). Types
+// restrict compatibility only when specified; the edges must face one another.
 export function compatible(a: CupPort, b: CupPort) {
-  return a.direction !== b.direction && a.connection === b.connection;
+  const va = subtract(a.to, a.from),
+    vb = subtract(b.to, b.from);
+  return (
+    a.type === b.type &&
+    length(va) > EPSILON &&
+    length(vb) > EPSILON &&
+    dot(unit(va), unit(vb)) <= EPSILON
+  );
 }
 
-type Connection = {
-  sourceIndex: number;
-  source: CupPort;
-  targetIndex: number;
-  target: CupPort;
-};
+type ResolvedConnection = CupConnection & { source: CupPort; target: CupPort };
+function resolveConnection(
+  event: CupEvent,
+  c: CupConnection,
+): ResolvedConnection | undefined {
+  if (
+    ![c.sourceIndex, c.targetIndex, c.sourcePortIndex, c.targetPortIndex].every(
+      Number.isInteger,
+    )
+  )
+    return;
+  const source = event.blocks[c.sourceIndex]?.ports[c.sourcePortIndex];
+  const target = event.blocks[c.targetIndex]?.ports[c.targetPortIndex];
+  if (
+    !source ||
+    !target ||
+    c.sourceIndex === c.targetIndex ||
+    !compatible(source, target) ||
+    !alignments.includes(c.alignment)
+  )
+    return;
+  return { ...c, source, target };
+}
 
-// Each connector can belong to at most one connection. Resolve from the
-// assembly so saved positions, history and selection use the same rules.
 export function getConnections(
   event: CupEvent,
-  positions: CupAssembly,
+  assembly: CupAssembly,
   indices?: ReadonlySet<number>,
 ) {
-  const connections: Connection[] = [];
+  const connections: ResolvedConnection[] = [];
   const occupied = new Set<CupPort>();
-  for (const [sourceIndex, block] of event.blocks.entries()) {
-    if (indices && !indices.has(sourceIndex)) continue;
-    for (const source of block.ports) {
-      if (source.direction !== "output" || occupied.has(source)) continue;
-      for (const [targetIndex, targetBlock] of event.blocks.entries()) {
-        if (
-          sourceIndex === targetIndex ||
-          (indices && !indices.has(targetIndex))
-        )
-          continue;
-        const target = targetBlock.ports.find(
-          (port) =>
-            !occupied.has(port) &&
-            portsMeet(
-              source,
-              positions[sourceIndex],
-              port,
-              positions[targetIndex],
-            ),
-        );
-        if (!target) continue;
-        connections.push({ sourceIndex, source, targetIndex, target });
-        occupied.add(source);
-        occupied.add(target);
-        break;
-      }
-    }
+  for (const c of assembly.connections) {
+    if (indices && (!indices.has(c.sourceIndex) || !indices.has(c.targetIndex)))
+      continue;
+    const resolved = resolveConnection(event, c);
+    if (
+      !resolved ||
+      occupied.has(resolved.source) ||
+      occupied.has(resolved.target)
+    )
+      continue;
+    connections.push(resolved);
+    occupied.add(resolved.source);
+    occupied.add(resolved.target);
   }
   return connections;
 }
 
-function occupiedPorts(connections: Connection[]) {
+function occupiedPorts(connections: ResolvedConnection[]) {
   return new Set(connections.flatMap(({ source, target }) => [source, target]));
 }
 
-// Internal connections travel with the group; external connections may be
-// detached by dragging, but stationary connectors cannot accept a second block.
+// Keep connections within each side of a drag; only cross-boundary links
+// detach. In particular, a stationary connector cannot be consumed twice.
+export function detachedAssembly(
+  assembly: CupAssembly,
+  moving: ReadonlySet<number>,
+): CupAssembly {
+  return {
+    ...assembly,
+    connections: assembly.connections.filter(
+      (c) => moving.has(c.sourceIndex) === moving.has(c.targetIndex),
+    ),
+  };
+}
+
 export function availablePorts(
   event: CupEvent,
-  positions: CupAssembly,
+  assembly: CupAssembly,
   moving: ReadonlySet<number>,
 ) {
-  const stationary = new Set(
-    event.blocks.flatMap((_, index) => (moving.has(index) ? [] : [index])),
+  const occupied = occupiedPorts(
+    getConnections(event, detachedAssembly(assembly, moving)),
   );
-  const occupied = occupiedPorts([
-    ...getConnections(event, positions, moving),
-    ...getConnections(event, positions, stationary),
-  ]);
   return new Set(
     event.blocks.flatMap((block) =>
       block.ports.filter((port) => !occupied.has(port)),
@@ -178,45 +228,165 @@ export function availablePorts(
   );
 }
 
+// Pair reversed endpoints. Center alignment of angled edges needs a small
+// outward separation so the two edges do not cross at their midpoints.
+function alignmentOffset(
+  a: CupPort,
+  pa: Position,
+  b: CupPort,
+  pb: Position,
+  alignment: CupAlignment,
+): Position | undefined {
+  const a0 = add(a.from, pa),
+    a1 = add(a.to, pa);
+  const b0 = add(b.from, pb),
+    b1 = add(b.to, pb);
+  if (alignment === "start") return subtract(b1, a0);
+  if (alignment === "end") return subtract(b0, a1);
+  const offset = subtract(midpoint(b0, b1), midpoint(a0, a1));
+  const na = outward(a),
+    nb = outward(b);
+  const facing = -dot(na, nb);
+  const moved = add(a0, offset);
+  const gapA = Math.max(
+    0,
+    -Math.min(dot(subtract(b0, moved), na), dot(subtract(b1, moved), na)),
+  );
+  const gapB = Math.max(
+    0,
+    -Math.min(
+      dot(subtract(moved, b0), nb),
+      dot(subtract(add(a1, offset), b0), nb),
+    ),
+  );
+  if (gapB > EPSILON && facing <= EPSILON) return;
+  return add(
+    offset,
+    scale(na, -Math.max(gapA, gapB > EPSILON ? gapB / facing : 0)),
+  );
+}
+
+// A connector patch follows both directed boundary edges and joins their
+// opposite endpoints. Reject crossing edges/patches instead of creating a
+// self-intersecting ring. Collinear overlapping edges need no extra terrain.
+function joiningTerrain(
+  a: CupPort,
+  pa: Position,
+  b: CupPort,
+  pb: Position,
+): MultiPolygon | undefined {
+  const a0 = add(a.from, pa),
+    a1 = add(a.to, pa);
+  const b0 = add(b.from, pb),
+    b1 = add(b.to, pb);
+  const na = outward(a),
+    nb = outward(b);
+  if (
+    [b0, b1].some((p) => dot(subtract(p, a0), na) < -EPSILON) ||
+    [a0, a1].some((p) => dot(subtract(p, b0), nb) < -EPSILON)
+  )
+    return;
+  if ([b0, b1].every((p) => Math.abs(dot(subtract(p, a0), na)) < EPSILON)) {
+    const d = unit(subtract(a1, a0));
+    const [lo, hi] = [dot(subtract(b0, a0), d), dot(subtract(b1, a0), d)].sort(
+      (x, y) => x - y,
+    );
+    return Math.min(length(subtract(a1, a0)), hi) - Math.max(0, lo) > EPSILON
+      ? []
+      : undefined;
+  }
+  const points = [a0, a1, b0, b1].filter(
+    (p, i, all) => i === 0 || length(subtract(p, all[i - 1])) >= EPSILON,
+  );
+  if (
+    points.length > 1 &&
+    length(subtract(points[0], points.at(-1)!)) < EPSILON
+  )
+    points.pop();
+  const area =
+    Math.abs(
+      points.reduce((sum, p, i) => {
+        const v = subtract(p, a0),
+          q = subtract(points[(i + 1) % points.length], a0);
+        return sum + v.x * q.y - v.y * q.x;
+      }, 0),
+    ) / 2;
+  if (area < EPSILON * EPSILON) return;
+  if (points.length < 3) return;
+  // The facing half-plane checks above guarantee a simple seam polygon.
+  return [[points.map(({ x, y }) => [x, y])]];
+}
+
 export function findSnap(
   event: CupEvent,
-  positions: CupAssembly,
+  assembly: CupAssembly,
   moving: ReadonlySet<number>,
   radius: number,
 ) {
+  const { positions } = assembly;
   let result:
-    | {
-        offset: Position;
-        source: CupPort;
-        sourceIndex: number;
-        target: CupPort;
-        targetIndex: number;
-        distance: number;
-      }
+    | (ResolvedConnection & { offset: Position; distance: number })
     | undefined;
-  const available = availablePorts(event, positions, moving);
+  const available = availablePorts(event, assembly, moving);
   for (const sourceIndex of moving) {
-    for (const source of event.blocks[sourceIndex].ports) {
+    for (const [sourcePortIndex, source] of event.blocks[
+      sourceIndex
+    ].ports.entries()) {
       if (!available.has(source)) continue;
       for (const [targetIndex, targetBlock] of event.blocks.entries()) {
         if (moving.has(targetIndex)) continue;
-        for (const target of targetBlock.ports) {
+        for (const [targetPortIndex, target] of targetBlock.ports.entries()) {
           if (!available.has(target) || !compatible(source, target)) continue;
-          const offset = subtract(
-            add(midpoint(target.from, target.to), positions[targetIndex]),
-            add(midpoint(source.from, source.to), positions[sourceIndex]),
-          );
-          const distance = Math.hypot(offset.x, offset.y);
-          if (distance > radius || (result && distance >= result.distance))
-            continue;
-          result = {
-            offset,
-            source,
-            sourceIndex,
-            target,
-            targetIndex,
-            distance,
-          };
+          for (const alignment of alignments) {
+            const offset = alignmentOffset(
+              source,
+              positions[sourceIndex],
+              target,
+              positions[targetIndex],
+              alignment,
+            );
+            if (!offset) continue;
+            const distance = length(offset);
+            if (
+              distance > radius ||
+              (result && distance >= result.distance - EPSILON)
+            )
+              continue;
+            if (
+              !joiningTerrain(
+                source,
+                add(positions[sourceIndex], offset),
+                target,
+                positions[targetIndex],
+              )
+            )
+              continue;
+            const candidate = {
+              offset,
+              source,
+              sourceIndex,
+              sourcePortIndex,
+              target,
+              targetIndex,
+              targetPortIndex,
+              distance,
+              alignment,
+            };
+            if (
+              !validSnapTerrain(
+                event,
+                connectSnap(
+                  event,
+                  detachedAssembly(assembly, moving),
+                  moving,
+                  candidate,
+                ),
+                sourceIndex,
+              )
+            )
+              continue;
+            result = candidate;
+          }
         }
       }
     }
@@ -224,11 +394,87 @@ export function findSnap(
   return result;
 }
 
+export function connectSnap(
+  event: CupEvent,
+  assembly: CupAssembly,
+  moving: ReadonlySet<number>,
+  snap: ReturnType<typeof findSnap>,
+): CupAssembly {
+  if (!snap) return assembly;
+  const {
+    sourceIndex,
+    sourcePortIndex,
+    targetIndex,
+    targetPortIndex,
+    alignment,
+  } = snap;
+  const next = {
+    positions: assembly.positions.map((p, i) =>
+      moving.has(i) ? add(p, snap.offset) : p,
+    ),
+    connections: [
+      ...assembly.connections,
+      { sourceIndex, sourcePortIndex, targetIndex, targetPortIndex, alignment },
+    ],
+  };
+  // A cut can produce several exactly coincident edges. Attach additional
+  // full-edge matches between the two sides of this drag, never mere contacts.
+  return attachCoincidentPorts(event, next, moving);
+}
+
+function attachCoincidentPorts(
+  event: CupEvent,
+  assembly: CupAssembly,
+  moving?: ReadonlySet<number>,
+  migrate = false,
+): CupAssembly {
+  const occupied = occupiedPorts(getConnections(event, assembly));
+  const connections = [...assembly.connections];
+  for (const [sourceIndex, block] of event.blocks.entries()) {
+    if (moving && !moving.has(sourceIndex)) continue;
+    for (const [sourcePortIndex, source] of block.ports.entries()) {
+      if (occupied.has(source)) continue;
+      for (const [targetIndex, targetBlock] of event.blocks.entries()) {
+        if (sourceIndex === targetIndex || (moving && moving.has(targetIndex)))
+          continue;
+        const found = targetBlock.ports.findIndex((target) => {
+          if (occupied.has(target) || !compatible(source, target)) return false;
+          const pa = assembly.positions[sourceIndex],
+            pb = assembly.positions[targetIndex];
+          return migrate
+            ? length(
+                subtract(
+                  add(midpoint(source.from, source.to), pa),
+                  add(midpoint(target.from, target.to), pb),
+                ),
+              ) < EPSILON
+            : length(subtract(add(source.from, pa), add(target.to, pb))) <
+                EPSILON &&
+                length(subtract(add(source.to, pa), add(target.from, pb))) <
+                  EPSILON;
+        });
+        if (found < 0) continue;
+        connections.push({
+          sourceIndex,
+          sourcePortIndex,
+          targetIndex,
+          targetPortIndex: found,
+          alignment: "center",
+        });
+        occupied.add(source);
+        occupied.add(targetBlock.ports[found]);
+        break;
+      }
+    }
+  }
+  return { ...assembly, connections };
+}
+
 export function connectedGroup(
   event: CupEvent,
-  positions: CupAssembly,
+  assembly: CupAssembly,
   seeds: Iterable<number>,
-  connections = getConnections(event, positions),
+  connections = getConnections(event, assembly),
 ) {
   const connected = new Set(seeds);
   for (const index of connected) {
@@ -240,8 +486,8 @@ export function connectedGroup(
   return connected;
 }
 
-export function connectedPorts(event: CupEvent, positions: CupAssembly) {
-  return occupiedPorts(getConnections(event, positions));
+export function connectedPorts(event: CupEvent, assembly: CupAssembly) {
+  return occupiedPorts(getConnections(event, assembly));
 }
 
 // Clipping a sloped edge can introduce a vertex that is numerically, rather
@@ -298,44 +544,94 @@ function unionConnectedTerrain(parts: MultiPolygon[]): MultiPolygon {
     .map((polygon) => polygon.map(removeRedundantVertices));
 }
 
+function translatedTerrain(block: CupBlock, position: Position): MultiPolygon {
+  return block.terrain.map((polygon) =>
+    polygon.map((ring) =>
+      ring.map(([x, y]) => [x + position.x, y + position.y]),
+    ),
+  );
+}
+
+function mergedGroupTerrain(
+  event: CupEvent,
+  assembly: CupAssembly,
+  group: ReadonlySet<number>,
+  connections: ResolvedConnection[],
+): MultiPolygon {
+  const { positions } = assembly;
+  const parts = [...group].map((index) =>
+    translatedTerrain(event.blocks[index], positions[index]),
+  );
+  for (const { sourceIndex, targetIndex, source, target } of connections) {
+    if (!group.has(sourceIndex) || !group.has(targetIndex)) continue;
+    const patch = joiningTerrain(
+      source,
+      positions[sourceIndex],
+      target,
+      positions[targetIndex],
+    );
+    if (patch?.length) parts.push(patch);
+  }
+  return parts.length === 1 ? parts[0] : unionConnectedTerrain(parts);
+}
+
+function terrainPolygons(terrain: MultiPolygon): Polygon[] {
+  return terrain.flatMap((polygon) =>
+    polygon.map((ring) => ({
+      grass: false,
+      vertices: ring.slice(0, -1).map(([x, y]) => ({ x, y })),
+    })),
+  );
+}
+
+// Check the prospective joined component only. Unrelated overlaps remain
+// visible via the existing topology markers and do not prevent snapping.
+function validSnapTerrain(
+  event: CupEvent,
+  assembly: CupAssembly,
+  sourceIndex: number,
+) {
+  try {
+    const connections = getConnections(event, assembly);
+    const group = connectedGroup(event, assembly, [sourceIndex], connections);
+    const polygons = terrainPolygons(
+      mergedGroupTerrain(event, assembly, group, connections),
+    );
+    return (
+      polygons.length > 0 &&
+      !validateLevelTopology({ polygons }).issues.some(
+        (issue) =>
+          issue.type === "duplicate-vertex" ||
+          issue.type === "nearby-vertex" ||
+          issue.type === "polygon-intersection" ||
+          issue.type === "self-intersection",
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function assembleLevel(
   event: CupEvent,
-  positions: CupAssembly,
+  assembly: CupAssembly,
 ): EditorLevel {
-  const terrain = event.blocks.map(
-    (block, index): MultiPolygon =>
-      block.terrain.map((polygon) =>
-        polygon.map((ring) =>
-          ring.map(([x, y]) => [
-            x + positions[index].x,
-            y + positions[index].y,
-          ]),
-        ),
-      ),
-  );
-  // Only connected blocks are joined. If unrelated blocks overlap, preserve
-  // their separate outlines instead of silently turning them into a connection.
-  const connections = getConnections(event, positions);
+  const { positions } = assembly;
+  // Only connected blocks are joined; preserve unrelated overlapping outlines.
+  const connections = getConnections(event, assembly);
   const visited = new Set<number>();
   const merged: MultiPolygon = [];
-  for (const index of terrain.keys()) {
+  for (const index of event.blocks.keys()) {
     if (visited.has(index)) continue;
-    const group = connectedGroup(event, positions, [index], connections);
+    const group = connectedGroup(event, assembly, [index], connections);
     for (const member of group) visited.add(member);
-    const parts = [...group].map((member) => terrain[member]);
-    const joined = parts.length === 1 ? parts[0] : unionConnectedTerrain(parts);
-    merged.push(...joined);
+    merged.push(...mergedGroupTerrain(event, assembly, group, connections));
   }
   const level: EditorLevel = {
     ...event.level,
     levelName: event.name,
     top10: undefined,
-    polygons: merged.flatMap((polygon) =>
-      polygon.map((ring) => ({
-        grass: false,
-        vertices: ring.slice(0, -1).map(([x, y]) => ({ x, y })),
-      })),
-    ),
+    polygons: terrainPolygons(merged),
     apples: [],
     killers: [],
     flowers: [],
@@ -503,10 +799,7 @@ export function createWarmUpEvent(
     const belongs = (p: Position) =>
       (index === 0 || p.x >= x1) && (index === count - 1 || p.x < x2);
     const ports: CupPort[] = [];
-    for (const [x, direction] of [
-      [x1, "input"],
-      [x2, "output"],
-    ] as const) {
+    for (const x of [x1, x2]) {
       for (const polygon of terrain) {
         for (const ring of polygon) {
           for (let i = 1; i < ring.length; i++) {
@@ -518,10 +811,8 @@ export function createWarmUpEvent(
               Math.abs(ay - by) > EPSILON
             )
               ports.push({
-                from: { x, y: Math.min(ay, by) },
-                to: { x, y: Math.max(ay, by) },
-                direction,
-                connection: "track",
+                from: { x, y: ay },
+                to: { x, y: by },
               });
           }
         }
@@ -558,7 +849,7 @@ export function createWarmUpEvent(
   });
   // Arrange the scrambled blocks horizontally with a gap between each.
   const order = [2, 4, 3, 1];
-  const initialPositions: CupAssembly = [];
+  const initialPositions: Position[] = [];
   let nextX = left;
   for (const id of order) {
     const { min, max } = blocks[id - 1].bounds;
@@ -584,27 +875,68 @@ export async function loadCupEvent(id: number, assets?: LgrAssets) {
   return createWarmUpEvent(level, assets?.isReady() ? assets : null);
 }
 
-const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v1`;
+const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v2`;
 export function loadAssembly(event: CupEvent): CupAssembly {
+  const validPositions = (positions: unknown): positions is Position[] =>
+    Array.isArray(positions) &&
+    positions.length === event.blocks.length &&
+    positions.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
   try {
-    const positions = JSON.parse(
+    const saved = JSON.parse(
       localStorage.getItem(storageKey(event)) ?? "null",
     ) as CupAssembly | null;
     if (
-      Array.isArray(positions) &&
-      positions.length === event.blocks.length &&
-      positions.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
-    )
-      return positions;
+      saved &&
+      validPositions(saved.positions) &&
+      Array.isArray(saved.connections)
+    ) {
+      const connections = getConnections(event, {
+        positions: saved.positions,
+        connections: saved.connections.filter(
+          (c) => c && typeof c === "object",
+        ),
+      })
+        .filter((c) => {
+          const offset = alignmentOffset(
+            c.source,
+            saved.positions[c.sourceIndex],
+            c.target,
+            saved.positions[c.targetIndex],
+            c.alignment,
+          );
+          return (
+            offset &&
+            length(offset) < EPSILON &&
+            joiningTerrain(
+              c.source,
+              saved.positions[c.sourceIndex],
+              c.target,
+              saved.positions[c.targetIndex],
+            )
+          );
+        })
+        .map(({ source: _source, target: _target, ...c }) => c);
+      return { positions: saved.positions, connections };
+    }
+    const legacy = JSON.parse(
+      localStorage.getItem(`bear-cup-event-${event.id}-v1`) ?? "null",
+    );
+    if (validPositions(legacy))
+      return attachCoincidentPorts(
+        event,
+        { positions: legacy, connections: [] },
+        undefined,
+        true,
+      );
   } catch {
     /* Storage may be unavailable. */
   }
-  return event.initialPositions;
+  return initialAssembly(event);
 }
 
-export function saveAssembly(event: CupEvent, positions: CupAssembly) {
+export function saveAssembly(event: CupEvent, assembly: CupAssembly) {
   try {
-    localStorage.setItem(storageKey(event), JSON.stringify(positions));
+    localStorage.setItem(storageKey(event), JSON.stringify(assembly));
     return true;
   } catch {
     return false;
