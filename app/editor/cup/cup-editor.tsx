@@ -7,11 +7,22 @@ import {
   useState,
 } from "react";
 import {
+  ArrowCounterClockwiseIcon,
   ArrowLeftIcon,
   FileArrowDownIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { useNavigate } from "react-router";
 import { ErrorPage } from "~/components/error-page";
+import { Button } from "~/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog";
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -119,6 +130,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
     tools: initial.tools,
   });
   const isPlayMode = useEditorIsPlayMode();
+  const [confirmReset, setConfirmReset] = useState(false);
   const modifier = useModifier();
   const canUndo = useEditor((state) =>
     Boolean(
@@ -128,6 +140,11 @@ function CupCanvas({ event }: { event: CupEvent }) {
   const canRedo = useEditor((state) =>
     Boolean(
       state.actions.getToolState<{ canRedo: boolean }>(CUP_TOOL_ID)?.canRedo,
+    ),
+  );
+  const canReset = useEditor((state) =>
+    Boolean(
+      state.actions.getToolState<{ canReset: boolean }>(CUP_TOOL_ID)?.canReset,
     ),
   );
   const getBlockTool = () =>
@@ -201,10 +218,18 @@ function CupCanvas({ event }: { event: CupEvent }) {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
+                    iconBefore={<ArrowCounterClockwiseIcon />}
+                    disabled={!engineReady || !canReset}
+                    onClick={() => setConfirmReset(true)}
+                  >
+                    Reset event
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
                     iconBefore={<ArrowLeftIcon />}
                     onClick={() => void navigate("/")}
                   >
-                    Back to editor
+                    Back to Bear Editor
                   </DropdownMenuItem>
                 </MainMenu>
               }
@@ -225,12 +250,21 @@ function CupCanvas({ event }: { event: CupEvent }) {
               {
                 title: "Blocks",
                 items: [
+                  { shortcut: "Double-click", label: "Select individual block" },
+                  {
+                    shortcut: `${modifier} + Drag`,
+                    label: "Move individual block",
+                  },
+                  {
+                    shortcut: "Shift + Click",
+                    label: "Toggle group in selection",
+                  },
                   { shortcut: `${modifier} + Z`, label: "Undo" },
                   {
                     shortcut: `${modifier} + Y / ${modifier} + Shift + Z`,
                     label: "Redo",
                   },
-                  { shortcut: "Esc", label: "Cancel move" },
+                  { shortcut: "Esc", label: "Cancel move / Clear selection" },
                 ],
               },
               {
@@ -254,6 +288,38 @@ function CupCanvas({ event }: { event: CupEvent }) {
           />
         </div>
       )}
+      <Dialog open={confirmReset} onOpenChange={setConfirmReset}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Reset event?</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <DialogDescription>
+              Reset all blocks to their initial positions.
+            </DialogDescription>
+          </DialogBody>
+          <DialogFooter>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setConfirmReset(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="accent"
+              onClick={() => {
+                setConfirmReset(false);
+                getBlockTool()?.reset();
+              }}
+            >
+              Reset
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -60,43 +60,39 @@ function portsMeet(a: CupPort, posA: Position, b: CupPort, posB: Position) {
   return Math.hypot(delta.x, delta.y) < EPSILON;
 }
 
-function canShareBoundary(
-  a: CupBlock,
-  posA: Position,
-  b: CupBlock,
-  posB: Position,
-) {
-  const amin = add(a.bounds.min, posA),
-    amax = add(a.bounds.max, posA);
-  const bmin = add(b.bounds.min, posB),
-    bmax = add(b.bounds.max, posB);
-  const verticalOverlap =
-    amin.y < bmax.y - EPSILON && amax.y > bmin.y + EPSILON;
-  if (!verticalOverlap) return true;
-  const horizontalOverlap =
-    amin.x < bmax.x - EPSILON && amax.x > bmin.x + EPSILON;
-  if (horizontalOverlap) return false;
-  const sideContact =
-    Math.abs(amax.x - bmin.x) < EPSILON || Math.abs(bmax.x - amin.x) < EPSILON;
-  return (
-    !sideContact ||
-    a.ports.some((port) =>
-      b.ports.some((other) => portsMeet(port, posA, other, posB)),
-    )
-  );
+export function equalAssembly(a: CupAssembly, b: CupAssembly) {
+  return a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y);
 }
 
-export function canPlace(
+export function getBlockBounds(
   event: CupEvent,
   positions: CupAssembly,
   index: number,
-  position: Position,
 ) {
-  return event.blocks.every(
-    (block, other) =>
-      other === index ||
-      canShareBoundary(event.blocks[index], position, block, positions[other]),
-  );
+  const { min, max } = event.blocks[index].bounds;
+  return { min: add(min, positions[index]), max: add(max, positions[index]) };
+}
+
+// Report overlaps without restricting placement. The block bounds are a
+// conservative first pass; terrain union and play validation are independent.
+export function getBlockOverlaps(event: CupEvent, positions: CupAssembly) {
+  const bounds = event.blocks.map((_, i) => getBlockBounds(event, positions, i));
+  const overlaps: CupBlock["bounds"][] = [];
+  for (const [i, a] of bounds.entries()) {
+    for (const b of bounds.slice(i + 1)) {
+      const min = {
+        x: Math.max(a.min.x, b.min.x),
+        y: Math.max(a.min.y, b.min.y),
+      };
+      const max = {
+        x: Math.min(a.max.x, b.max.x),
+        y: Math.min(a.max.y, b.max.y),
+      };
+      if (max.x - min.x > EPSILON && max.y - min.y > EPSILON)
+        overlaps.push({ min, max });
+    }
+  }
+  return overlaps;
 }
 
 export function hitBlock(
@@ -122,41 +118,62 @@ export function compatible(a: CupPort, b: CupPort) {
 export function findSnap(
   event: CupEvent,
   positions: CupAssembly,
-  index: number,
-  position: Position,
+  moving: ReadonlySet<number>,
   radius: number,
 ) {
   let result:
     | {
-        position: Position;
+        offset: Position;
         source: CupPort;
+        sourceIndex: number;
         target: CupPort;
         targetIndex: number;
         distance: number;
       }
     | undefined;
-  for (const source of event.blocks[index].ports) {
-    for (const [targetIndex, targetBlock] of event.blocks.entries()) {
-      if (targetIndex === index) continue;
-      for (const target of targetBlock.ports) {
-        if (!compatible(source, target)) continue;
-        const aligned = subtract(
-          add(midpoint(target.from, target.to), positions[targetIndex]),
-          midpoint(source.from, source.to),
-        );
-        const delta = subtract(aligned, position);
-        const distance = Math.hypot(delta.x, delta.y);
-        if (
-          distance > radius ||
-          (result && distance >= result.distance) ||
-          !canPlace(event, positions, index, aligned)
-        )
-          continue;
-        result = { position: aligned, source, target, targetIndex, distance };
+  for (const sourceIndex of moving) {
+    for (const source of event.blocks[sourceIndex].ports) {
+      for (const [targetIndex, targetBlock] of event.blocks.entries()) {
+        if (moving.has(targetIndex)) continue;
+        for (const target of targetBlock.ports) {
+          if (!compatible(source, target)) continue;
+          const offset = subtract(
+            add(midpoint(target.from, target.to), positions[targetIndex]),
+            add(midpoint(source.from, source.to), positions[sourceIndex]),
+          );
+          const distance = Math.hypot(offset.x, offset.y);
+          if (distance > radius || (result && distance >= result.distance))
+            continue;
+          result = { offset, source, sourceIndex, target, targetIndex, distance };
+        }
       }
     }
   }
   return result;
+}
+
+export function connectedGroup(
+  event: CupEvent,
+  positions: CupAssembly,
+  seeds: Iterable<number>,
+) {
+  const connected = new Set(seeds);
+  // Set iteration visits newly added blocks, so this also follows chains.
+  for (const index of connected) {
+    const block = event.blocks[index];
+    for (const [other, candidate] of event.blocks.entries()) {
+      if (connected.has(other)) continue;
+      if (
+        block.ports.some((port) =>
+          candidate.ports.some((target) =>
+            portsMeet(port, positions[index], target, positions[other]),
+          ),
+        )
+      )
+        connected.add(other);
+    }
+  }
+  return connected;
 }
 
 export function isConnected(
@@ -372,13 +389,7 @@ export function loadAssembly(event: CupEvent): CupAssembly {
     if (
       Array.isArray(positions) &&
       positions.length === event.blocks.length &&
-      positions.every(
-        (p, index) =>
-          p &&
-          Number.isFinite(p.x) &&
-          Number.isFinite(p.y) &&
-          canPlace(event, positions, index, p),
-      )
+      positions.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
     )
       return positions;
   } catch {

@@ -1,3 +1,4 @@
+import type { Position } from "~/editor/elma-types";
 import type { EditorState } from "~/editor/editor-state";
 import {
   getLevelTopology,
@@ -6,6 +7,25 @@ import {
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
 import { uiColors } from "~/editor/constants";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
+
+export function topologyLocationOverlay(
+  position: Position,
+  zoom: number,
+  color = "#f87171",
+  active = false,
+): WorldRenderOverlayItem {
+  const size = (active ? 18 : 12) / zoom;
+  return {
+    type: "rect",
+    position: { x: position.x - size / 2, y: position.y - size / 2 },
+    width: size,
+    height: size,
+    strokeColor: color,
+    lineWidth: (active ? 2 : 1.5) / zoom,
+    opacity: active ? 1 : 0.65,
+    layer: "top",
+  };
+}
 
 export function getTopologyOverlays(
   state: EditorState,
@@ -32,17 +52,7 @@ export function getTopologyOverlays(
     const color = warningIssueIds.has(issue.id) ? "#fbbf24" : "#f87171";
     // All locations stay visible while checking. Highlight the active check.
     for (const position of issue.locations.slice(0, 200)) {
-      const size = (active ? 18 : 12) / state.zoom;
-      overlays.push({
-        type: "rect",
-        position: { x: position.x - size / 2, y: position.y - size / 2 },
-        width: size,
-        height: size,
-        strokeColor: color,
-        lineWidth: (active ? 2 : 1.5) / state.zoom,
-        opacity: active ? 1 : 0.65,
-        layer: "top",
-      });
+      overlays.push(topologyLocationOverlay(position, state.zoom, color, active));
     }
     if (active) {
       const affected = new Set(issue.vertices);

@@ -7,13 +7,17 @@ import {
   createTransactionHistory,
   type HistoryTransaction,
 } from "~/editor/history/transaction-history";
+import { topologyLocationOverlay } from "~/editor/edit-mode/scene/topology-overlays";
 import { checkModifierKey } from "~/utils/misc";
 import {
   add,
   assembleLevel,
-  canPlace,
   compatible,
+  connectedGroup,
+  equalAssembly,
   findSnap,
+  getBlockBounds,
+  getBlockOverlaps,
   hitBlock,
   isConnected,
   saveAssembly,
@@ -29,12 +33,15 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
   return class BlockTool extends Tool {
     readonly meta = { id: CUP_TOOL_ID, name: "Move blocks", shortcut: "" };
     private positions = initial;
-    private selected = -1;
+    private selected = new Set<number>();
+    private lastTap?: { index: number; point: Position; time: number };
     private drag?: {
       index: number;
-      origin: Position;
+      indices: ReadonlySet<number>;
+      origins: CupAssembly;
       pointer: Position;
-      transaction: HistoryTransaction;
+      screen: Position;
+      transaction?: HistoryTransaction;
     };
     private pan?: Position;
     private snap?: ReturnType<typeof findSnap>;
@@ -44,7 +51,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         this.apply(positions);
         this.persist();
       },
-      equal: (a, b) => a.every((p, i) => p.x === b[i].x && p.y === b[i].y),
+      equal: equalAssembly,
       onCommit: () => this.persist(),
     });
 
@@ -52,11 +59,16 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       super(store);
     }
 
+    onActivate() {
+      this.notify();
+    }
+
     private notify() {
       this.getState().setToolState({
         revision: ((this.getState().toolState?.revision as number) ?? 0) + 1,
         canUndo: this.history.state.getState().canUndo,
         canRedo: this.history.state.getState().canRedo,
+        canReset: !equalAssembly(this.positions, event.initialPositions),
       });
     }
 
@@ -74,18 +86,40 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
 
     onPointerDown(input: PointerEvent, context: EventContext) {
       const index = hitBlock(event, this.positions, context.worldPos);
-      this.selected = index;
+      const screen = { x: input.clientX, y: input.clientY };
       if (index < 0) {
-        this.pan = { x: input.clientX, y: input.clientY };
+        this.selected.clear();
+        this.lastTap = undefined;
+        this.pan = screen;
       } else {
+        const group = connectedGroup(event, this.positions, [index]);
+        const previous = this.lastTap;
+        const doubleTap =
+          previous?.index === index &&
+          input.timeStamp - previous.time <= 350 &&
+          Math.hypot(screen.x - previous.point.x, screen.y - previous.point.y) <=
+            12;
+        this.lastTap = undefined;
+        if (input.shiftKey) {
+          if ([...group].every((i) => this.selected.has(i))) {
+            for (const i of group) this.selected.delete(i);
+          } else {
+            for (const i of group) this.selected.add(i);
+          }
+          this.notify();
+          return true;
+        }
+        if (doubleTap || checkModifierKey(input)) {
+          this.selected = new Set([index]);
+        } else if (!this.selected.has(index)) {
+          this.selected = group;
+        }
         this.drag = {
           index,
-          origin: this.positions[index],
+          indices: new Set(this.selected),
+          origins: this.positions,
           pointer: context.worldPos,
-          transaction: this.history.begin({
-            kind: "move",
-            label: "Move block",
-          }),
+          screen,
         };
       }
       this.notify();
@@ -102,41 +136,56 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         this.pan = { x: input.clientX, y: input.clientY };
         return true;
       }
-      if (!this.drag) return false;
-      const { index, origin, pointer } = this.drag;
-      const raw = {
-        x: origin.x + context.worldPos.x - pointer.x,
-        y: origin.y + context.worldPos.y - pointer.y,
+      const drag = this.drag;
+      if (!drag) return false;
+      if (!drag.transaction) {
+        if (
+          Math.hypot(input.clientX - drag.screen.x, input.clientY - drag.screen.y) < 4
+        )
+          return true;
+        drag.transaction = this.history.begin({
+          kind: "move",
+          label: drag.indices.size === 1 ? "Move block" : "Move blocks",
+        });
+      }
+      const delta = {
+        x: context.worldPos.x - drag.pointer.x,
+        y: context.worldPos.y - drag.pointer.y,
       };
+      const raw = drag.origins.map((p, i) =>
+        drag.indices.has(i) ? add(p, delta) : p,
+      );
       this.snap = findSnap(
         event,
-        this.positions,
-        index,
         raw,
+        drag.indices,
         24 / this.store.getState().zoom,
       );
-      const next = this.snap?.position ?? raw;
-      this.apply(this.positions.map((p, i) => (i === index ? next : p)));
+      const offset = this.snap?.offset;
+      const next = offset
+        ? raw.map((p, i) => (drag.indices.has(i) ? add(p, offset) : p))
+        : raw;
+      drag.transaction.update(() => this.apply(next));
       return true;
     }
 
-    onPointerUp() {
+    onPointerUp(input: PointerEvent) {
       const drag = this.drag;
       this.drag = undefined;
       this.pan = undefined;
-      this.snap = undefined;
-      if (drag) {
-        if (
-          canPlace(
-            event,
-            this.positions,
-            drag.index,
-            this.positions[drag.index],
-          )
-        )
-          drag.transaction.complete();
-        else drag.transaction.cancel();
+      if (drag?.transaction) {
+        drag.transaction.complete();
+        if (this.snap && !equalAssembly(drag.origins, this.positions)) {
+          this.selected = connectedGroup(event, this.positions, drag.indices);
+        }
+      } else if (drag) {
+        this.lastTap = {
+          index: drag.index,
+          point: { x: input.clientX, y: input.clientY },
+          time: input.timeStamp,
+        };
       }
+      this.snap = undefined;
       this.notify();
       return true;
     }
@@ -146,8 +195,17 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       this.drag = undefined;
       this.pan = undefined;
       this.snap = undefined;
-      this.selected = -1;
-      drag?.transaction.cancel();
+      this.selected.clear();
+      this.lastTap = undefined;
+      drag?.transaction?.cancel();
+      this.notify();
+    }
+
+    reset() {
+      this.clear();
+      this.history.execute({ kind: "reset", label: "Reset event" }, () =>
+        this.apply(event.initialPositions),
+      );
       this.notify();
     }
 
@@ -164,13 +222,21 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
 
     undo() {
       if (this.drag) this.clear();
-      else this.history.undo();
+      else {
+        this.selected.clear();
+        this.lastTap = undefined;
+        this.history.undo();
+      }
       this.notify();
     }
 
     redo() {
       if (this.drag) this.clear();
-      else this.history.redo();
+      else {
+        this.selected.clear();
+        this.lastTap = undefined;
+        this.history.redo();
+      }
       this.notify();
     }
 
@@ -200,19 +266,14 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       const overlays: WorldRenderOverlayItem[] = [];
       event.blocks.forEach((block, index) => {
         const position = this.positions[index];
-        const selected = index === this.selected;
-        const invalid =
-          selected &&
-          this.drag &&
-          !canPlace(event, this.positions, index, position);
-        const min = add(block.bounds.min, position),
-          max = add(block.bounds.max, position);
+        const selected = this.selected.has(index);
+        const { min, max } = getBlockBounds(event, this.positions, index);
         overlays.push({
           type: "rect",
           position: min,
           width: max.x - min.x,
           height: max.y - min.y,
-          strokeColor: invalid ? "#ef7777" : GOLD,
+          strokeColor: GOLD,
           opacity: selected ? 0.95 : 0.35,
           lineWidth: (selected ? 2 : 1) / zoom,
           layer: "top",
@@ -220,14 +281,14 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         for (const port of block.ports) {
           const snapped =
             this.snap &&
-            ((selected && port === this.snap.source) ||
+            ((index === this.snap.sourceIndex && port === this.snap.source) ||
               (index === this.snap.targetIndex && port === this.snap.target));
           const connected = isConnected(event, this.positions, index, port);
           const target =
             this.drag &&
             !selected &&
-            event.blocks[this.drag.index].ports.some((source) =>
-              compatible(source, port),
+            [...this.drag.indices].some((i) =>
+              event.blocks[i].ports.some((source) => compatible(source, port)),
             );
           const color = snapped || connected ? CONNECTED : GOLD;
           overlays.push({
@@ -241,6 +302,24 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
           });
         }
       });
+      for (const { min, max } of getBlockOverlaps(event, this.positions)) {
+        overlays.push(
+          {
+            type: "rect",
+            position: min,
+            width: max.x - min.x,
+            height: max.y - min.y,
+            strokeColor: "#f87171",
+            lineWidth: 1.5 / zoom,
+            opacity: 0.65,
+            layer: "top",
+          },
+          topologyLocationOverlay(
+            { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 },
+            zoom,
+          ),
+        );
+      }
       return overlays;
     }
   };
