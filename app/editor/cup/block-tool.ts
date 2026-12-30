@@ -1,4 +1,5 @@
 import { uiColors, uiStrokeWidths } from "~/editor/constants";
+import { testStartColors } from "~/editor/test-starts";
 import { Tool } from "~/editor/edit-mode/tools/tool-interface";
 import type { EditorStore } from "~/editor/editor-store";
 import type { Position } from "~/editor/elma-types";
@@ -26,7 +27,7 @@ import {
 } from "./event";
 
 export const CUP_TOOL_ID = "cup-block";
-const GOLD = "#f4c66b";
+const portColors = { input: testStartColors[0], output: testStartColors[1] };
 const CONNECTED = "#9ed8a1";
 
 export function createBlockTool(event: CupEvent, initial: CupAssembly) {
@@ -315,7 +316,8 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
                 (source) => available?.has(source) && compatible(source, port),
               ),
             );
-          const color = snapped || attached ? CONNECTED : GOLD;
+          const color =
+            snapped || attached ? CONNECTED : portColors[port.direction];
           connectors.push({
             type: "line",
             from: add(port.from, position),
