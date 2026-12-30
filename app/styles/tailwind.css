@@ -35,6 +35,11 @@
   --text-secondary: var(--color-slate-400);
 
   --background-screen: var(--color-slate-800);
+  --background-toolbar: color-mix(
+    in oklab,
+    var(--background-screen) 90%,
+    transparent
+  );
   --background-primary: var(--color-slate-700);
   --background-primary-hover: var(--color-slate-500);
   --background-primary-active: var(--color-slate-400);
@@ -97,6 +102,7 @@
     --text-color-secondary: var(--text-secondary);
 
     --background-color-screen: var(--background-screen);
+    --background-color-toolbar: var(--background-toolbar);
     --background-color-primary: var(--background-primary);
     --background-color-primary-hover: var(--background-primary-hover);
     --background-color-primary-active: var(--background-primary-active);
@@ -184,13 +190,14 @@
 
 /* Cup chrome uses the same components and tokens, including portalled dialogs. */
 :root:has(.cup-editor) {
-  --primary: #ffd45b;
+  --primary: #ffe064;
   --text-primary: #fff8de;
-  --text-secondary: #e3d09a;
-  --background-screen: #3e3515;
-  --background-primary: #574719;
-  --background-primary-hover: #725c20;
-  --background-primary-active: #846c24;
-  --border-default: #59491c;
-  --border-separator: #806c32;
+  --text-secondary: #ffdf84;
+  --background-screen: #705308;
+  --background-toolbar: #896808;
+  --background-primary: #805e0a;
+  --background-primary-hover: #8f680f;
+  --background-primary-active: #956b12;
+  --border-default: #c6a039;
+  --border-separator: #b18b29;
 }
