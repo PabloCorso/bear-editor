@@ -313,6 +313,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
               onClick={() => {
                 setConfirmReset(false);
                 getBlockTool()?.reset();
+                engineRef.current?.fitToView();
               }}
             >
               Reset
