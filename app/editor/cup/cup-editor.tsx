@@ -142,11 +142,6 @@ function CupCanvas({ event }: { event: CupEvent }) {
       state.actions.getToolState<{ canRedo: boolean }>(CUP_TOOL_ID)?.canRedo,
     ),
   );
-  const canReset = useEditor((state) =>
-    Boolean(
-      state.actions.getToolState<{ canReset: boolean }>(CUP_TOOL_ID)?.canReset,
-    ),
-  );
   const getBlockTool = () =>
     store
       .getState()
@@ -216,10 +211,8 @@ function CupCanvas({ event }: { event: CupEvent }) {
                   >
                     Download level
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
                   <DropdownMenuItem
                     iconBefore={<ArrowCounterClockwiseIcon />}
-                    disabled={!engineReady || !canReset}
                     onClick={() => setConfirmReset(true)}
                   >
                     Reset event
