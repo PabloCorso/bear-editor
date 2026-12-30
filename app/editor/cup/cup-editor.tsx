@@ -7,16 +7,17 @@ import {
   useState,
 } from "react";
 import {
+  ArrowLeftIcon,
   FileArrowDownIcon,
-  ArrowArcLeftIcon,
-  ArrowArcRightIcon,
-  KeyboardIcon,
-  CornersOutIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { CupNavigation } from "~/components/cup-navigation";
+import { useNavigate } from "react-router";
 import { ErrorPage } from "~/components/error-page";
-import { ToolButton } from "~/components/tool-button";
-import { Toolbar } from "~/components/ui/toolbar";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "~/components/ui/dropdown-menu";
+import { MainMenu } from "~/editor/edit-mode/toolbars/main-menu";
+import { HeaderToolbarLayout } from "~/editor/edit-mode/toolbars/header-toolbar-layout";
 import { PlayModeControl } from "~/editor/edit-mode/toolbars/play-mode-control";
 import { FIT_TO_VIEW_SHORTCUT } from "~/editor/edit-mode/toolbars/keyboard-shortcuts";
 import { EditorView, useEditorView } from "~/editor/edit-mode/editor-view";
@@ -36,7 +37,10 @@ import {
   type CupEvent,
 } from "./event";
 import { CUP_TOOL_ID, createBlockTool } from "./block-tool";
-import { ShortcutReferenceDialog } from "~/editor/edit-mode/toolbars/keyboard-shortcuts-dialog";
+import {
+  CanvasToolbar,
+  FitToViewButton,
+} from "~/editor/edit-mode/toolbars/canvas-toolbar";
 
 const PlayModeOverlay = lazy(() =>
   import("~/editor/play-mode/play-mode-overlay").then((module) => ({
@@ -87,6 +91,7 @@ export function CupEditor({ eventId }: { eventId: number }) {
 
 function CupCanvas({ event }: { event: CupEvent }) {
   const store = useEditorStore();
+  const navigate = useNavigate();
   useEffect(() => {
     store.getState().actions.resetLevelVisibility();
   }, [store]);
@@ -115,7 +120,6 @@ function CupCanvas({ event }: { event: CupEvent }) {
   });
   const isPlayMode = useEditorIsPlayMode();
   const modifier = useModifier();
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const canUndo = useEditor((state) =>
     Boolean(
       state.actions.getToolState<{ canUndo: boolean }>(CUP_TOOL_ID)?.canUndo,
@@ -162,9 +166,6 @@ function CupCanvas({ event }: { event: CupEvent }) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
         exportLevel();
-      } else if (event.key === "?") {
-        event.preventDefault();
-        setShortcutsOpen(true);
       }
     }
     window.addEventListener("keydown", handle);
@@ -185,91 +186,73 @@ function CupCanvas({ event }: { event: CupEvent }) {
           <PlayModeOverlay engineRef={engineRef} />
         </Suspense>
       ) : (
-        <div className="pointer-events-none absolute inset-4 z-10 flex flex-wrap content-start items-start justify-between gap-2">
-          <Toolbar className="pointer-events-auto shrink-0 gap-1">
-            <CupNavigation returnToEditor />
-            <ToolButton
-              name="Download level"
-              shortcut={`${modifier} + S`}
-              disabled={!engineReady || saving}
-              onClick={exportLevel}
-            >
-              <FileArrowDownIcon />
-            </ToolButton>
-            <ToolButton
-              name="Fit to view"
-              shortcut={FIT_TO_VIEW_SHORTCUT}
-              disabled={!engineReady}
-              onClick={() => engineRef.current?.fitToView()}
-            >
-              <CornersOutIcon />
-            </ToolButton>
-            <ToolButton
-              name="Shortcuts"
-              shortcut="?"
-              onClick={() => setShortcutsOpen(true)}
-            >
-              <KeyboardIcon />
-            </ToolButton>
-          </Toolbar>
-          <Toolbar className="pointer-events-auto order-last gap-1 sm:order-none">
-            <ToolButton
-              name="Undo"
-              shortcut={`${modifier} + Z`}
-              disabled={!canUndo}
-              onClick={() => getBlockTool()?.undo()}
-            >
-              <ArrowArcLeftIcon />
-            </ToolButton>
-            <ToolButton
-              name="Redo"
-              shortcut={`${modifier} + Shift + Z`}
-              disabled={!canRedo}
-              onClick={() => getBlockTool()?.redo()}
-            >
-              <ArrowArcRightIcon />
-            </ToolButton>
-          </Toolbar>
-          <Toolbar className="pointer-events-auto min-w-0 gap-2">
-            <span className="min-w-0 truncate px-1 text-sm font-medium sm:px-3">
-              Event {event.id} · {event.title}
-            </span>
-            <PlayModeControl disabled={!engineReady} />
-          </Toolbar>
+        <div className="pointer-events-none absolute inset-4 z-10 flex flex-col justify-between gap-2">
+          <div className="relative z-10">
+            <HeaderToolbarLayout
+              left={
+                <MainMenu>
+                  <DropdownMenuItem
+                    iconBefore={<FileArrowDownIcon />}
+                    shortcut={`${modifier} + S`}
+                    disabled={!engineReady || saving}
+                    onClick={exportLevel}
+                  >
+                    Download level
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    iconBefore={<ArrowLeftIcon />}
+                    onClick={() => void navigate("/")}
+                  >
+                    Back to editor
+                  </DropdownMenuItem>
+                </MainMenu>
+              }
+              right={<PlayModeControl disabled={!engineReady} />}
+            />
+          </div>
+          <CanvasToolbar
+            className="self-end"
+            engineRef={engineRef}
+            history={{
+              canUndo,
+              canRedo,
+              undo: () => getBlockTool()?.undo(),
+              redo: () => getBlockTool()?.redo(),
+            }}
+            canvasOptions={<FitToViewButton disabled={!engineReady} />}
+            shortcutGroups={[
+              {
+                title: "Blocks",
+                items: [
+                  { shortcut: `${modifier} + Z`, label: "Undo" },
+                  {
+                    shortcut: `${modifier} + Y / ${modifier} + Shift + Z`,
+                    label: "Redo",
+                  },
+                  { shortcut: "Esc", label: "Cancel move" },
+                ],
+              },
+              {
+                title: "Canvas",
+                items: [
+                  { shortcut: FIT_TO_VIEW_SHORTCUT, label: "Fit to view" },
+                  { shortcut: ["+", "-"], label: "Zoom in / out" },
+                  { shortcut: ["←", "↑", "→", "↓"], label: "Pan canvas" },
+                ],
+              },
+              {
+                title: "Level",
+                items: [
+                  { shortcut: "Enter", label: "Play mode" },
+                  { shortcut: "Esc", label: "Stop play mode" },
+                  { shortcut: `${modifier} + S`, label: "Download level" },
+                  { shortcut: "?", label: "Shortcuts" },
+                ],
+              },
+            ]}
+          />
         </div>
-      )}
-      {shortcutsOpen && (
-        <ShortcutReferenceDialog
-          open={shortcutsOpen}
-          onOpenChange={setShortcutsOpen}
-          shortcutGroups={[
-            {
-              title: "Blocks",
-              items: [
-                { shortcut: `${modifier} + Z`, label: "Undo" },
-                { shortcut: `${modifier} + Shift + Z`, label: "Redo" },
-                { shortcut: "Esc", label: "Cancel move" },
-              ],
-            },
-            {
-              title: "Canvas",
-              items: [
-                { shortcut: FIT_TO_VIEW_SHORTCUT, label: "Fit to view" },
-                { shortcut: ["+", "-"], label: "Zoom in / out" },
-                { shortcut: ["↑", "↓", "←", "→"], label: "Pan canvas" },
-              ],
-            },
-            {
-              title: "Level",
-              items: [
-                { shortcut: "Enter", label: "Play mode" },
-                { shortcut: "Esc", label: "Stop play mode" },
-                { shortcut: `${modifier} + S`, label: "Download level" },
-                { shortcut: "?", label: "Shortcuts" },
-              ],
-            },
-          ]}
-        />
       )}
     </div>
   );

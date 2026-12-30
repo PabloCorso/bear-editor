@@ -72,7 +72,18 @@ type ShortcutSubItem = {
 
 type Shortcut = string | string[];
 
-export function KeyboardShortcutsDialog(props: DialogProps) {
+export function KeyboardShortcutsDialog({
+  shortcutGroups,
+  ...props
+}: DialogProps & { shortcutGroups?: ShortcutGroup[] }) {
+  return shortcutGroups ? (
+    <ShortcutReferenceDialog {...props} shortcutGroups={shortcutGroups} />
+  ) : (
+    <EditorKeyboardShortcutsDialog {...props} />
+  );
+}
+
+function EditorKeyboardShortcutsDialog(props: DialogProps) {
   const modifier = useModifier();
   const alternateModifier = useAlternateModifier() || "Alt";
   const killerSprite = useLgrSprite("qkiller");
