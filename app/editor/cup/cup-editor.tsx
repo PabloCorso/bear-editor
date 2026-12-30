@@ -12,6 +12,7 @@ import {
   FileArrowDownIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { useNavigate } from "react-router";
+import { useLgrAssets } from "~/components/use-lgr-assets";
 import { ErrorPage } from "~/components/error-page";
 import { Button } from "~/components/ui/button";
 import {
@@ -60,13 +61,14 @@ const PlayModeOverlay = lazy(() =>
 );
 
 export function CupEditor({ eventId }: { eventId: number }) {
+  const { lgr } = useLgrAssets();
   const [event, setEvent] = useState<CupEvent>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    void loadCupEvent(eventId).then(
+    void loadCupEvent(eventId, lgr).then(
       (event) => {
         if (!cancelled) setEvent(event);
       },
@@ -78,7 +80,7 @@ export function CupEditor({ eventId }: { eventId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [eventId, attempt]);
+  }, [eventId, attempt, lgr]);
 
   if (failed)
     return (

@@ -3,6 +3,14 @@ import polygonClipping, {
   type Polygon as ClipPolygon,
   type Ring,
 } from "polygon-clipping";
+import type { LgrAssets } from "~/components/lgr-assets";
+import { ELMA_PIXEL_SCALE, GRASS_FILL_DEPTH } from "~/editor/constants";
+import { getKuskiSelectionCircles } from "~/editor/kuski-geometry";
+import { getEditorGrassBounds } from "~/editor/render/grass-renderer";
+import { getObjectBoundsRadius } from "~/editor/render/object-assets";
+import { getPictureWorldDimensions } from "~/editor/render/picture-metrics";
+import { getSimpleGrassFillQuads } from "~/editor/render/webgl-geometry";
+import { getGrassEdgeIndices } from "~/editor/render/world-geometry";
 import type { EditorLevel, Polygon, Position } from "~/editor/elma-types";
 import { getClosestPointOnLineSegment } from "~/editor/helpers/coordinate-helpers";
 import { getBuiltinLevel } from "~/editor/helpers/level-parser";
@@ -19,6 +27,7 @@ export type CupPort = {
 export type CupBlock = {
   id: string;
   bounds: { min: Position; max: Position };
+  terrainBounds: { min: Position; max: Position };
   ports: CupPort[];
   terrain: MultiPolygon;
   grass: Polygon[];
@@ -83,15 +92,23 @@ export function hitBlock(
   positions: CupAssembly,
   point: Position,
 ) {
-  return event.blocks.findIndex((block, index) => {
+  const contains = (bounds: CupBlock["bounds"], index: number) => {
     const local = subtract(point, positions[index]);
     return (
-      local.x >= block.bounds.min.x &&
-      local.x <= block.bounds.max.x &&
-      local.y >= block.bounds.min.y &&
-      local.y <= block.bounds.max.y
+      local.x >= bounds.min.x &&
+      local.x <= bounds.max.x &&
+      local.y >= bounds.min.y &&
+      local.y <= bounds.max.y
     );
-  });
+  };
+  // Artwork may extend over a neighbour. Prefer its terrain before checking
+  // the larger visual bounds so an overhang cannot steal the whole block.
+  const terrain = event.blocks.findIndex((block, index) =>
+    contains(block.terrainBounds, index),
+  );
+  return terrain >= 0
+    ? terrain
+    : event.blocks.findIndex((block, index) => contains(block.bounds, index));
 }
 
 export function compatible(a: CupPort, b: CupPort) {
@@ -393,7 +410,78 @@ function clipGrass(polygon: Polygon, left: number, right: number): Polygon[] {
   }));
 }
 
-export function createWarmUpEvent(level: EditorLevel): CupEvent {
+function boundsFromPoints(points: Position[]): CupBlock["bounds"] {
+  const { minX, minY, maxX, maxY } = getPolygonBounds(points);
+  return { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } };
+}
+
+function getVisualBlockBounds(
+  terrainBounds: CupBlock["bounds"],
+  grass: Polygon[],
+  content: CupBlock["content"],
+  assets: LgrAssets | null,
+): CupBlock["bounds"] {
+  const points = [terrainBounds.min, terrainBounds.max];
+  const includeCircle = ({ x, y }: Position, radius: number) => {
+    points.push(
+      { x: x - radius, y: y - radius },
+      { x: x + radius, y: y + radius },
+    );
+  };
+  for (const polygon of grass) {
+    points.push(...polygon.vertices);
+    const bounds = assets && getEditorGrassBounds(polygon.vertices, assets);
+    if (bounds) {
+      // Grass is rasterized on a world pixel grid. Allow a pixel for rounding
+      // when this block is translated, not for arbitrary block padding.
+      points.push(
+        {
+          x: bounds.minX - ELMA_PIXEL_SCALE,
+          y: bounds.minY - ELMA_PIXEL_SCALE,
+        },
+        {
+          x: bounds.maxX + ELMA_PIXEL_SCALE,
+          y: bounds.maxY + ELMA_PIXEL_SCALE,
+        },
+      );
+    } else {
+      points.push(
+        ...getSimpleGrassFillQuads({
+          vertices: polygon.vertices,
+          grassEdgeIndices: getGrassEdgeIndices(polygon.vertices),
+          zoom: 1,
+          depth: GRASS_FILL_DEPTH,
+        }).flat(),
+      );
+    }
+  }
+  for (const point of [
+    ...content.apples.map((apple) => apple.position),
+    ...content.killers,
+    ...content.flowers,
+  ]) {
+    includeCircle(point, getObjectBoundsRadius());
+  }
+  if (content.start) {
+    for (const circle of getKuskiSelectionCircles({ start: content.start }))
+      includeCircle(circle, circle.radius);
+  }
+  for (const picture of content.pictures) {
+    points.push(picture.position);
+    const size = getPictureWorldDimensions(picture, assets);
+    if (size)
+      points.push({
+        x: picture.position.x + size.width,
+        y: picture.position.y + size.height,
+      });
+  }
+  return boundsFromPoints(points);
+}
+
+export function createWarmUpEvent(
+  level: EditorLevel,
+  assets: LgrAssets | null = null,
+): CupEvent {
   const solid = level.polygons.filter((p) => !p.grass);
   const area = polygonClipping.xor(
     toRing(solid[0]),
@@ -408,8 +496,11 @@ export function createWarmUpEvent(level: EditorLevel): CupEvent {
   const count = 4,
     width = (right - left) / count;
   const blocks = Array.from({ length: count }, (_, index): CupBlock => {
-    const x1 = left + width * index,
-      x2 = index === count - 1 ? right : left + width * (index + 1);
+    // Give the slanted end walls the same vertical mating edges as the
+    // interior cuts. Keep interior cut positions unchanged.
+    const endInset = Math.min(0.06, width / 4);
+    const x1 = index === 0 ? left + endInset : left + width * index,
+      x2 = index === count - 1 ? right - endInset : left + width * (index + 1);
     const terrain = polygonClipping.intersection(area, [
       [
         [x1, minY],
@@ -445,33 +536,33 @@ export function createWarmUpEvent(level: EditorLevel): CupEvent {
         }
       }
     }
-    // Use the actual outer contour(s), not the clipping rectangle or grass.
-    const {
-      minX,
-      minY: blockMinY,
-      maxX,
-      maxY: blockMaxY,
-    } = getPolygonBounds(
+    const terrainBounds = boundsFromPoints(
       terrain.flatMap(([outer]) => outer.map(([x, y]) => ({ x, y }))),
     );
+    const grass = level.polygons
+      .filter((p) => p.grass)
+      .flatMap((p) =>
+        clipGrass(
+          p,
+          index === 0 ? -Infinity : x1,
+          index === count - 1 ? Infinity : x2,
+        ),
+      );
+    const content = {
+      apples: level.apples.filter((a) => belongs(a.position)),
+      killers: level.killers.filter(belongs),
+      flowers: level.flowers.filter(belongs),
+      pictures: level.pictures.filter((p) => belongs(p.position)),
+      start: belongs(level.start) ? level.start : undefined,
+    };
     return {
       id: String(index + 1),
-      bounds: {
-        min: { x: minX, y: blockMinY },
-        max: { x: maxX, y: blockMaxY },
-      },
+      bounds: getVisualBlockBounds(terrainBounds, grass, content, assets),
+      terrainBounds,
       ports,
       terrain,
-      grass: level.polygons
-        .filter((p) => p.grass)
-        .flatMap((p) => clipGrass(p, x1, x2)),
-      content: {
-        apples: level.apples.filter((a) => belongs(a.position)),
-        killers: level.killers.filter(belongs),
-        flowers: level.flowers.filter(belongs),
-        pictures: level.pictures.filter((p) => belongs(p.position)),
-        start: belongs(level.start) ? level.start : undefined,
-      },
+      grass,
+      content,
     };
   });
   // Arrange the scrambled blocks horizontally with a gap between each.
@@ -493,11 +584,13 @@ export function createWarmUpEvent(level: EditorLevel): CupEvent {
   };
 }
 
-export async function loadCupEvent(id: number) {
+export async function loadCupEvent(id: number, assets?: LgrAssets) {
   if (id !== 1) throw new Error("Unknown Cup event");
-  return createWarmUpEvent(
-    await getBuiltinLevel(`${getInternalLevelAssetName(1)}.lev`),
-  );
+  const [level] = await Promise.all([
+    getBuiltinLevel(`${getInternalLevelAssetName(1)}.lev`),
+    assets?.load().catch(() => undefined),
+  ]);
+  return createWarmUpEvent(level, assets?.isReady() ? assets : null);
 }
 
 const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v1`;
