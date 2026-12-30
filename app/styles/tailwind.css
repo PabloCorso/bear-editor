@@ -208,22 +208,22 @@
 
 /* Cup chrome uses the same components and tokens, including portalled dialogs. */
 :root:has(.cup-editor) {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --ground: #fff3c4;
-  --primary: #77551c;
-  --text-primary: #241e16;
-  --text-secondary: #574633;
+  --ground: #30240e;
+  --primary: #f5cd6d;
+  --text-primary: white;
+  --text-secondary: #f3e4bf;
   --text-shortcut: var(--text-secondary);
-  --background-screen: #f5e8cd;
+  --background-screen: #59430f;
   --background-toolbar: var(--background-screen);
-  --background-field: #fff8e9;
-  --background-primary: #ead9b4;
-  --background-primary-hover: #e2cc9b;
-  --background-primary-active: #d6bb80;
+  --background-field: #48340c;
+  --background-primary: #6a5016;
+  --background-primary-hover: #745719;
+  --background-primary-active: #7e601c;
   --background-menu-active: var(--background-primary-active);
-  --background-overlay: #30250d66;
-  --border-default: #b8a17c;
-  --border-field: #987d53;
-  --border-separator: #cdb995;
+  --background-overlay: #17100699;
+  --border-default: #806326;
+  --border-field: #b59652;
+  --border-separator: #94742e;
 }
