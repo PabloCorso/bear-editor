@@ -73,28 +73,6 @@ export function getBlockBounds(
   return { min: add(min, positions[index]), max: add(max, positions[index]) };
 }
 
-// Report overlaps without restricting placement. The block bounds are a
-// conservative first pass; terrain union and play validation are independent.
-export function getBlockOverlaps(event: CupEvent, positions: CupAssembly) {
-  const bounds = event.blocks.map((_, i) => getBlockBounds(event, positions, i));
-  const overlaps: CupBlock["bounds"][] = [];
-  for (const [i, a] of bounds.entries()) {
-    for (const b of bounds.slice(i + 1)) {
-      const min = {
-        x: Math.max(a.min.x, b.min.x),
-        y: Math.max(a.min.y, b.min.y),
-      };
-      const max = {
-        x: Math.min(a.max.x, b.max.x),
-        y: Math.min(a.max.y, b.max.y),
-      };
-      if (max.x - min.x > EPSILON && max.y - min.y > EPSILON)
-        overlaps.push({ min, max });
-    }
-  }
-  return overlaps;
-}
-
 export function hitBlock(
   event: CupEvent,
   positions: CupAssembly,

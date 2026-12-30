@@ -7,7 +7,7 @@ import {
   createTransactionHistory,
   type HistoryTransaction,
 } from "~/editor/history/transaction-history";
-import { topologyLocationOverlay } from "~/editor/edit-mode/scene/topology-overlays";
+import { getIntersectionOverlays } from "~/editor/edit-mode/scene/topology-overlays";
 import { checkModifierKey } from "~/utils/misc";
 import {
   add,
@@ -19,7 +19,6 @@ import {
   equalAssembly,
   findSnap,
   getBlockBounds,
-  getBlockOverlaps,
   hitBlock,
   saveAssembly,
   type CupAssembly,
@@ -260,7 +259,8 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
     }
 
     getWorldOverlays(): WorldRenderOverlayItem[] {
-      const zoom = this.store.getState().zoom;
+      const state = this.store.getState();
+      const zoom = state.zoom;
       const overlays: WorldRenderOverlayItem[] = [];
       const connected = connectedPorts(event, this.positions);
       const available = this.drag
@@ -307,24 +307,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
           });
         }
       });
-      for (const { min, max } of getBlockOverlaps(event, this.positions)) {
-        overlays.push(
-          {
-            type: "rect",
-            position: min,
-            width: max.x - min.x,
-            height: max.y - min.y,
-            strokeColor: "#f87171",
-            lineWidth: 1.5 / zoom,
-            opacity: 0.65,
-            layer: "top",
-          },
-          topologyLocationOverlay(
-            { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 },
-            zoom,
-          ),
-        );
-      }
+      overlays.push(...getIntersectionOverlays(state));
       return overlays;
     }
   };

@@ -1,21 +1,21 @@
-import type { Position } from "~/editor/elma-types";
 import type { EditorState } from "~/editor/editor-state";
 import {
   getLevelTopology,
   type TopologyAssets,
+  type TopologyIssue,
 } from "~/editor/helpers/level-topology";
 import { EOL_LEVEL_LIMITS } from "~/editor/helpers/level-limits";
 import { uiColors } from "~/editor/constants";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 
-export function topologyLocationOverlay(
-  position: Position,
+function topologyLocationOverlays(
+  issue: TopologyIssue,
   zoom: number,
   color = "#f87171",
   active = false,
-): WorldRenderOverlayItem {
+): WorldRenderOverlayItem[] {
   const size = (active ? 18 : 12) / zoom;
-  return {
+  return issue.locations.slice(0, 200).map((position) => ({
     type: "rect",
     position: { x: position.x - size / 2, y: position.y - size / 2 },
     width: size,
@@ -24,7 +24,19 @@ export function topologyLocationOverlay(
     lineWidth: (active ? 2 : 1.5) / zoom,
     opacity: active ? 1 : 0.65,
     layer: "top",
-  };
+  }));
+}
+
+// A lightweight canvas-only view of the same topology findings.
+export function getIntersectionOverlays(
+  state: EditorState,
+): WorldRenderOverlayItem[] {
+  if (state.isPlayMode) return [];
+  return getLevelTopology(state).issues.flatMap((issue) =>
+    issue.type === "polygon-intersection" || issue.type === "self-intersection"
+      ? topologyLocationOverlays(issue, state.zoom)
+      : [],
+  );
 }
 
 export function getTopologyOverlays(
@@ -51,9 +63,7 @@ export function getTopologyOverlays(
     const active = activeIssueIds.has(issue.id);
     const color = warningIssueIds.has(issue.id) ? "#fbbf24" : "#f87171";
     // All locations stay visible while checking. Highlight the active check.
-    for (const position of issue.locations.slice(0, 200)) {
-      overlays.push(topologyLocationOverlay(position, state.zoom, color, active));
-    }
+    overlays.push(...topologyLocationOverlays(issue, state.zoom, color, active));
     if (active) {
       const affected = new Set(issue.vertices);
       for (const polygon of state.polygons) {
