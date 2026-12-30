@@ -211,19 +211,19 @@
   color-scheme: light;
 
   --ground: #fff3c4;
-  --primary: #74500b;
-  --text-primary: #211a08;
-  --text-secondary: #59400b;
+  --primary: #77551c;
+  --text-primary: #241e16;
+  --text-secondary: #574633;
   --text-shortcut: var(--text-secondary);
-  --background-screen: #fff0b0;
-  --background-toolbar: #f6d64a;
-  --background-field: #fff6d6;
-  --background-primary: #f4d66c;
-  --background-primary-hover: #edbe37;
-  --background-primary-active: #dfad25;
+  --background-screen: #f5e8cd;
+  --background-toolbar: var(--background-screen);
+  --background-field: #fff8e9;
+  --background-primary: #ead9b4;
+  --background-primary-hover: #e2cc9b;
+  --background-primary-active: #d6bb80;
   --background-menu-active: var(--background-primary-active);
   --background-overlay: #30250d66;
-  --border-default: #aa811a;
-  --border-field: #b38d2b;
-  --border-separator: #b68e2c;
+  --border-default: #b8a17c;
+  --border-field: #987d53;
+  --border-separator: #cdb995;
 }
