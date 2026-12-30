@@ -34,13 +34,19 @@ export function EditorView({ className, ...props }: EditorViewProps) {
   );
 }
 
+export type EditorToolConstructor = new (
+  store: import("~/editor/editor-store").EditorStore,
+) => import("./tools/tool-interface").Tool;
+
 type UseEditorViewOptions = {
+  tools?: EditorToolConstructor[];
   initialDocument?: InitialDocument;
   rendererBackend?: WorldSceneRendererBackend;
 };
 
 export function useEditorView({
   initialDocument,
+  tools,
   rendererBackend = "webgl",
 }: UseEditorViewOptions) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -126,7 +132,8 @@ export function useEditorView({
       performance.mark("bear:engine-start");
       engineRef.current = new runtime.EditorEngine(canvas, {
         store,
-        tools: runtime.editorTools,
+        tools: tools ?? runtime.editorTools,
+        initialToolId: store.getState().activeToolId,
         lgrAssets: editorLgrAssets ?? undefined,
         initialDocument: initialDocument?.document,
         rendererBackend,
@@ -154,6 +161,7 @@ export function useEditorView({
     },
     [
       runtime,
+      tools,
       store,
       initialDocument?.document,
       initialDocument?.status,

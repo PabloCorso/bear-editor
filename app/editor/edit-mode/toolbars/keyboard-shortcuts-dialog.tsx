@@ -52,7 +52,7 @@ import {
   getAdjustmentShortcutKeys,
 } from "./keyboard-shortcuts";
 
-type ShortcutGroup = {
+export type ShortcutGroup = {
   title: string;
   items: ShortcutItem[];
 };
@@ -101,6 +101,13 @@ export function KeyboardShortcutsDialog(props: DialogProps) {
     },
   );
 
+  return <ShortcutReferenceDialog {...props} shortcutGroups={shortcutGroups} />;
+}
+
+export function ShortcutReferenceDialog({
+  shortcutGroups,
+  ...props
+}: DialogProps & { shortcutGroups: ShortcutGroup[] }) {
   return (
     <Dialog {...props}>
       <DialogContent className="grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-xl">

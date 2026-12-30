@@ -1,3 +1,4 @@
+import { PlayModeControl } from "./play-mode-control";
 import { trackEvent } from "~/analytics";
 import { ShareButton } from "~/editor/collaboration/controls";
 import { canEditRoom } from "~/editor/collaboration/types";
@@ -12,7 +13,6 @@ import {
 } from "~/editor/helpers/level-title";
 import { Input } from "~/components/ui/input";
 import {
-  useEditorIsPlayMode,
   useEditorActions,
   useEditorActiveTool,
   useEditorDocumentSession,
@@ -49,7 +49,6 @@ import {
   FolderOpenIcon,
   ImageIcon,
   GearIcon,
-  XIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import {
   getDefaultLevel,
@@ -81,8 +80,8 @@ import { LevelVisibilityControl } from "./level-visibility-control";
 import { LevelPropertiesControl } from "./level-properties-control";
 import type { EditorDocumentOrigin } from "~/editor/editor-state";
 import { TopologyCheck } from "./topology-check-button";
+import { CupNavigation } from "~/components/cup-navigation";
 import { Logo } from "~/components/logo";
-import { ToolButton } from "~/components/tool-button";
 import {
   Tooltip,
   TooltipContent,
@@ -131,7 +130,9 @@ const ElmaOnlineImportDialog = lazy(() =>
   })),
 );
 const AiGuideDialog = lazy(() =>
-  import("./ai-guide-dialog").then((module) => ({ default: module.AiGuideDialog })),
+  import("./ai-guide-dialog").then((module) => ({
+    default: module.AiGuideDialog,
+  })),
 );
 const ExportImageDialog = lazy(() =>
   import("./export-image-dialog").then((module) => ({
@@ -493,6 +494,7 @@ export function HeaderToolbar({
               setSettingsOpen(true);
             }}
           />
+          <CupNavigation />
           <LevelVisibilityControl />
           <LayersControl />
           <LevelPropertiesControl
@@ -527,6 +529,7 @@ export function HeaderToolbar({
                 setSettingsOpen(true);
               }}
             />
+            <CupNavigation />
             <LevelVisibilityControl />
             <LayersControl />
           </Toolbar>
@@ -607,21 +610,6 @@ export function HeaderToolbar({
         </Suspense>
       )}
     </>
-  );
-}
-
-function PlayModeControl() {
-  const { startPlayMode, stopPlayMode } = useEditorActions();
-  const isPlayMode = useEditorIsPlayMode();
-
-  return (
-    <ToolButton
-      name={isPlayMode ? "Stop play mode" : "Play mode"}
-      shortcut={isPlayMode ? "Escape" : "Enter"}
-      onClick={isPlayMode ? stopPlayMode : () => startPlayMode()}
-    >
-      {isPlayMode ? <XIcon /> : <CaretRightIcon weight="fill" />}
-    </ToolButton>
   );
 }
 

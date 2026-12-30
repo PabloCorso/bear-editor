@@ -101,10 +101,16 @@ function loadVertexEdgeClickBehavior(
   return "default";
 }
 
-export function loadEditorPreferences(): EditorPreferences {
-  const persistedPreferences = parseStoredItem<PersistedEditorPreferences>(
-    EDITOR_PREFERENCES_STORAGE_KEY,
-  );
+export function loadEditorPreferences(
+  key = EDITOR_PREFERENCES_STORAGE_KEY,
+): EditorPreferences {
+  const persistedPreferences =
+    parseStoredItem<PersistedEditorPreferences>(key) ??
+    (key !== EDITOR_PREFERENCES_STORAGE_KEY
+      ? parseStoredItem<PersistedEditorPreferences>(
+          EDITOR_PREFERENCES_STORAGE_KEY,
+        )
+      : undefined);
   const preferences = persistedPreferences?.preferences;
   const savedPlaySettings = preferences?.playSettings;
   const savedNavigation = preferences?.cameraNavigation;

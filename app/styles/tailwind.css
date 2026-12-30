@@ -181,3 +181,15 @@
     transform: rotate(360deg);
   }
 }
+
+/* Cup chrome uses the same components and tokens, including portalled dialogs. */
+:root:has(.cup-editor) {
+  --primary: #f4c66b;
+  --text-secondary: #c4b59c;
+  --background-screen: #30271c;
+  --background-primary: #493924;
+  --background-primary-hover: #74562d;
+  --background-primary-active: #937041;
+  --border-default: #3a2b1d;
+  --border-separator: #6b5337;
+}

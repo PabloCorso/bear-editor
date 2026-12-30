@@ -203,6 +203,7 @@ export class EditorEngine {
   private riderNameTags: RiderNameTags;
   private canvas: HTMLCanvasElement;
   private worldRenderer: WorldSceneRenderer | undefined;
+  private readonly initialToolId: string;
   private readonly rendererBackend: WorldSceneRendererBackend;
   private animationId: number | null = null;
   private needsRender = true;
@@ -289,6 +290,7 @@ export class EditorEngine {
     this.riderNameTags = new RiderNameTags(canvas);
     this.worldRenderer = worldRenderer;
     this.rendererBackend = rendererBackend;
+    this.initialToolId = initialToolId;
     canvas.addEventListener("webglcontextlost", this.handleContextLost);
     canvas.addEventListener("webglcontextrestored", this.handleContextRestored);
 
@@ -1206,6 +1208,7 @@ export class EditorEngine {
     const variant = vertexVariantShortcuts[key];
     if (
       variant &&
+      state.toolsMap.has(defaultTools.vertex.id) &&
       !event.metaKey &&
       !event.ctrlKey &&
       !event.altKey &&
@@ -1247,7 +1250,10 @@ export class EditorEngine {
       return;
     }
 
-    if (matchesKeyboardShortcut(event, objectToolGroup.shortcut)) {
+    if (
+      state.toolsMap.has(state.lastObjectToolId) &&
+      matchesKeyboardShortcut(event, objectToolGroup.shortcut)
+    ) {
       if (!event.repeat) {
         const isObjectToolActive = objectToolIds.includes(state.activeToolId);
         if (!isObjectToolActive) {
@@ -1319,7 +1325,7 @@ export class EditorEngine {
 
     this.refreshSelectionHoverForModifierKeys(state, event);
 
-    if (modifier && key === "A") {
+    if (modifier && key === "A" && state.toolsMap.has(defaultTools.select.id)) {
       if (state.activeToolId !== "select") {
         state.actions.activateTool("select");
       }
@@ -1420,6 +1426,13 @@ export class EditorEngine {
     const shortcuts: Record<string, () => void> = {
       Enter: () => {
         if (
+          event.defaultPrevented ||
+          (event.target instanceof Element &&
+            event.target.closest('button, a, [role="dialog"]')) ||
+          state.actions.getActiveTool()?.isInteracting?.()
+        )
+          return;
+        if (
           state.activeToolId === "select" &&
           !event.metaKey &&
           !event.ctrlKey &&
@@ -1455,7 +1468,7 @@ export class EditorEngine {
         state.actions.startPlayMode();
         event.preventDefault();
       },
-      Escape: () => state.actions.activateTool("select"),
+      Escape: () => state.actions.activateTool(this.initialToolId),
     };
     const zoomDelta = getAdjustmentDelta(event.key, "primary");
     if (zoomDelta) this.zoomInOut(zoomDelta * this.zoomStep);
