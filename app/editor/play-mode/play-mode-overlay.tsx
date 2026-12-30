@@ -923,12 +923,12 @@ export function PlayModeOverlay({
             {playSettings.showFps ? (
               <span
                 ref={fpsTextRef}
-                className="font-mono text-sm text-primary tabular-nums"
+                className="font-mono text-sm text-white tabular-nums"
               />
             ) : null}
             <span
               ref={playTimeTextRef}
-              className="text-right font-mono text-2xl font-bold text-primary tabular-nums"
+              className="text-right font-mono text-2xl font-bold text-white tabular-nums"
             >
               {lastPlayTimeRef.current}
             </span>

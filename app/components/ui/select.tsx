@@ -19,7 +19,7 @@ export function SelectTrigger({
       className={cn(
         buttonVariants({ size: "md" }),
         variant === "default" &&
-          "min-w-36 justify-between border border-gray-600 bg-gray-700 text-left font-semibold data-[placeholder]:text-white/45",
+          "min-w-36 justify-between border border-field bg-field text-left font-semibold data-[placeholder]:text-shortcut",
         className,
       )}
       {...props}
@@ -95,11 +95,11 @@ export function SelectContent({
             className,
           )}
         >
-          <SelectPrimitive.ScrollUpArrow className="-mx-1 -mt-1 flex h-6 items-center justify-center bg-screen text-white/60">
+          <SelectPrimitive.ScrollUpArrow className="-mx-1 -mt-1 flex h-6 items-center justify-center bg-screen text-primary/60">
             <CaretDownIcon className="rotate-180" />
           </SelectPrimitive.ScrollUpArrow>
           <SelectPrimitive.List>{children}</SelectPrimitive.List>
-          <SelectPrimitive.ScrollDownArrow className="-mx-1 -mb-1 flex h-6 items-center justify-center bg-screen text-white/60">
+          <SelectPrimitive.ScrollDownArrow className="-mx-1 -mb-1 flex h-6 items-center justify-center bg-screen text-primary/60">
             <CaretDownIcon />
           </SelectPrimitive.ScrollDownArrow>
         </SelectPrimitive.Popup>
@@ -145,7 +145,7 @@ export function SelectItem({
         {children}
       </SelectPrimitive.ItemText>
       {iconAfter ? <Icon className="ml-auto">{iconAfter}</Icon> : null}
-      <SelectPrimitive.ItemIndicator className="absolute right-2 inline-flex items-center text-white/80">
+      <SelectPrimitive.ItemIndicator className="absolute right-2 inline-flex items-center text-primary/80">
         <Icon size="sm">
           <CheckIcon />
         </Icon>

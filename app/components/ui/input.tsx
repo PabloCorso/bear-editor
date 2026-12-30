@@ -2,7 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "~/utils/misc";
 
 export const inputVariants = cva(
-  "min-w-0 rounded border border-gray-600 bg-gray-700 text-white outline-hidden placeholder:text-secondary focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-40",
+  "min-w-0 rounded border border-field bg-field text-primary outline-hidden placeholder:text-secondary focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-40",
   {
     variants: {
       size: {

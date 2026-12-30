@@ -22,7 +22,7 @@ export function DropdownMenuTrigger({
 export const DropdownMenuTriggerIcon = CaretDownIcon;
 
 const itemClassName = cn(
-  "relative flex items-center gap-1.5 rounded-xs px-2 py-1.5 text-sm outline-hidden transition-colors select-none hover:bg-primary focus-visible:bg-primary active:bg-slate-600/70 focus-visible:active:bg-slate-600/70 data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-primary data-highlighted:active:bg-slate-600/70",
+  "relative flex items-center gap-1.5 rounded-xs px-2 py-1.5 text-sm outline-hidden transition-colors select-none hover:bg-primary focus-visible:bg-primary active:bg-menu-active focus-visible:active:bg-menu-active data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-primary data-highlighted:active:bg-menu-active",
 );
 
 export function DropdownMenuItem({
@@ -45,7 +45,7 @@ export function DropdownMenuItem({
       {iconBefore ? <Icon className="opacity-75">{iconBefore}</Icon> : null}
       {children}
       {shortcut ? (
-        <span className="ml-auto pl-2 text-xs text-white/45">{shortcut}</span>
+        <span className="ml-auto pl-2 text-xs text-shortcut">{shortcut}</span>
       ) : null}
       {iconAfter ? <Icon className="ml-auto">{iconAfter}</Icon> : null}
     </DropdownMenuPrimitive.Item>
@@ -100,7 +100,7 @@ export function DropdownMenuSubTrigger({
       {iconBefore ? <Icon className="opacity-75">{iconBefore}</Icon> : null}
       {children}
       {shortcut ? (
-        <span className="ml-auto pl-2 text-xs text-white/45">{shortcut}</span>
+        <span className="ml-auto pl-2 text-xs text-shortcut">{shortcut}</span>
       ) : null}
       {iconAfter ? (
         <Icon size="xs" className="ml-auto">

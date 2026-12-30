@@ -178,7 +178,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
       {isPlayMode ? (
         <Suspense
           fallback={
-            <div className="absolute inset-0 flex items-center justify-center bg-black/20 text-sm">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/20 text-sm text-white">
               Starting play mode
             </div>
           }
