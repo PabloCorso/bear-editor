@@ -20,13 +20,13 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type ChangeEvent,
   type ReactNode,
 } from "react";
 import { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import {
   useVertexEdgeClickPreference,
-  useEditorLevelFolderName,
   usePlayModeZoom,
   usePlaySettings,
   useEditorStore,
@@ -47,7 +47,6 @@ import {
 import type { EditorLevel } from "~/editor/elma-types";
 import { defaultLevelVisibility } from "~/editor/level-visibility";
 import { defaultAutoGrassOptions } from "~/editor/helpers/auto-grass";
-import { supportsFilePickers } from "~/editor/helpers/file-session";
 import { getFileHandle } from "~/editor/helpers/file-system-access";
 import {
   Dialog,
@@ -71,7 +70,6 @@ import {
   type VertexEdgeClickBehavior,
 } from "~/editor/editor-preference-types";
 import { cn, useModifier } from "~/utils/misc";
-import { useForceUpdate } from "@mantine/hooks";
 import {
   DEFAULT_PLAY_MODE_ZOOM,
   PLAY_MODE_MAX_ZOOM,
@@ -247,16 +245,56 @@ function GeneralSettingsPanel({
 }: {
   highlightLevelFolder: boolean;
 }) {
-  const store = useEditorStore();
-  const levelFolderName = useEditorLevelFolderName();
+  const levelFolder = useEditor((state) => state.levelFolder);
+  const folderRevision = useSyncExternalStore(
+    levelFolder.subscribe,
+    levelFolder.getSnapshot,
+    () => 0,
+  );
+  const levelFolderName = levelFolder.name;
+  const [connectedFolderRevision, setConnectedFolderRevision] =
+    useState<number>();
+  const [levelFolderError, setLevelFolderError] = useState<string>();
   const lgrAssets = useLgrAssets();
-  const forceUpdate = useForceUpdate();
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshAccess() {
+      try {
+        const granted = await levelFolder.hasAccess();
+        if (!cancelled)
+          setConnectedFolderRevision(granted ? folderRevision : undefined);
+      } catch {
+        if (!cancelled) setConnectedFolderRevision(undefined);
+      }
+    }
+    void refreshAccess();
+    window.addEventListener("focus", refreshAccess);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshAccess);
+    };
+  }, [levelFolder, folderRevision]);
+  const levelFolderNeedsAccess =
+    !!levelFolderName && connectedFolderRevision !== folderRevision;
+  async function manageLevelFolder(action: () => Promise<unknown>) {
+    setLevelFolderError(undefined);
+    try {
+      await action();
+    } catch (error) {
+      setLevelFolderError(
+        error instanceof Error
+          ? error.message
+          : "Could not access the level folder.",
+      );
+    }
+  }
   const [desktopVersion, setDesktopVersion] = useState<string | null>(null);
   useEffect(() => {
     void window.bearDesktop?.appVersion().then(setDesktopVersion);
   }, []);
   const canPickFolder =
-    supportsFilePickers() && "showDirectoryPicker" in window;
+    typeof window !== "undefined" &&
+    typeof window.showDirectoryPicker === "function";
 
   return (
     <TabsContent value="general" className="flex flex-col gap-6">
@@ -279,10 +317,10 @@ function GeneralSettingsPanel({
               </button>
             </TooltipTrigger>
             <TooltipContent className="max-w-96 text-pretty" side="top">
-              Choose your lev folder to save levels in place and your lgr folder
-              to use its graphics. Folder access requires a supported Chrome or
-              Edge browser. Other browsers download levels and let you import
-              individual LGR files. Default graphics are included.
+              Choose your lev folder to browse levels and your lgr folder to use
+              its graphics. Folder access requires the desktop app or a
+              supported browser such as Chrome or Edge. Other browsers download
+              levels and let you import individual LGR files.
             </TooltipContent>
           </Tooltip>
         </SettingsSectionHeading>
@@ -293,15 +331,17 @@ function GeneralSettingsPanel({
               id: "level",
               title: "Level folder",
               name: levelFolderName,
-              pick: async () => {
-                await store.getState().levelFolder?.pickFolder();
-                forceUpdate();
-              },
-              forget: async () => {
-                await store.getState().levelFolder?.forget();
-                forceUpdate();
-              },
-              needsAccess: false,
+              pick: () => manageLevelFolder(() => levelFolder.pickFolder()),
+              forget: () => manageLevelFolder(() => levelFolder.forget()),
+              needsAccess: levelFolderNeedsAccess,
+              reconnect: () =>
+                manageLevelFolder(async () => {
+                  if (!(await levelFolder.ensureAccess()))
+                    throw new Error(
+                      "Allow read access to use the level folder.",
+                    );
+                  setConnectedFolderRevision(levelFolder.getSnapshot());
+                }),
             },
             {
               id: "lgr",
@@ -310,6 +350,7 @@ function GeneralSettingsPanel({
               pick: lgrAssets.pickFolder,
               forget: lgrAssets.forgetFolder,
               needsAccess: lgrAssets.folderNeedsAccess,
+              reconnect: lgrAssets.reconnectFolder,
             },
           ].map((folder) => (
             <div key={folder.id} className="flex min-w-0 flex-col gap-1.5">
@@ -381,7 +422,7 @@ function GeneralSettingsPanel({
                   <Button
                     type="button"
                     size="sm"
-                    onClick={() => void lgrAssets.reconnectFolder()}
+                    onClick={() => void folder.reconnect()}
                   >
                     Reconnect
                   </Button>
@@ -390,6 +431,9 @@ function GeneralSettingsPanel({
             </div>
           ))}
         </div>
+        {levelFolderError && (
+          <p className="text-sm text-secondary">{levelFolderError}</p>
+        )}
         {lgrAssets.folderError && (
           <p className="text-sm text-secondary">{lgrAssets.folderError}</p>
         )}
