@@ -1261,7 +1261,7 @@ export async function loadCupEvent(id: number, assets?: LgrAssets) {
 // Events 3+ have new cut locations and block indices, so old placements
 // cannot be migrated by index even if the number of blocks happens to match.
 const storageKey = (event: CupEvent) =>
-  `bear-cup-event-${event.id}-v${event.id <= 2 ? 6 : 8}`;
+  `bear-cup-event-${event.id}-v${event.id <= 2 ? 6 : 9}`;
 export function loadAssembly(event: CupEvent): CupAssembly {
   try {
     const saved = JSON.parse(
