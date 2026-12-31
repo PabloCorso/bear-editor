@@ -1101,31 +1101,58 @@ export function createPartitionEvent(
     : cuts(min.y, max.y, id === 1 || ratio >= 2 ? 1 : ratio <= 0.6 ? 3 : 2);
   const columns = xs.length - 1;
   const rows = ys.length - 1;
-  const count = columns * rows;
-  const owner = (p: Position) => {
-    const column = xs.findIndex((x, i) => i > 0 && p.x < x) - 1;
-    const row = ys.findIndex((y, i) => i > 0 && p.y < y) - 1;
-    return (
-      (row < 0 ? rows - 1 : row) * columns + (column < 0 ? columns - 1 : column)
+  // A finer grid lets busy areas use small pieces while quiet areas share
+  // a larger rectangle. Labels describe the partition, not connector types.
+  const cells = new Map<
+    string | number,
+    { left: number; right: number; top: number; bottom: number }
+  >();
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const label =
+        definition.grid?.cells?.[row]?.[column] ?? row * columns + column;
+      const cell = cells.get(label);
+      if (cell) {
+        cell.left = Math.min(cell.left, column);
+        cell.right = Math.max(cell.right, column + 1);
+        cell.top = Math.min(cell.top, row);
+        cell.bottom = Math.max(cell.bottom, row + 1);
+      } else {
+        cells.set(label, {
+          left: column,
+          right: column + 1,
+          top: row,
+          bottom: row + 1,
+        });
+      }
+    }
+  }
+  const footprints = [...cells.values()].map(
+    ({ left, right, top, bottom }) => ({
+      min: { x: xs[left], y: ys[top] },
+      max: { x: xs[right], y: ys[bottom] },
+    }),
+  );
+  const count = footprints.length;
+  const owner = (p: Position) =>
+    footprints.findIndex(
+      ({ min: lo, max: hi }) =>
+        p.x >= lo.x &&
+        p.y >= lo.y &&
+        (p.x < hi.x || (hi.x === max.x && p.x === hi.x)) &&
+        (p.y < hi.y || (hi.y === max.y && p.y === hi.y)),
     );
-  };
-  const blocks = Array.from({ length: count }, (_, index): CupBlock => {
-    const column = index % columns,
-      row = Math.floor(index / columns);
-    const left = xs[column],
-      right = xs[column + 1];
-    const top = ys[row],
-      bottom = ys[row + 1];
-    const footprint = {
-      min: { x: left, y: top },
-      max: { x: right, y: bottom },
-    };
+  const blocks = footprints.map((footprint, index): CupBlock => {
+    const top = footprint.min.y === min.y;
+    const right = footprint.max.x === max.x;
+    const bottom = footprint.max.y === max.y;
+    const left = footprint.min.x === min.x;
     const terrain = polygonClipping.intersection(area, rectangle(footprint));
     const ports = [
-      terrainPort(terrain, footprint, "top", row === 0),
-      terrainPort(terrain, footprint, "right", column === columns - 1),
-      terrainPort(terrain, footprint, "bottom", row === rows - 1),
-      terrainPort(terrain, footprint, "left", column === 0),
+      terrainPort(terrain, footprint, "top", top),
+      terrainPort(terrain, footprint, "right", right),
+      terrainPort(terrain, footprint, "bottom", bottom),
+      terrainPort(terrain, footprint, "left", left),
     ];
     const belongs = (p: Position) => owner(p) === index;
     const content = {
@@ -1137,9 +1164,7 @@ export function createPartitionEvent(
     };
     const grass = level.polygons
       .filter((p) => p.grass)
-      .flatMap((p) =>
-        clipGrassToCell(p, footprint, column === columns - 1, row === rows - 1),
-      );
+      .flatMap((p) => clipGrassToCell(p, footprint, right, bottom));
     return {
       id: String(index + 1),
       footprint,
@@ -1162,18 +1187,52 @@ export function createPartitionEvent(
     }
     if (order.every((index, i) => index === i)) order.reverse();
   }
-  const slotWidth =
-    Math.max(...blocks.map(({ bounds: { min, max } }) => max.x - min.x)) + 3;
-  const slotHeight =
-    Math.max(...blocks.map(({ bounds: { min, max } }) => max.y - min.y)) + 3;
   const initialPositions: Position[] = [];
-  order.forEach((index, slot) => {
-    const { min } = blocks[index].bounds;
-    initialPositions[index] = {
-      x: (slot % columns) * slotWidth - min.x,
-      y: Math.floor(slot / columns) * slotHeight - min.y,
-    };
-  });
+  if (id <= 2) {
+    const slotWidth =
+      Math.max(...blocks.map(({ bounds: { min, max } }) => max.x - min.x)) + 3;
+    const slotHeight =
+      Math.max(...blocks.map(({ bounds: { min, max } }) => max.y - min.y)) + 3;
+    order.forEach((index, slot) => {
+      const { min } = blocks[index].bounds;
+      initialPositions[index] = {
+        x: (slot % columns) * slotWidth - min.x,
+        y: Math.floor(slot / columns) * slotHeight - min.y,
+      };
+    });
+  } else {
+    // Pack the shuffled pieces by their actual visual dimensions rather
+    // than reserving a maximum-sized cell for every piece.
+    const gap = 3;
+    const sizes = blocks.map(({ bounds: { min, max } }) => ({
+      width: max.x - min.x,
+      height: max.y - min.y,
+    }));
+    const rowWidth = Math.max(
+      ...sizes.map(({ width }) => width),
+      Math.sqrt(
+        sizes.reduce(
+          (sum, { width, height }) => sum + (width + gap) * (height + gap),
+          0,
+        ),
+      ) * 1.5,
+    );
+    let x = 0,
+      y = 0,
+      rowHeight = 0;
+    for (const index of order) {
+      const { width, height } = sizes[index];
+      if (x && x + width > rowWidth) {
+        x = 0;
+        y += rowHeight + gap;
+        rowHeight = 0;
+      }
+      const { min } = blocks[index].bounds;
+      initialPositions[index] = { x: x - min.x, y: y - min.y };
+      x += width + gap;
+      rowHeight = Math.max(rowHeight, height);
+    }
+  }
   return {
     id,
     title,
@@ -1202,7 +1261,7 @@ export async function loadCupEvent(id: number, assets?: LgrAssets) {
 // Events 3+ have new cut locations and block indices, so old placements
 // cannot be migrated by index even if the number of blocks happens to match.
 const storageKey = (event: CupEvent) =>
-  `bear-cup-event-${event.id}-v${event.id <= 2 ? 6 : 7}`;
+  `bear-cup-event-${event.id}-v${event.id <= 2 ? 6 : 8}`;
 export function loadAssembly(event: CupEvent): CupAssembly {
   try {
     const saved = JSON.parse(
