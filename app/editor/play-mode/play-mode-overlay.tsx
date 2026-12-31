@@ -508,6 +508,7 @@ export function PlayModeOverlay({
       canvas.addEventListener("wheel", handleWheel, { passive: false });
 
       const resetGame = () => {
+        if (import.meta.env.DEV) performance.mark("bear:playtest-restart");
         const currentZoom = gameState.camera.zoom;
         const active = activeTestStart(store.getState());
         // The active start can change during this play session after a capture.
@@ -540,7 +541,13 @@ export function PlayModeOverlay({
             ),
           };
         }
-        gameState = createGame(levelData, input, keyBindingsRef.current);
+        gameState = createGame(
+          levelData,
+          input,
+          keyBindingsRef.current,
+          gameState,
+        );
+        redraw = true;
         rideApples = undefined;
         history = new RideHistory(gameState, active.ride);
         gameStateRef.current = gameState;
@@ -642,7 +649,18 @@ export function PlayModeOverlay({
           { start, testStarts },
           riders.map(({ bike }) => bike),
         );
-        if (viewport) riderNameTags.render(riders, viewport);
+        if (viewport) {
+          riderNameTags.render(riders, viewport);
+          if (import.meta.env.DEV) {
+            for (const transition of ["enter", "restart"]) {
+              const mark = `bear:playtest-${transition}`;
+              if (performance.getEntriesByName(mark, "mark").length) {
+                performance.measure(`${mark}-to-draw`, mark);
+                performance.clearMarks(mark);
+              }
+            }
+          }
+        }
         lastRenderedParticipants = collaboration?.participants;
         lastRenderedSettings = playSettings;
         lastRenderedTestStarts = testStarts;
@@ -784,6 +802,10 @@ export function PlayModeOverlay({
       animationFrame = requestAnimationFrame(loop);
 
       return () => {
+        if (import.meta.env.DEV) {
+          performance.clearMarks("bear:playtest-enter");
+          performance.clearMarks("bear:playtest-restart");
+        }
         setRideView(store);
         cancelAnimationFrame(animationFrame);
         window.removeEventListener("blur", releaseRewind);
