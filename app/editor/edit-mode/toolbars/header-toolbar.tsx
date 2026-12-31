@@ -634,8 +634,11 @@ async function openLevelDocument(
 ) {
   const { fileSession, documentSession } = store.getState();
   return fileSession.open(handle, async ({ contents, fileName }) => {
+    const parserFileName = fileName.toLowerCase().endsWith(".lev")
+      ? fileName
+      : `${fileName}.lev`;
     const level = await editorLevelFromFile(
-      new File([new Uint8Array(contents)], fileName),
+      new File([new Uint8Array(contents)], parserFileName),
     );
     const state = store.getState();
     if (state.documentSession !== documentSession || state.collaboration)
@@ -1162,6 +1165,7 @@ function LevelFileName({
       folderRevision,
       fileName,
       documentSession.clipboardSessionId,
+      documentSession.lastSavedAt,
       store,
     ],
   );
