@@ -139,9 +139,10 @@ const KEYBOARD_PAN_DIRECTIONS = new Map([
   ["ArrowUp", { x: 0, y: 1 }],
   ["ArrowDown", { x: 0, y: -1 }],
 ]);
-const RIGHT_DRAG_THRESHOLD_PX = 4;
+const MOUSE_PAN_THRESHOLD_PX = 4;
 const LEFT_BUTTON_MASK = 1;
 const RIGHT_BUTTON_MASK = 2;
+const MIDDLE_BUTTON_MASK = 4;
 const KEYBOARD_ZOOM_STEP_DIVISOR = 100;
 const WHEEL_PAN_MULTIPLIER = 0.5;
 const TOUCH_CONTEXT_MENU_DELAY_MS = 500;
@@ -222,13 +223,14 @@ export class EditorEngine {
   private pinchPower;
 
   // Navigation state
-  private rightDrag: {
+  private mousePan: {
     pointerId: number;
+    button: 1 | 2;
     x: number;
     y: number;
     panning: boolean;
   } | null = null;
-  private rightGesturePointerId: number | null = null;
+  private panGesturePointerId: number | null = null;
   private activePrimaryPointerId: number | null = null;
   private keyboardPanKeys = new Set<string>();
   private keyboardPanFrame: number | null = null;
@@ -255,7 +257,7 @@ export class EditorEngine {
     if (this.store.history.state.getState().active?.toolId === tool?.meta.id)
       this.store.history.cancelActive();
     this.cancelKeyboardPan();
-    this.rightDrag = null;
+    this.mousePan = null;
     this.activePrimaryPointerId = null;
     this.updateCanvasCursor();
   };
@@ -373,6 +375,7 @@ export class EditorEngine {
     });
     this.canvas.addEventListener("pointerleave", this.handlePointerLeave);
     this.canvas.addEventListener("contextmenu", this.handleRightClick);
+    this.canvas.addEventListener("mousedown", this.preventMiddleMouseDefault);
     this.canvas.addEventListener("wheel", this.handleWheel, { passive: false });
     document.addEventListener("keydown", this.handleKeyDown);
     document.addEventListener("keyup", this.handleKeyUp);
@@ -460,7 +463,7 @@ export class EditorEngine {
   }
 
   private updateCanvasCursor(context?: EventContext): void {
-    if (this.rightDrag?.panning) {
+    if (this.mousePan?.panning) {
       this.setCanvasCursor("grabbing");
       return;
     }
@@ -614,7 +617,7 @@ export class EditorEngine {
   }
 
   private handlePointerDown = (event: PointerEvent) => {
-    this.rightGesturePointerId = null;
+    this.panGesturePointerId = null;
     this.store.setState({ testStartMenu: null, openToolMenuId: null });
     if (event.pointerType === "touch") {
       event.preventDefault();
@@ -650,29 +653,39 @@ export class EditorEngine {
     this.handlePointerButton(event, true);
   };
 
+  private preventMiddleMouseDefault = (event: MouseEvent) => {
+    if (event.button === 1) event.preventDefault();
+  };
+
   private handlePointerButton(event: PointerEvent, pressed: boolean) {
-    if (event.button === 2) {
+    if (event.button === 1 || event.button === 2) {
       if (pressed) {
-        this.rightDrag = {
+        if (this.mousePan) return;
+        this.mousePan = {
           pointerId: event.pointerId,
+          button: event.button,
           x: event.clientX,
           y: event.clientY,
           panning: false,
         };
-        this.rightGesturePointerId = event.pointerId;
+        this.panGesturePointerId = event.pointerId;
         this.trySetPointerCapture(event.pointerId);
         this.store.getState().actions.setMouseOnCanvas(true);
-      } else if (this.rightDrag?.pointerId === event.pointerId) {
-        const drag = this.rightDrag;
-        this.updateRightDrag(event);
+      } else if (
+        this.mousePan?.pointerId === event.pointerId &&
+        this.mousePan.button === event.button
+      ) {
+        const drag = this.mousePan;
+        this.updateMousePan(event);
         // Context actions can change the selection or tool state. Complete
         // any overlapping primary edit before allowing that to happen.
-        this.endPrimaryInteraction(event);
-        this.endRightDrag(event.pointerId, event.buttons === 0);
-        if (!drag.panning) this.openActiveToolContextMenu(event);
+        if (drag.button === 2) this.endPrimaryInteraction(event);
+        this.endMousePan(event.pointerId, event.buttons === 0);
+        if (drag.button === 2 && !drag.panning)
+          this.openActiveToolContextMenu(event);
       }
     } else if (event.button === 0) {
-      if (pressed && !this.rightDrag?.panning) {
+      if (pressed && !this.mousePan?.panning) {
         this.activePrimaryPointerId = event.pointerId;
         this.trySetPointerCapture(event.pointerId);
         this.dispatchToolPointerEvent("down", event);
@@ -753,9 +766,14 @@ export class EditorEngine {
     // while another button is held. Route them through the same button handler.
     if (
       event.pointerType === "mouse" &&
-      (event.button === 0 || event.button === 2)
+      (event.button === 0 || event.button === 1 || event.button === 2)
     ) {
-      const mask = event.button === 0 ? LEFT_BUTTON_MASK : RIGHT_BUTTON_MASK;
+      const mask =
+        event.button === 0
+          ? LEFT_BUTTON_MASK
+          : event.button === 1
+            ? MIDDLE_BUTTON_MASK
+            : RIGHT_BUTTON_MASK;
       const pressed = (event.buttons & mask) !== 0;
       if (pressed)
         this.store.setState({ testStartMenu: null, openToolMenuId: null });
@@ -763,11 +781,13 @@ export class EditorEngine {
       return;
     }
 
-    if (this.rightDrag?.pointerId === event.pointerId) {
-      if (event.buttons & RIGHT_BUTTON_MASK) {
-        this.updateRightDrag(event);
+    if (this.mousePan?.pointerId === event.pointerId) {
+      const mask =
+        this.mousePan.button === 1 ? MIDDLE_BUTTON_MASK : RIGHT_BUTTON_MASK;
+      if (event.buttons & mask) {
+        this.updateMousePan(event);
       } else {
-        this.endRightDrag(event.pointerId, event.buttons === 0);
+        this.endMousePan(event.pointerId, event.buttons === 0);
       }
       return;
     }
@@ -775,13 +795,13 @@ export class EditorEngine {
     this.dispatchToolPointerEvent("move", event);
   };
 
-  private updateRightDrag(event: PointerEvent) {
-    const drag = this.rightDrag;
+  private updateMousePan(event: PointerEvent) {
+    const drag = this.mousePan;
     if (!drag) return;
 
     const deltaX = event.clientX - drag.x;
     const deltaY = event.clientY - drag.y;
-    if (!drag.panning && Math.hypot(deltaX, deltaY) < RIGHT_DRAG_THRESHOLD_PX) {
+    if (!drag.panning && Math.hypot(deltaX, deltaY) < MOUSE_PAN_THRESHOLD_PX) {
       return;
     }
 
@@ -799,8 +819,8 @@ export class EditorEngine {
     this.updateCanvasCursor();
   }
 
-  private endRightDrag(pointerId: number, releaseCapture = true) {
-    this.rightDrag = null;
+  private endMousePan(pointerId: number, releaseCapture = true) {
+    this.mousePan = null;
     if (releaseCapture) this.tryReleasePointerCapture(pointerId);
     this.updateCanvasCursor();
   }
@@ -832,8 +852,8 @@ export class EditorEngine {
     this.handlePointerButton(event, false);
     // pointerup ends the pointer's button sequence, even if a prior chord
     // transition was missed. Do not leave a gesture or tool edit active.
-    if (this.rightDrag?.pointerId === event.pointerId) {
-      this.endRightDrag(event.pointerId);
+    if (this.mousePan?.pointerId === event.pointerId) {
+      this.endMousePan(event.pointerId);
     }
     this.endPrimaryInteraction(event);
   };
@@ -848,14 +868,11 @@ export class EditorEngine {
     const hadPrimaryInteraction =
       this.activePrimaryPointerId === event.pointerId;
     if (hadPrimaryInteraction) this.activePrimaryPointerId = null;
-    if (this.rightDrag?.pointerId === event.pointerId) {
-      this.endRightDrag(event.pointerId);
+    if (this.mousePan?.pointerId === event.pointerId) {
+      this.endMousePan(event.pointerId);
     }
     // Releasing a camera-only gesture does not finish a tool's edit.
-    if (
-      !hadPrimaryInteraction &&
-      this.rightGesturePointerId === event.pointerId
-    )
+    if (!hadPrimaryInteraction && this.panGesturePointerId === event.pointerId)
       return;
 
     let primaryInteractionPending = hadPrimaryInteraction;
@@ -878,13 +895,10 @@ export class EditorEngine {
     const hadPrimaryInteraction =
       this.activePrimaryPointerId === event.pointerId;
     if (hadPrimaryInteraction) this.activePrimaryPointerId = null;
-    if (this.rightDrag?.pointerId === event.pointerId) {
-      this.endRightDrag(event.pointerId);
+    if (this.mousePan?.pointerId === event.pointerId) {
+      this.endMousePan(event.pointerId);
     }
-    if (
-      !hadPrimaryInteraction &&
-      this.rightGesturePointerId === event.pointerId
-    )
+    if (!hadPrimaryInteraction && this.panGesturePointerId === event.pointerId)
       return;
 
     const activeTool = this.store.getState().actions.getActiveTool();
@@ -946,7 +960,7 @@ export class EditorEngine {
       return;
     // Native menus may fire on either pointer-down or pointer-up. The
     // right-button gesture resolves click versus drag on pointer-up.
-    if (event.button === 2 && this.rightGesturePointerId !== null) return;
+    if (event.button === 2 && this.panGesturePointerId !== null) return;
     this.openActiveToolContextMenu(event);
   };
 
@@ -2494,6 +2508,10 @@ export class EditorEngine {
     );
     this.canvas.removeEventListener("pointerleave", this.handlePointerLeave);
     this.canvas.removeEventListener("contextmenu", this.handleRightClick);
+    this.canvas.removeEventListener(
+      "mousedown",
+      this.preventMiddleMouseDefault,
+    );
     this.canvas.removeEventListener("wheel", this.handleWheel);
     document.removeEventListener("keydown", this.handleKeyDown);
     document.removeEventListener("keyup", this.handleKeyUp);

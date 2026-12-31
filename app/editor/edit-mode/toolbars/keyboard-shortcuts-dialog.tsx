@@ -361,7 +361,7 @@ function getShortcutGroups(
       title: "Canvas",
       items: [
         {
-          shortcut: "Right-drag",
+          shortcut: "Right-drag or middle-drag",
           label: "Pan canvas",
         },
         {
