@@ -38,7 +38,7 @@ import type { SelectToolState } from "~/editor/edit-mode/tools/select-tool";
 import { cn } from "~/utils/misc";
 import { Switch } from "~/components/ui/switch";
 
-export function TopologyResultPanel() {
+export function TopologyResultPanel({ readOnly = false }: { readOnly?: boolean }) {
   const store = useEditorStore();
   const panelRef = useRef<HTMLElement>(null);
   const { lgr } = useLgrAssets();
@@ -68,7 +68,7 @@ export function TopologyResultPanel() {
       .filter(Boolean)
       .join(" · ") || "All checks passed";
   const issuesById = new Map(result.issues.map((issue) => [issue.id, issue]));
-  const rows = showAllChecks ? result.checks : findings;
+  const rows = !readOnly && showAllChecks ? result.checks : findings;
 
   function setPreview(issue: TopologyIssue | null) {
     const state = store.getState();
@@ -80,7 +80,7 @@ export function TopologyResultPanel() {
   }
   function viewCheck(check: TopologyCheckStatus) {
     store.getState().actions.getActiveTool()?.clear?.();
-    store.getState().actions.activateTool("select");
+    if (!readOnly) store.getState().actions.activateTool("select");
     const state = store.getState();
     const currentResult = getLevelTopology(state, lgr);
     const currentCheck = currentResult.checks.find(
@@ -90,27 +90,29 @@ export function TopologyResultPanel() {
     const currentIssues = currentCheck.issueIds
       .map((id) => currentResult.issues.find((issue) => issue.id === id))
       .filter((issue): issue is TopologyIssue => Boolean(issue));
-    const access = new SelectionVisibility(state);
-    state.actions.setToolState<SelectToolState>("select", {
-      selectedVertices: getTopologySelection(
-        state.polygons,
-        currentIssues,
-      ).filter(({ polygon }) => access.polygonSelectable(polygon)),
-      selectedObjects: currentIssues
-        .flatMap((issue) => issue.objects)
-        .filter((object) => access.objectSelectable(object)),
-      selectedPictures: currentIssues
-        .flatMap((issue) => issue.pictures)
-        .filter((position) => {
-          const picture = state.pictures.find(
-            (item) => item.position === position,
-          );
-          return picture && access.pictureSelectable(picture);
-        }),
-      hoveredObject: undefined,
-      hoveredPictureBounds: undefined,
-      contextMenuType: undefined,
-    });
+    if (!readOnly) {
+      const access = new SelectionVisibility(state);
+      state.actions.setToolState<SelectToolState>("select", {
+        selectedVertices: getTopologySelection(
+          state.polygons,
+          currentIssues,
+        ).filter(({ polygon }) => access.polygonSelectable(polygon)),
+        selectedObjects: currentIssues
+          .flatMap((issue) => issue.objects)
+          .filter((object) => access.objectSelectable(object)),
+        selectedPictures: currentIssues
+          .flatMap((issue) => issue.pictures)
+          .filter((position) => {
+            const picture = state.pictures.find(
+              (item) => item.position === position,
+            );
+            return picture && access.pictureSelectable(picture);
+          }),
+        hoveredObject: undefined,
+        hoveredPictureBounds: undefined,
+        contextMenuType: undefined,
+      });
+    }
     state.actions.setTopologyInspection({
       ...state.topologyInspection,
       activeIssueId: null,
@@ -153,7 +155,7 @@ export function TopologyResultPanel() {
   function repairIssue(issue: TopologyIssue) {
     applyTopologyRepair(store, issue.id, lgr);
   }
-  const spatial = result.checks.filter((check) =>
+  const spatial = (readOnly ? findings : result.checks).filter((check) =>
     check.issueIds.some((id) => {
       const issue = issuesById.get(id);
       return Boolean(
@@ -185,7 +187,8 @@ export function TopologyResultPanel() {
       aria-label="Topology results"
     >
       <header className="flex min-h-8 items-center gap-1 pl-1">
-        <Tooltip>
+        {!readOnly && (
+          <Tooltip>
           <TooltipTrigger>
             <IconButton
               size="sm"
@@ -216,7 +219,8 @@ export function TopologyResultPanel() {
           <TooltipContent side="bottom">
             {showAllChecks ? "Hide passed checks" : "Show all checks"}
           </TooltipContent>
-        </Tooltip>
+          </Tooltip>
+        )}
         <p
           className="min-w-0 flex-1 text-sm font-semibold"
           role="status"
@@ -224,7 +228,8 @@ export function TopologyResultPanel() {
         >
           {summary}
         </p>
-        <label
+        {!readOnly && (
+          <label
           className="flex cursor-pointer items-center gap-1.5 px-1 text-xs text-secondary"
           title="Show all checks"
         >
@@ -234,8 +239,9 @@ export function TopologyResultPanel() {
             aria-label="Show all checks"
           />
           <span aria-hidden>All</span>
-        </label>
-        {result.bounds && (
+          </label>
+        )}
+        {!readOnly && result.bounds && (
           <Tooltip>
             <TooltipTrigger>
               <IconButton
@@ -334,7 +340,7 @@ export function TopologyResultPanel() {
                   <span className="min-w-0 flex-1 text-sm">
                     {check.message}
                   </span>
-                  {repair && firstIssue && (
+                  {!readOnly && repair && firstIssue && (
                     <Button
                       size="sm"
                       className="h-7 px-2 text-xs"

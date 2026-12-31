@@ -24,6 +24,7 @@ import { useEditorDocumentGuard } from "~/editor/session/document-guard";
 import { getLevelSnapshot } from "~/editor/editor-store";
 import type { ToolbarProps } from "~/components/ui/toolbar";
 import { HeaderToolbarLayout } from "./header-toolbar-layout";
+import { LevelNavigation } from "./level-navigation";
 import { MainMenu, HEADER_DROPDOWN_COLLISION_PADDING } from "./main-menu";
 import {
   DropdownMenuGroup,
@@ -35,8 +36,6 @@ import {
 } from "~/components/ui/dropdown-menu";
 import {
   LaptopIcon,
-  CaretRightIcon,
-  CaretLeftIcon,
   FileArrowDownIcon,
   FilePlusIcon,
   FloppyDiskIcon,
@@ -66,7 +65,6 @@ import React, {
 } from "react";
 import { supportsFilePickers } from "~/editor/helpers/file-session";
 import type { SettingsTab } from "~/editor/edit-mode/edit-settings";
-import { IconButton } from "~/components/ui/button";
 import { checkModifierKey, cn, getModifier, useModifier } from "~/utils/misc";
 import { LayersControl } from "./layers-panel";
 import { LevelVisibilityControl } from "./level-visibility-control";
@@ -74,11 +72,6 @@ import { LevelPropertiesControl } from "./level-properties-control";
 import type { EditorDocumentOrigin } from "~/editor/editor-state";
 import { TopologyCheck } from "./topology-check-button";
 import { CupNavigation } from "~/components/cup-navigation";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip.js";
 
 import {
   getNewLevelShortcut,
@@ -1234,83 +1227,27 @@ function LevelFileName({
   if (!fileName) return null;
 
   return (
-    <div
-      className={cn(
-        "level-file-name pointer-events-auto mx-auto flex w-fit max-w-[20rem] items-center font-mono text-xs tracking-wide text-white/70",
-        entrance.isEntering && "level-file-name-entering",
-        className,
-      )}
+    <LevelNavigation
+      label={fileName}
+      previous={previousFile}
+      next={nextFile}
+      showArrows={currentIndex >= 0}
+      disabled={navigationDisabled}
+      previousShortcut={PREVIOUS_LEVEL_SHORTCUT}
+      nextShortcut={NEXT_LEVEL_SHORTCUT}
+      onPrevious={() => previousFile && void navigateToLevel(previousFile)}
+      onNext={() => nextFile && void navigateToLevel(nextFile)}
+      className={cn(entrance.isEntering && "level-file-name-entering", className)}
       onAnimationEnd={(event) => {
         if (event.animationName !== "level-file-name-flip") return;
         const target = event.target as HTMLElement;
         const isLastPiece = target.classList.contains(
           currentIndex >= 0 ? "level-file-name-next" : "level-file-name-label",
         );
-        if (isLastPiece) {
-          entrance.onEnd();
-        }
+        if (isLastPiece) entrance.onEnd();
       }}
       {...props}
-    >
-      {currentIndex >= 0 && (
-        <Tooltip>
-          <TooltipTrigger delay={1000}>
-            <IconButton
-              type="button"
-              size="sm"
-              className="level-file-name-piece level-file-name-previous size-7 rounded-none rounded-bl-xs bg-screen/80 shadow-[0_1px_2px_rgb(0_0_0/0.12)] disabled:opacity-100"
-              aria-label={
-                previousFile
-                  ? `Previous level: ${previousFile}`
-                  : "Previous level"
-              }
-              aria-keyshortcuts={PREVIOUS_LEVEL_SHORTCUT}
-              disabled={navigationDisabled || !previousFile}
-              onClick={() => previousFile && void navigateToLevel(previousFile)}
-            >
-              <CaretLeftIcon
-                aria-hidden
-                className={!previousFile ? "opacity-40" : undefined}
-              />
-            </IconButton>
-          </TooltipTrigger>
-          <TooltipContent side="left" className="font-mono text-xs">
-            {previousFile ?? "No previous level"}
-          </TooltipContent>
-        </Tooltip>
-      )}
-      <span
-        className={cn(
-          "level-file-name-piece level-file-name-label h-7 w-[calc(12ch+1rem)] shrink-0 cursor-text truncate bg-screen/80 px-1 text-center leading-7 shadow-[0_1px_2px_rgb(0_0_0/0.12)] select-text",
-          currentIndex < 0 && "rounded-b-xs",
-        )}
-      >
-        {fileName}
-      </span>
-      {currentIndex >= 0 && (
-        <Tooltip>
-          <TooltipTrigger delay={1000}>
-            <IconButton
-              type="button"
-              size="sm"
-              className="level-file-name-piece level-file-name-next size-7 rounded-none rounded-br-xs bg-screen/80 shadow-[0_1px_2px_rgb(0_0_0/0.12)] disabled:opacity-100"
-              aria-label={nextFile ? `Next level: ${nextFile}` : "Next level"}
-              aria-keyshortcuts={NEXT_LEVEL_SHORTCUT}
-              disabled={navigationDisabled || !nextFile}
-              onClick={() => nextFile && void navigateToLevel(nextFile)}
-            >
-              <CaretRightIcon
-                aria-hidden
-                className={!nextFile ? "opacity-40" : undefined}
-              />
-            </IconButton>
-          </TooltipTrigger>
-          <TooltipContent side="right" className="font-mono text-xs">
-            {nextFile ?? "No next level"}
-          </TooltipContent>
-        </Tooltip>
-      )}
-    </div>
+    />
   );
 }
 

@@ -717,6 +717,121 @@ export function assembleLevel(
   return level;
 }
 
+
+// Stable Cup identity (v1). The canvas offsets are not part of an official
+// level. Rebuild offsets from sorted, undirected midpoint constraints, with
+// block 1 fixed at its original coordinates.
+export function canonicalCupAssembly(
+  event: CupEvent,
+  assembly: CupAssembly,
+): CupAssembly | undefined {
+  const connections = getConnections(event, assembly);
+  const positions: Array<Position | undefined> = event.blocks.map(() => undefined);
+  positions[0] = { x: 0, y: 0 };
+  const queue = [0];
+  for (const index of queue) {
+    for (const c of connections) {
+      if (c.sourceIndex !== index && c.targetIndex !== index) continue;
+      const forward = c.sourceIndex === index;
+      const other = forward ? c.targetIndex : c.sourceIndex;
+      const from = forward ? c.source : c.target;
+      const to = forward ? c.target : c.source;
+      const offset = centerOffset(to, { x: 0, y: 0 }, from, positions[index]!);
+      const previous = positions[other];
+      if (previous) {
+        if (length(subtract(previous, offset)) > EPSILON) return;
+      } else {
+        positions[other] = offset;
+        queue.push(other);
+      }
+    }
+  }
+  if (positions.some((position) => !position)) return;
+  const resolved = positions as Position[];
+  for (let i = 0; i < event.blocks.length; i++) {
+    for (let j = i + 1; j < event.blocks.length; j++) {
+      if (footprintsOverlap(event.blocks[i], resolved[i], event.blocks[j], resolved[j]))
+        return;
+    }
+  }
+  // Include every coincident side, including non-passable structural joins.
+  // The same placement must not depend on which side was snapped first.
+  return { positions: resolved, connections: coincidentConnections(event, resolved) };
+}
+
+// The ordering of this universe is part of the competition format. Include
+// impossible passages too: removing them would renumber existing variations.
+function connectionUniverse(event: CupEvent): CupConnection[] {
+  const result: CupConnection[] = [];
+  for (let i = 0; i < event.blocks.length; i++) {
+    for (let j = i + 1; j < event.blocks.length; j++) {
+      for (const [a, source] of event.blocks[i].ports.entries()) {
+        for (const [b, target] of event.blocks[j].ports.entries()) {
+          if (compatible(source, target))
+            result.push({ sourceIndex: i, sourcePortIndex: a, targetIndex: j, targetPortIndex: b });
+        }
+      }
+    }
+  }
+  return result.sort(compareConnections);
+}
+
+function coincidentConnections(event: CupEvent, positions: Position[]): CupConnection[] {
+  return connectionUniverse(event).filter((c) => {
+    const { source, target } = resolveConnection(event, c)!;
+    return length(centerOffset(source, positions[c.sourceIndex], target, positions[c.targetIndex])) < EPSILON;
+  });
+}
+
+export function permutationRank(order: number[]): bigint {
+  const remaining = [...order].sort((a, b) => a - b);
+  let rank = 0n;
+  for (const index of order) {
+    const digit = remaining.indexOf(index);
+    rank = rank * BigInt(remaining.length) + BigInt(digit);
+    remaining.splice(digit, 1);
+  }
+  return rank + 1n;
+}
+
+export function cupVariationNumber(event: CupEvent, canonical: CupAssembly): bigint {
+  if (event.id === 1) {
+    // Warm Up is a single row. Keep its familiar 1..n! lexicographic numbering,
+    // even when some of those permutations cannot produce a valid level.
+    const order = event.blocks.map((_, i) => i).sort((a, b) =>
+      event.blocks[a].footprint.min.x + canonical.positions[a].x -
+      event.blocks[b].footprint.min.x - canonical.positions[b].x,
+    );
+    return permutationRank(order);
+  }
+  // For a grid, each theoretical subset of sides is a distinct integer.
+  // XOR with the original arrangement reserves #1 for that arrangement.
+  const universe = connectionUniverse(event);
+  const mask = (connections: CupConnection[]) => universe.reduce(
+    (bits, candidate, index) => connections.some((c) => compareConnections(c, candidate) === 0)
+      ? bits | (1n << BigInt(index))
+      : bits,
+    0n,
+  );
+  const original = coincidentConnections(event, event.blocks.map(() => ({ x: 0, y: 0 })));
+  return (mask(canonical.connections) ^ mask(original)) + 1n;
+}
+
+export function getCupVariation(event: CupEvent, assembly: CupAssembly) {
+  const canonical = canonicalCupAssembly(event, assembly);
+  if (!canonical) return;
+  try {
+    const level = assembleLevel(event, canonical);
+    if (validateLevelTopology(level).checks.some((check) => check.status === "failed"))
+      return;
+    const number = cupVariationNumber(event, canonical).toString().padStart(3, "0");
+    return { number, level: { ...level, levelName: `Event ${event.id} - #${number}` } };
+  } catch {
+    // Drafts with invalid geometry remain playable in the editor where possible.
+    return;
+  }
+}
+
 // Grass is an open strip; clip its path rather than treating it as solid terrain.
 function clipGrassToCell(
   polygon: Polygon,

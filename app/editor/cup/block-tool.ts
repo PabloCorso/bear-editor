@@ -23,6 +23,7 @@ import {
   connectedPorts,
   equalAssembly,
   findSnap,
+  getCupVariation,
   hitBlock,
   saveAssembly,
   type CupAssembly,
@@ -36,6 +37,23 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
   return class BlockTool extends Tool {
     readonly meta = { id: CUP_TOOL_ID, name: "Move blocks", shortcut: "" };
     private assembly = initial;
+    private variationAssembly?: CupAssembly;
+    private variation?: ReturnType<typeof getCupVariation>;
+
+    getVariation() {
+      if (this.variationAssembly !== this.assembly) {
+        this.variationAssembly = this.assembly;
+        this.variation = getCupVariation(event, this.assembly);
+      }
+      return this.variation;
+    }
+
+    getPlayableLevel() {
+      return this.getVariation()?.level ?? {
+        ...assembleLevel(event, this.assembly),
+        levelName: `Event ${event.id}`,
+      };
+    }
     private selected = new Set<number>();
     private lastTap?: { index: number; point: Position; time: number };
     private drag?: {
@@ -70,6 +88,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
     private notify() {
       this.getState().setToolState({
         revision: ((this.getState().toolState?.revision as number) ?? 0) + 1,
+        variation: this.getVariation()?.number,
         canUndo: this.history.state.getState().canUndo,
         canRedo: this.history.state.getState().canRedo,
         canReset: !equalAssembly(this.assembly, initialAssembly(event)),

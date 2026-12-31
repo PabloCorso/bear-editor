@@ -60,6 +60,7 @@ import {
 import { Vec2 } from "~/editor/play-mode/engine/core/vec2";
 import { correctVertexPrecision } from "~/editor/helpers/polygon-helpers";
 import type { EditorStore } from "~/editor/editor-store";
+import type { ElmaLevel } from "~/editor/elma-types";
 import {
   RideHistory,
   type RideMoment,
@@ -141,9 +142,11 @@ function getActiveMobileControlState(
 export function PlayModeOverlay({
   engineRef,
   onCaptureStart,
+  getLevel,
 }: {
   engineRef: React.RefObject<EditorEngine | null>;
   onCaptureStart?: (store: EditorStore, moment: RideMoment) => void;
+  getLevel?: () => ElmaLevel;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -430,12 +433,12 @@ export function PlayModeOverlay({
       try {
         const state = store.getState();
         if (state.collaboration) revision = rideLevelRevision(state);
-        levelData = convertLevelToGameData(
-          elmaLevelFromEditorState({
-            ...store.getState(),
-            start: activeTestStart(store.getState()).position,
-          }),
-        );
+        const level = getLevel?.() ?? elmaLevelFromEditorState({
+          ...state,
+          start: activeTestStart(state).position,
+        });
+        levelData = convertLevelToGameData(level);
+        if (getLevel) levelData.levelId = level.link;
       } catch (error) {
         console.error("Failed to start play mode:", error);
         stopPlayMode();
@@ -806,6 +809,7 @@ export function PlayModeOverlay({
       engineRef,
       lgr,
       onCaptureStart,
+      getLevel,
       releaseMobileControls,
       store,
       stopPlayMode,

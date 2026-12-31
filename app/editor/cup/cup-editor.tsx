@@ -15,6 +15,10 @@ import { useNavigate } from "react-router";
 import { useLgrAssets } from "~/components/use-lgr-assets";
 import { ErrorPage } from "~/components/error-page";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { ToolButton } from "~/components/tool-button";
+import { LevelNavigation } from "~/editor/edit-mode/toolbars/level-navigation";
+import { TopologyCheck } from "~/editor/edit-mode/toolbars/topology-check-button";
 import {
   Dialog,
   DialogBody,
@@ -42,7 +46,7 @@ import {
   useEditorStore,
   useEditorIsPlayMode,
 } from "~/editor/use-editor-store";
-import { downloadLevel } from "~/editor/helpers/download-level";
+import { downloadLevel, prepareLevelForDownload } from "~/editor/helpers/download-level";
 import { elmaLevelFromEditorState } from "~/editor/helpers/level-parser";
 import { useModifier } from "~/utils/misc";
 import { defaultLevelVisibility } from "~/editor/level-visibility";
@@ -63,6 +67,12 @@ import {
 const PlayModeOverlay = lazy(() =>
   import("~/editor/play-mode/play-mode-overlay").then((module) => ({
     default: module.PlayModeOverlay,
+  })),
+);
+
+const TopologyResultPanel = lazy(() =>
+  import("~/editor/edit-mode/toolbars/topology-check").then((module) => ({
+    default: module.TopologyResultPanel,
   })),
 );
 
@@ -163,6 +173,21 @@ function CupCanvas({ event }: { event: CupEvent }) {
       .actions.getTool<
         InstanceType<ReturnType<typeof createBlockTool>>
       >(CUP_TOOL_ID);
+  const variation = useEditor((state) =>
+    state.actions.getToolState<{ variation?: string }>(CUP_TOOL_ID)?.variation,
+  );
+  const title = `Event ${event.id}${variation ? ` - #${variation}` : ""}`;
+  const topologyOpen = useEditor((state) => state.topologyInspection !== null);
+  const eventIndex = cupEvents.findIndex(({ id }) => id === event.id);
+  const previous = cupEvents[(eventIndex + cupEvents.length - 1) % cupEvents.length];
+  const next = cupEvents[(eventIndex + 1) % cupEvents.length];
+  const getLevel = useCallback(() => {
+    const tool = store.getState().actions.getTool<
+      InstanceType<ReturnType<typeof createBlockTool>>
+    >(CUP_TOOL_ID);
+    if (!tool) throw new Error("Event is not ready.");
+    return prepareLevelForDownload(elmaLevelFromEditorState(tool.getPlayableLevel()), true);
+  }, [store]);
   const saving = useEditor(
     (state) => state.documentSession.saveState === "saving",
   );
@@ -174,11 +199,11 @@ function CupCanvas({ event }: { event: CupEvent }) {
     )
       return;
     try {
-      downloadLevel(elmaLevelFromEditorState(store.getState()));
+      downloadLevel(getLevel(), { deterministic: true });
     } catch (error) {
       alert(error instanceof Error ? error.message : "Failed to save level.");
     }
-  }, [engineReady, store]);
+  }, [engineReady, store, getLevel]);
 
   useEffect(() => {
     function handle(event: KeyboardEvent) {
@@ -199,6 +224,67 @@ function CupCanvas({ event }: { event: CupEvent }) {
     return () => window.removeEventListener("keydown", handle);
   }, [store, exportLevel]);
 
+  const menu = (
+    <MainMenu>
+      <DropdownMenuItem
+        iconBefore={<FileArrowDownIcon />}
+        shortcut={`${modifier} + S`}
+        disabled={!engineReady || saving}
+        onClick={exportLevel}
+      >
+        Download level
+      </DropdownMenuItem>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>Events</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
+          {cupEvents.map(({ id, title }) => (
+            <DropdownMenuCheckboxItem
+              key={id}
+              checked={event.id === id}
+              closeOnClick
+              onClick={() => void navigate(`/cup/events/${id}`)}
+            >
+              {id}. {title}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        iconBefore={<ArrowLeftIcon />}
+        onClick={() => void navigate("/")}
+      >
+        Back to Bear Editor
+      </DropdownMenuItem>
+    </MainMenu>
+  );
+  const center = (
+    <>
+      <ToolButton name="Reset event" onClick={() => setConfirmReset(true)}>
+        <ArrowCounterClockwiseIcon />
+      </ToolButton>
+      <Input
+        aria-label="Event variation"
+        title={title}
+        value={title}
+        readOnly
+        className="w-36 min-w-0 px-3 sm:w-48"
+      />
+      <TopologyCheck
+        isLoading={!engineReady}
+        onClick={() =>
+          store.getState().actions.setTopologyInspection({
+            activeIssueId: null,
+            activeCheckId: null,
+            previewIssueId: null,
+            showBounds: false,
+          })
+        }
+      />
+    </>
+  );
+  const play = <PlayModeControl disabled={!engineReady} />;
+
   return (
     <div className="relative min-w-0 flex-1">
       <EditorView ref={canvasRef} />
@@ -210,54 +296,33 @@ function CupCanvas({ event }: { event: CupEvent }) {
             </div>
           }
         >
-          <PlayModeOverlay engineRef={engineRef} />
+          <PlayModeOverlay engineRef={engineRef} getLevel={getLevel} />
         </Suspense>
       ) : (
         <div className="pointer-events-none absolute inset-4 z-10 flex flex-col justify-between gap-2">
           <div className="relative z-10">
             <HeaderToolbarLayout
-              left={
-                <MainMenu>
-                  <DropdownMenuItem
-                    iconBefore={<FileArrowDownIcon />}
-                    shortcut={`${modifier} + S`}
-                    disabled={!engineReady || saving}
-                    onClick={exportLevel}
-                  >
-                    Download level
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    iconBefore={<ArrowCounterClockwiseIcon />}
-                    onClick={() => setConfirmReset(true)}
-                  >
-                    Reset event
-                  </DropdownMenuItem>
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>Events</DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
-                      {cupEvents.map(({ id, title }) => (
-                        <DropdownMenuCheckboxItem
-                          key={id}
-                          checked={event.id === id}
-                          closeOnClick
-                          onClick={() => void navigate(`/cup/events/${id}`)}
-                        >
-                          {id}. {title}
-                        </DropdownMenuCheckboxItem>
-                      ))}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    iconBefore={<ArrowLeftIcon />}
-                    onClick={() => void navigate("/")}
-                  >
-                    Back to Bear Editor
-                  </DropdownMenuItem>
-                </MainMenu>
-              }
-              right={<PlayModeControl disabled={!engineReady} />}
+              left={menu}
+              center={center}
+              right={play}
+              mobile={<>{menu}{center}{play}</>}
             />
+            <LevelNavigation
+              label={`${event.id}. ${event.title}`}
+              itemName="event"
+              previous={previous ? `${previous.id}. ${previous.title}` : null}
+              next={next ? `${next.id}. ${next.title}` : null}
+              onPrevious={() => previous && void navigate(`/cup/events/${previous.id}`)}
+              onNext={() => next && void navigate(`/cup/events/${next.id}`)}
+              labelClassName="w-auto min-w-[12ch] max-w-[50vw] px-2"
+            />
+            {topologyOpen && (
+              <div className="absolute inset-x-0 top-full mt-2 flex justify-center">
+                <Suspense fallback={null}>
+                  <TopologyResultPanel readOnly />
+                </Suspense>
+              </div>
+            )}
           </div>
           <CanvasToolbar
             className="self-end"
