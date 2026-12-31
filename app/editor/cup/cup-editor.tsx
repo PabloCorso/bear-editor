@@ -27,6 +27,10 @@ import {
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuCheckboxItem,
 } from "~/components/ui/dropdown-menu";
 import { MainMenu } from "~/editor/edit-mode/toolbars/main-menu";
 import { HeaderToolbarLayout } from "~/editor/edit-mode/toolbars/header-toolbar-layout";
@@ -49,6 +53,7 @@ import {
   loadCupEvent,
   type CupEvent,
 } from "./event";
+import { cupEvents } from "./event-definitions";
 import { CUP_TOOL_ID, createBlockTool } from "./block-tool";
 import {
   CanvasToolbar,
@@ -227,6 +232,21 @@ function CupCanvas({ event }: { event: CupEvent }) {
                   >
                     Reset event
                   </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>Events</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {cupEvents.map(({ id, title }) => (
+                        <DropdownMenuCheckboxItem
+                          key={id}
+                          checked={event.id === id}
+                          closeOnClick
+                          onClick={() => void navigate(`/cup/events/${id}`)}
+                        >
+                          {id}. {title}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     iconBefore={<ArrowLeftIcon />}

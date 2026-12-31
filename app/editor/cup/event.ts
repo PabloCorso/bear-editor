@@ -17,6 +17,7 @@ import { getBuiltinLevel } from "~/editor/helpers/level-parser";
 import { validateLevelTopology } from "~/editor/helpers/level-topology";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
 import { getInternalLevelAssetName } from "~/levels/internal-levels";
+import { partitionEvents } from "./event-definitions";
 
 export type CupPort = {
   from: Position;
@@ -28,6 +29,7 @@ export type CupBlock = {
   id: string;
   bounds: { min: Position; max: Position };
   terrainBounds: { min: Position; max: Position };
+  footprint?: Position[];
   ports: CupPort[];
   terrain: MultiPolygon;
   grass: Polygon[];
@@ -78,6 +80,13 @@ const toRing = (polygon: Polygon): ClipPolygon => [
 const EPSILON = 1e-7;
 
 const dot = (a: Position, b: Position) => a.x * b.x + a.y * b.y;
+const cross = (a: Position, b: Position) => a.x * b.y - a.y * b.x;
+const insideFootprint = (cell: Position[], point: Position) =>
+  cell.every(
+    (a, i) =>
+      cross(subtract(cell[(i + 1) % cell.length], a), subtract(point, a)) >=
+      -EPSILON,
+  );
 const scale = (p: Position, amount: number): Position => ({
   x: p.x * amount,
   y: p.y * amount,
@@ -127,11 +136,17 @@ export function hitBlock(
   // Artwork may extend over a neighbour. Prefer its terrain before checking
   // the larger visual bounds so an overhang cannot steal the whole block.
   const terrain = event.blocks.findIndex((block, index) =>
-    contains(block.terrainBounds, index),
+    block.footprint
+      ? insideFootprint(block.footprint, subtract(point, positions[index]))
+      : contains(block.terrainBounds, index),
   );
   return terrain >= 0
     ? terrain
-    : event.blocks.findIndex((block, index) => contains(block.bounds, index));
+    : event.blocks.findIndex(
+        (block, index) =>
+          (!block.footprint || !contains(block.terrainBounds, index)) &&
+          contains(block.bounds, index),
+      );
 }
 
 // Directed edges follow the boundary winding (interior on the left). Types
@@ -666,18 +681,46 @@ export function assembleLevel(
 
 // Grass is an open strip; clip its path rather than treating it as solid terrain.
 function clipGrass(polygon: Polygon, left: number, right: number): Polygon[] {
+  return clipGrassSegments(polygon, (a, b) => {
+    const dx = b.x - a.x;
+    if (!dx) return a.x >= left && a.x <= right ? [0, 1] : undefined;
+    const t1 = (left - a.x) / dx,
+      t2 = (right - a.x) / dx;
+    return [Math.max(0, Math.min(t1, t2)), Math.min(1, Math.max(t1, t2))];
+  });
+}
+
+function clipGrassToCell(polygon: Polygon, cell: Position[]): Polygon[] {
+  return clipGrassSegments(polygon, (a, b) => {
+    let from = 0,
+      to = 1;
+    for (let i = 0; i < cell.length; i++) {
+      const p = cell[i],
+        edge = subtract(cell[(i + 1) % cell.length], p);
+      const start = cross(edge, subtract(a, p));
+      const slope = cross(edge, subtract(b, a));
+      if (Math.abs(slope) < EPSILON) {
+        if (start < -EPSILON) return;
+      } else if (slope > 0) from = Math.max(from, -start / slope);
+      else to = Math.min(to, -start / slope);
+    }
+    return [from, to];
+  });
+}
+
+function clipGrassSegments(
+  polygon: Polygon,
+  clip: (a: Position, b: Position) => [number, number] | undefined,
+): Polygon[] {
   const paths: Position[][] = [];
   for (let i = 1; i < polygon.vertices.length; i++) {
     const a = polygon.vertices[i - 1],
       b = polygon.vertices[i];
-    const dx = b.x - a.x;
-    const t1 = dx ? (left - a.x) / dx : 0;
-    const t2 = dx ? (right - a.x) / dx : 1;
-    if (!dx && (a.x < left || a.x > right)) continue;
-    const from = Math.max(0, Math.min(t1, t2)),
-      to = Math.min(1, Math.max(t1, t2));
+    const interval = clip(a, b);
+    if (!interval) continue;
+    const [from, to] = interval;
     if (to <= from) continue;
-    const at = (t: number) => ({ x: a.x + dx * t, y: a.y + (b.y - a.y) * t });
+    const at = (t: number) => add(a, scale(subtract(b, a), t));
     const start = at(from),
       end = at(to);
     const path = paths.at(-1);
@@ -866,13 +909,119 @@ export function createWarmUpEvent(
   };
 }
 
+// Cells are convex, counter-clockwise partition footprints. Their edges define
+// virtual cuts through sky, independently of the original terrain contours.
+export function createPartitionEvent(
+  definition: (typeof partitionEvents)[number],
+  assets: LgrAssets | null = null,
+): CupEvent {
+  const { id, title, level, cells, order, columns } = definition;
+  const solid = level.polygons.filter((p) => !p.grass);
+  const area = polygonClipping.xor(
+    toRing(solid[0]),
+    ...solid.slice(1).map(toRing),
+  );
+  const vertices = cells.flat();
+  const owner = (point: Position) =>
+    cells.findIndex((cell) => insideFootprint(cell, point));
+  const blocks = cells.map((cell, index): CupBlock => {
+    const terrain = polygonClipping.intersection(area, [
+      cell.map(({ x, y }): [number, number] => [x, y]),
+    ]);
+    const terrainBounds = boundsFromPoints(cell);
+    const ports: CupPort[] = [];
+    // Split shared edges at other cells' corners, including T-junctions.
+    for (let i = 0; i < cell.length; i++) {
+      const a = cell[i],
+        b = cell[(i + 1) % cell.length];
+      const direction = subtract(b, a);
+      const t = (p: Position) =>
+        dot(subtract(p, a), direction) / dot(direction, direction);
+      const onLine = (p: Position) =>
+        Math.abs(cross(direction, subtract(p, a))) < EPSILON;
+      const cuts = [
+        0,
+        1,
+        ...vertices
+          .filter(onLine)
+          .map(t)
+          .filter((v) => v > EPSILON && v < 1 - EPSILON),
+      ].sort((x, y) => x - y);
+      for (let j = 1; j < cuts.length; j++) {
+        if (cuts[j] - cuts[j - 1] < EPSILON) continue;
+        for (const [outer] of terrain) {
+          for (let k = 1; k < outer.length; k++) {
+            const p = { x: outer[k - 1][0], y: outer[k - 1][1] };
+            const q = { x: outer[k][0], y: outer[k][1] };
+            if (!onLine(p) || !onLine(q)) continue;
+            const from = Math.max(cuts[j - 1], Math.min(t(p), t(q)));
+            const to = Math.min(cuts[j], Math.max(t(p), t(q)));
+            if (to - from > EPSILON)
+              ports.push({
+                from: add(a, scale(direction, from)),
+                to: add(a, scale(direction, to)),
+              });
+          }
+        }
+      }
+    }
+    const belongs = (p: Position) => owner(p) === index;
+    const content = {
+      apples: level.apples.filter((a) => belongs(a.position)),
+      killers: level.killers.filter(belongs),
+      flowers: level.flowers.filter(belongs),
+      pictures: level.pictures.filter((p) => belongs(p.position)),
+      start: belongs(level.start) ? level.start : undefined,
+    };
+    // Grass remains an open strip, not part of the terrain union.
+    const grass = level.polygons
+      .filter((p) => p.grass)
+      .flatMap((p) => clipGrassToCell(p, cell));
+    return {
+      id: String(index + 1),
+      footprint: cell,
+      terrainBounds,
+      bounds: getVisualBlockBounds(terrainBounds, grass, content, assets),
+      ports,
+      terrain,
+      grass,
+      content,
+    };
+  });
+  const width =
+    Math.max(...blocks.map(({ bounds: { min, max } }) => max.x - min.x)) + 3;
+  const height =
+    Math.max(...blocks.map(({ bounds: { min, max } }) => max.y - min.y)) + 3;
+  const initialPositions: Position[] = [];
+  order.forEach((index, slot) => {
+    const { min } = blocks[index].bounds;
+    initialPositions[index] = {
+      x: (slot % columns) * width - min.x,
+      y: Math.floor(slot / columns) * height - min.y,
+    };
+  });
+  return {
+    id,
+    title,
+    name: `Bear Cup ${String(id).padStart(2, "0")}`,
+    level,
+    blocks,
+    initialPositions,
+  };
+}
+
 export async function loadCupEvent(id: number, assets?: LgrAssets) {
-  if (id !== 1) throw new Error("Unknown Cup event");
-  const [level] = await Promise.all([
-    getBuiltinLevel(`${getInternalLevelAssetName(1)}.lev`),
-    assets?.load().catch(() => undefined),
-  ]);
-  return createWarmUpEvent(level, assets?.isReady() ? assets : null);
+  if (id === 1) {
+    const [level] = await Promise.all([
+      getBuiltinLevel(`${getInternalLevelAssetName(1)}.lev`),
+      assets?.load().catch(() => undefined),
+    ]);
+    return createWarmUpEvent(level, assets?.isReady() ? assets : null);
+  }
+  const definition = partitionEvents.find((event) => event.id === id);
+  if (!definition) throw new Error("Unknown Cup event");
+  await assets?.load().catch(() => undefined);
+  return createPartitionEvent(definition, assets?.isReady() ? assets : null);
 }
 
 const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v2`;
