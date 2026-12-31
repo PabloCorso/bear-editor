@@ -5,6 +5,7 @@ import polygonClipping, {
 } from "polygon-clipping";
 import type { LgrAssets } from "~/components/lgr-assets";
 import { ELMA_PIXEL_SCALE, GRASS_FILL_DEPTH } from "~/editor/constants";
+import { WHEEL_RADIUS } from "~/editor/play-mode/engine/core/constants";
 import { getKuskiSelectionCircles } from "~/editor/kuski-geometry";
 import { getEditorGrassBounds } from "~/editor/render/grass-renderer";
 import { getObjectBoundsRadius } from "~/editor/render/object-assets";
@@ -22,7 +23,8 @@ export type CupPort = {
   from: Position;
   to: Position;
   side: "top" | "right" | "bottom" | "left";
-  virtual?: true;
+  // Open intervals along the side, relative to its rectangular midpoint.
+  passages: [number, number][];
   wallOpening?: { inner: number; extension: MultiPolygon };
 };
 
@@ -131,8 +133,49 @@ const oppositeSide = {
   left: "right",
 } as const;
 
-export function compatible(a: CupPort, b: CupPort) {
+function compatible(a: CupPort, b: CupPort) {
   return oppositeSide[a.side] === b.side;
+}
+
+// A geometric connection is not necessarily a passage. At the centered
+// placement, there must be a shared opening wider than a wheel.
+export function canPassBetween(a: CupPort, b: CupPort) {
+  return (
+    compatible(a, b) &&
+    a.passages.some(([aMin, aMax]) =>
+      b.passages.some(
+        ([bMin, bMax]) =>
+          Math.min(aMax, bMax) - Math.max(aMin, bMin) > 2 * WHEEL_RADIUS,
+      ),
+    )
+  );
+}
+
+// Connections are undirected. Keep one canonical representation regardless
+// of which block was dragged, including when loading older assemblies.
+function canonicalConnection({
+  sourceIndex,
+  sourcePortIndex,
+  targetIndex,
+  targetPortIndex,
+}: CupConnection): CupConnection {
+  return sourceIndex < targetIndex
+    ? { sourceIndex, sourcePortIndex, targetIndex, targetPortIndex }
+    : {
+        sourceIndex: targetIndex,
+        sourcePortIndex: targetPortIndex,
+        targetIndex: sourceIndex,
+        targetPortIndex: sourcePortIndex,
+      };
+}
+
+function compareConnections(a: CupConnection, b: CupConnection) {
+  return (
+    a.sourceIndex - b.sourceIndex ||
+    a.sourcePortIndex - b.sourcePortIndex ||
+    a.targetIndex - b.targetIndex ||
+    a.targetPortIndex - b.targetPortIndex
+  );
 }
 
 type ResolvedConnection = CupConnection & { source: CupPort; target: CupPort };
@@ -168,7 +211,7 @@ export function getConnections(
   for (const c of assembly.connections) {
     if (indices && (!indices.has(c.sourceIndex) || !indices.has(c.targetIndex)))
       continue;
-    const resolved = resolveConnection(event, c);
+    const resolved = resolveConnection(event, canonicalConnection(c));
     if (
       !resolved ||
       occupied.has(resolved.source) ||
@@ -179,7 +222,7 @@ export function getConnections(
     occupied.add(resolved.source);
     occupied.add(resolved.target);
   }
-  return connections;
+  return connections.sort(compareConnections);
 }
 
 function occupiedPorts(connections: ResolvedConnection[]) {
@@ -215,7 +258,8 @@ export function availablePorts(
   );
 }
 
-// Every side has one snap point: the center of its opening, or its virtual edge.
+// Every rectangular side has exactly one snap point: its midpoint.
+// Terrain openings are only used for merging, never for block placement.
 function centerOffset(
   a: CupPort,
   pa: Position,
@@ -244,29 +288,6 @@ function footprintsOverlap(
   );
 }
 
-function overlapsAfterSnap(
-  event: CupEvent,
-  positions: Position[],
-  moving: ReadonlySet<number>,
-  offset: Position,
-) {
-  for (const i of moving) {
-    for (const [j, block] of event.blocks.entries()) {
-      if (moving.has(j)) continue;
-      if (
-        footprintsOverlap(
-          event.blocks[i],
-          add(positions[i], offset),
-          block,
-          positions[j],
-        )
-      )
-        return true;
-    }
-  }
-  return false;
-}
-
 export function findSnap(
   event: CupEvent,
   assembly: CupAssembly,
@@ -282,11 +303,12 @@ export function findSnap(
     for (const [sourcePortIndex, source] of event.blocks[
       sourceIndex
     ].ports.entries()) {
-      if (!available.has(source)) continue;
+      if (!available.has(source) || !source.passages.length) continue;
       for (const [targetIndex, targetBlock] of event.blocks.entries()) {
         if (moving.has(targetIndex)) continue;
         for (const [targetPortIndex, target] of targetBlock.ports.entries()) {
-          if (!available.has(target) || !compatible(source, target)) continue;
+          if (!available.has(target) || !canPassBetween(source, target))
+            continue;
           const offset = centerOffset(
             source,
             positions[sourceIndex],
@@ -294,12 +316,7 @@ export function findSnap(
             positions[targetIndex],
           );
           const distance = length(offset);
-          if (
-            distance > radius ||
-            (result && distance >= result.distance - EPSILON) ||
-            overlapsAfterSnap(event, positions, moving, offset)
-          )
-            continue;
+          if (distance > radius) continue;
           const candidate = {
             offset,
             source,
@@ -311,10 +328,19 @@ export function findSnap(
             distance,
           };
           if (
+            result &&
+            (distance > result.distance + EPSILON ||
+              (Math.abs(distance - result.distance) <= EPSILON &&
+                compareConnections(
+                  canonicalConnection(candidate),
+                  canonicalConnection(result),
+                ) >= 0))
+          )
+            continue;
+          if (
             !validSnapTerrain(
               event,
-              connectSnap(
-                event,
+              connectPair(
                 detachedAssembly(assembly, moving),
                 moving,
                 candidate,
@@ -338,18 +364,26 @@ export function connectSnap(
   snap: ReturnType<typeof findSnap>,
 ): CupAssembly {
   if (!snap) return assembly;
-  const { sourceIndex, sourcePortIndex, targetIndex, targetPortIndex } = snap;
-  const next = {
+  return attachCoincidentPorts(
+    event,
+    connectPair(assembly, moving, snap),
+    moving,
+  );
+}
+
+function connectPair(
+  assembly: CupAssembly,
+  moving: ReadonlySet<number>,
+  snap: CupConnection & { offset: Position },
+): CupAssembly {
+  return {
     positions: assembly.positions.map((p, i) =>
       moving.has(i) ? add(p, snap.offset) : p,
     ),
-    connections: [
-      ...assembly.connections,
-      { sourceIndex, sourcePortIndex, targetIndex, targetPortIndex },
-    ],
+    connections: [...assembly.connections, canonicalConnection(snap)].sort(
+      compareConnections,
+    ),
   };
-  // Attach every additional centered side match across this drag.
-  return attachCoincidentPorts(event, next, moving);
 }
 
 function attachCoincidentPorts(
@@ -357,34 +391,78 @@ function attachCoincidentPorts(
   assembly: CupAssembly,
   moving: ReadonlySet<number>,
 ): CupAssembly {
-  const occupied = occupiedPorts(getConnections(event, assembly));
-  const connections = [...assembly.connections];
+  const connections = getConnections(event, assembly);
+  const occupied = occupiedPorts(connections);
+  let placementGroup = connectedGroup(
+    event,
+    assembly,
+    connections
+      .filter(
+        ({ source, target, sourceIndex, targetIndex }) =>
+          moving.has(sourceIndex) !== moving.has(targetIndex) &&
+          canPassBetween(source, target),
+      )
+      .flatMap(({ sourceIndex, targetIndex }) => [sourceIndex, targetIndex]),
+    connections,
+  );
+  const candidates: ResolvedConnection[] = [];
   for (const [sourceIndex, block] of event.blocks.entries()) {
     if (!moving.has(sourceIndex)) continue;
     for (const [sourcePortIndex, source] of block.ports.entries()) {
       if (occupied.has(source)) continue;
       for (const [targetIndex, targetBlock] of event.blocks.entries()) {
-        if (sourceIndex === targetIndex || moving.has(targetIndex)) continue;
-        const found = targetBlock.ports.findIndex((target) => {
+        if (moving.has(targetIndex)) continue;
+        const targetPortIndex = targetBlock.ports.findIndex((target) => {
           if (occupied.has(target) || !compatible(source, target)) return false;
           const pa = assembly.positions[sourceIndex],
             pb = assembly.positions[targetIndex];
           return length(centerOffset(source, pa, target, pb)) < EPSILON;
         });
-        if (found < 0) continue;
-        connections.push({
+        if (targetPortIndex < 0) continue;
+        const candidate = canonicalConnection({
           sourceIndex,
           sourcePortIndex,
           targetIndex,
-          targetPortIndex: found,
+          targetPortIndex,
         });
-        occupied.add(source);
-        occupied.add(targetBlock.ports[found]);
-        break;
+        candidates.push(resolveConnection(event, candidate)!);
       }
     }
   }
-  return { ...assembly, connections };
+  // A passage must initiate the placement. Coincident sides can then join
+  // structurally, even without a passage (e.g. the other side of a grid cell).
+  // Prefer passage matches if unrelated overlapping blocks compete for a side.
+  candidates.sort(
+    (a, b) =>
+      Number(canPassBetween(b.source, b.target)) -
+        Number(canPassBetween(a.source, a.target)) || compareConnections(a, b),
+  );
+  for (const { source, target, ...candidate } of candidates) {
+    if (occupied.has(source) || occupied.has(target)) continue;
+    if (
+      !canPassBetween(source, target) &&
+      !placementGroup.has(candidate.sourceIndex) &&
+      !placementGroup.has(candidate.targetIndex)
+    )
+      continue;
+    const next = {
+      ...assembly,
+      connections: [...assembly.connections, candidate].sort(
+        compareConnections,
+      ),
+    };
+    // A coincident third block must not invalidate the intended connection.
+    if (!validSnapTerrain(event, next, candidate.sourceIndex)) continue;
+    assembly = next;
+    occupied.add(source);
+    occupied.add(target);
+    placementGroup = connectedGroup(event, assembly, [
+      ...placementGroup,
+      candidate.sourceIndex,
+      candidate.targetIndex,
+    ]);
+  }
+  return assembly;
 }
 
 export function connectedGroup(
@@ -479,18 +557,24 @@ function mergedGroupTerrain(
   connections: ResolvedConnection[],
 ): MultiPolygon {
   const openings = new Map<number, CupPort[]>();
-  const addOpening = (index: number, port: CupPort, other: CupPort) => {
-    if (!port.wallOpening || other.virtual) return;
+  const addOpening = (index: number, port: CupPort) => {
+    if (!port.wallOpening) return;
     const active = openings.get(index) ?? [];
     active.push(port);
     openings.set(index, active);
   };
   for (const { sourceIndex, targetIndex, source, target } of connections) {
-    if (!group.has(sourceIndex) || !group.has(targetIndex)) continue;
-    addOpening(sourceIndex, source, target);
-    addOpening(targetIndex, target, source);
+    if (
+      !group.has(sourceIndex) ||
+      !group.has(targetIndex) ||
+      !canPassBetween(source, target)
+    )
+      continue;
+    addOpening(sourceIndex, source);
+    addOpening(targetIndex, target);
   }
-  const parts = [...group].flatMap((index) => {
+  const indices = [...group].sort((a, b) => a - b);
+  const parts = indices.flatMap((index) => {
     const block = event.blocks[index];
     const active = openings.get(index);
     const position = assembly.positions[index];
@@ -776,8 +860,7 @@ function rectangle(bounds: CupBlock["footprint"]): ClipPolygon {
   ];
 }
 
-// A rectangular footprint is independent of its playable opening. Use the
-// cut edges rather than the full rectangle wherever the level crosses a side.
+// Find cut edges for natural-wall merging independently of rectangular ports.
 function sideIntervals(terrain: MultiPolygon, axis: 0 | 1, coordinate: number) {
   const along = axis === 0 ? 1 : 0;
   const intervals: [number, number][] = [];
@@ -815,9 +898,12 @@ function terrainPort(
   const point = (normal: number, tangent: number): Position =>
     vertical ? { x: normal, y: tangent } : { x: tangent, y: normal };
 
-  let intervals = sideIntervals(terrain, axisIndex, coordinate);
+  // Cuts through the level can create passages. Original top/bottom
+  // boundaries remain closed; lateral end walls retain their opening behavior.
+  let intervals =
+    exterior && !vertical ? [] : sideIntervals(terrain, axisIndex, coordinate);
   let wallOpening: CupPort["wallOpening"];
-  if (!intervals.length && exterior && terrain.length) {
+  if (!intervals.length && exterior && vertical && terrain.length) {
     // Original end walls can be slightly slanted. Sample just inside the
     // rectangular boundary, as the earlier Warm Up cut did, and extend that
     // opening to the boundary only when a connection is made.
@@ -845,17 +931,14 @@ function terrainPort(
       };
     }
   }
-  const lo = intervals.length
-    ? Math.min(...intervals.map(([lo]) => lo))
-    : footprint.min[along];
-  const hi = intervals.length
-    ? Math.max(...intervals.map(([, hi]) => hi))
-    : footprint.max[along];
+  const center = (footprint.min[along] + footprint.max[along]) / 2;
   return {
     side,
-    from: point(coordinate, lo),
-    to: point(coordinate, hi),
-    ...(!intervals.length ? { virtual: true as const } : {}),
+    from: point(coordinate, footprint.min[along]),
+    to: point(coordinate, footprint.max[along]),
+    passages: intervals
+      .filter(([lo, hi]) => hi - lo > 2 * WHEEL_RADIUS)
+      .map(([lo, hi]) => [lo - center, hi - center]),
     ...(wallOpening ? { wallOpening } : {}),
   };
 }
@@ -992,12 +1075,14 @@ export async function loadCupEvent(id: number, assets?: LgrAssets) {
   );
 }
 
-// Older layouts used the full rectangular side midpoint instead of the opening.
-const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v4`;
+// Older layouts may use terrain-opening midpoints instead of rectangular sides.
+const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v6`;
 export function loadAssembly(event: CupEvent): CupAssembly {
   try {
     const saved = JSON.parse(
       localStorage.getItem(storageKey(event)) ??
+        localStorage.getItem(`bear-cup-event-${event.id}-v5`) ??
+        localStorage.getItem(`bear-cup-event-${event.id}-v4`) ??
         localStorage.getItem(`bear-cup-event-${event.id}-v3`) ??
         "null",
     ) as CupAssembly | null;
@@ -1032,7 +1117,22 @@ export function loadAssembly(event: CupEvent): CupAssembly {
       // Keep old block placements, but detach connections that no longer
       // describe a valid union after changing their opening geometry.
       if (localStorage.getItem(storageKey(event)) === null) {
-        assembly.connections = connections.filter((connection) =>
+        const resolved = getConnections(event, assembly);
+        const passageGroup = connectedGroup(
+          event,
+          assembly,
+          resolved
+            .filter(({ source, target }) => canPassBetween(source, target))
+            .flatMap(({ sourceIndex, targetIndex }) => [
+              sourceIndex,
+              targetIndex,
+            ]),
+          resolved,
+        );
+        assembly.connections = connections.filter(({ sourceIndex }) =>
+          passageGroup.has(sourceIndex),
+        );
+        assembly.connections = assembly.connections.filter((connection) =>
           validSnapTerrain(event, assembly, connection.sourceIndex),
         );
       }

@@ -15,7 +15,7 @@ import {
   add,
   assembleLevel,
   availablePorts,
-  compatible,
+  canPassBetween,
   connectedGroup,
   connectSnap,
   detachedAssembly,
@@ -296,7 +296,20 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
       for (const index of this.selected) {
         for (const port of event.blocks[index].ports) {
           const color = testStartColors[colorIndex++ % testStartColors.length];
-          if (available.has(port) && !connected.has(port))
+          if (
+            available.has(port) &&
+            !connected.has(port) &&
+            event.blocks.some(
+              (block, targetIndex) =>
+                !this.selected.has(targetIndex) &&
+                block.ports.some(
+                  (target) =>
+                    available.has(target) &&
+                    !connected.has(target) &&
+                    canPassBetween(port, target),
+                ),
+            )
+          )
             selectedColors.set(port, { color, center: center(port, index) });
         }
       }
@@ -330,12 +343,15 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
             ((index === this.snap.sourceIndex && port === this.snap.source) ||
               (index === this.snap.targetIndex && port === this.snap.target));
           const attached = connected.has(port);
+          // Closed sides keep their normal block outline until they join as
+          // part of a placement with a passage.
+          if (!port.passages.length && !attached) continue;
           let match: string | undefined;
           if (!selected && available.has(port) && !attached) {
             let nearest = Infinity;
             const p = center(port, index);
             for (const [source, style] of selectedColors) {
-              if (!compatible(source, port)) continue;
+              if (!canPassBetween(source, port)) continue;
               const distance = Math.hypot(
                 p.x - style.center.x,
                 p.y - style.center.y,
@@ -346,6 +362,10 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
               }
             }
           }
+          // An incompatible side has no connector highlight; the rectangle
+          // outline still shows the full block.
+          if (!snapped && !attached && !selectedColors.has(port) && !match)
+            continue;
           const color =
             snapped || attached
               ? uiColors.boundsSelected
