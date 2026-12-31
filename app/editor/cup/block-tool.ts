@@ -27,12 +27,23 @@ import {
   saveAssembly,
   type CupAssembly,
   type CupEvent,
-  type CupPort,
 } from "./event";
 
 export const CUP_TOOL_ID = "cup-block";
 
 export function createBlockTool(event: CupEvent, initial: CupAssembly) {
+  const portTypes = [
+    ...new Set(
+      event.blocks.flatMap((block) => block.ports.map((port) => port.type)),
+    ),
+  ];
+  const portColors = new Map(
+    portTypes.map((type, index) => [
+      type,
+      testStartColors[index % testStartColors.length],
+    ]),
+  );
+
   return class BlockTool extends Tool {
     readonly meta = { id: CUP_TOOL_ID, name: "Move blocks", shortcut: "" };
     private assembly = initial;
@@ -280,26 +291,11 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
           : -1;
       const connected = connectedPorts(event, this.assembly);
       const available = availablePorts(event, this.assembly, this.selected);
-      const selectedColors = new Map<
-        CupPort,
-        { color: string; center: Position }
-      >();
-      const center = (port: CupPort, index: number) =>
-        add(
-          {
-            x: (port.from.x + port.to.x) / 2,
-            y: (port.from.y + port.to.y) / 2,
-          },
-          this.assembly.positions[index],
-        );
-      let colorIndex = 0;
-      for (const index of this.selected) {
-        for (const port of event.blocks[index].ports) {
-          const color = testStartColors[colorIndex++ % testStartColors.length];
-          if (available.has(port) && !connected.has(port))
-            selectedColors.set(port, { color, center: center(port, index) });
-        }
-      }
+      const selectedPorts = [...this.selected].flatMap((index) =>
+        event.blocks[index].ports.filter(
+          (port) => available.has(port) && !connected.has(port),
+        ),
+      );
       event.blocks.forEach((block, index) => {
         const position = this.assembly.positions[index];
         const selected = this.selected.has(index);
@@ -330,33 +326,16 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
             ((index === this.snap.sourceIndex && port === this.snap.source) ||
               (index === this.snap.targetIndex && port === this.snap.target));
           const attached = connected.has(port);
-          let match: string | undefined;
-          if (!selected && available.has(port) && !attached) {
-            let nearest = Infinity;
-            const p = center(port, index);
-            for (const [source, style] of selectedColors) {
-              if (!compatible(source, port)) continue;
-              const distance = Math.hypot(
-                p.x - style.center.x,
-                p.y - style.center.y,
-              );
-              if (distance < nearest) {
-                nearest = distance;
-                match = style.color;
-              }
-            }
-          }
-          const color =
-            snapped || attached
-              ? uiColors.boundsSelected
-              : (selectedColors.get(port)?.color ??
-                match ??
-                uiColors.boundsHover);
+          const match =
+            !selected &&
+            !attached &&
+            available.has(port) &&
+            selectedPorts.some((source) => compatible(source, port));
           connectors.push({
             type: "line",
             from: add(port.from, position),
             to: add(port.to, position),
-            color,
+            color: portColors.get(port.type) ?? testStartColors[0],
             width: (snapped ? 5 : selected || match ? 3 : 1.5) / zoom,
             opacity: snapped || selected || match || attached ? 1 : 0.55,
             layer: "top",
