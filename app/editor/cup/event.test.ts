@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { assembleLevel, canonicalCupAssembly, cupVariationNumber, type CupAssembly, type CupBlock, type CupEvent } from "./event";
-import { getDefaultLevel, elmaLevelFromEditorState } from "~/editor/helpers/level-parser";
+import { assembleLevel, canonicalCupAssembly, cupVariationNumber, canPassBetween, createPartitionEvent, findSnap, connectSnap, getCupVariation, type CupAssembly, type CupBlock, type CupEvent } from "./event";
+import { getDefaultLevel, elmaLevelFromEditorState, editorLevelFromBuffer } from "~/editor/helpers/level-parser";
+import { cupEvents } from "./event-definitions";
 import { levelToBlob } from "~/editor/helpers/download-level";
 
 function block(index: number, x: number, y: number): CupBlock {
@@ -121,5 +123,64 @@ describe("Cup variation identity", () => {
     expect(a.link).toBe(b.link);
     expect(new Uint8Array(first)).toEqual(new Uint8Array(second));
     expect(new Uint8Array(first)).toEqual(new Uint8Array(repeat));
+  });
+});
+
+describe("Cup event partitions", () => {
+  it("keeps the first two events on their original splits", () => {
+    expect(cupEvents.slice(0, 2).every(({ grid }) => grid === undefined)).toBe(true);
+  });
+
+  it.each(cupEvents.slice(2))("can assemble event $id ($title) via playable centered seams", async (definition) => {
+    const bytes = readFileSync(
+      new URL(`../../../public/assets/lev/${definition.assetName}.lev`, import.meta.url),
+    );
+    const level = await editorLevelFromBuffer(Uint8Array.from(bytes).buffer);
+    const e = createPartitionEvent(definition, level);
+    const columns = definition.grid!.x.length + 1;
+    const rows = definition.grid!.y.length + 1;
+    expect(columns).toBeGreaterThan(1);
+    expect(rows).toBeGreaterThan(1);
+    expect(e.blocks).toHaveLength(columns * rows);
+
+    const original = { x: 0, y: 0 };
+    let assembly: CupAssembly = {
+      positions: e.blocks.map((_, index) =>
+        index === 0 ? original : { x: 10000 + index * 1000, y: 10000 },
+      ),
+      connections: [],
+    };
+    const placed = new Set([0]);
+    for (const index of placed) {
+      for (const [next, from, to] of [
+        [index + 1, 1, 3],
+        [index - 1, 3, 1],
+        [index + columns, 2, 0],
+        [index - columns, 0, 2],
+      ]) {
+        if (
+          !e.blocks[next] || placed.has(next) ||
+          ((from === 1 || from === 3) &&
+            Math.floor(index / columns) !== Math.floor(next / columns)) ||
+          !canPassBetween(e.blocks[index].ports[from], e.blocks[next].ports[to])
+        ) continue;
+
+        assembly.positions[next] = original;
+        const moving = new Set([next]);
+        const snap = findSnap(e, assembly, moving, 0.00001);
+        expect(snap).toBeDefined();
+        assembly = connectSnap(e, assembly, moving, snap);
+        placed.add(next);
+      }
+    }
+    expect(placed.size).toBe(e.blocks.length);
+    expect(getCupVariation(e, assembly)?.number).toBe("001");
+
+    const assembled = assembleLevel(e, assembly);
+    expect(assembled.apples).toHaveLength(level.apples.length);
+    expect(assembled.killers).toHaveLength(level.killers.length);
+    expect(assembled.flowers).toHaveLength(level.flowers.length);
+    expect(assembled.pictures).toHaveLength(level.pictures.length);
+    expect(assembled.start).toEqual(level.start);
   });
 });

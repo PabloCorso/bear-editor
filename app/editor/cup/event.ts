@@ -1081,9 +1081,6 @@ export function createPartitionEvent(
   const width = max.x - min.x;
   const height = max.y - min.y;
   const ratio = width / height;
-  const columns = id === 1 ? 4 : ratio >= 2 ? 4 : ratio >= 1.2 ? 3 : 2;
-  const rows = id === 1 || ratio >= 2 ? 1 : ratio <= 0.6 ? 3 : 2;
-  const count = columns * rows;
   const cuts = (min: number, max: number, count: number) =>
     Array.from({ length: count + 1 }, (_, i) => {
       if (i === 0) return min;
@@ -1091,8 +1088,20 @@ export function createPartitionEvent(
       const offset = id !== 1 && id % 2 === 0 ? 0.15 : 0;
       return min + ((max - min) * (i + offset)) / count;
     });
-  const xs = cuts(min.x, max.x, columns);
-  const ys = cuts(min.y, max.y, rows);
+  const gridCuts = (min: number, max: number, fractions: number[]) => [
+    min,
+    ...fractions.map((fraction) => min + (max - min) * fraction),
+    max,
+  ];
+  const xs = definition.grid
+    ? gridCuts(min.x, max.x, definition.grid.x)
+    : cuts(min.x, max.x, id === 1 ? 4 : ratio >= 2 ? 4 : ratio >= 1.2 ? 3 : 2);
+  const ys = definition.grid
+    ? gridCuts(min.y, max.y, definition.grid.y)
+    : cuts(min.y, max.y, id === 1 || ratio >= 2 ? 1 : ratio <= 0.6 ? 3 : 2);
+  const columns = xs.length - 1;
+  const rows = ys.length - 1;
+  const count = columns * rows;
   const owner = (p: Position) => {
     const column = xs.findIndex((x, i) => i > 0 && p.x < x) - 1;
     const row = ys.findIndex((y, i) => i > 0 && p.y < y) - 1;
@@ -1190,14 +1199,19 @@ export async function loadCupEvent(id: number, assets?: LgrAssets) {
 }
 
 // Older layouts may use terrain-opening midpoints instead of rectangular sides.
-const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v6`;
+// Events 3+ have new cut locations and block indices, so old placements
+// cannot be migrated by index even if the number of blocks happens to match.
+const storageKey = (event: CupEvent) =>
+  `bear-cup-event-${event.id}-v${event.id <= 2 ? 6 : 7}`;
 export function loadAssembly(event: CupEvent): CupAssembly {
   try {
     const saved = JSON.parse(
       localStorage.getItem(storageKey(event)) ??
-        localStorage.getItem(`bear-cup-event-${event.id}-v5`) ??
-        localStorage.getItem(`bear-cup-event-${event.id}-v4`) ??
-        localStorage.getItem(`bear-cup-event-${event.id}-v3`) ??
+        (event.id <= 2
+          ? localStorage.getItem(`bear-cup-event-${event.id}-v5`) ??
+            localStorage.getItem(`bear-cup-event-${event.id}-v4`) ??
+            localStorage.getItem(`bear-cup-event-${event.id}-v3`)
+          : null) ??
         "null",
     ) as CupAssembly | null;
     if (
