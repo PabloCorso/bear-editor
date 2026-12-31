@@ -61,6 +61,8 @@ export const editorHistoryActionLabels = {
   "polygon.exclude": "Exclude polygons",
   "text.place": "Place text",
   "shape.place": "Place shape",
+  "shape.resize": "Resize shape",
+  "shape.rotate": "Rotate shape",
   "topology.repair": "Repair topology",
 } as const;
 

@@ -27,7 +27,6 @@ import {
   OBJECT_DIAMETER,
   selectionThresholds,
   uiColors,
-  uiStrokeWidths,
 } from "~/editor/constants";
 import {
   Clip,
@@ -71,8 +70,13 @@ import {
   type PictureDimensionsResolver,
 } from "./area-selection";
 import {
+  getTransformCursor,
+  getTransformTarget,
+  getTransformOverlays,
+} from "./transform-controls";
+import {
   TransformSession,
-  type ArtifactTransform,
+  getTransformGeometry,
   type TransformFrame,
 } from "./transform-session";
 import {
@@ -80,10 +84,7 @@ import {
   type SelectSelectionKind,
 } from "./selection-visibility";
 export type { SelectSelectionKind } from "./selection-visibility";
-import {
-  createSelectionHandleOverlay,
-  createSelectionOverlays,
-} from "./selection-overlays";
+import { createSelectionOverlays } from "./selection-overlays";
 import {
   isPolygonEdgeSelectable,
   isPolygonEdgeSelected,
@@ -100,15 +101,8 @@ import {
 } from "./selection-drag";
 
 import {
-  getResizeCursor,
-  getRotationCursor,
-  transformControls,
   getTransformBounds,
   getTransformCenter,
-  getTransformHandles,
-  getSkewHandles,
-  rotateTransformPoint,
-  type TransformFrameCorners,
   type TransformHandle,
 } from "~/editor/helpers/selection-transform";
 
@@ -785,7 +779,7 @@ export class SelectTool extends Tool<SelectToolState> {
           ? () =>
               this.handleTransformDrag(
                 _context.worldPos,
-                _event.shiftKey,
+                checkModifierKey(_event),
                 _event.altKey,
               )
           : undefined,
@@ -1220,81 +1214,28 @@ export class SelectTool extends Tool<SelectToolState> {
   }
 
   getCursor(context: EventContext): string | undefined {
-    if (!this.getState().toolState?.transformMode) return undefined;
-    const target =
-      this.transformDrag?.handle ?? this.getTransformTarget(context.worldPos);
-    if (target === "rotate") {
-      const frame = this.getTransformFrame();
-      if (!frame) return undefined;
-      // Lock onto the starting corner throughout a drag.
-      const targetFrame = this.transformDrag?.frame ?? frame;
-      const targetPosition = this.transformDrag
-        ? this.dragStartPos
-        : context.worldPos;
-      const local = rotateTransformPoint(
-        targetPosition,
-        getTransformCenter(targetFrame.bounds),
-        -targetFrame.angle,
-      );
-      const { minX, minY, maxX, maxY } = targetFrame.bounds;
-      const corners = [
-        { x: -1, y: -1, position: { x: minX, y: minY } },
-        { x: 1, y: -1, position: { x: maxX, y: minY } },
-        { x: -1, y: 1, position: { x: minX, y: maxY } },
-        { x: 1, y: 1, position: { x: maxX, y: maxY } },
-      ];
-      const distance = (corner: (typeof corners)[number]) =>
-        Math.hypot(local.x - corner.position.x, local.y - corner.position.y);
-      const corner = corners.reduce((nearest, candidate) =>
-        distance(candidate) < distance(nearest) ? candidate : nearest,
-      );
-      // Face along the corner's outward bisector, independent of pointer position.
-      return getRotationCursor(corner.x, corner.y, frame.angle);
-    }
-    if (target === "move") return "move";
-    if (!target) return undefined;
-    if (this.getState().toolState?.skewMode) return target.cursor;
-    const angle = this.getTransformFrame()?.angle ?? 0;
-    return getResizeCursor(target.x, target.y, angle);
+    const { toolState } = this.getState();
+    if (!toolState?.transformMode) return undefined;
+    const frame = this.getTransformFrame();
+    if (!frame) return undefined;
+    return getTransformCursor(
+      frame,
+      this.transformDrag?.handle ?? this.getTransformTarget(context.worldPos),
+      this.transformDrag ? this.dragStartPos : context.worldPos,
+      this.transformDrag?.frame,
+      toolState.skewMode,
+    );
   }
 
   private getTransformPoints(): Position[] {
     return this.getTransformGeometry().points;
   }
 
-  private getTransformGeometry(): {
-    points: Position[];
-    artifacts: ArtifactTransform[];
-  } {
+  private getTransformGeometry() {
     const { state, toolState } = this.getState();
-    if (!toolState) return { points: [], artifacts: [] };
-    const points = [
-      ...toolState.selectedVertices.map(({ vertex }) => vertex),
-      ...toolState.selectedObjects,
-      ...toolState.selectedPictures.map((position) => {
-        const picture = state.pictures.find(
-          (entry) => entry.position === position,
-        );
-        const size = picture && this.pictureDimensionsResolver(picture);
-        return size
-          ? { x: position.x + size.width / 2, y: position.y + size.height / 2 }
-          : position;
-      }),
-    ];
-    const artifacts: ArtifactTransform[] = [];
-    for (const object of toolState.selectedObjects) {
-      const artifact = findSessionArtifact(state, object);
-      if (!artifact?.transformPoints?.length || !artifact.transform) continue;
-      const start = points.length;
-      points.push(...artifact.transformPoints);
-      artifacts.push({
-        start,
-        length: artifact.transformPoints.length,
-        apply: artifact.transform,
-        restore: artifact.restoreTransform,
-      });
-    }
-    return { points, artifacts };
+    return toolState
+      ? getTransformGeometry(state, toolState, this.pictureDimensionsResolver)
+      : { points: [], artifacts: [] };
   }
 
   private getTransformFrame(): TransformFrame | null {
@@ -1320,65 +1261,11 @@ export class SelectTool extends Tool<SelectToolState> {
   private getTransformTarget(
     position: Position,
   ): TransformHandle | "rotate" | null {
-    const { state } = this.getState();
+    const { state, toolState } = this.getState();
     const frame = this.getTransformFrame();
-    if (!frame || !this.canTransformSelection()) return null;
-    const skewMode = this.getState().toolState?.skewMode;
-    const local = skewMode
-      ? position
-      : rotateTransformPoint(
-          position,
-          getTransformCenter(frame.bounds),
-          -frame.angle,
-        );
-    const resizeRadius = transformControls.resizeHitRadius / state.zoom;
-    const resizeHandle = this.getFrameHandles(frame)
-      .map((handle) => ({
-        handle,
-        distance: Math.hypot(
-          local.x - handle.position.x,
-          local.y - handle.position.y,
-        ),
-      }))
-      .filter(({ distance }) => distance <= resizeRadius)
-      .sort((a, b) => a.distance - b.distance)[0]?.handle;
-    if (resizeHandle) return resizeHandle;
-    if (skewMode) return null;
-
-    // Rotation lives just outside each corner; direct handle hits always resize.
-    const { minX, minY, maxX, maxY } = frame.bounds;
-    const outside =
-      local.x < minX || local.x > maxX || local.y < minY || local.y > maxY;
-    if (!outside) return null;
-    const rotationRadius = transformControls.rotationHitRadius / state.zoom;
-    for (const x of [minX, maxX]) {
-      for (const y of [minY, maxY]) {
-        const distance = Math.hypot(local.x - x, local.y - y);
-        if (distance > resizeRadius && distance <= rotationRadius)
-          return "rotate";
-      }
-    }
-    return null;
-  }
-
-  private getFrameCorners(frame: TransformFrame): TransformFrameCorners {
-    if (frame.corners) return frame.corners;
-    const { minX, minY, maxX, maxY } = frame.bounds;
-    const center = getTransformCenter(frame.bounds);
-    return [
-      { x: minX, y: minY },
-      { x: maxX, y: minY },
-      { x: maxX, y: maxY },
-      { x: minX, y: maxY },
-    ].map((point) =>
-      rotateTransformPoint(point, center, frame.angle),
-    ) as TransformFrameCorners;
-  }
-
-  private getFrameHandles(frame: TransformFrame): TransformHandle[] {
-    return this.getState().toolState?.skewMode
-      ? getSkewHandles(this.getFrameCorners(frame))
-      : getTransformHandles(frame.bounds);
+    return frame && this.canTransformSelection()
+      ? getTransformTarget(frame, position, state.zoom, toolState?.skewMode)
+      : null;
   }
 
   private startTransformDrag(
@@ -1443,35 +1330,7 @@ export class SelectTool extends Tool<SelectToolState> {
           point.y - drag.points[index].y,
         ) > 1e-9,
     );
-    const vertices = drag.selection.selectedVertices.length;
-    const objects = drag.selection.selectedObjects.length;
-    if (vertices)
-      this.selectionMutations.moveVertices(positions.slice(0, vertices));
-    if (objects)
-      this.selectionMutations.moveObjects(
-        positions.slice(vertices, vertices + objects),
-      );
-    const pictures = drag.selection.selectedPictures.length;
-    if (pictures) {
-      this.selectionMutations.movePictures(
-        positions
-          .slice(vertices + objects, vertices + objects + pictures)
-          .map((point, index) => {
-            // Picture anchors stay offset from their transformed visual centres.
-            const origin = this.dragOriginPositions[vertices + objects + index];
-            const center = drag.points[vertices + objects + index];
-            return {
-              x: point.x + origin.x - center.x,
-              y: point.y + origin.y - center.y,
-            };
-          }),
-      );
-    }
-    for (const artifact of drag.artifacts) {
-      artifact.apply(
-        positions.slice(artifact.start, artifact.start + artifact.length),
-      );
-    }
+    drag.apply(this.selectionMutations, positions);
   }
 
   private finishTransformDrag(
@@ -1500,47 +1359,15 @@ export class SelectTool extends Tool<SelectToolState> {
     if (!toolState?.transformMode || !this.canTransformSelection()) return [];
     const frame = this.getTransformFrame();
     if (!frame) return [];
-    const bounds = frame.bounds;
-    const center = getTransformCenter(bounds);
-    const skewMode = toolState.skewMode;
-    const map = (point: Position) =>
-      rotateTransformPoint(point, center, frame.angle);
-    const framePoints = skewMode
-      ? this.getFrameCorners(frame)
-      : [
-          { x: bounds.minX, y: bounds.minY },
-          { x: bounds.maxX, y: bounds.minY },
-          { x: bounds.maxX, y: bounds.maxY },
-          { x: bounds.minX, y: bounds.maxY },
-        ].map(map);
-    const color = uiColors.boundsSelected;
-    const width = uiStrokeWidths.boundsSelectedScreen / state.zoom;
-    const hovered =
+    return getTransformOverlays(
+      frame,
+      state.zoom,
       this.transformDrag?.handle ??
-      (state.mouseOnCanvas
-        ? this.getTransformTarget(state.mousePosition)
-        : null);
-    return [
-      {
-        type: "polyline",
-        points: framePoints,
-        closed: true,
-        color,
-        width,
-        layer: "top",
-      },
-      ...this.getFrameHandles(frame).map((handle) =>
-        createSelectionHandleOverlay(
-          skewMode ? handle.position : map(handle.position),
-          (typeof hovered === "object" &&
-          hovered?.x === handle.x &&
-          hovered?.y === handle.y
-            ? transformControls.hoveredHandleRadius
-            : transformControls.handleRadius) / state.zoom,
-          width,
-        ),
-      ),
-    ];
+        (state.mouseOnCanvas
+          ? this.getTransformTarget(state.mousePosition)
+          : null),
+      toolState.skewMode,
+    );
   }
 
   public hasSelection(): boolean {

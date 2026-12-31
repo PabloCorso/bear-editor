@@ -839,6 +839,10 @@ function getShortcutGroups(
                 "Constrain proportions (saved polygons keep their original ratio)",
             },
             {
+              shortcut: `${modifier} + Drag`,
+              label: "Keep proportions or snap rotation (shape handles)",
+            },
+            {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Ellipse vertices / star points",
             },
