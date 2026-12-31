@@ -783,38 +783,37 @@ function coincidentConnections(event: CupEvent, positions: Position[]): CupConne
   });
 }
 
-export function permutationRank(order: number[]): bigint {
-  const remaining = [...order].sort((a, b) => a - b);
-  let rank = 0n;
-  for (const index of order) {
-    const digit = remaining.indexOf(index);
-    rank = rank * BigInt(remaining.length) + BigInt(digit);
-    remaining.splice(digit, 1);
-  }
-  return rank + 1n;
-}
-
+// Each rectangular block has one right and one bottom port. Those two
+// ports uniquely describe every possible connection (the other end is left
+// or top). Each digit is 0 for an unused port, or the other block's 1-based
+// index. The radix reserves all theoretical combinations, including ones
+// that cannot be assembled. No permutation enumeration or event-specific
+// rules are needed.
 export function cupVariationNumber(event: CupEvent, canonical: CupAssembly): bigint {
-  if (event.id === 1) {
-    // Warm Up is a single row. Keep its familiar 1..n! lexicographic numbering,
-    // even when some of those permutations cannot produce a valid level.
-    const order = event.blocks.map((_, i) => i).sort((a, b) =>
-      event.blocks[a].footprint.min.x + canonical.positions[a].x -
-      event.blocks[b].footprint.min.x - canonical.positions[b].x,
-    );
-    return permutationRank(order);
-  }
-  // For a grid, each theoretical subset of sides is a distinct integer.
-  // XOR with the original arrangement reserves #1 for that arrangement.
-  const universe = connectionUniverse(event);
-  const mask = (connections: CupConnection[]) => universe.reduce(
-    (bits, candidate, index) => connections.some((c) => compareConnections(c, candidate) === 0)
-      ? bits | (1n << BigInt(index))
-      : bits,
+  const radix = event.blocks.length + 1;
+  const digits = (connections: CupConnection[]) => {
+    const result = event.blocks.flatMap(() => [0, 0]);
+    for (const connection of connections) {
+      const c = resolveConnection(event, connection);
+      if (!c) continue;
+      const forward = c.source.side === "right" || c.source.side === "bottom";
+      const index = forward ? c.sourceIndex : c.targetIndex;
+      const otherIndex = forward ? c.targetIndex : c.sourceIndex;
+      const port = forward ? c.source : c.target;
+      result[index * 2 + Number(port.side === "bottom")] = otherIndex + 1;
+    }
+    return result;
+  };
+  const original = digits(coincidentConnections(
+    event, event.blocks.map(() => ({ x: 0, y: 0 })),
+  ));
+  // Rotate each digit by its original value, reserving #1 for the original
+  // assembly while preserving a one-to-one mapping of connection signatures.
+  return digits(canonical.connections).reduce(
+    (rank, digit, index) =>
+      rank * BigInt(radix) + BigInt((digit - original[index] + radix) % radix),
     0n,
-  );
-  const original = coincidentConnections(event, event.blocks.map(() => ({ x: 0, y: 0 })));
-  return (mask(canonical.connections) ^ mask(original)) + 1n;
+  ) + 1n;
 }
 
 export function getCupVariation(event: CupEvent, assembly: CupAssembly) {

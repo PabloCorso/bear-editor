@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assembleLevel, canonicalCupAssembly, cupVariationNumber, permutationRank, type CupAssembly, type CupBlock, type CupEvent } from "./event";
+import { assembleLevel, canonicalCupAssembly, cupVariationNumber, type CupAssembly, type CupBlock, type CupEvent } from "./event";
 import { getDefaultLevel, elmaLevelFromEditorState } from "~/editor/helpers/level-parser";
 import { levelToBlob } from "~/editor/helpers/download-level";
 
@@ -41,15 +41,19 @@ function permutations(values: number[]): number[][] {
 }
 
 describe("Cup variation identity", () => {
-  it("ranks all 24 theoretical row permutations without gaps or duplicates", () => {
+  it("assigns distinct stable numbers to all 24 row permutations", () => {
     const numbers = permutations([0, 1, 2, 3]).map((order) => {
       const e = event();
       const canonical = canonicalCupAssembly(e, row(order))!;
       expect(canonical).toBeDefined();
       return cupVariationNumber(e, canonical);
     });
-    expect(numbers).toEqual(Array.from({ length: 24 }, (_, i) => BigInt(i + 1)));
-    expect(permutationRank([0, 1, 2, 3])).toBe(1n);
+    expect(new Set(numbers).size).toBe(24);
+    expect(numbers[0]).toBe(1n);
+    const e = { ...event(), id: 99 };
+    expect(permutations([0, 1, 2, 3]).map((order) =>
+      cupVariationNumber(e, canonicalCupAssembly(e, row(order))!),
+    )).toEqual(numbers);
   });
 
   it("ignores drag positions, link order and source/target direction", () => {
@@ -63,6 +67,9 @@ describe("Cup variation identity", () => {
       })),
     };
     expect(canonicalCupAssembly(e, a)).toEqual(canonicalCupAssembly(e, b));
+    expect(cupVariationNumber(e, canonicalCupAssembly(e, a)!)).toBe(
+      cupVariationNumber(e, canonicalCupAssembly(e, b)!),
+    );
   });
 
   it("infers coincident grid sides and reserves variation one for the original", () => {
@@ -78,6 +85,18 @@ describe("Cup variation identity", () => {
     const canonical = canonicalCupAssembly(e, a)!;
     expect(canonical.connections).toHaveLength(4);
     expect(cupVariationNumber(e, canonical)).toBe(1n);
+    expect(cupVariationNumber({ ...e, id: 1 }, canonical)).toBe(1n);
+    const rearranged = canonicalCupAssembly(e, {
+      ...a,
+      connections: [
+        { sourceIndex: 1, sourcePortIndex: 1, targetIndex: 0, targetPortIndex: 3 },
+        { sourceIndex: 1, sourcePortIndex: 2, targetIndex: 2, targetPortIndex: 0 },
+        { sourceIndex: 0, sourcePortIndex: 2, targetIndex: 3, targetPortIndex: 0 },
+        { sourceIndex: 2, sourcePortIndex: 1, targetIndex: 3, targetPortIndex: 3 },
+      ],
+    })!;
+    expect(rearranged).toBeDefined();
+    expect(cupVariationNumber(e, rearranged)).not.toBe(1n);
     expect(canonicalCupAssembly(e, {
       ...a,
       connections: [...a.connections, { sourceIndex: 1, sourcePortIndex: 2, targetIndex: 3, targetPortIndex: 0 }],
