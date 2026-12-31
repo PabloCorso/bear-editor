@@ -304,26 +304,26 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
         const position = this.assembly.positions[index];
         const selected = this.selected.has(index);
         const isHovered = !selected && hovered === index;
-        for (const [outer] of block.terrain) {
-          overlays.push({
-            type: "polyline",
-            points: outer.slice(0, -1).map(([x, y]) => add({ x, y }, position)),
-            closed: true,
-            color: selected
-              ? uiColors.boundsSelected
+        const { min, max } = block.footprint;
+        overlays.push({
+          type: "rect",
+          position: add(min, position),
+          width: max.x - min.x,
+          height: max.y - min.y,
+          strokeColor: selected
+            ? uiColors.boundsSelected
+            : isHovered
+              ? uiColors.boundsHover
+              : uiColors.boundsIdle,
+          opacity: selected || isHovered ? 1 : 0.55,
+          lineWidth:
+            (selected
+              ? uiStrokeWidths.boundsSelectedScreen
               : isHovered
-                ? uiColors.boundsHover
-                : uiColors.boundsIdle,
-            opacity: selected || isHovered ? 1 : 0.55,
-            width:
-              (selected
-                ? uiStrokeWidths.boundsSelectedScreen
-                : isHovered
-                  ? uiStrokeWidths.boundsHoverScreen
-                  : uiStrokeWidths.boundsIdleScreen) / zoom,
-            layer: "top",
-          });
-        }
+                ? uiStrokeWidths.boundsHoverScreen
+                : uiStrokeWidths.boundsIdleScreen) / zoom,
+          layer: "top",
+        });
         for (const port of block.ports) {
           const snapped =
             this.snap &&

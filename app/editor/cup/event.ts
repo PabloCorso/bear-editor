@@ -16,20 +16,18 @@ import { getClosestPointOnLineSegment } from "~/editor/helpers/coordinate-helper
 import { getBuiltinLevel } from "~/editor/helpers/level-parser";
 import { validateLevelTopology } from "~/editor/helpers/level-topology";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
-import { getInternalLevelAssetName } from "~/levels/internal-levels";
-import { partitionEvents } from "./event-definitions";
+import { cupEvents } from "./event-definitions";
 
 export type CupPort = {
   from: Position;
   to: Position;
-  type?: string;
+  side: "top" | "right" | "bottom" | "left";
 };
 
 export type CupBlock = {
   id: string;
   bounds: { min: Position; max: Position };
-  terrainBounds: { min: Position; max: Position };
-  footprint?: Position[];
+  footprint: CupBlock["bounds"];
   ports: CupPort[];
   terrain: MultiPolygon;
   grass: Polygon[];
@@ -47,13 +45,11 @@ export type CupEvent = {
   initialPositions: Position[];
 };
 
-export type CupAlignment = "start" | "center" | "end";
 export type CupConnection = {
   sourceIndex: number;
   sourcePortIndex: number;
   targetIndex: number;
   targetPortIndex: number;
-  alignment: CupAlignment;
 };
 export type CupAssembly = {
   positions: Position[];
@@ -79,25 +75,11 @@ const toRing = (polygon: Polygon): ClipPolygon => [
 ];
 const EPSILON = 1e-7;
 
-const dot = (a: Position, b: Position) => a.x * b.x + a.y * b.y;
-const cross = (a: Position, b: Position) => a.x * b.y - a.y * b.x;
-const insideFootprint = (cell: Position[], point: Position) =>
-  cell.every(
-    (a, i) =>
-      cross(subtract(cell[(i + 1) % cell.length], a), subtract(point, a)) >=
-      -EPSILON,
-  );
 const scale = (p: Position, amount: number): Position => ({
   x: p.x * amount,
   y: p.y * amount,
 });
 const length = (p: Position) => Math.hypot(p.x, p.y);
-const unit = (p: Position) => scale(p, 1 / length(p));
-const outward = (port: CupPort) => {
-  const d = unit(subtract(port.to, port.from));
-  return { x: d.y, y: -d.x };
-};
-const alignments = ["center", "start", "end"] as const;
 
 export function equalAssembly(a: CupAssembly, b: CupAssembly) {
   return (
@@ -112,8 +94,7 @@ export function equalAssembly(a: CupAssembly, b: CupAssembly) {
         c.sourceIndex === other.sourceIndex &&
         c.sourcePortIndex === other.sourcePortIndex &&
         c.targetIndex === other.targetIndex &&
-        c.targetPortIndex === other.targetPortIndex &&
-        c.alignment === other.alignment
+        c.targetPortIndex === other.targetPortIndex
       );
     })
   );
@@ -133,33 +114,23 @@ export function hitBlock(
       local.y <= bounds.max.y
     );
   };
-  // Artwork may extend over a neighbour. Prefer its terrain before checking
-  // the larger visual bounds so an overhang cannot steal the whole block.
-  const terrain = event.blocks.findIndex((block, index) =>
-    block.footprint
-      ? insideFootprint(block.footprint, subtract(point, positions[index]))
-      : contains(block.terrainBounds, index),
+  const footprint = event.blocks.findIndex((block, index) =>
+    contains(block.footprint, index),
   );
-  return terrain >= 0
-    ? terrain
-    : event.blocks.findIndex(
-        (block, index) =>
-          (!block.footprint || !contains(block.terrainBounds, index)) &&
-          contains(block.bounds, index),
-      );
+  return footprint >= 0
+    ? footprint
+    : event.blocks.findIndex((block, index) => contains(block.bounds, index));
 }
 
-// Directed edges follow the boundary winding (interior on the left). Types
-// restrict compatibility only when specified; the edges must face one another.
+const oppositeSide = {
+  top: "bottom",
+  right: "left",
+  bottom: "top",
+  left: "right",
+} as const;
+
 export function compatible(a: CupPort, b: CupPort) {
-  const va = subtract(a.to, a.from),
-    vb = subtract(b.to, b.from);
-  return (
-    a.type === b.type &&
-    length(va) > EPSILON &&
-    length(vb) > EPSILON &&
-    dot(unit(va), unit(vb)) <= EPSILON
-  );
+  return oppositeSide[a.side] === b.side;
 }
 
 type ResolvedConnection = CupConnection & { source: CupPort; target: CupPort };
@@ -179,8 +150,7 @@ function resolveConnection(
     !source ||
     !target ||
     c.sourceIndex === c.targetIndex ||
-    !compatible(source, target) ||
-    !alignments.includes(c.alignment)
+    !compatible(source, target)
   )
     return;
   return { ...c, source, target };
@@ -243,93 +213,56 @@ export function availablePorts(
   );
 }
 
-// Pair reversed endpoints. Center alignment of angled edges needs a small
-// outward separation so the two edges do not cross at their midpoints.
-function alignmentOffset(
+// Every rectangular side has exactly one snap point, its midpoint.
+function centerOffset(
   a: CupPort,
   pa: Position,
   b: CupPort,
   pb: Position,
-  alignment: CupAlignment,
-): Position | undefined {
-  const a0 = add(a.from, pa),
-    a1 = add(a.to, pa);
-  const b0 = add(b.from, pb),
-    b1 = add(b.to, pb);
-  if (alignment === "start") return subtract(b1, a0);
-  if (alignment === "end") return subtract(b0, a1);
-  const offset = subtract(midpoint(b0, b1), midpoint(a0, a1));
-  const na = outward(a),
-    nb = outward(b);
-  const facing = -dot(na, nb);
-  const moved = add(a0, offset);
-  const gapA = Math.max(
-    0,
-    -Math.min(dot(subtract(b0, moved), na), dot(subtract(b1, moved), na)),
-  );
-  const gapB = Math.max(
-    0,
-    -Math.min(
-      dot(subtract(moved, b0), nb),
-      dot(subtract(add(a1, offset), b0), nb),
-    ),
-  );
-  if (gapB > EPSILON && facing <= EPSILON) return;
-  return add(
-    offset,
-    scale(na, -Math.max(gapA, gapB > EPSILON ? gapB / facing : 0)),
+): Position {
+  return subtract(
+    add(midpoint(b.from, b.to), pb),
+    add(midpoint(a.from, a.to), pa),
   );
 }
 
-// A connector patch follows both directed boundary edges and joins their
-// opposite endpoints. Reject crossing edges/patches instead of creating a
-// self-intersecting ring. Collinear overlapping edges need no extra terrain.
-function joiningTerrain(
-  a: CupPort,
+function footprintsOverlap(
+  a: CupBlock,
   pa: Position,
-  b: CupPort,
+  b: CupBlock,
   pb: Position,
-): MultiPolygon | undefined {
-  const a0 = add(a.from, pa),
-    a1 = add(a.to, pa);
-  const b0 = add(b.from, pb),
-    b1 = add(b.to, pb);
-  const na = outward(a),
-    nb = outward(b);
-  if (
-    [b0, b1].some((p) => dot(subtract(p, a0), na) < -EPSILON) ||
-    [a0, a1].some((p) => dot(subtract(p, b0), nb) < -EPSILON)
-  )
-    return;
-  if ([b0, b1].every((p) => Math.abs(dot(subtract(p, a0), na)) < EPSILON)) {
-    const d = unit(subtract(a1, a0));
-    const [lo, hi] = [dot(subtract(b0, a0), d), dot(subtract(b1, a0), d)].sort(
-      (x, y) => x - y,
-    );
-    return Math.min(length(subtract(a1, a0)), hi) - Math.max(0, lo) > EPSILON
-      ? []
-      : undefined;
-  }
-  const points = [a0, a1, b0, b1].filter(
-    (p, i, all) => i === 0 || length(subtract(p, all[i - 1])) >= EPSILON,
+) {
+  const amin = add(a.footprint.min, pa),
+    amax = add(a.footprint.max, pa);
+  const bmin = add(b.footprint.min, pb),
+    bmax = add(b.footprint.max, pb);
+  return (
+    Math.min(amax.x, bmax.x) - Math.max(amin.x, bmin.x) > EPSILON &&
+    Math.min(amax.y, bmax.y) - Math.max(amin.y, bmin.y) > EPSILON
   );
-  if (
-    points.length > 1 &&
-    length(subtract(points[0], points.at(-1)!)) < EPSILON
-  )
-    points.pop();
-  const area =
-    Math.abs(
-      points.reduce((sum, p, i) => {
-        const v = subtract(p, a0),
-          q = subtract(points[(i + 1) % points.length], a0);
-        return sum + v.x * q.y - v.y * q.x;
-      }, 0),
-    ) / 2;
-  if (area < EPSILON * EPSILON) return;
-  if (points.length < 3) return;
-  // The facing half-plane checks above guarantee a simple seam polygon.
-  return [[points.map(({ x, y }) => [x, y])]];
+}
+
+function overlapsAfterSnap(
+  event: CupEvent,
+  positions: Position[],
+  moving: ReadonlySet<number>,
+  offset: Position,
+) {
+  for (const i of moving) {
+    for (const [j, block] of event.blocks.entries()) {
+      if (moving.has(j)) continue;
+      if (
+        footprintsOverlap(
+          event.blocks[i],
+          add(positions[i], offset),
+          block,
+          positions[j],
+        )
+      )
+        return true;
+    }
+  }
+  return false;
 }
 
 export function findSnap(
@@ -352,56 +285,43 @@ export function findSnap(
         if (moving.has(targetIndex)) continue;
         for (const [targetPortIndex, target] of targetBlock.ports.entries()) {
           if (!available.has(target) || !compatible(source, target)) continue;
-          for (const alignment of alignments) {
-            const offset = alignmentOffset(
-              source,
-              positions[sourceIndex],
-              target,
-              positions[targetIndex],
-              alignment,
-            );
-            if (!offset) continue;
-            const distance = length(offset);
-            if (
-              distance > radius ||
-              (result && distance >= result.distance - EPSILON)
-            )
-              continue;
-            if (
-              !joiningTerrain(
-                source,
-                add(positions[sourceIndex], offset),
-                target,
-                positions[targetIndex],
-              )
-            )
-              continue;
-            const candidate = {
-              offset,
-              source,
-              sourceIndex,
-              sourcePortIndex,
-              target,
-              targetIndex,
-              targetPortIndex,
-              distance,
-              alignment,
-            };
-            if (
-              !validSnapTerrain(
+          const offset = centerOffset(
+            source,
+            positions[sourceIndex],
+            target,
+            positions[targetIndex],
+          );
+          const distance = length(offset);
+          if (
+            distance > radius ||
+            (result && distance >= result.distance - EPSILON) ||
+            overlapsAfterSnap(event, positions, moving, offset)
+          )
+            continue;
+          const candidate = {
+            offset,
+            source,
+            sourceIndex,
+            sourcePortIndex,
+            target,
+            targetIndex,
+            targetPortIndex,
+            distance,
+          };
+          if (
+            !validSnapTerrain(
+              event,
+              connectSnap(
                 event,
-                connectSnap(
-                  event,
-                  detachedAssembly(assembly, moving),
-                  moving,
-                  candidate,
-                ),
-                sourceIndex,
-              )
+                detachedAssembly(assembly, moving),
+                moving,
+                candidate,
+              ),
+              sourceIndex,
             )
-              continue;
-            result = candidate;
-          }
+          )
+            continue;
+          result = candidate;
         }
       }
     }
@@ -416,57 +336,38 @@ export function connectSnap(
   snap: ReturnType<typeof findSnap>,
 ): CupAssembly {
   if (!snap) return assembly;
-  const {
-    sourceIndex,
-    sourcePortIndex,
-    targetIndex,
-    targetPortIndex,
-    alignment,
-  } = snap;
+  const { sourceIndex, sourcePortIndex, targetIndex, targetPortIndex } = snap;
   const next = {
     positions: assembly.positions.map((p, i) =>
       moving.has(i) ? add(p, snap.offset) : p,
     ),
     connections: [
       ...assembly.connections,
-      { sourceIndex, sourcePortIndex, targetIndex, targetPortIndex, alignment },
+      { sourceIndex, sourcePortIndex, targetIndex, targetPortIndex },
     ],
   };
-  // A cut can produce several exactly coincident edges. Attach additional
-  // full-edge matches between the two sides of this drag, never mere contacts.
+  // Attach every additional centered side match across this drag.
   return attachCoincidentPorts(event, next, moving);
 }
 
 function attachCoincidentPorts(
   event: CupEvent,
   assembly: CupAssembly,
-  moving?: ReadonlySet<number>,
-  migrate = false,
+  moving: ReadonlySet<number>,
 ): CupAssembly {
   const occupied = occupiedPorts(getConnections(event, assembly));
   const connections = [...assembly.connections];
   for (const [sourceIndex, block] of event.blocks.entries()) {
-    if (moving && !moving.has(sourceIndex)) continue;
+    if (!moving.has(sourceIndex)) continue;
     for (const [sourcePortIndex, source] of block.ports.entries()) {
       if (occupied.has(source)) continue;
       for (const [targetIndex, targetBlock] of event.blocks.entries()) {
-        if (sourceIndex === targetIndex || (moving && moving.has(targetIndex)))
-          continue;
+        if (sourceIndex === targetIndex || moving.has(targetIndex)) continue;
         const found = targetBlock.ports.findIndex((target) => {
           if (occupied.has(target) || !compatible(source, target)) return false;
           const pa = assembly.positions[sourceIndex],
             pb = assembly.positions[targetIndex];
-          return migrate
-            ? length(
-                subtract(
-                  add(midpoint(source.from, source.to), pa),
-                  add(midpoint(target.from, target.to), pb),
-                ),
-              ) < EPSILON
-            : length(subtract(add(source.from, pa), add(target.to, pb))) <
-                EPSILON &&
-                length(subtract(add(source.to, pa), add(target.from, pb))) <
-                  EPSILON;
+          return length(centerOffset(source, pa, target, pb)) < EPSILON;
         });
         if (found < 0) continue;
         connections.push({
@@ -474,7 +375,6 @@ function attachCoincidentPorts(
           sourcePortIndex,
           targetIndex,
           targetPortIndex: found,
-          alignment: "center",
         });
         occupied.add(source);
         occupied.add(targetBlock.ports[found]);
@@ -571,23 +471,13 @@ function mergedGroupTerrain(
   event: CupEvent,
   assembly: CupAssembly,
   group: ReadonlySet<number>,
-  connections: ResolvedConnection[],
 ): MultiPolygon {
-  const { positions } = assembly;
-  const parts = [...group].map((index) =>
-    translatedTerrain(event.blocks[index], positions[index]),
-  );
-  for (const { sourceIndex, targetIndex, source, target } of connections) {
-    if (!group.has(sourceIndex) || !group.has(targetIndex)) continue;
-    const patch = joiningTerrain(
-      source,
-      positions[sourceIndex],
-      target,
-      positions[targetIndex],
-    );
-    if (patch?.length) parts.push(patch);
-  }
-  return parts.length === 1 ? parts[0] : unionConnectedTerrain(parts);
+  const parts = [...group]
+    .map((index) =>
+      translatedTerrain(event.blocks[index], assembly.positions[index]),
+    )
+    .filter((part) => part.length > 0);
+  return parts.length <= 1 ? (parts[0] ?? []) : unionConnectedTerrain(parts);
 }
 
 function terrainPolygons(terrain: MultiPolygon): Polygon[] {
@@ -599,8 +489,8 @@ function terrainPolygons(terrain: MultiPolygon): Polygon[] {
   );
 }
 
-// Check the prospective joined component only. Unrelated overlaps remain
-// visible via the existing topology markers and do not prevent snapping.
+// Validate the prospective union, including overlaps between group members.
+// Unrelated stationary overlaps are left for the existing topology overlay.
 function validSnapTerrain(
   event: CupEvent,
   assembly: CupAssembly,
@@ -609,18 +499,29 @@ function validSnapTerrain(
   try {
     const connections = getConnections(event, assembly);
     const group = connectedGroup(event, assembly, [sourceIndex], connections);
+    for (const i of group) {
+      for (const j of group) {
+        if (
+          i < j &&
+          footprintsOverlap(
+            event.blocks[i],
+            assembly.positions[i],
+            event.blocks[j],
+            assembly.positions[j],
+          )
+        )
+          return false;
+      }
+    }
     const polygons = terrainPolygons(
-      mergedGroupTerrain(event, assembly, group, connections),
+      mergedGroupTerrain(event, assembly, group),
     );
-    return (
-      polygons.length > 0 &&
-      !validateLevelTopology({ polygons }).issues.some(
-        (issue) =>
-          issue.type === "duplicate-vertex" ||
-          issue.type === "nearby-vertex" ||
-          issue.type === "polygon-intersection" ||
-          issue.type === "self-intersection",
-      )
+    return !validateLevelTopology({ polygons }).issues.some(
+      (issue) =>
+        issue.type === "duplicate-vertex" ||
+        issue.type === "nearby-vertex" ||
+        issue.type === "polygon-intersection" ||
+        issue.type === "self-intersection",
     );
   } catch {
     return false;
@@ -640,7 +541,7 @@ export function assembleLevel(
     if (visited.has(index)) continue;
     const group = connectedGroup(event, assembly, [index], connections);
     for (const member of group) visited.add(member);
-    merged.push(...mergedGroupTerrain(event, assembly, group, connections));
+    merged.push(...mergedGroupTerrain(event, assembly, group));
   }
   const level: EditorLevel = {
     ...event.level,
@@ -680,29 +581,31 @@ export function assembleLevel(
 }
 
 // Grass is an open strip; clip its path rather than treating it as solid terrain.
-function clipGrass(polygon: Polygon, left: number, right: number): Polygon[] {
+function clipGrassToCell(
+  polygon: Polygon,
+  cell: CupBlock["footprint"],
+  includeRight: boolean,
+  includeBottom: boolean,
+): Polygon[] {
   return clipGrassSegments(polygon, (a, b) => {
-    const dx = b.x - a.x;
-    if (!dx) return a.x >= left && a.x <= right ? [0, 1] : undefined;
-    const t1 = (left - a.x) / dx,
-      t2 = (right - a.x) / dx;
-    return [Math.max(0, Math.min(t1, t2)), Math.min(1, Math.max(t1, t2))];
-  });
-}
-
-function clipGrassToCell(polygon: Polygon, cell: Position[]): Polygon[] {
-  return clipGrassSegments(polygon, (a, b) => {
-    let from = 0,
-      to = 1;
-    for (let i = 0; i < cell.length; i++) {
-      const p = cell[i],
-        edge = subtract(cell[(i + 1) % cell.length], p);
-      const start = cross(edge, subtract(a, p));
-      const slope = cross(edge, subtract(b, a));
-      if (Math.abs(slope) < EPSILON) {
-        if (start < -EPSILON) return;
-      } else if (slope > 0) from = Math.max(from, -start / slope);
-      else to = Math.min(to, -start / slope);
+    let from = 0;
+    let to = 1;
+    for (const axis of ["x", "y"] as const) {
+      const delta = b[axis] - a[axis];
+      if (!delta) {
+        const includeMax = axis === "x" ? includeRight : includeBottom;
+        if (
+          a[axis] < cell.min[axis] ||
+          a[axis] > cell.max[axis] ||
+          (!includeMax && a[axis] === cell.max[axis])
+        )
+          return;
+        continue;
+      }
+      const t1 = (cell.min[axis] - a[axis]) / delta;
+      const t2 = (cell.max[axis] - a[axis]) / delta;
+      from = Math.max(from, Math.min(t1, t2));
+      to = Math.min(to, Math.max(t1, t2));
     }
     return [from, to];
   });
@@ -808,163 +711,75 @@ function getVisualBlockBounds(
   return boundsFromPoints(points);
 }
 
-export function createWarmUpEvent(
+// Use a single partitioner for any existing level. Grid rows and columns
+// can have different dimensions, but the sides always remain rectangular.
+export function createPartitionEvent(
+  definition: (typeof cupEvents)[number],
   level: EditorLevel,
   assets: LgrAssets | null = null,
 ): CupEvent {
+  const { id, title } = definition;
   const solid = level.polygons.filter((p) => !p.grass);
   const area = polygonClipping.xor(
     toRing(solid[0]),
     ...solid.slice(1).map(toRing),
   );
-  const {
-    minX: left,
-    maxX: right,
-    minY,
-    maxY,
-  } = getPolygonBounds(solid.flatMap((polygon) => polygon.vertices));
-  const count = 4,
-    width = (right - left) / count;
+  const { min, max } = boundsFromPoints([
+    ...level.polygons.flatMap((p) => p.vertices),
+    ...level.apples.map((a) => a.position),
+    ...level.killers,
+    ...level.flowers,
+    ...level.pictures.map((p) => p.position),
+    level.start,
+  ]);
+  const width = max.x - min.x;
+  const height = max.y - min.y;
+  const ratio = width / height;
+  const columns = id === 1 ? 4 : ratio >= 2 ? 4 : ratio >= 1.2 ? 3 : 2;
+  const rows = id === 1 || ratio >= 2 ? 1 : ratio <= 0.6 ? 3 : 2;
+  const count = columns * rows;
+  const cuts = (min: number, max: number, count: number) =>
+    Array.from({ length: count + 1 }, (_, i) => {
+      if (i === 0) return min;
+      if (i === count) return max;
+      const offset = id !== 1 && id % 2 === 0 ? 0.15 : 0;
+      return min + ((max - min) * (i + offset)) / count;
+    });
+  const xs = cuts(min.x, max.x, columns);
+  const ys = cuts(min.y, max.y, rows);
+  const owner = (p: Position) => {
+    const column = xs.findIndex((x, i) => i > 0 && p.x < x) - 1;
+    const row = ys.findIndex((y, i) => i > 0 && p.y < y) - 1;
+    return (
+      (row < 0 ? rows - 1 : row) * columns + (column < 0 ? columns - 1 : column)
+    );
+  };
   const blocks = Array.from({ length: count }, (_, index): CupBlock => {
-    // Give the slanted end walls the same vertical mating edges as the
-    // interior cuts. Keep interior cut positions unchanged.
-    const endInset = Math.min(0.06, width / 4);
-    const x1 = index === 0 ? left + endInset : left + width * index,
-      x2 = index === count - 1 ? right - endInset : left + width * (index + 1);
+    const column = index % columns,
+      row = Math.floor(index / columns);
+    const left = xs[column],
+      right = xs[column + 1];
+    const top = ys[row],
+      bottom = ys[row + 1];
+    const tl = { x: left, y: top },
+      tr = { x: right, y: top };
+    const bl = { x: left, y: bottom },
+      br = { x: right, y: bottom };
+    const footprint = { min: tl, max: br };
+    const ports: CupPort[] = [
+      { from: tl, to: tr, side: "top" },
+      { from: tr, to: br, side: "right" },
+      { from: br, to: bl, side: "bottom" },
+      { from: bl, to: tl, side: "left" },
+    ];
     const terrain = polygonClipping.intersection(area, [
       [
-        [x1, minY],
-        [x2, minY],
-        [x2, maxY],
-        [x1, maxY],
+        [left, top],
+        [right, top],
+        [right, bottom],
+        [left, bottom],
       ],
     ]);
-    const belongs = (p: Position) =>
-      (index === 0 || p.x >= x1) && (index === count - 1 || p.x < x2);
-    const ports: CupPort[] = [];
-    for (const x of [x1, x2]) {
-      for (const polygon of terrain) {
-        for (const ring of polygon) {
-          for (let i = 1; i < ring.length; i++) {
-            const [ax, ay] = ring[i - 1],
-              [bx, by] = ring[i];
-            if (
-              Math.abs(ax - x) < EPSILON &&
-              Math.abs(bx - x) < EPSILON &&
-              Math.abs(ay - by) > EPSILON
-            )
-              ports.push({
-                from: { x, y: ay },
-                to: { x, y: by },
-              });
-          }
-        }
-      }
-    }
-    const terrainBounds = boundsFromPoints(
-      terrain.flatMap(([outer]) => outer.map(([x, y]) => ({ x, y }))),
-    );
-    const grass = level.polygons
-      .filter((p) => p.grass)
-      .flatMap((p) =>
-        clipGrass(
-          p,
-          index === 0 ? -Infinity : x1,
-          index === count - 1 ? Infinity : x2,
-        ),
-      );
-    const content = {
-      apples: level.apples.filter((a) => belongs(a.position)),
-      killers: level.killers.filter(belongs),
-      flowers: level.flowers.filter(belongs),
-      pictures: level.pictures.filter((p) => belongs(p.position)),
-      start: belongs(level.start) ? level.start : undefined,
-    };
-    return {
-      id: String(index + 1),
-      bounds: getVisualBlockBounds(terrainBounds, grass, content, assets),
-      terrainBounds,
-      ports,
-      terrain,
-      grass,
-      content,
-    };
-  });
-  // Arrange the scrambled blocks horizontally with a gap between each.
-  const order = [2, 4, 3, 1];
-  const initialPositions: Position[] = [];
-  let nextX = left;
-  for (const id of order) {
-    const { min, max } = blocks[id - 1].bounds;
-    initialPositions[id - 1] = { x: nextX - min.x, y: 0 };
-    nextX += max.x - min.x + 3;
-  }
-  return {
-    id: 1,
-    name: "Bear Cup 01",
-    title: "Warm Up",
-    level,
-    blocks,
-    initialPositions,
-  };
-}
-
-// Cells are convex, counter-clockwise partition footprints. Their edges define
-// virtual cuts through sky, independently of the original terrain contours.
-export function createPartitionEvent(
-  definition: (typeof partitionEvents)[number],
-  assets: LgrAssets | null = null,
-): CupEvent {
-  const { id, title, level, cells, order, columns } = definition;
-  const solid = level.polygons.filter((p) => !p.grass);
-  const area = polygonClipping.xor(
-    toRing(solid[0]),
-    ...solid.slice(1).map(toRing),
-  );
-  const vertices = cells.flat();
-  const owner = (point: Position) =>
-    cells.findIndex((cell) => insideFootprint(cell, point));
-  const blocks = cells.map((cell, index): CupBlock => {
-    const terrain = polygonClipping.intersection(area, [
-      cell.map(({ x, y }): [number, number] => [x, y]),
-    ]);
-    const terrainBounds = boundsFromPoints(cell);
-    const ports: CupPort[] = [];
-    // Split shared edges at other cells' corners, including T-junctions.
-    for (let i = 0; i < cell.length; i++) {
-      const a = cell[i],
-        b = cell[(i + 1) % cell.length];
-      const direction = subtract(b, a);
-      const t = (p: Position) =>
-        dot(subtract(p, a), direction) / dot(direction, direction);
-      const onLine = (p: Position) =>
-        Math.abs(cross(direction, subtract(p, a))) < EPSILON;
-      const cuts = [
-        0,
-        1,
-        ...vertices
-          .filter(onLine)
-          .map(t)
-          .filter((v) => v > EPSILON && v < 1 - EPSILON),
-      ].sort((x, y) => x - y);
-      for (let j = 1; j < cuts.length; j++) {
-        if (cuts[j] - cuts[j - 1] < EPSILON) continue;
-        for (const [outer] of terrain) {
-          for (let k = 1; k < outer.length; k++) {
-            const p = { x: outer[k - 1][0], y: outer[k - 1][1] };
-            const q = { x: outer[k][0], y: outer[k][1] };
-            if (!onLine(p) || !onLine(q)) continue;
-            const from = Math.max(cuts[j - 1], Math.min(t(p), t(q)));
-            const to = Math.min(cuts[j], Math.max(t(p), t(q)));
-            if (to - from > EPSILON)
-              ports.push({
-                from: add(a, scale(direction, from)),
-                to: add(a, scale(direction, to)),
-              });
-          }
-        }
-      }
-    }
     const belongs = (p: Position) => owner(p) === index;
     const content = {
       apples: level.apples.filter((a) => belongs(a.position)),
@@ -973,31 +788,43 @@ export function createPartitionEvent(
       pictures: level.pictures.filter((p) => belongs(p.position)),
       start: belongs(level.start) ? level.start : undefined,
     };
-    // Grass remains an open strip, not part of the terrain union.
     const grass = level.polygons
       .filter((p) => p.grass)
-      .flatMap((p) => clipGrassToCell(p, cell));
+      .flatMap((p) =>
+        clipGrassToCell(p, footprint, column === columns - 1, row === rows - 1),
+      );
     return {
       id: String(index + 1),
-      footprint: cell,
-      terrainBounds,
-      bounds: getVisualBlockBounds(terrainBounds, grass, content, assets),
+      footprint,
+      bounds: getVisualBlockBounds(footprint, grass, content, assets),
       ports,
       terrain,
       grass,
       content,
     };
   });
-  const width =
+  // Deterministic scramble: no new level data and no random resets.
+  const order =
+    id === 1 ? [1, 3, 2, 0] : Array.from({ length: count }, (_, i) => i);
+  if (id !== 1) {
+    let seed = id;
+    for (let i = count - 1; i > 0; i--) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const j = seed % (i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    if (order.every((index, i) => index === i)) order.reverse();
+  }
+  const slotWidth =
     Math.max(...blocks.map(({ bounds: { min, max } }) => max.x - min.x)) + 3;
-  const height =
+  const slotHeight =
     Math.max(...blocks.map(({ bounds: { min, max } }) => max.y - min.y)) + 3;
   const initialPositions: Position[] = [];
   order.forEach((index, slot) => {
     const { min } = blocks[index].bounds;
     initialPositions[index] = {
-      x: (slot % columns) * width - min.x,
-      y: Math.floor(slot / columns) * height - min.y,
+      x: (slot % columns) * slotWidth - min.x,
+      y: Math.floor(slot / columns) * slotHeight - min.y,
     };
   });
   return {
@@ -1011,32 +838,33 @@ export function createPartitionEvent(
 }
 
 export async function loadCupEvent(id: number, assets?: LgrAssets) {
-  if (id === 1) {
-    const [level] = await Promise.all([
-      getBuiltinLevel(`${getInternalLevelAssetName(1)}.lev`),
-      assets?.load().catch(() => undefined),
-    ]);
-    return createWarmUpEvent(level, assets?.isReady() ? assets : null);
-  }
-  const definition = partitionEvents.find((event) => event.id === id);
+  const definition = cupEvents.find((event) => event.id === id);
   if (!definition) throw new Error("Unknown Cup event");
-  await assets?.load().catch(() => undefined);
-  return createPartitionEvent(definition, assets?.isReady() ? assets : null);
+  const [level] = await Promise.all([
+    getBuiltinLevel(`${definition.assetName}.lev`),
+    assets?.load().catch(() => undefined),
+  ]);
+  return createPartitionEvent(
+    definition,
+    level,
+    assets?.isReady() ? assets : null,
+  );
 }
 
-const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v2`;
+// Old experimental layouts have different cells and port indices.
+const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v3`;
 export function loadAssembly(event: CupEvent): CupAssembly {
-  const validPositions = (positions: unknown): positions is Position[] =>
-    Array.isArray(positions) &&
-    positions.length === event.blocks.length &&
-    positions.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
   try {
     const saved = JSON.parse(
       localStorage.getItem(storageKey(event)) ?? "null",
     ) as CupAssembly | null;
     if (
       saved &&
-      validPositions(saved.positions) &&
+      Array.isArray(saved.positions) &&
+      saved.positions.length === event.blocks.length &&
+      saved.positions.every(
+        (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y),
+      ) &&
       Array.isArray(saved.connections)
     ) {
       const connections = getConnections(event, {
@@ -1045,38 +873,20 @@ export function loadAssembly(event: CupEvent): CupAssembly {
           (c) => c && typeof c === "object",
         ),
       })
-        .filter((c) => {
-          const offset = alignmentOffset(
-            c.source,
-            saved.positions[c.sourceIndex],
-            c.target,
-            saved.positions[c.targetIndex],
-            c.alignment,
-          );
-          return (
-            offset &&
-            length(offset) < EPSILON &&
-            joiningTerrain(
-              c.source,
-              saved.positions[c.sourceIndex],
-              c.target,
-              saved.positions[c.targetIndex],
-            )
-          );
-        })
+        .filter(
+          (c) =>
+            length(
+              centerOffset(
+                c.source,
+                saved.positions[c.sourceIndex],
+                c.target,
+                saved.positions[c.targetIndex],
+              ),
+            ) < EPSILON,
+        )
         .map(({ source: _source, target: _target, ...c }) => c);
       return { positions: saved.positions, connections };
     }
-    const legacy = JSON.parse(
-      localStorage.getItem(`bear-cup-event-${event.id}-v1`) ?? "null",
-    );
-    if (validPositions(legacy))
-      return attachCoincidentPorts(
-        event,
-        { positions: legacy, connections: [] },
-        undefined,
-        true,
-      );
   } catch {
     /* Storage may be unavailable. */
   }
