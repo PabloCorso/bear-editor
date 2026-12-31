@@ -1,5 +1,25 @@
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
 import { Tool, type ToolDraft } from "./tool-interface";
+import { checkModifierKey } from "~/utils/misc";
+import {
+  getTransformBounds,
+  type TransformHandle,
+} from "~/editor/helpers/selection-transform";
+import type { HistoryTransaction } from "~/editor/history/transaction-history";
+import type { SelectToolState } from "./select-tool";
+import { SelectionMutations } from "./selection-mutations";
+import { SelectionVisibility } from "./selection-visibility";
+import type { PictureDimensionsResolver } from "./area-selection";
+import {
+  TransformSession,
+  getTransformGeometry,
+  type TransformFrame,
+} from "./transform-session";
+import {
+  getTransformCursor,
+  getTransformOverlays,
+  getTransformTarget,
+} from "./transform-controls";
 import { defaultTools } from "./default-tools";
 import type { EventContext } from "~/editor/helpers/event-handler";
 import type { Polygon, Position } from "~/editor/elma-types";
@@ -58,6 +78,120 @@ export class ShapeTool extends Tool<ShapeToolState> {
   private dragged = false;
   private draftCache?: { key: unknown[]; draft: ToolDraft };
 
+  // The last placement is a transform target, not the editor's selection.
+  private placed?: { selection: SelectToolState; frame: TransformFrame };
+  private transform?: {
+    session: TransformSession;
+    start: Position;
+    edit: HistoryTransaction;
+  };
+  private pictureDimensionsResolver: PictureDimensionsResolver = () => null;
+  private readonly mutations = new SelectionMutations(() => {
+    const target = this.placed;
+    return target
+      ? {
+          state: this.store.getState(),
+          selection: target.selection,
+          updateSelection: (patch) => {
+            target.selection = { ...target.selection, ...patch };
+          },
+        }
+      : null;
+  });
+
+  setPictureDimensionsResolver(resolver: PictureDimensionsResolver) {
+    this.pictureDimensionsResolver = resolver;
+  }
+
+  private getPlacedFrame(): TransformFrame | undefined {
+    if (this.transform) return this.transform.session.previewFrame;
+    const target = this.placed;
+    if (!target) return;
+    const { state } = this.getState();
+    const visibility = new SelectionVisibility(state);
+    const polygons = new Set(
+      target.selection.selectedVertices.map(({ polygon }) => polygon),
+    );
+    // Discard the entire target if it was changed externally or a member is hidden/locked.
+    if (
+      [...polygons].some(
+        (polygon) =>
+          !state.polygons.includes(polygon) ||
+          !visibility.polygonSelectable(polygon),
+      ) ||
+      target.selection.selectedObjects.some(
+        (object) => !visibility.objectSelectable(object),
+      ) ||
+      target.selection.selectedPictures.some((position) => {
+        const picture = state.pictures.find(
+          (item) => item.position === position,
+        );
+        return !picture || !visibility.pictureSelectable(picture);
+      })
+    ) {
+      this.placed = undefined;
+      return;
+    }
+    return target.frame;
+  }
+
+  private getPlacedTarget(position: Position) {
+    const frame = this.getPlacedFrame();
+    return frame
+      ? getTransformTarget(frame, position, this.store.getState().zoom)
+      : null;
+  }
+
+  private startTransform(handle: TransformHandle | "rotate", start: Position) {
+    const target = this.placed;
+    if (!target) return;
+    const geometry = getTransformGeometry(
+      this.store.getState(),
+      target.selection,
+      this.pictureDimensionsResolver,
+    );
+    const edit = this.beginEdit(
+      handle === "rotate" ? "shape.rotate" : "shape.resize",
+    );
+    if (!edit.active) return;
+    this.transform = {
+      session: new TransformSession({
+        frame: target.frame,
+        handle,
+        points: geometry.points.map((point) => ({ ...point })),
+        artifacts: geometry.artifacts,
+        selection: target.selection,
+      }),
+      start,
+      edit,
+    };
+  }
+
+  private updateTransform(event: PointerEvent, position: Position) {
+    const drag = this.transform;
+    if (!drag?.edit.active) return;
+    drag.session.update(position, {
+      startPosition: drag.start,
+      constrain: checkModifierKey(event),
+      snapTranslation: (anchor, delta) =>
+        this.snapTranslation(anchor, delta, event.altKey),
+    });
+    drag.edit.update(() => drag.session.apply(this.mutations));
+  }
+
+  private finishTransform(complete: boolean) {
+    const drag = this.transform;
+    if (!drag) return;
+    this.transform = undefined;
+    if (complete && drag.edit.active && this.placed) {
+      drag.edit.complete();
+      this.placed.frame = drag.session.previewFrame;
+    } else {
+      drag.edit.cancel();
+      if (this.placed) this.placed.selection = drag.session.selection;
+    }
+  }
+
   onActivate() {
     if (!this.getState().toolState)
       this.getState().setToolState(defaultShapeState);
@@ -66,6 +200,8 @@ export class ShapeTool extends Tool<ShapeToolState> {
     this.clear();
   }
   clear() {
+    this.finishTransform(false);
+    this.placed = undefined;
     this.draftCache = undefined;
     this.pointerDown = undefined;
     this.dragged = false;
@@ -76,7 +212,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
     });
   }
   isInteracting() {
-    return !!this.getState().toolState?.start;
+    return !!this.transform || !!this.getState().toolState?.start;
   }
   selectShape(shapeId: string) {
     this.clear();
@@ -115,6 +251,12 @@ export class ShapeTool extends Tool<ShapeToolState> {
   }
   onPointerDown(event: PointerEvent, context: EventContext) {
     if (event.button !== 0) return false;
+    const handle = this.getPlacedTarget(context.worldPos);
+    if (handle) {
+      this.startTransform(handle, context.worldPos);
+      return true;
+    }
+    this.placed = undefined;
     const { setToolState } = this.getState();
     this.pointerDown = { x: context.screenX, y: context.screenY };
     this.dragged = false;
@@ -126,6 +268,10 @@ export class ShapeTool extends Tool<ShapeToolState> {
     return true;
   }
   onPointerMove(event: PointerEvent, context: EventContext) {
+    if (this.transform) {
+      this.updateTransform(event, context.worldPos);
+      return true;
+    }
     const { toolState, setToolState } = this.getState();
     if (!toolState?.start) return false;
     if (
@@ -143,6 +289,12 @@ export class ShapeTool extends Tool<ShapeToolState> {
     return true;
   }
   onPointerUp(event: PointerEvent, context: EventContext) {
+    if (this.transform) {
+      const complete = event.type !== "pointercancel";
+      if (complete) this.updateTransform(event, context.worldPos);
+      this.finishTransform(complete);
+      return true;
+    }
     if (event.type === "pointercancel") {
       this.clear();
       return true;
@@ -153,6 +305,10 @@ export class ShapeTool extends Tool<ShapeToolState> {
     return true;
   }
   onRightClick() {
+    if (this.transform) {
+      this.finishTransform(false);
+      return true;
+    }
     const { toolState } = this.getState();
     if (!toolState?.start) return false;
     this.clear();
@@ -161,6 +317,11 @@ export class ShapeTool extends Tool<ShapeToolState> {
   onKeyDown(event: KeyboardEvent) {
     const { toolState, setToolState } = this.getState();
     if (!toolState) return false;
+    if (this.transform) {
+      if (event.key === "Escape") this.finishTransform(false);
+      event.preventDefault();
+      return true;
+    }
     if (event.key === "Escape" && toolState.start) {
       this.clear();
       return true;
@@ -193,12 +354,27 @@ export class ShapeTool extends Tool<ShapeToolState> {
     this.getState().setToolState({ constrain: false });
     return false;
   }
-  getCursor() {
-    return "crosshair";
+  getCursor(context: EventContext) {
+    const frame = this.getPlacedFrame();
+    if (!frame) return "crosshair";
+    return (
+      getTransformCursor(
+        frame,
+        this.transform?.session.handle ??
+          this.getPlacedTarget(context.worldPos),
+        this.transform?.start ?? context.worldPos,
+        this.transform?.session.frame,
+      ) ?? "crosshair"
+    );
   }
   getDrafts(bypass?: boolean): ToolDraft {
     const { state, toolState } = this.getState();
-    if (!toolState || (!toolState.start && !state.mouseOnCanvas)) {
+    if (
+      !toolState ||
+      this.transform ||
+      (!toolState.start &&
+        (!state.mouseOnCanvas || this.getPlacedTarget(state.mousePosition)))
+    ) {
       this.draftCache = undefined;
       return {};
     }
@@ -309,7 +485,18 @@ export class ShapeTool extends Tool<ShapeToolState> {
     viewportRect: WorldRect;
   }): WorldRenderOverlayItem[] {
     const { state } = this.getState();
-    return (this.getDrafts().polygons ?? [])
+    const frame = this.getPlacedFrame();
+    const transformOverlays = frame
+      ? getTransformOverlays(
+          frame,
+          state.zoom,
+          this.transform?.session.handle ??
+            (state.mouseOnCanvas
+              ? this.getPlacedTarget(state.mousePosition)
+              : null),
+        )
+      : [];
+    const placementOverlays = (this.getDrafts().polygons ?? [])
       .filter((polygon) => isPolygonVisible(polygon, viewportRect))
       .flatMap((p) => [
         {
@@ -336,6 +523,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
             layer: "top" as const,
           })),
       ]);
+    return [...placementOverlays, ...transformOverlays];
   }
   private commit(bypass?: boolean) {
     const drafts = this.getDrafts(bypass);
@@ -358,5 +546,27 @@ export class ShapeTool extends Tool<ShapeToolState> {
       }),
     );
     this.clear();
+    const selection: SelectToolState = {
+      selectedVertices: (drafts.polygons ?? []).flatMap((polygon) =>
+        polygon.vertices.map((vertex) => ({ polygon, vertex })),
+      ),
+      selectedObjects: [
+        ...(drafts.apples ?? []).map((apple) => apple.position),
+        ...(drafts.killers ?? []),
+        ...(drafts.flowers ?? []),
+      ],
+      selectedPictures: (drafts.pictures ?? []).map(
+        (picture) => picture.position,
+      ),
+      isDragging: false,
+    };
+    const { points } = getTransformGeometry(
+      this.store.getState(),
+      selection,
+      this.pictureDimensionsResolver,
+    );
+    const bounds = getTransformBounds(points);
+    if (bounds && (bounds.maxX > bounds.minX || bounds.maxY > bounds.minY))
+      this.placed = { selection, frame: { bounds, angle: 0 } };
   }
 }

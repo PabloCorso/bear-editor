@@ -153,24 +153,35 @@ export class SelectionMutations {
     const context = this.getContext();
     if (!context) return;
     const { state, selection, updateSelection } = context;
+    const positionsByPolygon = new Map<Polygon, Map<Position, Position>>();
+    selection.selectedVertices.forEach(({ polygon, vertex }, index) => {
+      let positions = positionsByPolygon.get(polygon);
+      if (!positions) positionsByPolygon.set(polygon, (positions = new Map()));
+      positions.set(vertex, preserveRoomId(vertex, newPositions[index]));
+    });
+    const replacements = new Map<Polygon, Polygon>();
     const polygons = state.polygons.map((polygon) => {
-      let changed = false;
-      const vertices = polygon.vertices.map((vertex) => {
-        const index = selection.selectedVertices.findIndex(
-          (selected) =>
-            selected.polygon === polygon && selected.vertex === vertex,
-        );
-        if (index === -1) return vertex;
-        changed = true;
-        return preserveRoomId(vertex, newPositions[index]);
-      });
-      return changed ? { ...polygon, vertices } : polygon;
+      const positions = positionsByPolygon.get(polygon);
+      if (!positions) return polygon;
+      const replacement = {
+        ...polygon,
+        vertices: polygon.vertices.map(
+          (vertex) => positions.get(vertex) ?? vertex,
+        ),
+      };
+      replacements.set(polygon, replacement);
+      return replacement;
     });
     updateSelection({
-      selectedVertices: selection.selectedVertices.map((selected, index) => ({
-        polygon: polygons[state.polygons.indexOf(selected.polygon)],
-        vertex: newPositions[index],
-      })),
+      selectedVertices: selection.selectedVertices.flatMap(
+        ({ polygon, vertex }) => {
+          const replacement = replacements.get(polygon);
+          const position = positionsByPolygon.get(polygon)?.get(vertex);
+          return replacement && position
+            ? [{ polygon: replacement, vertex: position }]
+            : [];
+        },
+      ),
     });
     state.actions.setPolygons(polygons);
   }

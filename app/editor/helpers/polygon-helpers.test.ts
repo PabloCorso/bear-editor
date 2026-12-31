@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
 import type { EditorState } from "../editor-state";
 import { createEditorStore } from "../editor-store";
@@ -10,7 +10,7 @@ import {
   getEditorGrassPlacements,
   type EditorGrassAssets,
 } from "../render/grass-renderer";
-import { normalizeShapeContent } from "./shapes";
+import { normalizeShapeContent, type CustomShape } from "./shapes";
 import {
   emptyLayerControls,
   layerDistanceScope,
@@ -219,6 +219,110 @@ describe("Polygon contents selection", () => {
 });
 
 describe("Complex custom shape placement", () => {
+  it("transforms only the last placed shape without entering selection mode", () => {
+    const store = createEditorStore({ initialToolId: "shape" });
+    const tool = new ShapeTool(store);
+    const shape: CustomShape = {
+      id: "logo",
+      name: "Logo",
+      polygons: [rectangle(0, 4)],
+      apples: [
+        { position: { x: 1, y: 2 }, animation: 1, gravity: Gravity.None },
+      ],
+      killers: [{ x: 2, y: 1 }],
+      flowers: [{ x: 3, y: 2 }],
+      pictures: [
+        {
+          position: { x: 2, y: 3 },
+          name: "tree1",
+          texture: "",
+          mask: "",
+          distance: 500,
+          clip: Clip.Unclipped,
+        },
+      ],
+    };
+    store.setState({
+      customShapes: [shape],
+      zoom: 100,
+      shapeAnchors: { logo: "top-left" },
+      toolsMap: new Map([["shape", tool]]),
+    });
+    tool.onActivate();
+    tool.selectShape(shape.id);
+    const event = { button: 0, altKey: true, shiftKey: false } as PointerEvent;
+    const at = (x: number, y: number) => ({
+      worldPos: { x, y },
+      screenX: x * 100,
+      screenY: y * 100,
+    });
+    const place = (x: number, y: number) => {
+      tool.onPointerDown(event, at(x, y));
+      tool.onPointerUp(event, at(x, y));
+    };
+    const drag = (x: number, y: number, endX: number, endY: number) => {
+      tool.onPointerDown(event, at(x, y));
+      tool.onPointerMove(event, at(endX, endY));
+      tool.onPointerUp(event, at(endX, endY));
+    };
+    const viewportRect = { minX: -100, minY: -100, maxX: 100, maxY: 100 };
+    vi.stubGlobal("window", { navigator: { platform: "Linux" } });
+    try {
+      place(-20, 0);
+      const first = store.getState().polygons[0];
+      place(0, 0);
+      expect(tool.getWorldOverlays({ viewportRect })).toHaveLength(9);
+      expect(tool.getCursor(at(4, 2))).toBe("ew-resize");
+      // Resize only the second shape via its right edge.
+      drag(4, 2, 8, 2);
+      expect(store.getState().polygons[0]).toBe(first);
+      expect(store.getState().polygons[1].vertices).toEqual([
+        { x: 0, y: 0 },
+        { x: 8, y: 0 },
+        { x: 8, y: 4 },
+        { x: 0, y: 4 },
+      ]);
+      expect(store.getState().apples[1].position).toEqual({ x: 2, y: 2 });
+      expect(store.getState().pictures[1].position).toEqual({ x: 4, y: 3 });
+      // Rotate 90 degrees around the resized shape's center (4, 2).
+      drag(-0.12, -0.12, 6.12, -2.12);
+      const rotated = store.getState();
+      expect(rotated.polygons[1].vertices[0].x).toBeCloseTo(6);
+      expect(rotated.polygons[1].vertices[0].y).toBeCloseTo(-2);
+      expect(rotated.apples[1].position.x).toBeCloseTo(4);
+      expect(rotated.apples[1].position.y).toBeCloseTo(0);
+      expect(rotated.pictures[1].position.x).toBeCloseTo(3);
+      expect(rotated.pictures[1].position.y).toBeCloseTo(2);
+      expect(rotated.activeToolId).toBe("shape");
+      expect(shape.polygons[0]).toEqual(rectangle(0, 4));
+      expect(store.history.state.getState().entries).toHaveLength(4);
+      // Cancel a second transform and retain the existing placement.
+      const corner = rotated.polygons[1].vertices[0];
+      tool.onPointerDown(event, at(corner.x, corner.y));
+      tool.onPointerMove(event, at(corner.x + 2, corner.y));
+      tool.onPointerUp(
+        { ...event, type: "pointercancel" },
+        at(corner.x + 2, corner.y),
+      );
+      expect(store.getState().polygons).toEqual(rotated.polygons);
+      expect(store.history.state.getState().entries).toHaveLength(4);
+      expect(tool.getWorldOverlays({ viewportRect })).toHaveLength(9);
+      // The next placement uses the original saved shape, not the transformed copy.
+      place(20, 20);
+      expect(store.getState().polygons[2]).toEqual(rectangle(20, 24));
+      expect(store.getState().polygons[1]).toEqual(rotated.polygons[1]);
+      store.history.undo();
+      expect(store.getState().polygons).toHaveLength(2);
+      expect(tool.getWorldOverlays({ viewportRect })).toHaveLength(0);
+      store.history.undo();
+      expect(store.getState().polygons[1].vertices[1]).toEqual({ x: 8, y: 0 });
+      store.history.redo();
+      expect(store.getState().polygons[1]).toEqual(rotated.polygons[1]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("reuses each draft and triangulation and commits the same grass geometry", () => {
     const store = createEditorStore({ initialToolId: "shape" });
     const shapeTool = new ShapeTool(store);
@@ -307,7 +411,9 @@ describe("Complex custom shape placement", () => {
     });
     expect(
       committed.polygons.filter((p) => p.isGrass).map((p) => p.vertices),
-    ).toEqual(finalDraft.polygons!.filter((p) => p.grass).map((p) => p.vertices));
+    ).toEqual(
+      finalDraft.polygons!.filter((p) => p.grass).map((p) => p.vertices),
+    );
   });
 });
 

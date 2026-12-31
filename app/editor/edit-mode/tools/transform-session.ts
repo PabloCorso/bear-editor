@@ -10,6 +10,10 @@ import {
 } from "~/editor/helpers/selection-transform";
 import type { WorldRect } from "~/editor/render/world-geometry";
 
+import type { EditorState } from "~/editor/editor-state";
+import { findSessionArtifact } from "~/editor/session-artifacts";
+import type { PictureDimensionsResolver } from "./area-selection";
+import type { SelectionMutations } from "./selection-mutations";
 import type { SelectToolState } from "./select-tool";
 
 export type TransformFrame = {
@@ -17,6 +21,20 @@ export type TransformFrame = {
   angle: number;
   corners?: TransformFrameCorners;
 };
+
+export function getFrameCorners(frame: TransformFrame): TransformFrameCorners {
+  if (frame.corners) return frame.corners;
+  const { minX, minY, maxX, maxY } = frame.bounds;
+  const center = getTransformCenter(frame.bounds);
+  return [
+    { x: minX, y: minY },
+    { x: maxX, y: minY },
+    { x: maxX, y: maxY },
+    { x: minX, y: maxY },
+  ].map((point) =>
+    rotateTransformPoint(point, center, frame.angle),
+  ) as TransformFrameCorners;
+}
 
 export type ArtifactTransform = {
   start: number;
@@ -38,6 +56,40 @@ type UpdateOptions = {
   constrain: boolean;
   snapTranslation: (anchor: Position, delta: Position) => Position;
 };
+
+export function getTransformGeometry(
+  state: EditorState,
+  selection: SelectToolState,
+  pictureDimensionsResolver: PictureDimensionsResolver,
+): { points: Position[]; artifacts: ArtifactTransform[] } {
+  const points = [
+    ...selection.selectedVertices.map(({ vertex }) => vertex),
+    ...selection.selectedObjects,
+    ...selection.selectedPictures.map((position) => {
+      const picture = state.pictures.find(
+        (entry) => entry.position === position,
+      );
+      const size = picture && pictureDimensionsResolver(picture);
+      return size
+        ? { x: position.x + size.width / 2, y: position.y + size.height / 2 }
+        : position;
+    }),
+  ];
+  const artifacts: ArtifactTransform[] = [];
+  for (const object of selection.selectedObjects) {
+    const artifact = findSessionArtifact(state, object);
+    if (!artifact?.transformPoints?.length || !artifact.transform) continue;
+    const start = points.length;
+    points.push(...artifact.transformPoints);
+    artifacts.push({
+      start,
+      length: artifact.transformPoints.length,
+      apply: artifact.transform,
+      restore: artifact.restoreTransform,
+    });
+  }
+  return { points, artifacts };
+}
 
 export class TransformSession {
   readonly frame: TransformFrame;
@@ -74,7 +126,7 @@ export class TransformSession {
         y: point.y + translation.y,
       });
     } else if (this.selection.skewMode && typeof this.handle === "object") {
-      this.map = getSkewTransform(this.getFrameCorners(), this.handle, {
+      this.map = getSkewTransform(getFrameCorners(this.frame), this.handle, {
         x: worldPosition.x - options.startPosition.x,
         y: worldPosition.y - options.startPosition.y,
       });
@@ -115,25 +167,42 @@ export class TransformSession {
     return this.points.map(this.map);
   }
 
-  getFrameCorners(): TransformFrameCorners {
-    if (this.frame.corners) return this.frame.corners;
-    const { minX, minY, maxX, maxY } = this.frame.bounds;
-    const center = getTransformCenter(this.frame.bounds);
-    return [
-      { x: minX, y: minY },
-      { x: maxX, y: minY },
-      { x: maxX, y: maxY },
-      { x: minX, y: maxY },
-    ].map((point) =>
-      rotateTransformPoint(point, center, this.frame.angle),
-    ) as TransformFrameCorners;
+  apply(mutations: SelectionMutations, positions = this.getPositions()): void {
+    const vertices = this.selection.selectedVertices.length;
+    const objects = this.selection.selectedObjects.length;
+    if (vertices) mutations.moveVertices(positions.slice(0, vertices));
+    if (objects)
+      mutations.moveObjects(positions.slice(vertices, vertices + objects));
+    const pictures = this.selection.selectedPictures.length;
+    if (pictures) {
+      mutations.movePictures(
+        positions
+          .slice(vertices + objects, vertices + objects + pictures)
+          .map((point, index) => {
+            // Picture anchors stay offset from their transformed visual centres.
+            const origin = this.selection.selectedPictures[index];
+            const center = this.points[vertices + objects + index];
+            return {
+              x: point.x + origin.x - center.x,
+              y: point.y + origin.y - center.y,
+            };
+          }),
+      );
+    }
+    for (const artifact of this.artifacts) {
+      artifact.apply(
+        positions.slice(artifact.start, artifact.start + artifact.length),
+      );
+    }
   }
 
   private createPreviewFrame(center: Position, angle: number): TransformFrame {
     if (this.selection.skewMode) {
       return {
         ...this.frame,
-        corners: this.getFrameCorners().map(this.map) as TransformFrameCorners,
+        corners: getFrameCorners(this.frame).map(
+          this.map,
+        ) as TransformFrameCorners,
       };
     }
     const bounds = this.frame.bounds;

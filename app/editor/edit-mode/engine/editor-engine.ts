@@ -59,6 +59,7 @@ import {
 } from "~/editor/elma-types";
 import { getDefaultLevel } from "~/editor/helpers/level-parser";
 import { checkModifierKey } from "~/utils/misc";
+import { ShapeTool } from "../tools/shape-tool";
 import {
   SelectTool,
   type SelectToolState,
@@ -317,7 +318,11 @@ export class EditorEngine {
 
     tools.forEach((ToolConstructor) => {
       const tool = new ToolConstructor(this.store);
-      if (tool instanceof SelectTool || tool instanceof ArtworkPlacementTool) {
+      if (
+        tool instanceof SelectTool ||
+        tool instanceof ArtworkPlacementTool ||
+        tool instanceof ShapeTool
+      ) {
         tool.setPictureDimensionsResolver((picture) =>
           getPictureWorldDimensions(picture, this.lgrAssets),
         );
