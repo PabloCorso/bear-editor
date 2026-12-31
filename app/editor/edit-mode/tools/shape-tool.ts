@@ -84,6 +84,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
     session: TransformSession;
     start: Position;
     edit: HistoryTransaction;
+    changed: boolean;
   };
   private pictureDimensionsResolver: PictureDimensionsResolver = () => null;
   private readonly mutations = new SelectionMutations(() => {
@@ -164,6 +165,7 @@ export class ShapeTool extends Tool<ShapeToolState> {
       }),
       start,
       edit,
+      changed: false,
     };
   }
 
@@ -176,14 +178,24 @@ export class ShapeTool extends Tool<ShapeToolState> {
       snapTranslation: (anchor, delta) =>
         this.snapTranslation(anchor, delta, event.altKey),
     });
-    drag.edit.update(() => drag.session.apply(this.mutations));
+    const positions = drag.session.getPositions();
+    const changed = positions.some(
+      (point, index) =>
+        Math.hypot(
+          point.x - drag.session.points[index].x,
+          point.y - drag.session.points[index].y,
+        ) > 1e-9,
+    );
+    if (changed || drag.changed)
+      drag.edit.update(() => drag.session.apply(this.mutations, positions));
+    drag.changed = changed;
   }
 
   private finishTransform(complete: boolean) {
     const drag = this.transform;
     if (!drag) return;
     this.transform = undefined;
-    if (complete && drag.edit.active && this.placed) {
+    if (complete && drag.changed && drag.edit.active && this.placed) {
       drag.edit.complete();
       this.placed.frame = drag.session.previewFrame;
     } else {

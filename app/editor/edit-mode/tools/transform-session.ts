@@ -110,6 +110,15 @@ export class TransformSession {
   }
 
   update(worldPosition: Position, options: UpdateOptions): void {
+    if (
+      this.handle !== "move" &&
+      worldPosition.x === options.startPosition.x &&
+      worldPosition.y === options.startPosition.y
+    ) {
+      this.map = (point) => point;
+      this.previewFrame = this.frame;
+      return;
+    }
     const center = getTransformCenter(this.frame.bounds);
     let angle = this.frame.angle;
     if (this.handle === "move") {
@@ -141,6 +150,11 @@ export class TransformSession {
         delta =
           Math.round(delta / transformControls.rotationSnap) *
           transformControls.rotationSnap;
+      }
+      if (delta === 0) {
+        this.map = (point) => point;
+        this.previewFrame = this.frame;
+        return;
       }
       angle += delta;
       this.map = (point) => rotateTransformPoint(point, center, delta);
@@ -183,8 +197,8 @@ export class TransformSession {
             const origin = this.selection.selectedPictures[index];
             const center = this.points[vertices + objects + index];
             return {
-              x: point.x + origin.x - center.x,
-              y: point.y + origin.y - center.y,
+              x: origin.x + (point.x - center.x),
+              y: origin.y + (point.y - center.y),
             };
           }),
       );

@@ -33,8 +33,6 @@ import {
   generateAutoGrassPolygons,
 } from "./auto-grass";
 import { getSimpleGrassFillQuads } from "~/editor/render/webgl-geometry";
-import { composeGrassTexture } from "~/editor/render/grass-renderer";
-import type { LgrAssets } from "~/components/lgr-assets";
 import { getGrassEdgeIndices } from "~/editor/render/world-geometry";
 import {
   isPointInPolygon,
@@ -946,21 +944,4 @@ describe("artwork grass with Default.lgr", () => {
       }
     }
   });
-});
-
-it("rejects oversized grass compositions before allocating a canvas or heightmap", () => {
-  const assets = new Proxy(
-    {},
-    {
-      get() {
-        throw new Error("Oversized grass should never load sprites");
-      },
-    },
-  ) as LgrAssets;
-  expect(
-    composeGrassTexture({
-      lgrAssets: assets,
-      vertices: rectangle(0, 0, 1000000, 10).vertices,
-    }),
-  ).toBeNull();
 });

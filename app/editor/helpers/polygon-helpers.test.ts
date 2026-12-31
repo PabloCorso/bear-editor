@@ -296,8 +296,18 @@ describe("Complex custom shape placement", () => {
       expect(rotated.activeToolId).toBe("shape");
       expect(shape.polygons[0]).toEqual(rectangle(0, 4));
       expect(store.history.state.getState().entries).toHaveLength(4);
-      // Cancel a second transform and retain the existing placement.
       const corner = rotated.polygons[1].vertices[0];
+      // Simply clicking a rotated handle is not an edit.
+      place(corner.x, corner.y);
+      expect(store.getState().polygons).toBe(rotated.polygons);
+      expect(store.history.state.getState().entries).toHaveLength(4);
+      // Returning to the starting position is also not an edit.
+      tool.onPointerDown(event, at(corner.x, corner.y));
+      tool.onPointerMove(event, at(corner.x + 2, corner.y));
+      tool.onPointerUp(event, at(corner.x, corner.y));
+      expect(store.getState().polygons).toBe(rotated.polygons);
+      expect(store.history.state.getState().entries).toHaveLength(4);
+      // Cancel a second transform and retain the existing placement.
       tool.onPointerDown(event, at(corner.x, corner.y));
       tool.onPointerMove(event, at(corner.x + 2, corner.y));
       tool.onPointerUp(
