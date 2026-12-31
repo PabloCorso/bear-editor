@@ -22,6 +22,8 @@ export type CupPort = {
   from: Position;
   to: Position;
   side: "top" | "right" | "bottom" | "left";
+  virtual?: true;
+  wallOpening?: { inner: number; extension: MultiPolygon };
 };
 
 export type CupBlock = {
@@ -213,7 +215,7 @@ export function availablePorts(
   );
 }
 
-// Every rectangular side has exactly one snap point, its midpoint.
+// Every side has one snap point: the center of its opening, or its virtual edge.
 function centerOffset(
   a: CupPort,
   pa: Position,
@@ -459,8 +461,11 @@ function unionConnectedTerrain(parts: MultiPolygon[]): MultiPolygon {
     .map((polygon) => polygon.map(removeRedundantVertices));
 }
 
-function translatedTerrain(block: CupBlock, position: Position): MultiPolygon {
-  return block.terrain.map((polygon) =>
+function translatedTerrain(
+  terrain: MultiPolygon,
+  position: Position,
+): MultiPolygon {
+  return terrain.map((polygon) =>
     polygon.map((ring) =>
       ring.map(([x, y]) => [x + position.x, y + position.y]),
     ),
@@ -471,12 +476,60 @@ function mergedGroupTerrain(
   event: CupEvent,
   assembly: CupAssembly,
   group: ReadonlySet<number>,
+  connections: ResolvedConnection[],
 ): MultiPolygon {
-  const parts = [...group]
-    .map((index) =>
-      translatedTerrain(event.blocks[index], assembly.positions[index]),
-    )
-    .filter((part) => part.length > 0);
+  const openings = new Map<number, CupPort[]>();
+  const addOpening = (index: number, port: CupPort, other: CupPort) => {
+    if (!port.wallOpening || other.virtual) return;
+    const active = openings.get(index) ?? [];
+    active.push(port);
+    openings.set(index, active);
+  };
+  for (const { sourceIndex, targetIndex, source, target } of connections) {
+    if (!group.has(sourceIndex) || !group.has(targetIndex)) continue;
+    addOpening(sourceIndex, source, target);
+    addOpening(targetIndex, target, source);
+  }
+  const parts = [...group].flatMap((index) => {
+    const block = event.blocks[index];
+    const active = openings.get(index);
+    const position = assembly.positions[index];
+    if (!active)
+      return block.terrain.length
+        ? [translatedTerrain(block.terrain, position)]
+        : [];
+
+    // Straighten only the thin strip at a connected natural wall. Leaving
+    // the original slanted strip underneath can leave tiny touching slivers
+    // in the union, which are invalid level topology.
+    const bounds = {
+      min: { ...block.footprint.min },
+      max: { ...block.footprint.max },
+    };
+    for (const port of active) {
+      const { inner } = port.wallOpening!;
+      switch (port.side) {
+        case "left":
+          bounds.min.x = inner;
+          break;
+        case "right":
+          bounds.max.x = inner;
+          break;
+        case "top":
+          bounds.min.y = inner;
+          break;
+        case "bottom":
+          bounds.max.y = inner;
+          break;
+      }
+    }
+    return [
+      polygonClipping.intersection(block.terrain, rectangle(bounds)),
+      ...active.map((port) => port.wallOpening!.extension),
+    ]
+      .filter((part) => part.length)
+      .map((part) => translatedTerrain(part, position));
+  });
   return parts.length <= 1 ? (parts[0] ?? []) : unionConnectedTerrain(parts);
 }
 
@@ -514,7 +567,7 @@ function validSnapTerrain(
       }
     }
     const polygons = terrainPolygons(
-      mergedGroupTerrain(event, assembly, group),
+      mergedGroupTerrain(event, assembly, group, connections),
     );
     return !validateLevelTopology({ polygons }).issues.some(
       (issue) =>
@@ -541,7 +594,7 @@ export function assembleLevel(
     if (visited.has(index)) continue;
     const group = connectedGroup(event, assembly, [index], connections);
     for (const member of group) visited.add(member);
-    merged.push(...mergedGroupTerrain(event, assembly, group));
+    merged.push(...mergedGroupTerrain(event, assembly, group, connections));
   }
   const level: EditorLevel = {
     ...event.level,
@@ -711,6 +764,102 @@ function getVisualBlockBounds(
   return boundsFromPoints(points);
 }
 
+function rectangle(bounds: CupBlock["footprint"]): ClipPolygon {
+  const { min, max } = bounds;
+  return [
+    [
+      [min.x, min.y],
+      [max.x, min.y],
+      [max.x, max.y],
+      [min.x, max.y],
+    ],
+  ];
+}
+
+// A rectangular footprint is independent of its playable opening. Use the
+// cut edges rather than the full rectangle wherever the level crosses a side.
+function sideIntervals(terrain: MultiPolygon, axis: 0 | 1, coordinate: number) {
+  const along = axis === 0 ? 1 : 0;
+  const intervals: [number, number][] = [];
+  for (const [outer] of terrain) {
+    for (let i = 1; i < outer.length; i++) {
+      const a = outer[i - 1],
+        b = outer[i];
+      if (
+        Math.abs(a[axis] - coordinate) < EPSILON &&
+        Math.abs(b[axis] - coordinate) < EPSILON &&
+        Math.abs(a[along] - b[along]) > EPSILON
+      ) {
+        intervals.push([
+          Math.min(a[along], b[along]),
+          Math.max(a[along], b[along]),
+        ]);
+      }
+    }
+  }
+  return intervals;
+}
+
+function terrainPort(
+  terrain: MultiPolygon,
+  footprint: CupBlock["footprint"],
+  side: CupPort["side"],
+  exterior: boolean,
+): CupPort {
+  const vertical = side === "left" || side === "right";
+  const near = side === "left" || side === "top";
+  const axis = vertical ? "x" : "y";
+  const along = vertical ? "y" : "x";
+  const axisIndex = vertical ? 0 : 1;
+  const coordinate = footprint[near ? "min" : "max"][axis];
+  const point = (normal: number, tangent: number): Position =>
+    vertical ? { x: normal, y: tangent } : { x: tangent, y: normal };
+
+  let intervals = sideIntervals(terrain, axisIndex, coordinate);
+  let wallOpening: CupPort["wallOpening"];
+  if (!intervals.length && exterior && terrain.length) {
+    // Original end walls can be slightly slanted. Sample just inside the
+    // rectangular boundary, as the earlier Warm Up cut did, and extend that
+    // opening to the boundary only when a connection is made.
+    const inset = Math.min(
+      0.06,
+      (footprint.max[axis] - footprint.min[axis]) / 4,
+    );
+    const inner = coordinate + (near ? inset : -inset);
+    const bounds = {
+      min: { ...footprint.min },
+      max: { ...footprint.max },
+    };
+    bounds[near ? "min" : "max"][axis] = inner;
+    const clipped = polygonClipping.intersection(terrain, rectangle(bounds));
+    intervals = sideIntervals(clipped, axisIndex, inner);
+    if (intervals.length) {
+      wallOpening = {
+        inner,
+        extension: intervals.map(([lo, hi]) =>
+          rectangle({
+            min: point(Math.min(inner, coordinate), lo),
+            max: point(Math.max(inner, coordinate), hi),
+          }),
+        ),
+      };
+    }
+  }
+  const lo = intervals.length
+    ? Math.min(...intervals.map(([lo]) => lo))
+    : footprint.min[along];
+  const hi = intervals.length
+    ? Math.max(...intervals.map(([, hi]) => hi))
+    : footprint.max[along];
+  return {
+    side,
+    from: point(coordinate, lo),
+    to: point(coordinate, hi),
+    ...(!intervals.length ? { virtual: true as const } : {}),
+    ...(wallOpening ? { wallOpening } : {}),
+  };
+}
+
 // Use a single partitioner for any existing level. Grid rows and columns
 // can have different dimensions, but the sides always remain rectangular.
 export function createPartitionEvent(
@@ -761,25 +910,17 @@ export function createPartitionEvent(
       right = xs[column + 1];
     const top = ys[row],
       bottom = ys[row + 1];
-    const tl = { x: left, y: top },
-      tr = { x: right, y: top };
-    const bl = { x: left, y: bottom },
-      br = { x: right, y: bottom };
-    const footprint = { min: tl, max: br };
-    const ports: CupPort[] = [
-      { from: tl, to: tr, side: "top" },
-      { from: tr, to: br, side: "right" },
-      { from: br, to: bl, side: "bottom" },
-      { from: bl, to: tl, side: "left" },
+    const footprint = {
+      min: { x: left, y: top },
+      max: { x: right, y: bottom },
+    };
+    const terrain = polygonClipping.intersection(area, rectangle(footprint));
+    const ports = [
+      terrainPort(terrain, footprint, "top", row === 0),
+      terrainPort(terrain, footprint, "right", column === columns - 1),
+      terrainPort(terrain, footprint, "bottom", row === rows - 1),
+      terrainPort(terrain, footprint, "left", column === 0),
     ];
-    const terrain = polygonClipping.intersection(area, [
-      [
-        [left, top],
-        [right, top],
-        [right, bottom],
-        [left, bottom],
-      ],
-    ]);
     const belongs = (p: Position) => owner(p) === index;
     const content = {
       apples: level.apples.filter((a) => belongs(a.position)),
@@ -851,12 +992,14 @@ export async function loadCupEvent(id: number, assets?: LgrAssets) {
   );
 }
 
-// Old experimental layouts have different cells and port indices.
-const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v3`;
+// Older layouts used the full rectangular side midpoint instead of the opening.
+const storageKey = (event: CupEvent) => `bear-cup-event-${event.id}-v4`;
 export function loadAssembly(event: CupEvent): CupAssembly {
   try {
     const saved = JSON.parse(
-      localStorage.getItem(storageKey(event)) ?? "null",
+      localStorage.getItem(storageKey(event)) ??
+        localStorage.getItem(`bear-cup-event-${event.id}-v3`) ??
+        "null",
     ) as CupAssembly | null;
     if (
       saved &&
@@ -885,7 +1028,15 @@ export function loadAssembly(event: CupEvent): CupAssembly {
             ) < EPSILON,
         )
         .map(({ source: _source, target: _target, ...c }) => c);
-      return { positions: saved.positions, connections };
+      const assembly = { positions: saved.positions, connections };
+      // Keep old block placements, but detach connections that no longer
+      // describe a valid union after changing their opening geometry.
+      if (localStorage.getItem(storageKey(event)) === null) {
+        assembly.connections = connections.filter((connection) =>
+          validSnapTerrain(event, assembly, connection.sourceIndex),
+        );
+      }
+      return assembly;
     }
   } catch {
     /* Storage may be unavailable. */
