@@ -10,6 +10,7 @@ import {
   ArrowCounterClockwiseIcon,
   ArrowLeftIcon,
   FileArrowDownIcon,
+  ListNumbersIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { useNavigate } from "react-router";
 import { useLgrAssets } from "~/components/use-lgr-assets";
@@ -176,7 +177,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
   const variation = useEditor((state) =>
     state.actions.getToolState<{ variation?: string }>(CUP_TOOL_ID)?.variation,
   );
-  const title = `Event ${event.id}${variation ? ` - #${variation}` : ""}`;
+  const title = `${event.title}${variation ? ` - #${variation}` : ""}`;
   const topologyOpen = useEditor((state) => state.topologyInspection !== null);
   const eventIndex = cupEvents.findIndex(({ id }) => id === event.id);
   const previous = cupEvents[(eventIndex + cupEvents.length - 1) % cupEvents.length];
@@ -235,7 +236,9 @@ function CupCanvas({ event }: { event: CupEvent }) {
         Download level
       </DropdownMenuItem>
       <DropdownMenuSub>
-        <DropdownMenuSubTrigger>Events</DropdownMenuSubTrigger>
+        <DropdownMenuSubTrigger iconBefore={<ListNumbersIcon />}>
+          Events
+        </DropdownMenuSubTrigger>
         <DropdownMenuSubContent>
           {cupEvents.map(({ id, title }) => (
             <DropdownMenuCheckboxItem
@@ -264,7 +267,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
         <ArrowCounterClockwiseIcon />
       </ToolButton>
       <Input
-        aria-label="Event variation"
+        aria-label="Event title and variation"
         title={title}
         value={title}
         readOnly
@@ -308,7 +311,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
               mobile={<>{menu}{center}{play}</>}
             />
             <LevelNavigation
-              label={`${event.id}. ${event.title}`}
+              label={`Event ${event.id}`}
               itemName="event"
               previous={previous ? `${previous.id}. ${previous.title}` : null}
               next={next ? `${next.id}. ${next.title}` : null}
