@@ -144,6 +144,7 @@ export function loadEditorPreferences(): EditorPreferences {
     playSettings: {
       ...defaultPlaySettings,
       ...savedPlaySettings,
+      showCollectedApples: savedPlaySettings?.showCollectedApples === true,
       videoDetail: savedPlaySettings?.videoDetail === "low" ? "low" : "high",
       limitFps:
         typeof savedPlaySettings?.limitFps === "boolean"

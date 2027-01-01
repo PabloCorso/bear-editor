@@ -23,6 +23,7 @@ export const MAX_PLAY_FPS_LIMIT = 999;
 
 export type PlaySettings = {
   runEndBehavior: PlayRunEndBehavior;
+  showCollectedApples: boolean;
   videoDetail: PlayVideoDetail;
   animatedObjects: boolean;
   stillObjects: boolean;
@@ -41,6 +42,7 @@ export const DEFAULT_PLAY_MODE_ZOOM = 1.6;
 
 export const defaultPlaySettings: PlaySettings = {
   runEndBehavior: "pause",
+  showCollectedApples: false,
   videoDetail: "high",
   animatedObjects: true,
   stillObjects: false,

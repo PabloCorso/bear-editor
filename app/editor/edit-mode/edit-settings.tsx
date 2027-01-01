@@ -893,8 +893,8 @@ export function PlaySettingsPanel() {
       </div>
       <div className="flex flex-col gap-3">
         <SettingsSectionHeading
-          title="Run behavior"
-          description="Choose what happens when a run ends."
+          title="Gameplay"
+          description="Adjust gameplay and playtesting preferences."
         />
         <div className="grid gap-y-2 sm:grid-cols-2 sm:gap-x-32">
           <label className="flex items-center justify-between">
@@ -921,6 +921,15 @@ export function PlaySettingsPanel() {
                 ))}
               </SelectContent>
             </Select>
+          </label>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span>Show collected apples</span>
+            <Switch
+              checked={playSettings.showCollectedApples}
+              onCheckedChange={(checked) =>
+                setPlaySettings({ showCollectedApples: checked })
+              }
+            />
           </label>
         </div>
       </div>
