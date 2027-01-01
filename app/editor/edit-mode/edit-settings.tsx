@@ -325,7 +325,7 @@ function GeneralSettingsPanel({
           </Tooltip>
         </SettingsSectionHeading>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-3">
           {[
             {
               id: "level",
