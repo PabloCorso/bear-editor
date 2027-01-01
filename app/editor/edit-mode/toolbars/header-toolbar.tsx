@@ -21,7 +21,7 @@ import {
   useLevelName,
 } from "~/editor/use-editor-store";
 import { useEditorDocumentGuard } from "~/editor/session/document-guard";
-import { getLevelSnapshot } from "~/editor/editor-store";
+import { getLevelSnapshot, type EditorStore } from "~/editor/editor-store";
 import {
   Toolbar,
   ToolbarButton,
@@ -131,7 +131,9 @@ const ElmaOnlineImportDialog = lazy(() =>
   })),
 );
 const AiGuideDialog = lazy(() =>
-  import("./ai-guide-dialog").then((module) => ({ default: module.AiGuideDialog })),
+  import("./ai-guide-dialog").then((module) => ({
+    default: module.AiGuideDialog,
+  })),
 );
 const ExportImageDialog = lazy(() =>
   import("./export-image-dialog").then((module) => ({
@@ -625,6 +627,33 @@ function PlayModeControl() {
   );
 }
 
+// Both the picker and folder navigation use the same validated open path.
+async function openLevelDocument(
+  store: EditorStore,
+  handle?: FileSystemFileHandle,
+) {
+  const { fileSession, documentSession } = store.getState();
+  return fileSession.open(handle, async ({ contents, fileName }) => {
+    const parserFileName = fileName.toLowerCase().endsWith(".lev")
+      ? fileName
+      : `${fileName}.lev`;
+    const level = await editorLevelFromFile(
+      new File([new Uint8Array(contents)], parserFileName),
+    );
+    const state = store.getState();
+    if (state.documentSession !== documentSession || state.collaboration)
+      throw new Error("The current level changed. Open the file again.");
+
+    state.actions.replaceDocument({
+      level,
+      origin: { kind: "file", label: "File", canOverwrite: true },
+      displayName: fileName,
+      hasExternalHandle: true,
+    });
+    return true;
+  });
+}
+
 function useMainMenuActions() {
   const {
     replaceDocument,
@@ -664,46 +693,18 @@ function useMainMenuActions() {
     }
     if (store.getState().documentSession.saveState === "saving") return;
     await runWithPickerGuard(async () => {
-      const shouldContinue = await confirmDiscardChanges();
-      if (!shouldContinue) return;
-
-      const fileSession = store.getState().fileSession;
-      const openResult = await fileSession.open();
-      if (!openResult) return;
-
-      const fileName = openResult.fileName.endsWith(".lev")
-        ? openResult.fileName
-        : `${openResult.fileName}.lev`;
-      const file =
-        openResult.contents instanceof ArrayBuffer
-          ? new File([new Uint8Array(openResult.contents)], fileName)
-          : new File([openResult.contents], fileName);
-
       try {
-        const level = await editorLevelFromFile(file);
-        activeTool?.clear?.();
-        replaceDocument({
-          level,
-          origin: { kind: "file", label: "File", canOverwrite: true },
-          displayName: fileName,
-          hasExternalHandle: true,
-        });
+        if (!(await confirmDiscardChanges())) return;
+        if (!(await openLevelDocument(store))) return;
         trackEvent("level_opened");
         triggerFitToView();
       } catch (error) {
         alert(
-          `Import failed: ${error instanceof Error ? error.message : error}`,
+          `Could not open level: ${error instanceof Error ? error.message : error}`,
         );
       }
     });
-  }, [
-    activeTool,
-    confirmDiscardChanges,
-    replaceDocument,
-    runWithPickerGuard,
-    store,
-    triggerFitToView,
-  ]);
+  }, [confirmDiscardChanges, runWithPickerGuard, store, triggerFitToView]);
 
   const handleNew = useCallback(async () => {
     if (store.getState().collaboration) {
@@ -1116,7 +1117,7 @@ function LevelFileName({
     levelFolder.getSnapshot,
     () => 0,
   );
-  const { replaceDocument, triggerFitToView } = useEditorActions();
+  const { triggerFitToView } = useEditorActions();
   const { confirmDiscardChanges } = useEditorDocumentGuard();
   const documentSession = useEditorDocumentSession();
   const [folderLevels, setFolderLevels] = useState<string[]>([]);
@@ -1131,9 +1132,14 @@ function LevelFileName({
 
       async function refreshLevels() {
         try {
-          const names = (await levelFolder.hasAccess())
-            ? await levelFolder.listLevels()
-            : [];
+          await levelFolder.ready();
+          const directory = levelFolder.directoryHandle;
+          const names =
+            directory &&
+            (await levelFolder.hasAccess()) &&
+            (await store.getState().fileSession.isInDirectory(directory))
+              ? await levelFolder.listLevels()
+              : [];
           names.sort((a, b) =>
             a.localeCompare(b, undefined, {
               numeric: true,
@@ -1146,6 +1152,7 @@ function LevelFileName({
         }
       }
 
+      setFolderLevels([]);
       void refreshLevels();
       window.addEventListener("focus", refreshLevels);
       return function cleanupLevelFolderFiles() {
@@ -1153,7 +1160,14 @@ function LevelFileName({
         window.removeEventListener("focus", refreshLevels);
       };
     },
-    [levelFolder, folderRevision, fileName],
+    [
+      levelFolder,
+      folderRevision,
+      fileName,
+      documentSession.clipboardSessionId,
+      documentSession.lastSavedAt,
+      store,
+    ],
   );
 
   const currentIndex = fileName ? folderLevels.indexOf(fileName) : -1;
@@ -1182,25 +1196,30 @@ function LevelFileName({
         if (!(await confirmDiscardChanges())) return;
         if (!(await levelFolder.hasAccess())) {
           setFolderLevels([]);
-          return;
+          throw new Error("Reconnect the level folder in Settings.");
         }
-        const handle = await levelFolder.getLevelFileHandle(name);
-        const level = await editorLevelFromFile(await handle.getFile());
-        const result = await store.getState().fileSession.open(handle);
-        if (!result) return;
-        store.getState().actions.getActiveTool()?.clear?.();
-        replaceDocument({
-          level,
-          origin: { kind: "file", label: "File", canOverwrite: true },
-          displayName: result.fileName,
-          hasExternalHandle: true,
-        });
+        const document = store.getState().documentSession;
+        const directory = levelFolder.directoryHandle;
+        if (
+          !directory ||
+          !(await store.getState().fileSession.isInDirectory(directory))
+        ) {
+          setFolderLevels([]);
+          throw new Error("The current level is outside the level folder.");
+        }
+        const handle = await directory.getFileHandle(name);
+        if (
+          store.getState().documentSession !== document ||
+          store.getState().collaboration
+        )
+          throw new Error("The current level changed. Open the file again.");
+        if (!(await openLevelDocument(store, handle))) return;
         trackEvent("level_opened");
         entrance.onNavigate();
         triggerFitToView();
       } catch (error) {
         alert(
-          `Import failed: ${error instanceof Error ? error.message : error}`,
+          `Could not open level: ${error instanceof Error ? error.message : error}`,
         );
       } finally {
         navigatingRef.current = false;
@@ -1212,7 +1231,6 @@ function LevelFileName({
       navigationDisabled,
       confirmDiscardChanges,
       levelFolder,
-      replaceDocument,
       entrance,
       triggerFitToView,
     ],

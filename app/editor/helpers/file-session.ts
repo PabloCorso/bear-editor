@@ -55,6 +55,12 @@ export class FileSession {
     return Boolean(this.handle);
   }
 
+  async isInDirectory(directory: FileSystemDirectoryHandle) {
+    return this.handle
+      ? (await directory.resolve(this.handle))?.length === 1
+      : false;
+  }
+
   clear() {
     this.handle = undefined;
     this.name = undefined;
@@ -71,7 +77,7 @@ export class FileSession {
         if (result) return result;
       }
 
-      const fromFolder = await this.openLastFromLevelFolder().catch(
+      const fromFolder = await this.openLastFromLevelFolder(fileHandle).catch(
         () => false as const,
       );
       if (fromFolder) return fromFolder;
@@ -84,9 +90,9 @@ export class FileSession {
     }
   }
 
-  private async openLastFromLevelFolder(): Promise<
-    FileSessionOpenResult | false
-  > {
+  private async openLastFromLevelFolder(
+    rememberedHandle: FileSystemFileHandle | null,
+  ): Promise<FileSessionOpenResult | false> {
     const fileName = await this.storage.loadFileName(LAST_FILE_NAME_KEY);
     if (!fileName) return false;
 
@@ -95,6 +101,9 @@ export class FileSession {
     if (!hasFolderAccess) return false;
 
     const fileHandle = await levelFolder.getLevelFileHandle(fileName);
+    // A filename alone cannot identify a file in a different directory.
+    if (rememberedHandle && !(await fileHandle.isSameEntry(rememberedHandle)))
+      return false;
     const file = await fileHandle.getFile();
     const contents = await file.arrayBuffer();
 
@@ -111,22 +120,39 @@ export class FileSession {
   }
 
   /**
-   * Open a file via picker (or provided handle) and keep the handle for later saves.
+   * Open a file via picker (or provided handle). The optional acceptance step
+   * validates and installs the document before changing the save target.
    */
   async open(
     handle?: FileSystemFileHandle,
+    accept?: (result: FileSessionOpenResult) => Promise<boolean>,
   ): Promise<FileSessionOpenResult | false> {
     if (!isClient()) return false;
-    if (!handle && !supportsFilePickers()) return false;
+    if (!handle && typeof window.showOpenFilePicker !== "function")
+      throw new Error(
+        "Open levels in the desktop app or a supported browser such as Chrome or Edge.",
+      );
 
-    const fileHandle = handle ?? (await getFileHandle());
+    const fileHandle =
+      handle ??
+      (await getFileHandle({
+        types: [
+          {
+            description: "Elasto Mania level",
+            accept: { "application/octet-stream": [".lev"] },
+          },
+        ],
+      }));
     if (!fileHandle) return false;
 
     const hasPermission = await verifyPermission(fileHandle);
-    if (!hasPermission) return false;
+    if (!hasPermission)
+      throw new Error("Allow read access to open this level.");
 
     const file = await fileHandle.getFile();
     const contents = await file.arrayBuffer();
+    const result = { contents, fileName: file.name };
+    if (accept && !(await accept(result))) return false;
 
     this.handle = fileHandle;
     this.name = file.name;
@@ -137,7 +163,7 @@ export class FileSession {
       .persistFileName(LAST_FILE_NAME_KEY, file.name)
       .catch(() => {});
 
-    return { contents, fileName: file.name };
+    return result;
   }
 
   async save() {

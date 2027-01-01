@@ -27,7 +27,7 @@ export class LevelFolder {
 
   constructor(store: EditorStore) {
     this.store = store;
-    this.loadPromise = this.loadFromStorage();
+    this.loadPromise = this.loadFromStorage().catch(() => false);
   }
 
   get name() {
@@ -65,12 +65,13 @@ export class LevelFolder {
     try {
       const handle = await window.showDirectoryPicker({
         id: DB_NAME,
-        mode: "readwrite",
+        mode: "read",
       });
+      await this.ready();
+      await persistHandle(LEVEL_FOLDER_KEY, handle);
       this.handle = handle;
       this.folderName = handle.name;
       this.loadPromise = Promise.resolve(true);
-      await persistHandle(LEVEL_FOLDER_KEY, handle);
       this.notifyChange();
       trackEvent("level_folder_set");
       return true;
@@ -84,8 +85,11 @@ export class LevelFolder {
     await this.ready();
     if (!this.handle) return false;
     const opts = write ? { mode: "readwrite" } : { mode: "read" };
-    if ((await this.handle.queryPermission(opts)) === "granted") return true;
-    return (await this.handle.requestPermission(opts)) === "granted";
+    const granted =
+      (await this.handle.queryPermission(opts)) === "granted" ||
+      (await this.handle.requestPermission(opts)) === "granted";
+    this.notifyChange();
+    return granted;
   }
 
   async hasAccess(write = false) {

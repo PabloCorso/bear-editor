@@ -12,7 +12,9 @@ export async function getFileHandle(options?: {
       .showOpenFilePicker(options)
       .then((handles) => handles[0]);
   } catch (error) {
-    if (isAbortError(error) || isActivePickerError(error)) return;
+    // The API uses AbortError for both cancellation and some blocked selections.
+    // Other errors should reach the caller instead of being treated as cancellation.
+    if (isAbortError(error)) return;
     throw error;
   }
 }
@@ -30,7 +32,7 @@ export async function getNewFileHandle() {
   try {
     return await window.showSaveFilePicker(opts);
   } catch (error) {
-    if (isAbortError(error) || isActivePickerError(error)) return;
+    if (isAbortError(error)) return;
     throw error;
   }
 }
@@ -57,11 +59,7 @@ export async function verifyPermission(
   fileHandle: FileSystemFileHandle,
   { withWrite }: { withWrite: boolean } = { withWrite: false },
 ) {
-  const opts: any = {};
-  if (withWrite) {
-    opts.writable = true;
-    opts.mode = "readwrite";
-  }
+  const opts = { mode: withWrite ? "readwrite" : "read" };
 
   if ((await fileHandle.queryPermission(opts)) === "granted") return true;
   if ((await fileHandle.requestPermission(opts)) === "granted") return true;
@@ -70,8 +68,4 @@ export async function verifyPermission(
 
 function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
-}
-
-function isActivePickerError(error: unknown) {
-  return error instanceof DOMException && error.name === "NotAllowedError";
 }
