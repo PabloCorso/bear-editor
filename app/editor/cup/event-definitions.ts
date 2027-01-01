@@ -308,7 +308,12 @@ export const cupInternalLevels = internalLevels.map(({ number, title, assetName 
 }));
 
 
-export const cupEvents = cupInternalLevels.filter(({ id }) => id === 1);
+// Official event numbers are independent of the source internal level numbers.
+export const cupEvents = [1, 18].map((internalNumber, index) => ({
+  ...cupInternalLevels[internalNumber - 1],
+  id: index + 1,
+  layoutId: internalNumber,
+}));
 
 export type CupSource = { kind: "event" | "internal" | "online"; id: number } | { kind: "current"; id: 0 };
-export type CupDefinition = { id: number; title: string; assetName?: string; grid?: CupGrid; kind?: CupSource["kind"] };
+export type CupDefinition = { id: number; title: string; assetName?: string; layoutId?: number; grid?: CupGrid; kind?: CupSource["kind"] };

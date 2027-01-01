@@ -3,7 +3,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { LgrAssetsProvider } from "~/components/use-lgr-assets";
 import { ErrorPage } from "~/components/error-page";
 import { CupEditor } from "~/editor/cup/cup-editor";
-import type { CupSource } from "~/editor/cup/event-definitions";
+import { cupEvents, type CupSource } from "~/editor/cup/event-definitions";
 import { parseInternalLevelNumber } from "~/levels/internal-levels";
 import { parseElmaOnlineLevelId } from "~/levels/elma-online-levels";
 
@@ -29,11 +29,12 @@ export default function CupPage() {
     if (parsed === null) return <ErrorPage heading="Page not found" openEditor />;
     source = { kind: "online", id: parsed };
   } else {
-    if (event !== "1") {
+    const definition = cupEvents.find(({ id }) => String(id) === event);
+    if (!definition) {
       const parsed = event && parseInternalLevelNumber(event);
       return <Navigate to={parsed ? `/cup/internal/${parsed}` : "/cup/events/1"} replace />;
     }
-    source = { kind: "event", id: 1 };
+    source = { kind: "event", id: definition.id };
   }
   return (
     <TooltipProvider>

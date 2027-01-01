@@ -128,8 +128,19 @@ describe("Cup variation identity", () => {
 });
 
 describe("Cup event partitions", () => {
-  it("keeps the first two events on their original splits", () => {
-    expect(cupEvents.map(({ id }) => id)).toEqual([1]);
+  it("keeps Warm Up and promotes Spiral with its existing test split", () => {
+    expect(cupEvents.map(({ id, title }) => ({ id, title }))).toEqual([
+      { id: 1, title: "Warm Up" },
+      { id: 2, title: "Spiral" },
+    ]);
+    const spiral = cupInternalLevels.find(({ id }) => id === 18)!;
+    expect(cupEvents[1].assetName).toBe(spiral.assetName);
+    expect(cupEvents[1].grid).toBe(spiral.grid);
+    const level = getDefaultLevel();
+    const internal = createPartitionEvent({ ...spiral, kind: "internal" }, level);
+    const official = createPartitionEvent({ ...cupEvents[1], kind: "event" }, level);
+    expect(official.blocks).toEqual(internal.blocks);
+    expect(official.initialPositions).toEqual(internal.initialPositions);
     expect(cupInternalLevels.slice(0, 2).every(({ grid }) => grid === undefined)).toBe(true);
   });
 

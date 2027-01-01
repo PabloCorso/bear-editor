@@ -1070,7 +1070,7 @@ export function createPartitionEvent(
 ): CupEvent {
   const { id, title, kind } = definition;
   const builtIn = kind === undefined || kind === "event" || kind === "internal";
-  const layoutId = builtIn && !rectangles ? id : 3;
+  const layoutId = builtIn && !rectangles ? (definition.layoutId ?? id) : 3;
   const solid = level.polygons.filter((p) => !p.grass);
   const area: MultiPolygon = solid.length ? polygonClipping.xor(
     toRing(solid[0]),
@@ -1187,7 +1187,7 @@ export function createPartitionEvent(
   const order =
     layoutId === 1 ? [1, 3, 2, 0] : Array.from({ length: count }, (_, i) => i);
   if (layoutId !== 1) {
-    let seed = id || 3;
+    let seed = (definition.layoutId ?? id) || 3;
     for (let i = count - 1; i > 0; i--) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       const j = seed % (i + 1);
@@ -1274,14 +1274,17 @@ export async function loadCupEvent(source: CupSource, assets?: LgrAssets) {
 // Older layouts may use terrain-opening midpoints instead of rectangular sides.
 // Events 3+ have new cut locations and block indices, so old placements
 // cannot be migrated by index even if the number of blocks happens to match.
-const storageKey = (event: CupEvent) =>
-  `bear-cup-${event.kind === "internal" ? "internal" : "event"}-${event.id}-v${event.id <= 2 ? 6 : 9}`;
+const storageKey = (event: CupEvent) => {
+  // Event 2 is now Spiral, not the former Flat Track event.
+  const version = event.kind === "event" && event.id === 2 ? 10 : event.id <= 2 ? 6 : 9;
+  return `bear-cup-${event.kind === "internal" ? "internal" : "event"}-${event.id}-v${version}`;
+};
 export function loadAssembly(event: CupEvent): CupAssembly {
   if (event.experimental) return initialAssembly(event);
   try {
     const saved = JSON.parse(
       localStorage.getItem(storageKey(event)) ??
-        (event.kind !== "internal" && event.id <= 2
+        (event.kind !== "internal" && event.id === 1
           ? localStorage.getItem(`bear-cup-event-${event.id}-v5`) ??
             localStorage.getItem(`bear-cup-event-${event.id}-v4`) ??
             localStorage.getItem(`bear-cup-event-${event.id}-v3`)

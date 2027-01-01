@@ -206,9 +206,11 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
   );
   const title = `${event.title}${variation ? ` - #${variation}` : ""}`;
   const topologyOpen = useEditor((state) => state.topologyInspection !== null);
-  const eventIndex = cupInternalLevels.findIndex(({ id }) => id === event.id);
-  const previous = event.kind === "internal" ? cupInternalLevels[(eventIndex + cupInternalLevels.length - 1) % cupInternalLevels.length] : null;
-  const next = event.kind === "internal" ? cupInternalLevels[(eventIndex + 1) % cupInternalLevels.length] : null;
+  const navigationLevels = event.kind === "event" ? cupEvents : event.kind === "internal" ? cupInternalLevels : [];
+  const eventIndex = navigationLevels.findIndex(({ id }) => id === event.id);
+  const previous = eventIndex >= 0 ? navigationLevels[(eventIndex + navigationLevels.length - 1) % navigationLevels.length] : null;
+  const next = eventIndex >= 0 ? navigationLevels[(eventIndex + 1) % navigationLevels.length] : null;
+  const navigationPath = event.kind === "event" ? "/cup/events" : "/cup/internal";
   const getLevel = useCallback(() => {
     const tool = store.getState().actions.getTool<
       InstanceType<ReturnType<typeof createBlockTool>>
@@ -356,11 +358,11 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
             <LevelNavigation
               label={editing ? `${splitCount} ${splitCount === 1 ? "block" : "blocks"}` : event.kind === "internal" ? `Internal ${event.id}` : event.kind === "event" ? `Event ${event.id}` : "Test level"}
               itemName={event.kind === "internal" ? "internal level" : "event"}
-              showArrows={!editing && event.kind === "internal"}
+              showArrows={!editing && navigationLevels.length > 1}
               previous={previous ? `${previous.id}. ${previous.title}` : null}
               next={next ? `${next.id}. ${next.title}` : null}
-              onPrevious={() => previous && void navigate(`/cup/internal/${previous.id}`)}
-              onNext={() => next && void navigate(`/cup/internal/${next.id}`)}
+              onPrevious={() => previous && void navigate(`${navigationPath}/${previous.id}`)}
+              onNext={() => next && void navigate(`${navigationPath}/${next.id}`)}
               labelClassName="w-auto min-w-[12ch] max-w-[50vw] px-2"
             />
             {editing && <div className="pointer-events-auto mx-auto mt-2 flex w-fit gap-1 rounded-md bg-screen/80 p-1">
