@@ -2,18 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
-## 2026-12-31
+## 2027-01-02
 
 - Resize and rotate the last placed shape directly in the Shapes tool without changing the saved shape or switching tools ([#198](https://github.com/PabloCorso/bear-editor/issues/198)) @Sla.
 - Pan the canvas by holding and dragging the middle mouse button without switching tools ([#190](https://github.com/PabloCorso/bear-editor/issues/190)) @Sla.
-
-## 2026-12-30
-
 - Draw ellipses from their center, choose a placement anchor per shape, and simplify Shapes ([#175](https://github.com/PabloCorso/bear-editor/issues/175)) @Sla.
 - Show Shapes in a responsive grid, resize custom shapes containing objects and pictures, and simplify editing and deleting saved shapes.
 - Improve performance and prevent mobile crashes when placing complex custom shapes; render fully textured grass previews and large grass polygons using reusable GPU sprite batches.
 
-## 2026-12-27
+## 2026-12-26
 
 - Rename Replace to Convert to and improve artwork selection, live previews and texture mask preservation ([#141](https://github.com/PabloCorso/bear-editor/issues/141)) @Tarogato @insguy.
 - Alternate multiple pictures, textures and colors in Line and Draw modes, with an option to reverse their stacking order ([#158](https://github.com/PabloCorso/bear-editor/issues/158)) @Tarogato.
@@ -28,9 +25,6 @@ All notable changes to this project will be documented in this file.
 - Keep collaboration rooms open without an inactivity timeout; ended room names can be reused ([#142](https://github.com/PabloCorso/bear-editor/issues/142)) @Tarogato.
 - Fix reversed Up and Down arrow-key movement for selections ([#176](https://github.com/PabloCorso/bear-editor/issues/176)) @Sla.
 - Use O to return to the last used object tool; Space cycles Apple, Killer and Flower ([#154](https://github.com/PabloCorso/bear-editor/issues/154)) @insguy.
-
-## 2026-12-26
-
 - Alt-click a polygon edge or vertex to select the polygon and its contents; Shift-click picks objects behind images ([#174](https://github.com/PabloCorso/bear-editor/issues/174)) @Sla.
 - Add Single, Line and Draw modes for pictures, textures and colors, with adjustable spacing and offset for strokes.
 - Choose the center or a corner as the artwork placement anchor ([#113](https://github.com/PabloCorso/bear-editor/issues/113)) @Tarogato.
@@ -39,7 +33,7 @@ All notable changes to this project will be documented in this file.
 - Add Grass mode for textures and colors with adjustable height, end inset and distance.
 - Simplify the active tool information bar and show toggle states more clearly.
 
-## 2026-12-21
+## 2026-12-19
 
 - Preview new pictures, textures, colors and objects with their actual appearance, layering, clipping and visibility settings. Dim multiplayer previews without blending artwork.
 
@@ -59,9 +53,6 @@ All notable changes to this project will be documented in this file.
 - Toggle bounds and outlines with B without changing selection or visibility preferences; Brush and Draw now use Shift + B and Shift + D ([#165](https://github.com/PabloCorso/bear-editor/issues/165)) @Tarogato.
 
 - Simplify and reorganize the Shortcuts dialog, and fix Ctrl/Cmd + Shift + Z for redo.
-
-## 2026-12-18
-
 - Inline distance and clipping controls for pictures, textures and colors @Tarogato.
 - Add brake and Escape aliases and configurable play mode shortcuts @insguy.
 - Filter selections by object, picture, texture and color subtype, with asset previews.
@@ -78,9 +69,6 @@ All notable changes to this project will be documented in this file.
 
 - Improve canvas navigation with right-drag panning, configurable scroll behavior and zoom speed, and continuous arrow-key panning @Tarogato @Insguy.
 - Load level graphics up to 53% sooner on cold starts in benchmarks.
-
-## 2026-12-11
-
 - Add live multiplayer editing (beta).
 - Swap in-game objects for helmet avatars @Tarogato.
 - Show Join room on invites @Insguy.
@@ -88,18 +76,18 @@ All notable changes to this project will be documented in this file.
 - Show all five bounds by default, including texture bounds suggested by @Tarogato.
 - Show grass textures by default @Tarogato.
 
-## 2026-11-12
+## 2026-11-14
 
 - Unify Picture, Texture and Color tools with Place / Fill modes and shared LGR pickers.
 - Fill polygons with adaptive masked textures or repeated ordinary picture/color tiles, with hover previews.
 - Replace selection anchors with objects, pictures, textures, color tiles or copied groups.
 - Convert selected LGR pictures into editable polygon silhouettes, optionally filled with texture.
 
-## 2026-11-06
+## 2026-11-07
 
 - Image to polygon support via AI prompts library @ofta
 
-## 2026-11-03
+## 2026-10-31
 
 - Add a configurable canvas grid and snap to grid under Level options → Grid. Hold Alt for free placement and movement.
 - Select by edge enclosed by selected vertices instead of selection the whole polygon @Infe.
@@ -119,16 +107,13 @@ All notable changes to this project will be documented in this file.
 - Add reusable custom polygon shapes.
 - Add picture selection preferences for outline or rectangle boundaries, interior/border/anchor clicks, and anchor-based area selection.
 - Add freehand Lasso alongside Marquee in the Select tool menu.
-
-## 2026-10-28
-
 - Add Frame, Draw and Brush tools.
 - Add session test starts and pick one when entering play mode.
 - Add tool settings and reset.
 - Add PNG export.
 - Add skew and improve selection mirroring.
 
-## 2026-10-26
+## 2026-10-24
 
 - Add Cut & Connect with live terrain previews and adjustable width (C).
 - Add LGR folder support.
@@ -136,23 +121,14 @@ All notable changes to this project will be documented in this file.
 - Add fancy boosted Default.lgr by default and color pictures tool.
 - Refine pictures/textures/colors tools.
 - Add a saved preference to check topology after saving, enabled by default. Issues open the existing panel without blocking the save.
-
-## 2026-10-25
-
 - Add Shapes with ellipse, rectangle, star, and reusable custom polygon shapes.
 - Add Import image… for session reference images with move, resize, rotate, opacity, lock, and visibility controls.
 - Expand topology checks with EOL limits, exact issue markers and navigation, object and LGR diagnostics, size guides, and undoable repair previews.
-
-## 2026-10-24
-
 - Improve auto grass corners logic.
 - Add pipe tool.
 - Add mirror selection.
 - Add previous/next lev in folder.
 - Add default level title setting.
-
-## 2026-10-21
-
 - Improve vertex tool and auto grass visuals and guidance.
 - Add resize & rotate selection.
 - Improve choose lev folder setting.
