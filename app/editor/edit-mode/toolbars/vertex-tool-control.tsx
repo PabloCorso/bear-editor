@@ -558,12 +558,7 @@ export function getVertexIconProps(
 
   if (variant === "quickGrass") return { multiGrass: true };
   if (variant === "clearGrass")
-    return {
-      sky: colors.sky,
-      ground: colors.grass,
-      bounds: true,
-      clearGrass: true,
-    };
+    return { multiGrass: true, clearGrass: true };
 
   if (variant === "autoGrass") {
     return {
