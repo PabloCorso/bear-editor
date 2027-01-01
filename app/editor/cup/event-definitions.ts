@@ -300,9 +300,15 @@ const eventGrids: Partial<Record<number, CupGrid>> = {
   },
 };
 
-export const cupEvents = internalLevels.map(({ number, title, assetName }) => ({
+export const cupInternalLevels = internalLevels.map(({ number, title, assetName }) => ({
   id: number,
   title,
   assetName,
   grid: eventGrids[number],
 }));
+
+
+export const cupEvents = cupInternalLevels.filter(({ id }) => id === 1);
+
+export type CupSource = { kind: "event" | "internal" | "online"; id: number } | { kind: "current"; id: 0 };
+export type CupDefinition = { id: number; title: string; assetName?: string; grid?: CupGrid; kind?: CupSource["kind"] };

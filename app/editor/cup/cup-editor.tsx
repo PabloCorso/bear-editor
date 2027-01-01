@@ -11,6 +11,8 @@ import {
   ArrowLeftIcon,
   FileArrowDownIcon,
   ListNumbersIcon,
+  MagnifyingGlassIcon,
+  ScissorsIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { useNavigate } from "react-router";
 import { useLgrAssets } from "~/components/use-lgr-assets";
@@ -43,6 +45,7 @@ import { PlayModeControl } from "~/editor/edit-mode/toolbars/play-mode-control";
 import { FIT_TO_VIEW_SHORTCUT } from "~/editor/edit-mode/toolbars/keyboard-shortcuts";
 import { EditorView, useEditorView } from "~/editor/edit-mode/editor-view";
 import {
+  EditorProvider,
   useEditor,
   useEditorStore,
   useEditorIsPlayMode,
@@ -54,11 +57,16 @@ import { defaultLevelVisibility } from "~/editor/level-visibility";
 import { isUserTyping } from "~/editor/helpers/event-handler";
 import {
   assembleLevel,
+  createPartitionEvent,
+  type CupBlock,
   loadAssembly,
   loadCupEvent,
   type CupEvent,
 } from "./event";
-import { cupEvents } from "./event-definitions";
+import { cupEvents, cupInternalLevels, type CupSource } from "./event-definitions";
+import { EditorDocumentGuardProvider } from "~/editor/session/document-guard";
+import { ElmaOnlineImportDialog } from "~/editor/edit-mode/toolbars/elma-online-import-dialog";
+import { createSplitTool } from "./split-tool";
 import { CUP_TOOL_ID, createBlockTool } from "./block-tool";
 import {
   CanvasToolbar,
@@ -77,15 +85,17 @@ const TopologyResultPanel = lazy(() =>
   })),
 );
 
-export function CupEditor({ eventId }: { eventId: number }) {
+export function CupEditor({ source }: { source: CupSource }) {
+  const [initialSource] = useState(source);
   const { lgr } = useLgrAssets();
   const [event, setEvent] = useState<CupEvent>();
+  const [editing, setEditing] = useState(source.kind === "current" || source.kind === "online");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    void loadCupEvent(eventId, lgr).then(
+    void loadCupEvent(initialSource, lgr).then(
       (event) => {
         if (!cancelled) setEvent(event);
       },
@@ -97,12 +107,12 @@ export function CupEditor({ eventId }: { eventId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [eventId, attempt, lgr]);
+  }, [initialSource, attempt, lgr]);
 
   if (failed)
     return (
       <ErrorPage
-        heading="Couldn’t load event"
+        heading="Couldn’t load level"
         openEditor
         onRetry={() => {
           setFailed(false);
@@ -113,13 +123,26 @@ export function CupEditor({ eventId }: { eventId: number }) {
   if (!event)
     return (
       <div className="flex flex-1 items-center justify-center text-sm">
-        Warming up…
+        Loading level…
       </div>
     );
-  return <CupCanvas event={event} />;
+  return (
+    <EditorProvider key={editing ? "split" : "test"} initialToolId={CUP_TOOL_ID} preferencesKey="bear-cup-preferences">
+      <EditorDocumentGuardProvider>
+        <CupCanvas event={event} editing={editing} onEdit={() => setEditing(true)} onTest={(rectangles) => {
+          try {
+            setEvent(createPartitionEvent({ id: event.id, title: event.title, kind: event.kind }, event.level, lgr?.isReady() ? lgr : null, rectangles));
+            setEditing(false);
+          } catch (error) {
+            alert(error instanceof Error ? error.message : "Could not split level.");
+          }
+        }} />
+      </EditorDocumentGuardProvider>
+    </EditorProvider>
+  );
 }
 
-function CupCanvas({ event }: { event: CupEvent }) {
+function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editing: boolean; onEdit: () => void; onTest: (rectangles: CupBlock["footprint"][]) => void }) {
   const store = useEditorStore();
   const navigate = useNavigate();
   useEffect(() => {
@@ -138,7 +161,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
       document: {
         status: "done" as const,
         document: {
-          level: assembleLevel(event, assembly),
+          level: editing ? event.level : assembleLevel(event, assembly),
           origin: {
             kind: "builtin" as const,
             label: "Bear Cup",
@@ -148,15 +171,19 @@ function CupCanvas({ event }: { event: CupEvent }) {
           hasExternalHandle: false,
         },
       },
-      tools: [createBlockTool(event, assembly)],
+      tools: [editing ? createSplitTool(event) : createBlockTool(event, assembly)],
     };
-  }, [event]);
+  }, [event, editing]);
   const { canvasRef, engineRef, engineReady } = useEditorView({
     initialDocument: initial.document,
     tools: initial.tools,
   });
   const isPlayMode = useEditorIsPlayMode();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [onlineImportOpen, setOnlineImportOpen] = useState(false);
+  const splitAxis = useEditor(state => state.actions.getToolState<{ axis: 'x' | 'y' }>(CUP_TOOL_ID)?.axis ?? 'x');
+  const splitCount = useEditor(state => state.actions.getToolState<{ count: number }>(CUP_TOOL_ID)?.count ?? event.blocks.length);
+  const getSplitTool = () => store.getState().actions.getTool<InstanceType<ReturnType<typeof createSplitTool>>>(CUP_TOOL_ID);
   const modifier = useModifier();
   const canUndo = useEditor((state) =>
     Boolean(
@@ -179,9 +206,9 @@ function CupCanvas({ event }: { event: CupEvent }) {
   );
   const title = `${event.title}${variation ? ` - #${variation}` : ""}`;
   const topologyOpen = useEditor((state) => state.topologyInspection !== null);
-  const eventIndex = cupEvents.findIndex(({ id }) => id === event.id);
-  const previous = cupEvents[(eventIndex + cupEvents.length - 1) % cupEvents.length];
-  const next = cupEvents[(eventIndex + 1) % cupEvents.length];
+  const eventIndex = cupInternalLevels.findIndex(({ id }) => id === event.id);
+  const previous = event.kind === "internal" ? cupInternalLevels[(eventIndex + cupInternalLevels.length - 1) % cupInternalLevels.length] : null;
+  const next = event.kind === "internal" ? cupInternalLevels[(eventIndex + 1) % cupInternalLevels.length] : null;
   const getLevel = useCallback(() => {
     const tool = store.getState().actions.getTool<
       InstanceType<ReturnType<typeof createBlockTool>>
@@ -195,7 +222,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
 
   const exportLevel = useCallback(() => {
     if (
-      !engineReady ||
+      editing || !engineReady ||
       store.getState().actions.getActiveTool()?.isInteracting?.()
     )
       return;
@@ -204,7 +231,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
     } catch (error) {
       alert(error instanceof Error ? error.message : "Failed to save level.");
     }
-  }, [engineReady, store, getLevel]);
+  }, [editing, engineReady, store, getLevel]);
 
   useEffect(() => {
     function handle(event: KeyboardEvent) {
@@ -230,7 +257,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
       <DropdownMenuItem
         iconBefore={<FileArrowDownIcon />}
         shortcut={`${modifier} + S`}
-        disabled={!engineReady || saving}
+        disabled={editing || !engineReady || saving}
         onClick={exportLevel}
       >
         Download level
@@ -243,7 +270,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
           {cupEvents.map(({ id, title }) => (
             <DropdownMenuCheckboxItem
               key={id}
-              checked={event.id === id}
+              checked={event.kind === "event" && event.id === id}
               closeOnClick
               onClick={() => void navigate(`/cup/events/${id}`)}
             >
@@ -252,6 +279,17 @@ function CupCanvas({ event }: { event: CupEvent }) {
           ))}
         </DropdownMenuSubContent>
       </DropdownMenuSub>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger iconBefore={<ListNumbersIcon />}>Internal levels</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className="max-h-[min(20rem,var(--available-height))]">
+          {cupInternalLevels.map(({ id, title }) => (
+            <DropdownMenuCheckboxItem key={id} checked={event.kind === "internal" && event.id === id} closeOnClick onClick={() => void navigate(`/cup/internal/${id}`)}>
+              {id}. {title}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuItem iconBefore={<MagnifyingGlassIcon />} onClick={() => setOnlineImportOpen(true)}>Elma Online</DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem
         iconBefore={<ArrowLeftIcon />}
@@ -263,7 +301,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
   );
   const center = (
     <>
-      <ToolButton name="Reset event" onClick={() => setConfirmReset(true)}>
+      <ToolButton name={editing ? "Clear splits" : "Reset event"} onClick={() => setConfirmReset(true)}>
         <ArrowCounterClockwiseIcon />
       </ToolButton>
       <Input
@@ -273,7 +311,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
         readOnly
         className="w-36 min-w-0 px-3 sm:w-48"
       />
-      <TopologyCheck
+      {!editing && <TopologyCheck
         isLoading={!engineReady}
         onClick={() =>
           store.getState().actions.setTopologyInspection({
@@ -283,10 +321,15 @@ function CupCanvas({ event }: { event: CupEvent }) {
             showBounds: false,
           })
         }
-      />
+      />}
     </>
   );
-  const play = <PlayModeControl disabled={!engineReady} />;
+  const play = editing ? (
+    <Button size="sm" variant="accent" disabled={!engineReady} onClick={() => { const tool = getSplitTool(); if (tool) onTest(tool.getRectangles()); }}>Test event</Button>
+  ) : <>
+    {event.kind !== "event" && <ToolButton name="Edit blocks" disabled={!engineReady} onClick={onEdit}><ScissorsIcon /></ToolButton>}
+    <PlayModeControl disabled={!engineReady} />
+  </>;
 
   return (
     <div className="relative min-w-0 flex-1">
@@ -311,15 +354,20 @@ function CupCanvas({ event }: { event: CupEvent }) {
               mobile={<>{menu}{center}{play}</>}
             />
             <LevelNavigation
-              label={`Event ${event.id}`}
-              itemName="event"
+              label={editing ? `${splitCount} ${splitCount === 1 ? "block" : "blocks"}` : event.kind === "internal" ? `Internal ${event.id}` : event.kind === "event" ? `Event ${event.id}` : "Test level"}
+              itemName={event.kind === "internal" ? "internal level" : "event"}
+              showArrows={!editing && event.kind === "internal"}
               previous={previous ? `${previous.id}. ${previous.title}` : null}
               next={next ? `${next.id}. ${next.title}` : null}
-              onPrevious={() => previous && void navigate(`/cup/events/${previous.id}`)}
-              onNext={() => next && void navigate(`/cup/events/${next.id}`)}
+              onPrevious={() => previous && void navigate(`/cup/internal/${previous.id}`)}
+              onNext={() => next && void navigate(`/cup/internal/${next.id}`)}
               labelClassName="w-auto min-w-[12ch] max-w-[50vw] px-2"
             />
-            {topologyOpen && (
+            {editing && <div className="pointer-events-auto mx-auto mt-2 flex w-fit gap-1 rounded-md bg-screen/80 p-1">
+              <Button size="sm" variant={splitAxis === 'x' ? 'accent' : 'default'} onClick={() => getSplitTool()?.setAxis('x')}>Vertical</Button>
+              <Button size="sm" variant={splitAxis === 'y' ? 'accent' : 'default'} onClick={() => getSplitTool()?.setAxis('y')}>Horizontal</Button>
+            </div>}
+            {!editing && topologyOpen && (
               <div className="absolute inset-x-0 top-full mt-2 flex justify-center">
                 <Suspense fallback={null}>
                   <TopologyResultPanel readOnly />
@@ -333,12 +381,12 @@ function CupCanvas({ event }: { event: CupEvent }) {
             history={{
               canUndo,
               canRedo,
-              undo: () => getBlockTool()?.undo(),
-              redo: () => getBlockTool()?.redo(),
+              undo: () => editing ? getSplitTool()?.undo() : getBlockTool()?.undo(),
+              redo: () => editing ? getSplitTool()?.redo() : getBlockTool()?.redo(),
             }}
             canvasOptions={<FitToViewButton disabled={!engineReady} />}
             shortcutGroups={[
-              {
+              ...(editing ? [{ title: "Blocks", items: [{ shortcut: `${modifier} + Z`, label: "Undo" }, { shortcut: `${modifier} + Y / ${modifier} + Shift + Z`, label: "Redo" }] }] : [{
                 title: "Blocks",
                 items: [
                   { shortcut: "Double-click", label: "Select connected group" },
@@ -357,7 +405,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
                   },
                   { shortcut: "Esc", label: "Cancel move / Clear selection" },
                 ],
-              },
+              }]),
               {
                 title: "Canvas",
                 items: [
@@ -366,7 +414,7 @@ function CupCanvas({ event }: { event: CupEvent }) {
                   { shortcut: ["←", "↑", "→", "↓"], label: "Pan canvas" },
                 ],
               },
-              {
+              ...(!editing ? [{
                 title: "Level",
                 items: [
                   { shortcut: "Enter", label: "Play mode" },
@@ -374,19 +422,20 @@ function CupCanvas({ event }: { event: CupEvent }) {
                   { shortcut: `${modifier} + S`, label: "Download level" },
                   { shortcut: "?", label: "Shortcuts" },
                 ],
-              },
+              }] : []),
             ]}
           />
         </div>
       )}
+      {onlineImportOpen && <ElmaOnlineImportDialog onClose={() => setOnlineImportOpen(false)} onImport={async (id) => { void navigate(`/cup/level/${id}`); return true; }} />}
       <Dialog open={confirmReset} onOpenChange={setConfirmReset}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Reset event?</DialogTitle>
+            <DialogTitle>{editing ? 'Clear splits?' : 'Reset event?'}</DialogTitle>
           </DialogHeader>
           <DialogBody>
             <DialogDescription>
-              Reset all blocks to their initial positions.
+              {editing ? 'Replace all splits with one block.' : 'Reset all blocks to their initial positions.'}
             </DialogDescription>
           </DialogBody>
           <DialogFooter>
@@ -403,11 +452,11 @@ function CupCanvas({ event }: { event: CupEvent }) {
               variant="accent"
               onClick={() => {
                 setConfirmReset(false);
-                getBlockTool()?.reset();
+                if (editing) getSplitTool()?.reset(); else getBlockTool()?.reset();
                 engineRef.current?.fitToView();
               }}
             >
-              Reset
+              {editing ? 'Clear splits' : 'Reset'}
             </Button>
           </DialogFooter>
         </DialogContent>

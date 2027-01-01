@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { assembleLevel, canonicalCupAssembly, cupVariationNumber, canPassBetween, createPartitionEvent, findSnap, connectSnap, getCupVariation, type CupAssembly, type CupBlock, type CupEvent } from "./event";
 import { getDefaultLevel, elmaLevelFromEditorState, editorLevelFromBuffer } from "~/editor/helpers/level-parser";
-import { cupEvents } from "./event-definitions";
+import { cupEvents, cupInternalLevels } from "./event-definitions";
+import { splitRectangle } from "./split-tool";
 import { levelToBlob } from "~/editor/helpers/download-level";
 
 function block(index: number, x: number, y: number): CupBlock {
@@ -128,10 +129,11 @@ describe("Cup variation identity", () => {
 
 describe("Cup event partitions", () => {
   it("keeps the first two events on their original splits", () => {
-    expect(cupEvents.slice(0, 2).every(({ grid }) => grid === undefined)).toBe(true);
+    expect(cupEvents.map(({ id }) => id)).toEqual([1]);
+    expect(cupInternalLevels.slice(0, 2).every(({ grid }) => grid === undefined)).toBe(true);
   });
 
-  it.each(cupEvents.slice(2))("can assemble event $id ($title) via playable centered seams", async (definition) => {
+  it.each(cupInternalLevels.slice(2))("can assemble event $id ($title) via playable centered seams", async (definition) => {
     const bytes = readFileSync(
       new URL(`../../../public/assets/lev/${definition.assetName}.lev`, import.meta.url),
     );
@@ -260,7 +262,7 @@ const alternativeAssemblies: Record<number, string> = {
   54: "0d37405060009ca080b00hfj0ig0e00000j0k0l0m000",
 };
 
-it.each(cupEvents.slice(2))("has a non-original valid variation for event $id ($title)", async (definition) => {
+it.each(cupInternalLevels.slice(2))("has a non-original valid variation for event $id ($title)", async (definition) => {
   const bytes = readFileSync(
     new URL(`../../../public/assets/lev/${definition.assetName}.lev`, import.meta.url),
   );
@@ -286,4 +288,34 @@ it.each(cupEvents.slice(2))("has a non-original valid variation for event $id ($
   });
   expect(variation).toBeDefined();
   expect(variation?.number).not.toBe("001");
+});
+
+
+describe("Cup testing partitions", () => {
+  it("subdivides just the clicked rectangle and preserves the full footprint", () => {
+    const original = [{ min: { x: 0, y: 0 }, max: { x: 12, y: 8 } }];
+    const vertical = splitRectangle(original, { x: 4, y: 3 }, "x");
+    const result = splitRectangle(vertical, { x: 7, y: 5 }, "y");
+    expect(result).toEqual([
+      { min: { x: 0, y: 0 }, max: { x: 4, y: 8 } },
+      { min: { x: 4, y: 0 }, max: { x: 12, y: 5 } },
+      { min: { x: 4, y: 5 }, max: { x: 12, y: 8 } },
+    ]);
+    expect(splitRectangle(result, { x: 4, y: 5 }, "x")).toBe(result);
+    expect(original).toHaveLength(1);
+  });
+
+  it("supports a current level and one initial block independently of event 1", () => {
+    const level = getDefaultLevel();
+    const e = createPartitionEvent({ id: 0, kind: "current", title: "Draft", grid: { x: [], y: [] } }, level);
+    expect(e.blocks).toHaveLength(1);
+    const rects = e.blocks.map(b => b.footprint);
+    const { min, max } = rects[0];
+    const divided = splitRectangle(rects, { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 }, "x");
+    const test = createPartitionEvent({ id: 0, kind: "current", title: "Draft" }, level, null, divided);
+    expect(test.blocks).toHaveLength(2);
+    expect(test.experimental).toBe(true);
+    expect(test.blocks.filter(block => block.content.start)).toHaveLength(1);
+    expect(test.blocks.flatMap(block => block.content.flowers)).toHaveLength(level.flowers.length);
+  });
 });

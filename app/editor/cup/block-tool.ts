@@ -51,7 +51,7 @@ export function createBlockTool(event: CupEvent, initial: CupAssembly) {
     getPlayableLevel() {
       return this.getVariation()?.level ?? {
         ...assembleLevel(event, this.assembly),
-        levelName: `Event ${event.id}`,
+        levelName: event.kind && event.kind !== "event" ? event.name : `Event ${event.id}`,
       };
     }
     private selected = new Set<number>();

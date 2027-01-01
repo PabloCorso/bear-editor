@@ -479,7 +479,7 @@ export function HeaderToolbar({
                   setSettingsOpen(true);
                 }}
               />
-              <CupNavigation />
+              <CupNavigation disabled={isLoading} />
               <LevelVisibilityControl />
               <LayersControl />
               <LevelPropertiesControl
@@ -517,7 +517,7 @@ export function HeaderToolbar({
                   setSettingsOpen(true);
                 }}
               />
-              <CupNavigation />
+              <CupNavigation disabled={isLoading} />
               <LevelVisibilityControl />
               <LayersControl />
             </>

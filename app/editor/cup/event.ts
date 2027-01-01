@@ -14,10 +14,11 @@ import { getSimpleGrassFillQuads } from "~/editor/render/webgl-geometry";
 import { getGrassEdgeIndices } from "~/editor/render/world-geometry";
 import type { EditorLevel, Polygon, Position } from "~/editor/elma-types";
 import { getClosestPointOnLineSegment } from "~/editor/helpers/coordinate-helpers";
-import { getBuiltinLevel } from "~/editor/helpers/level-parser";
+import { getBuiltinLevel, getElmaOnlineLevel } from "~/editor/helpers/level-parser";
 import { validateLevelTopology } from "~/editor/helpers/level-topology";
 import { getPolygonBounds } from "~/editor/render/world-derived-data-cache";
-import { cupEvents } from "./event-definitions";
+import { cupEvents, cupInternalLevels, type CupDefinition, type CupSource } from "./event-definitions";
+import { readCupCurrentLevel } from "./current-level";
 
 export type CupPort = {
   from: Position;
@@ -42,6 +43,8 @@ export type CupBlock = {
 
 export type CupEvent = {
   id: number;
+  kind?: CupSource["kind"];
+  experimental?: boolean;
   name: string;
   title: string;
   level: EditorLevel;
@@ -824,7 +827,7 @@ export function getCupVariation(event: CupEvent, assembly: CupAssembly) {
     if (validateLevelTopology(level).checks.some((check) => check.status === "failed"))
       return;
     const number = cupVariationNumber(event, canonical).toString().padStart(3, "0");
-    return { number, level: { ...level, levelName: `Event ${event.id} - #${number}` } };
+    return { number, level: { ...level, levelName: `${event.kind && event.kind !== "event" ? event.name : `Event ${event.id}`} - #${number}` } };
   } catch {
     // Drafts with invalid geometry remain playable in the editor where possible.
     return;
@@ -1060,16 +1063,19 @@ function terrainPort(
 // Use a single partitioner for any existing level. Grid rows and columns
 // can have different dimensions, but the sides always remain rectangular.
 export function createPartitionEvent(
-  definition: (typeof cupEvents)[number],
+  definition: CupDefinition,
   level: EditorLevel,
   assets: LgrAssets | null = null,
+  rectangles?: CupBlock["footprint"][],
 ): CupEvent {
-  const { id, title } = definition;
+  const { id, title, kind } = definition;
+  const builtIn = kind === undefined || kind === "event" || kind === "internal";
+  const layoutId = builtIn && !rectangles ? id : 3;
   const solid = level.polygons.filter((p) => !p.grass);
-  const area = polygonClipping.xor(
+  const area: MultiPolygon = solid.length ? polygonClipping.xor(
     toRing(solid[0]),
     ...solid.slice(1).map(toRing),
-  );
+  ) : [];
   const { min, max } = boundsFromPoints([
     ...level.polygons.flatMap((p) => p.vertices),
     ...level.apples.map((a) => a.position),
@@ -1078,6 +1084,8 @@ export function createPartitionEvent(
     ...level.pictures.map((p) => p.position),
     level.start,
   ]);
+  if (max.x - min.x < EPSILON) { min.x -= 0.5; max.x += 0.5; }
+  if (max.y - min.y < EPSILON) { min.y -= 0.5; max.y += 0.5; }
   const width = max.x - min.x;
   const height = max.y - min.y;
   const ratio = width / height;
@@ -1085,7 +1093,7 @@ export function createPartitionEvent(
     Array.from({ length: count + 1 }, (_, i) => {
       if (i === 0) return min;
       if (i === count) return max;
-      const offset = id !== 1 && id % 2 === 0 ? 0.15 : 0;
+      const offset = layoutId !== 1 && layoutId % 2 === 0 ? 0.15 : 0;
       return min + ((max - min) * (i + offset)) / count;
     });
   const gridCuts = (min: number, max: number, fractions: number[]) => [
@@ -1095,10 +1103,10 @@ export function createPartitionEvent(
   ];
   const xs = definition.grid
     ? gridCuts(min.x, max.x, definition.grid.x)
-    : cuts(min.x, max.x, id === 1 ? 4 : ratio >= 2 ? 4 : ratio >= 1.2 ? 3 : 2);
+    : cuts(min.x, max.x, layoutId === 1 ? 4 : ratio >= 2 ? 4 : ratio >= 1.2 ? 3 : 2);
   const ys = definition.grid
     ? gridCuts(min.y, max.y, definition.grid.y)
-    : cuts(min.y, max.y, id === 1 || ratio >= 2 ? 1 : ratio <= 0.6 ? 3 : 2);
+    : cuts(min.y, max.y, layoutId === 1 || ratio >= 2 ? 1 : ratio <= 0.6 ? 3 : 2);
   const columns = xs.length - 1;
   const rows = ys.length - 1;
   // A finer grid lets busy areas use small pieces while quiet areas share
@@ -1127,7 +1135,7 @@ export function createPartitionEvent(
       }
     }
   }
-  const footprints = [...cells.values()].map(
+  const footprints = rectangles ?? [...cells.values()].map(
     ({ left, right, top, bottom }) => ({
       min: { x: xs[left], y: ys[top] },
       max: { x: xs[right], y: ys[bottom] },
@@ -1147,7 +1155,7 @@ export function createPartitionEvent(
     const right = footprint.max.x === max.x;
     const bottom = footprint.max.y === max.y;
     const left = footprint.min.x === min.x;
-    const terrain = polygonClipping.intersection(area, rectangle(footprint));
+    const terrain = area.length ? polygonClipping.intersection(area, rectangle(footprint)) : [];
     const ports = [
       terrainPort(terrain, footprint, "top", top),
       terrainPort(terrain, footprint, "right", right),
@@ -1177,9 +1185,9 @@ export function createPartitionEvent(
   });
   // Deterministic scramble: no new level data and no random resets.
   const order =
-    id === 1 ? [1, 3, 2, 0] : Array.from({ length: count }, (_, i) => i);
-  if (id !== 1) {
-    let seed = id;
+    layoutId === 1 ? [1, 3, 2, 0] : Array.from({ length: count }, (_, i) => i);
+  if (layoutId !== 1) {
+    let seed = id || 3;
     for (let i = count - 1; i > 0; i--) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       const j = seed % (i + 1);
@@ -1188,7 +1196,7 @@ export function createPartitionEvent(
     if (order.every((index, i) => index === i)) order.reverse();
   }
   const initialPositions: Position[] = [];
-  if (id <= 2) {
+  if (layoutId <= 2) {
     const slotWidth =
       Math.max(...blocks.map(({ bounds: { min, max } }) => max.x - min.x)) + 3;
     const slotHeight =
@@ -1236,22 +1244,28 @@ export function createPartitionEvent(
   return {
     id,
     title,
-    name: `Bear Cup ${String(id).padStart(2, "0")}`,
+    kind,
+    experimental: Boolean(rectangles) || !builtIn,
+    name: kind && kind !== "event" ? title : `Bear Cup ${String(id).padStart(2, "0")}`,
     level,
     blocks,
     initialPositions,
   };
 }
 
-export async function loadCupEvent(id: number, assets?: LgrAssets) {
-  const definition = cupEvents.find((event) => event.id === id);
-  if (!definition) throw new Error("Unknown Cup event");
-  const [level] = await Promise.all([
-    getBuiltinLevel(`${definition.assetName}.lev`),
-    assets?.load().catch(() => undefined),
-  ]);
+export async function loadCupEvent(source: CupSource, assets?: LgrAssets) {
+  const { kind, id } = source;
+  const definition = (kind === "event" ? cupEvents : cupInternalLevels).find((event) => event.id === id);
+  const load = kind === "current" ? Promise.resolve(readCupCurrentLevel())
+    : kind === "online" ? getElmaOnlineLevel(id)
+    : definition ? getBuiltinLevel(`${definition.assetName}.lev`)
+    : Promise.reject(new Error("Unknown Cup level"));
+  const [level] = await Promise.all([load, assets?.load().catch(() => undefined)]);
+  if (!level) throw new Error("No current level to test.");
   return createPartitionEvent(
-    definition,
+    kind === "event" || kind === "internal"
+      ? { ...definition!, kind }
+      : { id, kind, title: level.levelName || (kind === "online" ? `Level ${id}` : "Current level"), grid: { x: [], y: [] } },
     level,
     assets?.isReady() ? assets : null,
   );
@@ -1261,12 +1275,13 @@ export async function loadCupEvent(id: number, assets?: LgrAssets) {
 // Events 3+ have new cut locations and block indices, so old placements
 // cannot be migrated by index even if the number of blocks happens to match.
 const storageKey = (event: CupEvent) =>
-  `bear-cup-event-${event.id}-v${event.id <= 2 ? 6 : 9}`;
+  `bear-cup-${event.kind === "internal" ? "internal" : "event"}-${event.id}-v${event.id <= 2 ? 6 : 9}`;
 export function loadAssembly(event: CupEvent): CupAssembly {
+  if (event.experimental) return initialAssembly(event);
   try {
     const saved = JSON.parse(
       localStorage.getItem(storageKey(event)) ??
-        (event.id <= 2
+        (event.kind !== "internal" && event.id <= 2
           ? localStorage.getItem(`bear-cup-event-${event.id}-v5`) ??
             localStorage.getItem(`bear-cup-event-${event.id}-v4`) ??
             localStorage.getItem(`bear-cup-event-${event.id}-v3`)
@@ -1332,6 +1347,7 @@ export function loadAssembly(event: CupEvent): CupAssembly {
 }
 
 export function saveAssembly(event: CupEvent, assembly: CupAssembly) {
+  if (event.experimental) return true;
   try {
     localStorage.setItem(storageKey(event), JSON.stringify(assembly));
     return true;
