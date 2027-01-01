@@ -65,7 +65,28 @@ export const NEXT_LEVEL_SHORTCUT = "PageDown";
 export const LEVEL_PROPERTIES_SHORTCUT = "L";
 export const TOPOLOGY_CHECK_SHORTCUT = "Shift + C";
 
-export function matchesKeyboardShortcut(event: KeyboardEvent, shortcut: string) {
+export function getLevelGrassShortcut(
+  alternateModifier: string,
+  clear = false,
+) {
+  return `${alternateModifier} + ${clear ? "Shift + " : ""}G`;
+}
+
+export function isLevelGrassShortcut(event: KeyboardEvent) {
+  // Option modifies event.key on macOS; use the physical G key instead.
+  return (
+    event.code === "KeyG" &&
+    event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.isComposing
+  );
+}
+
+export function matchesKeyboardShortcut(
+  event: KeyboardEvent,
+  shortcut: string,
+) {
   const normalized = shortcut.toUpperCase();
   const shiftPrefix = "SHIFT + ";
   const requiresShift = normalized.startsWith(shiftPrefix);

@@ -50,6 +50,7 @@ import {
   AI_GUIDE_SHORTCUT,
   OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
   getAdjustmentShortcutKeys,
+  getLevelGrassShortcut,
 } from "./keyboard-shortcuts";
 
 type ShortcutGroup = {
@@ -567,6 +568,10 @@ function getShortcutGroups(
           ),
           subItems: [
             {
+              shortcut: `${modifier} + Click`,
+              label: "Apply to one continuous surface",
+            },
+            {
               shortcut: getAdjustmentShortcutKeys("primary"),
               label: "Adjust height",
             },
@@ -575,6 +580,26 @@ function getShortcutGroups(
               label: "Adjust end inset",
             },
           ],
+        },
+        {
+          shortcut: getLevelGrassShortcut(alternateModifier),
+          label: "QuickGrass",
+          icon: (
+            <VertexIcon
+              {...getVertexIconProps("quickGrass")}
+              className="h-6 w-6"
+            />
+          ),
+        },
+        {
+          shortcut: getLevelGrassShortcut(alternateModifier, true),
+          label: "Clear grass",
+          icon: (
+            <VertexIcon
+              {...getVertexIconProps("clearGrass")}
+              className="h-6 w-6"
+            />
+          ),
         },
         {
           shortcut: defaultTools.vertex.variants.pipe.shortcut,

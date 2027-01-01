@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
 import type { EditorState } from "../editor-state";
 import { createEditorStore } from "../editor-store";
+import { VertexTool } from "../edit-mode/tools/vertex-tool";
 import { ShapeTool } from "../edit-mode/tools/shape-tool";
 import { buildEditorWorldScene } from "../edit-mode/scene/editor-scene-builder";
 import { getCachedTriangulation } from "../render/webgl-geometry";
@@ -205,6 +206,93 @@ describe("Polygon contents selection", () => {
     );
     expect(restricted.selectedObjects).toEqual([apple.position]);
     expect(restricted.selectedPictures).toEqual([artwork.position]);
+  });
+});
+
+describe("AutoGrass surface and level actions", () => {
+  it("previews and applies only the continuous run under Ctrl/Cmd, then clears grass with undo", () => {
+    const sky: Polygon = {
+      grass: false,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 20, y: 0 },
+        { x: 20, y: 8 },
+        { x: 15, y: 8 },
+        { x: 12, y: 7 },
+        { x: 10, y: 7 },
+        { x: 10, y: 4 },
+        { x: 0, y: 4 },
+      ],
+    };
+    const store = createEditorStore({ initialToolId: "vertex" });
+    const tool = new VertexTool(store);
+    const picture: Picture = {
+      position: { x: 1, y: 2 },
+      name: "tree1",
+      texture: "",
+      mask: "",
+      distance: 500,
+      clip: Clip.Unclipped,
+    };
+    store.setState({
+      polygons: [sky],
+      pictures: [picture],
+      zoom: 100,
+      mouseOnCanvas: true,
+      mousePosition: { x: 16, y: 8 },
+      toolsMap: new Map([["vertex", tool]]),
+    });
+    tool.onActivate("autoGrass");
+    const whole = tool.getDrafts().polygons;
+    expect(whole).toHaveLength(2);
+    tool.setAutoGrassSurfaceOnly(true);
+    const surface = tool.getDrafts().polygons;
+    expect(surface).toHaveLength(1);
+    expect(whole).toContainEqual(surface[0]);
+    tool.setAutoGrassSurfaceOnly(false);
+    expect(tool.getDrafts().polygons).toEqual(whole);
+    tool.setAutoGrassSurfaceOnly(true);
+    store.setState({ mousePosition: { x: 10, y: 5.5 } });
+    expect(tool.getDrafts().polygons).toEqual([]);
+    store.setState({ mousePosition: { x: 13.5, y: 7.5 } });
+    expect(tool.getDrafts().polygons).toEqual(surface);
+    vi.stubGlobal("window", { navigator: { platform: "Linux" } });
+    try {
+      const position = store.getState().mousePosition;
+      expect(
+        tool.onPointerDown({ button: 0, ctrlKey: true } as PointerEvent, {
+          worldPos: position,
+          screenX: 0,
+          screenY: 0,
+        }),
+      ).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(store.getState().polygons).toEqual([sky, ...surface]);
+    store.history.undo();
+    expect(store.getState().polygons).toEqual([sky]);
+    expect(tool.autoGrassAll()).toBe(true);
+    expect(store.getState().polygons).toEqual([sky, ...whole]);
+    store
+      .getState()
+      .actions.setLayerRule(
+        "selection",
+        layerTypeScope("grassVertices"),
+        false,
+      );
+    expect(tool.clearGrass()).toBe(false);
+    store
+      .getState()
+      .actions.setLayerRule("selection", layerTypeScope("grassVertices"), true);
+    expect(tool.clearGrass()).toBe(true);
+    expect(store.getState().polygons).toEqual([sky]);
+    expect(store.getState().pictures).toEqual([picture]);
+    expect(tool.clearGrass()).toBe(false);
+    store.history.undo();
+    expect(store.getState().polygons).toEqual([sky, ...whole]);
+    store.history.redo();
+    expect(store.getState().polygons).toEqual([sky]);
   });
 });
 
