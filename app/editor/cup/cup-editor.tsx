@@ -13,12 +13,16 @@ import {
   ListNumbersIcon,
   MagnifyingGlassIcon,
   ScissorsIcon,
+  CursorIcon,
+  ColumnsIcon,
+  RowsIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { useNavigate } from "react-router";
 import { useLgrAssets } from "~/components/use-lgr-assets";
 import { ErrorPage } from "~/components/error-page";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { Toolbar } from "~/components/ui/toolbar";
 import { ToolButton } from "~/components/tool-button";
 import { LevelNavigation } from "~/editor/edit-mode/toolbars/level-navigation";
 import { TopologyCheck } from "~/editor/edit-mode/toolbars/topology-check-button";
@@ -66,7 +70,7 @@ import {
 import { cupEvents, cupInternalLevels, type CupSource } from "./event-definitions";
 import { EditorDocumentGuardProvider } from "~/editor/session/document-guard";
 import { ElmaOnlineImportDialog } from "~/editor/edit-mode/toolbars/elma-online-import-dialog";
-import { createSplitTool } from "./split-tool";
+import { createSplitTool, type SplitMode } from "./split-tool";
 import { CUP_TOOL_ID, createBlockTool } from "./block-tool";
 import {
   CanvasToolbar,
@@ -182,6 +186,8 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
   const [confirmReset, setConfirmReset] = useState(false);
   const [onlineImportOpen, setOnlineImportOpen] = useState(false);
   const splitAxis = useEditor(state => state.actions.getToolState<{ axis: 'x' | 'y' }>(CUP_TOOL_ID)?.axis ?? 'x');
+  const splitMode = useEditor(state => state.actions.getToolState<{ mode: SplitMode }>(CUP_TOOL_ID)?.mode ?? "vertical");
+  const divisions = useEditor(state => state.actions.getToolState<{ divisions: number }>(CUP_TOOL_ID)?.divisions ?? 2);
   const splitCount = useEditor(state => state.actions.getToolState<{ count: number }>(CUP_TOOL_ID)?.count ?? event.blocks.length);
   const getSplitTool = () => store.getState().actions.getTool<InstanceType<ReturnType<typeof createSplitTool>>>(CUP_TOOL_ID);
   const modifier = useModifier();
@@ -365,10 +371,6 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
               onNext={() => next && void navigate(`${navigationPath}/${next.id}`)}
               labelClassName="w-auto min-w-[12ch] max-w-[50vw] px-2"
             />
-            {editing && <div className="pointer-events-auto mx-auto mt-2 flex w-fit gap-1 rounded-md bg-screen/80 p-1">
-              <Button size="sm" variant={splitAxis === 'x' ? 'accent' : 'default'} onClick={() => getSplitTool()?.setAxis('x')}>Vertical</Button>
-              <Button size="sm" variant={splitAxis === 'y' ? 'accent' : 'default'} onClick={() => getSplitTool()?.setAxis('y')}>Horizontal</Button>
-            </div>}
             {!editing && topologyOpen && (
               <div className="absolute inset-x-0 top-full mt-2 flex justify-center">
                 <Suspense fallback={null}>
@@ -377,6 +379,43 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
               </div>
             )}
           </div>
+          {editing && (
+            <div className="flex self-start items-start gap-2">
+              <Toolbar orientation="vertical" className="pointer-events-auto" aria-label="Block tools">
+                {([
+                  ["select", "Select", CursorIcon],
+                  ["free", "Free split", ScissorsIcon],
+                  ["vertical", "Vertical split", ColumnsIcon],
+                  ["horizontal", "Horizontal split", RowsIcon],
+                ] as const).map(([mode, name, Icon]) => (
+                  <ToolButton
+                    key={mode}
+                    name={name}
+                    tooltipSide="right"
+                    variant={splitMode === mode ? "accent" : "default"}
+                    aria-pressed={splitMode === mode}
+                    disabled={!engineReady}
+                    onClick={() => getSplitTool()?.setMode(mode)}
+                  >
+                    <Icon />
+                  </ToolButton>
+                ))}
+              </Toolbar>
+              {splitMode === "free" && (
+                <Toolbar className="pointer-events-auto" aria-label="Split direction">
+                  <ToolButton name="Vertical" variant={splitAxis === "x" ? "accent" : "default"} aria-pressed={splitAxis === "x"} onClick={() => getSplitTool()?.setAxis("x")}><ColumnsIcon /></ToolButton>
+                  <ToolButton name="Horizontal" variant={splitAxis === "y" ? "accent" : "default"} aria-pressed={splitAxis === "y"} onClick={() => getSplitTool()?.setAxis("y")}><RowsIcon /></ToolButton>
+                </Toolbar>
+              )}
+              {(splitMode === "vertical" || splitMode === "horizontal") && (
+                <Toolbar className="pointer-events-auto gap-0" aria-label="Number of blocks">
+                  {[2, 3, 4, 5, 6].map(count => (
+                    <Button key={count} size="sm" iconOnly variant={divisions === count ? "accent" : "default"} aria-label={`Split into ${count} blocks`} aria-pressed={divisions === count} onClick={() => getSplitTool()?.setDivisions(count)}>{count}</Button>
+                  ))}
+                </Toolbar>
+              )}
+            </div>
+          )}
           <CanvasToolbar
             className="self-end"
             engineRef={engineRef}
@@ -466,3 +505,4 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
     </div>
   );
 }
+

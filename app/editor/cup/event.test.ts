@@ -316,6 +316,28 @@ describe("Cup testing partitions", () => {
     expect(original).toHaveLength(1);
   });
 
+  it("splits evenly on either axis regardless of where the block is clicked", () => {
+    const original = [{ min: { x: 0, y: 0 }, max: { x: 12, y: 8 } }];
+    const columns = splitRectangle(original, { x: 1, y: 1 }, "x", 3);
+    expect(columns).toEqual(splitRectangle(original, { x: 11, y: 7 }, "x", 3));
+    expect(columns.map(({ min, max }) => [min.x, max.x])).toEqual([[0, 4], [4, 8], [8, 12]]);
+    const grid = splitRectangle(columns, { x: 5, y: 7 }, "y", 4);
+    expect(grid).toHaveLength(6);
+    expect(grid.slice(1, 5).map(({ min, max }) => [min.y, max.y])).toEqual([[0, 2], [2, 4], [4, 6], [6, 8]]);
+    expect(grid[0]).toBe(columns[0]);
+    expect(grid[5]).toBe(columns[2]);
+  });
+
+  it("rejects the entire equal split if it would exceed partition constraints", () => {
+    const original = Array.from({ length: 62 }, (_, i) => ({
+      min: { x: i, y: 0 }, max: { x: i + 1, y: 1 },
+    }));
+    expect(splitRectangle(original, { x: 0.5, y: 0.5 }, "x", 4)).toBe(original);
+    expect(splitRectangle(original, { x: 0.5, y: 0.5 }, "x", 3)).toHaveLength(64);
+    const narrow = [{ min: { x: 0, y: 0 }, max: { x: 0.025, y: 1 } }];
+    expect(splitRectangle(narrow, { x: 0.01, y: 0.5 }, "x", 3)).toBe(narrow);
+  });
+
   it("supports a current level and one initial block independently of event 1", () => {
     const level = getDefaultLevel();
     const e = createPartitionEvent({ id: 0, kind: "current", title: "Draft", grid: { x: [], y: [] } }, level);
@@ -330,3 +352,4 @@ describe("Cup testing partitions", () => {
     expect(test.blocks.flatMap(block => block.content.flowers)).toHaveLength(level.flowers.length);
   });
 });
+
