@@ -152,10 +152,10 @@ export function NumberInput({
       className={cn(
         "inline-flex shrink-0 items-center gap-1",
         size === "sm" ? "h-6" : "h-8",
-        vertical && "gap-0 rounded-md border border-gray-600 bg-gray-700",
+        vertical && "gap-0 rounded-md border border-field bg-field",
         vertical && (size === "sm" ? "h-8" : "h-10"),
         seamless &&
-          "border-transparent bg-transparent transition-colors focus-within:border-gray-600 focus-within:bg-gray-700 hover:bg-primary-hover/80 focus-within:hover:bg-gray-700",
+          "border-transparent bg-transparent transition-colors focus-within:border-field focus-within:bg-field hover:bg-primary-hover/80 focus-within:hover:bg-field",
         className,
       )}
       {...props}
@@ -170,7 +170,7 @@ export function NumberInput({
                 ? size === "sm"
                   ? "h-7 w-[18px]"
                   : "h-9 w-5"
-                : "h-full w-6 border-l border-gray-600",
+                : "h-full w-6 border-l border-field",
             )}
           >
             {increment}

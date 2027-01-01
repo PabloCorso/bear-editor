@@ -115,6 +115,39 @@ export function getEditorGrassPlacements(
   return calculateGrassPlacements(vertices, assets.variants);
 }
 
+// The same textured quads used by the editor, without creating an atlas.
+export function getEditorGrassBounds(
+  vertices: WorldPoint[],
+  lgrAssets: LgrAssets,
+): WorldRect | null {
+  const { variants } = getGrassVariants(lgrAssets);
+  if (variants.length < 2) return null;
+  const placements = calculateGrassPlacements(vertices, variants);
+  if (!placements.length) return null;
+  const bounds = {
+    minX: Infinity,
+    minY: Infinity,
+    maxX: -Infinity,
+    maxY: -Infinity,
+  };
+  for (const { xPx, topYPx, variant } of placements) {
+    bounds.minX = Math.min(bounds.minX, pixelsToWorldUnits(xPx));
+    bounds.minY = Math.min(
+      bounds.minY,
+      pixelsToWorldUnits(topYPx - QGRASS_TOP_EXTRA_PX),
+    );
+    bounds.maxX = Math.max(
+      bounds.maxX,
+      pixelsToWorldUnits(xPx + variant.widthPx),
+    );
+    bounds.maxY = Math.max(
+      bounds.maxY,
+      pixelsToWorldUnits(topYPx + variant.heightPx),
+    );
+  }
+  return bounds;
+}
+
 // Each sprite quad covers precisely its original pixel span. Adjacent
 // placements never overlap, and the repeated base stays world-aligned.
 export function getEditorGrassBatches(

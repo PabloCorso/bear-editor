@@ -9,7 +9,6 @@ import {
   type EditorLevel,
   type Position,
 } from "../elma-types";
-import type { EditorState } from "../editor-state";
 import { getElmaOnlineLevelDownloadUrl } from "~/levels/elma-online-levels";
 import {
   correctPolygonWinding,
@@ -178,7 +177,7 @@ function isAppleAnimation(animation: number): animation is AppleAnimation {
   return Number.isInteger(animation) && animation >= 1 && animation <= 9;
 }
 
-export function elmaLevelFromEditorState(state: EditorState) {
+export function elmaLevelFromEditorState(state: EditorLevel) {
   if (!state.polygons || state.polygons.length === 0) {
     throw new Error(
       "No polygons found in level. Please add some geometry before downloading.",

@@ -89,6 +89,36 @@ from = "/lev/:id"
 to = "/__spa-fallback.html"
 status = 200
 
+[[redirects]]
+from = "/cup"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/cup/events/:event"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/cup/internal"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/cup/internal/:number"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/cup/level/:id"
+to = "/__spa-fallback.html"
+status = 200
+
+[[redirects]]
+from = "/cup/current"
+to = "/__spa-fallback.html"
+status = 200
+
 # Let React Router render the error page while preserving the HTTP 404.
 [[redirects]]
 from = "/*"

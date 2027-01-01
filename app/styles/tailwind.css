@@ -33,13 +33,31 @@
 
   --text-primary: white;
   --text-secondary: var(--color-slate-400);
+  --text-shortcut: color-mix(in oklab, white 45%, transparent);
 
   --background-screen: var(--color-slate-800);
+  --background-toolbar: color-mix(
+    in oklab,
+    var(--background-screen) 90%,
+    transparent
+  );
+  --background-field: var(--color-gray-700);
+  --background-menu-active: color-mix(
+    in oklab,
+    var(--color-slate-600) 70%,
+    transparent
+  );
+  --background-overlay: color-mix(
+    in oklab,
+    var(--background-screen) 40%,
+    transparent
+  );
   --background-primary: var(--color-slate-700);
   --background-primary-hover: var(--color-slate-500);
   --background-primary-active: var(--color-slate-400);
 
   --border-default: var(--color-slate-800);
+  --border-field: var(--color-gray-600);
   --border-separator: color-mix(
     in oklab,
     var(--color-slate-600) 80%,
@@ -95,14 +113,20 @@
 
     --text-color-primary: var(--text-primary);
     --text-color-secondary: var(--text-secondary);
+    --text-color-shortcut: var(--text-shortcut);
 
     --background-color-screen: var(--background-screen);
+    --background-color-toolbar: var(--background-toolbar);
+    --background-color-field: var(--background-field);
+    --background-color-menu-active: var(--background-menu-active);
+    --background-color-overlay: var(--background-overlay);
     --background-color-primary: var(--background-primary);
     --background-color-primary-hover: var(--background-primary-hover);
     --background-color-primary-active: var(--background-primary-active);
     --background-color-separator: var(--border-separator);
 
     --border-color-default: var(--border-default);
+    --border-color-field: var(--border-field);
     --border-color-separator: var(--border-separator);
     --border-color-accent: var(--border-accent);
 
@@ -180,4 +204,26 @@
     border-style: dashed;
     transform: rotate(360deg);
   }
+}
+
+/* Cup chrome uses the same components and tokens, including portalled dialogs. */
+:root:has(.cup-editor) {
+  color-scheme: dark;
+
+  --ground: #30240e;
+  --primary: #f5cd6d;
+  --text-primary: white;
+  --text-secondary: #f3e4bf;
+  --text-shortcut: var(--text-secondary);
+  --background-screen: #59430f;
+  --background-toolbar: var(--background-screen);
+  --background-field: #48340c;
+  --background-primary: #6a5016;
+  --background-primary-hover: #745719;
+  --background-primary-active: #7e601c;
+  --background-menu-active: var(--background-primary-active);
+  --background-overlay: #17100699;
+  --border-default: #806326;
+  --border-field: #b59652;
+  --border-separator: #94742e;
 }

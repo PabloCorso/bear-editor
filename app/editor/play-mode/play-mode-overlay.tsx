@@ -59,7 +59,12 @@ import {
 } from "~/editor/play-mode/engine/game/game-loop";
 import { Vec2 } from "~/editor/play-mode/engine/core/vec2";
 import { correctVertexPrecision } from "~/editor/helpers/polygon-helpers";
-import { RideHistory } from "~/editor/play-mode/engine/game/ride-history";
+import type { EditorStore } from "~/editor/editor-store";
+import type { ElmaLevel } from "~/editor/elma-types";
+import {
+  RideHistory,
+  type RideMoment,
+} from "~/editor/play-mode/engine/game/ride-history";
 import { formatShortcutCode } from "~/editor/edit-mode/toolbars/keyboard-shortcuts";
 import type { LevelData } from "~/editor/play-mode/engine/level";
 import {
@@ -136,8 +141,12 @@ function getActiveMobileControlState(
 
 export function PlayModeOverlay({
   engineRef,
+  onCaptureStart,
+  getLevel,
 }: {
   engineRef: React.RefObject<EditorEngine | null>;
+  onCaptureStart?: (store: EditorStore, moment: RideMoment) => void;
+  getLevel?: () => ElmaLevel;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -424,12 +433,12 @@ export function PlayModeOverlay({
       try {
         const state = store.getState();
         if (state.collaboration) revision = rideLevelRevision(state);
-        levelData = convertLevelToGameData(
-          elmaLevelFromEditorState({
-            ...store.getState(),
-            start: activeTestStart(store.getState()).position,
-          }),
-        );
+        const level = getLevel?.() ?? elmaLevelFromEditorState({
+          ...state,
+          start: activeTestStart(state).position,
+        });
+        levelData = convertLevelToGameData(level);
+        if (getLevel) levelData.levelId = level.link;
       } catch (error) {
         console.error("Failed to start play mode:", error);
         stopPlayMode();
@@ -716,16 +725,11 @@ export function PlayModeOverlay({
             return;
         }
         if (
-          captureRequestedRef.current ||
-          input.wasJustPressed(bindings.captureStart)
+          onCaptureStart &&
+          (captureRequestedRef.current ||
+            input.wasJustPressed(bindings.captureStart))
         ) {
-          const moment = history.captureStart();
-          const wheel = moment.snapshot.motor.leftWheel.r;
-          store
-            .getState()
-            .actions.addTestStart({ x: wheel.x, y: -wheel.y }, moment, {
-              select: true,
-            });
+          onCaptureStart(store, history.captureStart());
           captureRequestedRef.current = false;
         }
         setRewindState((previous) => {
@@ -804,6 +808,8 @@ export function PlayModeOverlay({
     [
       engineRef,
       lgr,
+      onCaptureStart,
+      getLevel,
       releaseMobileControls,
       store,
       stopPlayMode,
@@ -875,20 +881,22 @@ export function PlayModeOverlay({
           >
             <RewindIcon weight="fill" />
           </ToolButton>
-          <ToolButton
-            name="Capture test start"
-            shortcut={
-              playSettings.keyBindings.captureStart
-                ? formatShortcutCode(playSettings.keyBindings.captureStart)
-                : undefined
-            }
-            disabled={playSettingsOpen}
-            onClick={() => {
-              captureRequestedRef.current = true;
-            }}
-          >
-            <PushPinIcon weight="fill" />
-          </ToolButton>
+          {onCaptureStart && (
+            <ToolButton
+              name="Capture test start"
+              shortcut={
+                playSettings.keyBindings.captureStart
+                  ? formatShortcutCode(playSettings.keyBindings.captureStart)
+                  : undefined
+              }
+              disabled={playSettingsOpen}
+              onClick={() => {
+                captureRequestedRef.current = true;
+              }}
+            >
+              <PushPinIcon weight="fill" />
+            </ToolButton>
+          )}
           <ToolButton
             name="Restart run"
             shortcut={
@@ -919,12 +927,12 @@ export function PlayModeOverlay({
             {playSettings.showFps ? (
               <span
                 ref={fpsTextRef}
-                className="font-mono text-sm text-primary tabular-nums"
+                className="font-mono text-sm text-white tabular-nums"
               />
             ) : null}
             <span
               ref={playTimeTextRef}
-              className="text-right font-mono text-2xl font-bold text-primary tabular-nums"
+              className="text-right font-mono text-2xl font-bold text-white tabular-nums"
             >
               {lastPlayTimeRef.current}
             </span>

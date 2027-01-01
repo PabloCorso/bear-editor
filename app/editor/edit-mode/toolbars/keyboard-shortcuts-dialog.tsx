@@ -52,7 +52,7 @@ import {
   getAdjustmentShortcutKeys,
 } from "./keyboard-shortcuts";
 
-type ShortcutGroup = {
+export type ShortcutGroup = {
   title: string;
   items: ShortcutItem[];
 };
@@ -72,7 +72,18 @@ type ShortcutSubItem = {
 
 type Shortcut = string | string[];
 
-export function KeyboardShortcutsDialog(props: DialogProps) {
+export function KeyboardShortcutsDialog({
+  shortcutGroups,
+  ...props
+}: DialogProps & { shortcutGroups?: ShortcutGroup[] }) {
+  return shortcutGroups ? (
+    <ShortcutReferenceDialog {...props} shortcutGroups={shortcutGroups} />
+  ) : (
+    <EditorKeyboardShortcutsDialog {...props} />
+  );
+}
+
+function EditorKeyboardShortcutsDialog(props: DialogProps) {
   const modifier = useModifier();
   const alternateModifier = useAlternateModifier() || "Alt";
   const killerSprite = useLgrSprite("qkiller");
@@ -101,6 +112,13 @@ export function KeyboardShortcutsDialog(props: DialogProps) {
     },
   );
 
+  return <ShortcutReferenceDialog {...props} shortcutGroups={shortcutGroups} />;
+}
+
+export function ShortcutReferenceDialog({
+  shortcutGroups,
+  ...props
+}: DialogProps & { shortcutGroups: ShortcutGroup[] }) {
   return (
     <Dialog {...props}>
       <DialogContent className="grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-xl">

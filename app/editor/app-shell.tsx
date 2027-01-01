@@ -1,3 +1,5 @@
+import type { EditorStore } from "./editor-store";
+import type { RideMoment } from "./play-mode/engine/game/ride-history";
 import { ErrorPage } from "~/components/error-page";
 import { PolygonOrderOverlay } from "~/editor/edit-mode/polygon-order-overlay";
 import { CollaborationControls } from "./collaboration/controls";
@@ -52,6 +54,15 @@ const LazyPlayModeOverlay = lazy(async () => {
 });
 
 const LazyRideSpectator = lazy(() => import("./collaboration/ride-spectator"));
+
+function captureTestStart(store: EditorStore, moment: RideMoment) {
+  const wheel = moment.snapshot.motor.leftWheel.r;
+  store
+    .getState()
+    .actions.addTestStart({ x: wheel.x, y: -wheel.y }, moment, {
+      select: true,
+    });
+}
 
 type EditorShellProps = {
   initialLevel?: InitialLevelSource;
@@ -148,7 +159,10 @@ export function EditorShell({
         )}
         {isPlayMode ? (
           <Suspense fallback={<PlayModeOverlayFallback />}>
-            <LazyPlayModeOverlay engineRef={engineRef} />
+            <LazyPlayModeOverlay
+              engineRef={engineRef}
+              onCaptureStart={captureTestStart}
+            />
           </Suspense>
         ) : null}
       </div>

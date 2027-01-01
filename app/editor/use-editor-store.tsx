@@ -14,20 +14,22 @@ const EditorContext = createContext<EditorStore | null>(null);
 
 export const EditorProvider = ({
   initialToolId = "select",
+  preferencesKey,
   children,
 }: {
   initialToolId?: string;
+  preferencesKey?: string;
   children: React.ReactNode;
 }) => {
   const storeRef = useRef<EditorStore>();
   if (!storeRef.current) {
     storeRef.current = createEditorStore({
       initialToolId,
-      initialPreferences: loadEditorPreferences(),
+      initialPreferences: loadEditorPreferences(preferencesKey),
     });
   }
   const store = storeRef.current;
-  useEditorPreferencesSync(store);
+  useEditorPreferencesSync(store, preferencesKey);
 
   return (
     <EditorContext.Provider value={store}>{children}</EditorContext.Provider>

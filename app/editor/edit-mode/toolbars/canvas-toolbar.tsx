@@ -2,6 +2,7 @@ import { CanvasOptionsMenu } from "./canvas-options-menu";
 import type { ShapeToolState } from "../tools/shape-tool";
 import {
   useEditor,
+  useEditorActions,
   useEditorCanRedo,
   useEditorCanUndo,
   useEditorHistory,
@@ -18,6 +19,7 @@ import {
   PlusIcon,
   QuestionIcon,
   KeyboardIcon,
+  CornersOutIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import type { EditorEngine } from "~/editor/edit-mode/engine/editor-engine";
 import { ToolButton, type ToolButtonProps } from "~/components/tool-button";
@@ -38,15 +40,30 @@ const KeyboardShortcutsDialog = lazy(() =>
   })),
 );
 import { isUserTyping } from "~/editor/helpers/event-handler";
-import { OPEN_KEYBOARD_SHORTCUTS_SHORTCUT } from "./keyboard-shortcuts";
+import {
+  FIT_TO_VIEW_SHORTCUT,
+  OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
+} from "./keyboard-shortcuts";
+import type { ShortcutGroup } from "./keyboard-shortcuts-dialog";
 
 type CanvasToolbarProps = ToolbarProps & {
   engineRef: React.RefObject<EditorEngine | null>;
+  history?: {
+    canUndo: boolean;
+    canRedo: boolean;
+    undo: () => void;
+    redo: () => void;
+  };
+  canvasOptions?: React.ReactNode;
+  shortcutGroups?: ShortcutGroup[];
 };
 
 export function CanvasToolbar({
   className,
   engineRef,
+  history,
+  canvasOptions,
+  shortcutGroups,
   ...props
 }: CanvasToolbarProps) {
   const activeToolId = useEditor((state) => state.activeToolId);
@@ -98,8 +115,18 @@ export function CanvasToolbar({
         {...props}
       >
         <Toolbar className="pointer-events-auto shrink-0 gap-1 sm:gap-2">
-          <UndoToolButton />
-          <RedoToolButton />
+          <UndoToolButton
+            {...(history && {
+              onClick: history.undo,
+              disabled: !history.canUndo,
+            })}
+          />
+          <RedoToolButton
+            {...(history && {
+              onClick: history.redo,
+              disabled: !history.canRedo,
+            })}
+          />
         </Toolbar>
         <Toolbar className="pointer-events-auto shrink-0 gap-1 sm:gap-2">
           <ToolButton
@@ -116,7 +143,7 @@ export function CanvasToolbar({
           >
             <PlusIcon />
           </ToolButton>
-          <CanvasOptionsMenu />
+          {canvasOptions ?? <CanvasOptionsMenu />}
           <CanvasHelpMenu onOpenShortcuts={() => setShortcutsOpen(true)} />
         </Toolbar>
       </div>
@@ -126,10 +153,25 @@ export function CanvasToolbar({
           <KeyboardShortcutsDialog
             open={shortcutsOpen}
             onOpenChange={setShortcutsOpen}
+            shortcutGroups={shortcutGroups}
           />
         </Suspense>
       )}
     </>
+  );
+}
+
+export function FitToViewButton(props: ToolButtonProps) {
+  const { triggerFitToView } = useEditorActions();
+  return (
+    <ToolButton
+      name="Fit to view"
+      shortcut={FIT_TO_VIEW_SHORTCUT}
+      onClick={triggerFitToView}
+      {...props}
+    >
+      <CornersOutIcon />
+    </ToolButton>
   );
 }
 

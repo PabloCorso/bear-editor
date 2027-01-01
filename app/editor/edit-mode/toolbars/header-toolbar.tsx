@@ -1,3 +1,4 @@
+import { PlayModeControl } from "./play-mode-control";
 import { trackEvent } from "~/analytics";
 import { ShareButton } from "~/editor/collaboration/controls";
 import { canEditRoom } from "~/editor/collaboration/types";
@@ -12,7 +13,6 @@ import {
 } from "~/editor/helpers/level-title";
 import { Input } from "~/components/ui/input";
 import {
-  useEditorIsPlayMode,
   useEditorActions,
   useEditorActiveTool,
   useEditorDocumentSession,
@@ -22,34 +22,26 @@ import {
 } from "~/editor/use-editor-store";
 import { useEditorDocumentGuard } from "~/editor/session/document-guard";
 import { getLevelSnapshot } from "~/editor/editor-store";
+import type { ToolbarProps } from "~/components/ui/toolbar";
+import { HeaderToolbarLayout } from "./header-toolbar-layout";
+import { LevelNavigation } from "./level-navigation";
+import { MainMenu, HEADER_DROPDOWN_COLLISION_PADDING } from "./main-menu";
 import {
-  Toolbar,
-  ToolbarButton,
-  type ToolbarProps,
-} from "~/components/ui/toolbar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import {
   LaptopIcon,
-  CaretRightIcon,
-  CaretLeftIcon,
-  CaretDownIcon,
   FileArrowDownIcon,
   FilePlusIcon,
   FloppyDiskIcon,
   FolderOpenIcon,
   ImageIcon,
   GearIcon,
-  XIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import {
   getDefaultLevel,
@@ -73,21 +65,13 @@ import React, {
 } from "react";
 import { supportsFilePickers } from "~/editor/helpers/file-session";
 import type { SettingsTab } from "~/editor/edit-mode/edit-settings";
-import { IconButton } from "~/components/ui/button";
-import { Icon } from "~/components/ui/icon";
 import { checkModifierKey, cn, getModifier, useModifier } from "~/utils/misc";
 import { LayersControl } from "./layers-panel";
 import { LevelVisibilityControl } from "./level-visibility-control";
 import { LevelPropertiesControl } from "./level-properties-control";
 import type { EditorDocumentOrigin } from "~/editor/editor-state";
 import { TopologyCheck } from "./topology-check-button";
-import { Logo } from "~/components/logo";
-import { ToolButton } from "~/components/tool-button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip.js";
+import { CupNavigation } from "~/components/cup-navigation";
 
 import {
   getNewLevelShortcut,
@@ -131,7 +115,9 @@ const ElmaOnlineImportDialog = lazy(() =>
   })),
 );
 const AiGuideDialog = lazy(() =>
-  import("./ai-guide-dialog").then((module) => ({ default: module.AiGuideDialog })),
+  import("./ai-guide-dialog").then((module) => ({
+    default: module.AiGuideDialog,
+  })),
 );
 const ExportImageDialog = lazy(() =>
   import("./export-image-dialog").then((module) => ({
@@ -144,8 +130,6 @@ const TopologyResultPanel = lazy(() =>
     default: module.TopologyResultPanel,
   })),
 );
-
-const HEADER_DROPDOWN_COLLISION_PADDING = 16;
 
 type HeaderToolbarProps = ToolbarProps & {
   isLoading?: boolean;
@@ -475,79 +459,92 @@ export function HeaderToolbar({
         </Suspense>
       )}
       <div className={cn("relative z-10 col-span-full", className)} {...props}>
-        <Toolbar className="pointer-events-auto relative max-w-full min-w-0 gap-2 overflow-x-auto sm:hidden [&>*]:shrink-0">
-          <MainDropdownMenu
-            onImportLevel={openLevelImportPicker}
-            onImportInternalLevel={handleImportInternalLevel}
-            onImportElmaOnline={() => setOnlineImportOpen(true)}
-            onImportImage={() => imageInput.current?.click()}
-            onTraceImage={() => setImageTraceOpen(true)}
-            actions={menuActions}
-            onDownloadDesktop={
-              isDesktop ? undefined : () => setDownloadOpen(true)
-            }
-            onExportImage={handleExportImage}
-            isLoading={isLoading}
-            onOpenSettings={() => {
-              setSettingsTab("general");
-              setSettingsOpen(true);
-            }}
-          />
-          <LevelVisibilityControl />
-          <LayersControl />
-          <LevelPropertiesControl
-            triggerRef={mobilePropertiesTrigger}
-            detailsOpen={propertiesOpen}
-            onOpenDetails={() => setPropertiesOpen(true)}
-          />
-          <LevelNameControl isLoading={isLoading} />
-          <TopologyCheck isLoading={isLoading} onClick={openTopologyCheck} />
-          <ParticipantStack />
-          <ShareButton separator />
-          <TestStartPicker mobile />
-          <PlayModeControl />
-        </Toolbar>
-
-        <div className="hidden grid-cols-[auto_minmax(0,1fr)_auto] gap-4 sm:grid">
-          <Toolbar className="pointer-events-auto w-fit gap-2">
-            <MainDropdownMenu
-              onImportLevel={openLevelImportPicker}
-              onImportInternalLevel={handleImportInternalLevel}
-              onImportElmaOnline={() => setOnlineImportOpen(true)}
-              onImportImage={() => imageInput.current?.click()}
-              onTraceImage={() => setImageTraceOpen(true)}
-              actions={menuActions}
-              onDownloadDesktop={
-                isDesktop ? undefined : () => setDownloadOpen(true)
-              }
-              onExportImage={handleExportImage}
-              isLoading={isLoading}
-              onOpenSettings={() => {
-                setSettingsTab("general");
-                setSettingsOpen(true);
-              }}
-            />
-            <LevelVisibilityControl />
-            <LayersControl />
-          </Toolbar>
-
-          <Toolbar className="pointer-events-auto relative w-fit max-w-full min-w-0 gap-2 justify-self-center">
-            <LevelPropertiesControl
-              triggerRef={desktopPropertiesTrigger}
-              detailsOpen={propertiesOpen}
-              onOpenDetails={() => setPropertiesOpen(true)}
-            />
-            <LevelNameControl isLoading={isLoading} />
-            <TopologyCheck isLoading={isLoading} onClick={openTopologyCheck} />
-          </Toolbar>
-
-          <Toolbar className="pointer-events-auto w-fit gap-2">
-            <ParticipantStack />
-            <ShareButton separator />
-            <TestStartPicker />
-            <PlayModeControl />
-          </Toolbar>
-        </div>
+        <HeaderToolbarLayout
+          mobile={
+            <>
+              <MainDropdownMenu
+                onImportLevel={openLevelImportPicker}
+                onImportInternalLevel={handleImportInternalLevel}
+                onImportElmaOnline={() => setOnlineImportOpen(true)}
+                onImportImage={() => imageInput.current?.click()}
+                onTraceImage={() => setImageTraceOpen(true)}
+                actions={menuActions}
+                onDownloadDesktop={
+                  isDesktop ? undefined : () => setDownloadOpen(true)
+                }
+                onExportImage={handleExportImage}
+                isLoading={isLoading}
+                onOpenSettings={() => {
+                  setSettingsTab("general");
+                  setSettingsOpen(true);
+                }}
+              />
+              <CupNavigation disabled={isLoading} />
+              <LevelVisibilityControl />
+              <LayersControl />
+              <LevelPropertiesControl
+                triggerRef={mobilePropertiesTrigger}
+                detailsOpen={propertiesOpen}
+                onOpenDetails={() => setPropertiesOpen(true)}
+              />
+              <LevelNameControl isLoading={isLoading} />
+              <TopologyCheck
+                isLoading={isLoading}
+                onClick={openTopologyCheck}
+              />
+              <ParticipantStack />
+              <ShareButton separator />
+              <TestStartPicker mobile />
+              <PlayModeControl />
+            </>
+          }
+          left={
+            <>
+              <MainDropdownMenu
+                onImportLevel={openLevelImportPicker}
+                onImportInternalLevel={handleImportInternalLevel}
+                onImportElmaOnline={() => setOnlineImportOpen(true)}
+                onImportImage={() => imageInput.current?.click()}
+                onTraceImage={() => setImageTraceOpen(true)}
+                actions={menuActions}
+                onDownloadDesktop={
+                  isDesktop ? undefined : () => setDownloadOpen(true)
+                }
+                onExportImage={handleExportImage}
+                isLoading={isLoading}
+                onOpenSettings={() => {
+                  setSettingsTab("general");
+                  setSettingsOpen(true);
+                }}
+              />
+              <CupNavigation disabled={isLoading} />
+              <LevelVisibilityControl />
+              <LayersControl />
+            </>
+          }
+          center={
+            <>
+              <LevelPropertiesControl
+                triggerRef={desktopPropertiesTrigger}
+                detailsOpen={propertiesOpen}
+                onOpenDetails={() => setPropertiesOpen(true)}
+              />
+              <LevelNameControl isLoading={isLoading} />
+              <TopologyCheck
+                isLoading={isLoading}
+                onClick={openTopologyCheck}
+              />
+            </>
+          }
+          right={
+            <>
+              <ParticipantStack />
+              <ShareButton separator />
+              <TestStartPicker />
+              <PlayModeControl />
+            </>
+          }
+        />
 
         <LevelFileName
           key={fileNameEntrance.sessionId}
@@ -607,21 +604,6 @@ export function HeaderToolbar({
         </Suspense>
       )}
     </>
-  );
-}
-
-function PlayModeControl() {
-  const { startPlayMode, stopPlayMode } = useEditorActions();
-  const isPlayMode = useEditorIsPlayMode();
-
-  return (
-    <ToolButton
-      name={isPlayMode ? "Stop play mode" : "Play mode"}
-      shortcut={isPlayMode ? "Escape" : "Enter"}
-      onClick={isPlayMode ? stopPlayMode : () => startPlayMode()}
-    >
-      {isPlayMode ? <XIcon /> : <CaretRightIcon weight="fill" />}
-    </ToolButton>
   );
 }
 
@@ -886,147 +868,129 @@ function MainDropdownMenu({
   const modifier = useModifier();
 
   return (
-    <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger>
-          <DropdownMenuTrigger>
-            <ToolbarButton
-              className="relative w-14 gap-0"
-              aria-label="Main menu"
-            >
-              <Logo className="isolate h-8 w-8" />
-              <Icon size="xs">
-                <CaretDownIcon />
-              </Icon>
-            </ToolbarButton>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">Main menu</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}>
-        <DropdownMenuGroup>
+    <MainMenu>
+      <DropdownMenuGroup>
+        <DropdownMenuItem
+          iconBefore={<FilePlusIcon />}
+          shortcut={getNewLevelShortcut(modifier === "⌘")}
+          onClick={() => {
+            void handleNew();
+          }}
+        >
+          New level
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          iconBefore={<FolderOpenIcon />}
+          shortcut={`${modifier} + O`}
+          onClick={() => {
+            void handleOpenFile();
+          }}
+        >
+          Open…
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          iconBefore={<FloppyDiskIcon />}
+          shortcut={`${modifier} + S`}
+          onClick={() => {
+            void handleSave();
+          }}
+        >
+          Save
+        </DropdownMenuItem>
+        {supportsFilePickers() && (
           <DropdownMenuItem
             iconBefore={<FilePlusIcon />}
-            shortcut={getNewLevelShortcut(modifier === "⌘")}
             onClick={() => {
-              void handleNew();
+              void handleSaveAs();
             }}
           >
-            New level
+            Save as…
           </DropdownMenuItem>
-          <DropdownMenuItem
-            iconBefore={<FolderOpenIcon />}
-            shortcut={`${modifier} + O`}
-            onClick={() => {
-              void handleOpenFile();
-            }}
-          >
-            Open…
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            iconBefore={<FloppyDiskIcon />}
-            shortcut={`${modifier} + S`}
-            onClick={() => {
-              void handleSave();
-            }}
-          >
-            Save
-          </DropdownMenuItem>
-          {supportsFilePickers() && (
-            <DropdownMenuItem
-              iconBefore={<FilePlusIcon />}
-              onClick={() => {
-                void handleSaveAs();
-              }}
-            >
-              Save as…
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger
-              iconBefore={<FileArrowDownIcon />}
-              disabled={isLoading}
-            >
-              Import level
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent
-              collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
-            >
-              <DropdownMenuItem onClick={onImportLevel}>
-                From file…
-              </DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Internal levels</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent
-                  className="max-h-[min(20rem,var(--available-height))]"
-                  collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
-                >
-                  {internalLevels.map(({ number, title, assetName }) => (
-                    <DropdownMenuItem
-                      key={number}
-                      onClick={() => onImportInternalLevel(assetName)}
-                    >
-                      {number}. {title}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuItem onClick={onImportElmaOnline}>
-                Elma Online
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger
-              iconBefore={<ImageIcon />}
-              disabled={isLoading}
-            >
-              Images
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent
-              collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
-            >
-              <DropdownMenuItem onClick={onImportImage}>
-                Import image…
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onExportImage}>
-                Export image
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onTraceImage}>
-                Image to polygons
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        {onDownloadDesktop && (
-          <>
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                iconBefore={<LaptopIcon />}
-                onClick={onDownloadDesktop}
-              >
-                Get desktop app
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-          </>
         )}
-        <DropdownMenuGroup>
-          <DropdownMenuItem
-            iconBefore={<GearIcon />}
-            shortcut={`${modifier} + ,`}
-            onClick={onOpenSettings}
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger
+            iconBefore={<FileArrowDownIcon />}
+            disabled={isLoading}
           >
-            Settings
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            Import level
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent
+            collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
+          >
+            <DropdownMenuItem onClick={onImportLevel}>
+              From file…
+            </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Internal levels</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent
+                className="max-h-[min(20rem,var(--available-height))]"
+                collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
+              >
+                {internalLevels.map(({ number, title, assetName }) => (
+                  <DropdownMenuItem
+                    key={number}
+                    onClick={() => onImportInternalLevel(assetName)}
+                  >
+                    {number}. {title}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuItem onClick={onImportElmaOnline}>
+              Elma Online
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger
+            iconBefore={<ImageIcon />}
+            disabled={isLoading}
+          >
+            Images
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent
+            collisionPadding={HEADER_DROPDOWN_COLLISION_PADDING}
+          >
+            <DropdownMenuItem onClick={onImportImage}>
+              Import image…
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onExportImage}>
+              Export image
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onTraceImage}>
+              Image to polygons
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      {onDownloadDesktop && (
+        <>
+          <DropdownMenuGroup>
+            <DropdownMenuItem
+              iconBefore={<LaptopIcon />}
+              onClick={onDownloadDesktop}
+            >
+              Get desktop app
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+        </>
+      )}
+      <DropdownMenuGroup>
+        <DropdownMenuItem
+          iconBefore={<GearIcon />}
+          shortcut={`${modifier} + ,`}
+          onClick={onOpenSettings}
+        >
+          Settings
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+    </MainMenu>
   );
 }
 
@@ -1263,83 +1227,27 @@ function LevelFileName({
   if (!fileName) return null;
 
   return (
-    <div
-      className={cn(
-        "level-file-name pointer-events-auto mx-auto flex w-fit max-w-[20rem] items-center font-mono text-xs tracking-wide text-white/70",
-        entrance.isEntering && "level-file-name-entering",
-        className,
-      )}
+    <LevelNavigation
+      label={fileName}
+      previous={previousFile}
+      next={nextFile}
+      showArrows={currentIndex >= 0}
+      disabled={navigationDisabled}
+      previousShortcut={PREVIOUS_LEVEL_SHORTCUT}
+      nextShortcut={NEXT_LEVEL_SHORTCUT}
+      onPrevious={() => previousFile && void navigateToLevel(previousFile)}
+      onNext={() => nextFile && void navigateToLevel(nextFile)}
+      className={cn(entrance.isEntering && "level-file-name-entering", className)}
       onAnimationEnd={(event) => {
         if (event.animationName !== "level-file-name-flip") return;
         const target = event.target as HTMLElement;
         const isLastPiece = target.classList.contains(
           currentIndex >= 0 ? "level-file-name-next" : "level-file-name-label",
         );
-        if (isLastPiece) {
-          entrance.onEnd();
-        }
+        if (isLastPiece) entrance.onEnd();
       }}
       {...props}
-    >
-      {currentIndex >= 0 && (
-        <Tooltip>
-          <TooltipTrigger delay={1000}>
-            <IconButton
-              type="button"
-              size="sm"
-              className="level-file-name-piece level-file-name-previous size-7 rounded-none rounded-bl-xs bg-screen/80 shadow-[0_1px_2px_rgb(0_0_0/0.12)] disabled:opacity-100"
-              aria-label={
-                previousFile
-                  ? `Previous level: ${previousFile}`
-                  : "Previous level"
-              }
-              aria-keyshortcuts={PREVIOUS_LEVEL_SHORTCUT}
-              disabled={navigationDisabled || !previousFile}
-              onClick={() => previousFile && void navigateToLevel(previousFile)}
-            >
-              <CaretLeftIcon
-                aria-hidden
-                className={!previousFile ? "opacity-40" : undefined}
-              />
-            </IconButton>
-          </TooltipTrigger>
-          <TooltipContent side="left" className="font-mono text-xs">
-            {previousFile ?? "No previous level"}
-          </TooltipContent>
-        </Tooltip>
-      )}
-      <span
-        className={cn(
-          "level-file-name-piece level-file-name-label h-7 w-[calc(12ch+1rem)] shrink-0 cursor-text truncate bg-screen/80 px-1 text-center leading-7 shadow-[0_1px_2px_rgb(0_0_0/0.12)] select-text",
-          currentIndex < 0 && "rounded-b-xs",
-        )}
-      >
-        {fileName}
-      </span>
-      {currentIndex >= 0 && (
-        <Tooltip>
-          <TooltipTrigger delay={1000}>
-            <IconButton
-              type="button"
-              size="sm"
-              className="level-file-name-piece level-file-name-next size-7 rounded-none rounded-br-xs bg-screen/80 shadow-[0_1px_2px_rgb(0_0_0/0.12)] disabled:opacity-100"
-              aria-label={nextFile ? `Next level: ${nextFile}` : "Next level"}
-              aria-keyshortcuts={NEXT_LEVEL_SHORTCUT}
-              disabled={navigationDisabled || !nextFile}
-              onClick={() => nextFile && void navigateToLevel(nextFile)}
-            >
-              <CaretRightIcon
-                aria-hidden
-                className={!nextFile ? "opacity-40" : undefined}
-              />
-            </IconButton>
-          </TooltipTrigger>
-          <TooltipContent side="right" className="font-mono text-xs">
-            {nextFile ?? "No next level"}
-          </TooltipContent>
-        </Tooltip>
-      )}
-    </div>
+    />
   );
 }
 

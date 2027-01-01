@@ -3,22 +3,41 @@ import { validateLevelTopology } from "./level-topology";
 import { normalizeLevelTitle, DEFAULT_LEVEL_TITLE } from "./level-title";
 import { trackEvent } from "~/analytics";
 
-export function levelToBlob(level: ElmaLevel): Blob {
-  // Classic Elma generates a fresh revision link on each explicit save.
-  // Its high word is random; its low word is derived from level integrity.
+// The regular editor creates a fresh revision on each save. Cup opts into
+// stable links for identical canonical content, including the integrity word.
+function levelContentHash(level: ElmaLevel) {
+  const input = JSON.stringify([
+    level.name, level.lgr, level.ground, level.sky,
+    level.polygons, level.objects, level.pictures,
+  ]);
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++)
+    hash = Math.imul(hash ^ input.charCodeAt(i), 16777619);
+  return hash >>> 0;
+}
+
+export function prepareLevelForDownload(level: ElmaLevel, deterministic = false) {
+  level.name = normalizeLevelTitle(level.name) || DEFAULT_LEVEL_TITLE;
   const [integrity] = level.calculateIntegrity();
   const sin = Math.sin(integrity);
   const checksum = Math.trunc(sin * (sin + 1.0001) * 40000) & 0xffff;
-  let link: number;
-  do {
-    const random = crypto.getRandomValues(new Uint32Array(1))[0];
-    link = ((random & 0xffff0000) | checksum) >>> 0;
-  } while (link === 0 || link === level.link);
-  level.link = link;
-  // A fresh revision must not inherit records from the previous level.
+  if (deterministic) {
+    level.link = ((levelContentHash(level) & 0xffff0000) | checksum) >>> 0;
+    if (level.link === 0) level.link = 0x10000;
+  } else {
+    let link: number;
+    do {
+      const random = crypto.getRandomValues(new Uint32Array(1))[0];
+      link = ((random & 0xffff0000) | checksum) >>> 0;
+    } while (link === 0 || link === level.link);
+    level.link = link;
+  }
   level.top10 = { single: [], multi: [] };
+  return level;
+}
 
-  level.name = normalizeLevelTitle(level.name) || DEFAULT_LEVEL_TITLE;
+export function levelToBlob(level: ElmaLevel, { deterministic = false } = {}): Blob {
+  prepareLevelForDownload(level, deterministic);
   const objects = level.objects;
   const topology = validateLevelTopology({
     polygons: level.polygons,
@@ -54,7 +73,7 @@ export function levelToBlob(level: ElmaLevel): Blob {
     const serializedChecksum = view.getFloat64(11, true);
     view.setFloat64(
       27,
-      20961 + Math.floor(Math.random() * 4982) - serializedChecksum,
+      20961 + (deterministic ? levelContentHash(level) % 4982 : Math.floor(Math.random() * 4982)) - serializedChecksum,
       true,
     );
   }
@@ -62,8 +81,8 @@ export function levelToBlob(level: ElmaLevel): Blob {
   return new Blob([uint8Array], { type: "application/octet-stream" });
 }
 
-export function downloadLevel(level: ElmaLevel) {
-  const blob = levelToBlob(level);
+export function downloadLevel(level: ElmaLevel, options?: { deterministic?: boolean }) {
+  const blob = levelToBlob(level, options);
   const url = URL.createObjectURL(blob);
 
   const a = document.createElement("a");
