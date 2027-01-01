@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2027-01-02
 
+- Add an optional playtesting setting to show collected apples at reduced opacity ([#189](https://github.com/PabloCorso/bear-editor/issues/189)) @Sla.
 - Resize and rotate the last placed shape directly in the Shapes tool without changing the saved shape or switching tools ([#198](https://github.com/PabloCorso/bear-editor/issues/198)) @Sla.
 - Pan the canvas by holding and dragging the middle mouse button without switching tools ([#190](https://github.com/PabloCorso/bear-editor/issues/190)) @Sla.
 - Draw ellipses from their center, choose a placement anchor per shape, and simplify Shapes ([#175](https://github.com/PabloCorso/bear-editor/issues/175)) @Sla.

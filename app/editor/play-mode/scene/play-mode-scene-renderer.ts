@@ -447,7 +447,12 @@ export class PlayModeSceneRenderer {
     state: Pick<GameState, "level" | "gameTime">,
     scene: WorldRenderScene,
     origin: WorldPoint,
-    { animatedObjects, stillObjects, gravityArrows }: PlaySettings,
+    {
+      animatedObjects,
+      stillObjects,
+      gravityArrows,
+      showCollectedApples,
+    }: PlaySettings,
   ) {
     if (this.objects !== state.level.objects) {
       this.objects = state.level.objects;
@@ -459,7 +464,8 @@ export class PlayModeSceneRenderer {
     const half = (OBJECT_FRAME_PX * zoom) / 2;
     const frame = animatedObjects ? Math.floor(state.gameTime / 0.014) : 0;
     for (const { object, item } of this.objectItems) {
-      if (!object.active) continue;
+      if (!object.active && !(showCollectedApples && object.type === "food"))
+        continue;
       const bob =
         !animatedObjects || stillObjects || object.type === "killer"
           ? 0
@@ -482,6 +488,7 @@ export class PlayModeSceneRenderer {
       this.items.drawObject(
         {
           ...item,
+          opacity: object.active ? 1 : 0.3,
           gravity: gravityArrows ? item.gravity : undefined,
           position: {
             x: minX + targetSize / 2,
