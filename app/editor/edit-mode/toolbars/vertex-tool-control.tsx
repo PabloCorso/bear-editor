@@ -164,6 +164,7 @@ function VertexToolbar({
       <ToolControlButton
         name="Clear grass"
         shortcut={getLevelGrassShortcut(alternateModifier, true)}
+        className="[&>span:last-child]:tracking-tighter"
         size="sm"
         showLabel
         disabled={isLoading || !grassCanBeCleared}
