@@ -2,13 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-31
+
+- Resize and rotate the last placed shape directly in the Shapes tool without changing the saved shape or switching tools ([#198](https://github.com/PabloCorso/bear-editor/issues/198)) @Sla.
+- Pan the canvas by holding and dragging the middle mouse button without switching tools ([#190](https://github.com/PabloCorso/bear-editor/issues/190)) @Sla.
+
+## 2026-12-30
+
+- Draw ellipses from their center, choose a placement anchor per shape, and simplify Shapes ([#175](https://github.com/PabloCorso/bear-editor/issues/175)) @Sla.
+- Show Shapes in a responsive grid, resize custom shapes containing objects and pictures, and simplify editing and deleting saved shapes.
+- Improve performance and prevent mobile crashes when placing complex custom shapes; render fully textured grass previews and large grass polygons using reusable GPU sprite batches.
+
 ## 2026-12-27
 
 - Rename Replace to Convert to and improve artwork selection, live previews and texture mask preservation ([#141](https://github.com/PabloCorso/bear-editor/issues/141)) @Tarogato @insguy.
-- Draw ellipses from their center, choose a placement anchor per shape, and simplify Shapes ([#175](https://github.com/PabloCorso/bear-editor/issues/175)) @Sla.
-- Show Shapes in a responsive grid and resize custom shapes containing objects and pictures.
-- Prevent mobile crashes and improve performance when placing complex custom shapes.
-- Use Page Up and Page Down for level navigation, H for shapes, Shift+H for Hand and L for level properties.
+- Alternate multiple pictures, textures and colors in Line and Draw modes, with an option to reverse their stacking order ([#158](https://github.com/PabloCorso/bear-editor/issues/158)) @Tarogato.
+- Support legacy ground/sky rendering for hidden passages in play mode, with an experimental Bug line tool and polygon order controls in the editor ([#88](https://github.com/PabloCorso/bear-editor/pull/88)).
+- Prevent accidental browser text selection and image dragging in editor controls while preserving editable fields and copy/paste ([#179](https://github.com/PabloCorso/bear-editor/pull/179)).
+- Use H for Shapes, Shift+H for Hand and L for Level properties.
 - Set artwork placement anchors using 1–5.
 - Open topology check with Shift+C ([#173](https://github.com/PabloCorso/bear-editor/issues/173)) @Sla.
 - Group image import and export under Images and add an AI guide for tracing images into polygons.
