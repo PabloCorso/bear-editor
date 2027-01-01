@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { assembleLevel, canonicalCupAssembly, cupVariationNumber, canPassBetween, createPartitionEvent, findSnap, connectSnap, getCupVariation, type CupAssembly, type CupBlock, type CupEvent } from "./event";
 import { getDefaultLevel, elmaLevelFromEditorState, editorLevelFromBuffer } from "~/editor/helpers/level-parser";
 import { cupEvents, cupInternalLevels } from "./event-definitions";
-import { splitRectangle } from "./split-tool";
+import { findBoundary, moveBoundary, splitRectangle } from "./split-tool";
 import { levelToBlob } from "~/editor/helpers/download-level";
 
 function block(index: number, x: number, y: number): CupBlock {
@@ -338,6 +338,34 @@ describe("Cup testing partitions", () => {
     expect(splitRectangle(narrow, { x: 0.01, y: 0.5 }, "x", 3)).toBe(narrow);
   });
 
+  it("moves a shared boundary at a T-junction without leaving any gaps", () => {
+    const rectangles = [
+      { min: { x: 0, y: 0 }, max: { x: 4, y: 8 } },
+      { min: { x: 4, y: 0 }, max: { x: 12, y: 3 } },
+      { min: { x: 4, y: 3 }, max: { x: 12, y: 8 } },
+    ];
+    const boundary = findBoundary(rectangles, { x: 4, y: 1 }, 0.1)!;
+    const moved = moveBoundary(rectangles, boundary, 6);
+    expect(moved.map(r => [r.min.x, r.max.x])).toEqual([[0, 6], [6, 12], [6, 12]]);
+    expect(moveBoundary(rectangles, boundary, 100)[0].max.x).toBeCloseTo(11.99);
+    expect(moveBoundary(rectangles, boundary, 4)).toBe(rectangles);
+    expect(findBoundary(rectangles, { x: 12, y: 1 }, 0.1)).toBeUndefined();
+  });
+
+  it("allows independent boundary segments in a grid and keeps other blocks intact", () => {
+    const original = [{ min: { x: 0, y: 0 }, max: { x: 12, y: 8 } }];
+    const columns = splitRectangle(original, { x: 1, y: 1 }, "x", 2);
+    const left = splitRectangle(columns, { x: 1, y: 1 }, "y", 2);
+    const grid = splitRectangle(left, { x: 7, y: 1 }, "y", 2);
+    const boundary = findBoundary(grid, { x: 6, y: 1 }, 0.1)!;
+    const moved = moveBoundary(grid, boundary, 7);
+    expect(moved[0].max.x).toBe(7);
+    expect(moved[2].min.x).toBe(7);
+    expect(moved[1]).toBe(grid[1]);
+    expect(moved[3]).toBe(grid[3]);
+    expect(findBoundary([{ min: { x: 0, y: 0 }, max: { x: 4, y: 8 } }, { min: { x: 4, y: 0 }, max: { x: 9, y: 3 } }], { x: 4, y: 1 }, 0.1)).toBeUndefined();
+  });
+
   it("supports a current level and one initial block independently of event 1", () => {
     const level = getDefaultLevel();
     const e = createPartitionEvent({ id: 0, kind: "current", title: "Draft", grid: { x: [], y: [] } }, level);
@@ -352,4 +380,5 @@ describe("Cup testing partitions", () => {
     expect(test.blocks.flatMap(block => block.content.flowers)).toHaveLength(level.flowers.length);
   });
 });
+
 

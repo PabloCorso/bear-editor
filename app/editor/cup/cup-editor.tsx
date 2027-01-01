@@ -14,6 +14,10 @@ import {
   MagnifyingGlassIcon,
   ScissorsIcon,
   CursorIcon,
+  HandPalmIcon,
+  PencilSimpleIcon,
+  LineVerticalIcon,
+  MinusIcon,
   ColumnsIcon,
   RowsIcon,
 } from "@phosphor-icons/react/dist/ssr";
@@ -335,7 +339,7 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
   const play = editing ? (
     <Button size="sm" variant="accent" disabled={!engineReady} onClick={() => { const tool = getSplitTool(); if (tool) onTest(tool.getRectangles()); }}>Test event</Button>
   ) : <>
-    {event.kind !== "event" && <ToolButton name="Edit blocks" disabled={!engineReady} onClick={onEdit}><ScissorsIcon /></ToolButton>}
+    {event.kind !== "event" && <ToolButton name="Edit blocks" disabled={!engineReady} onClick={onEdit}><PencilSimpleIcon /></ToolButton>}
     <PlayModeControl disabled={!engineReady} />
   </>;
 
@@ -383,7 +387,8 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
             <div className="flex self-start items-start gap-2">
               <Toolbar orientation="vertical" className="pointer-events-auto" aria-label="Block tools">
                 {([
-                  ["select", "Select", CursorIcon],
+                  ["select", "Select / move boundaries", CursorIcon],
+                  ["hand", "Hand tool", HandPalmIcon],
                   ["free", "Free split", ScissorsIcon],
                   ["vertical", "Vertical split", ColumnsIcon],
                   ["horizontal", "Horizontal split", RowsIcon],
@@ -402,13 +407,13 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
                 ))}
               </Toolbar>
               {splitMode === "free" && (
-                <Toolbar className="pointer-events-auto" aria-label="Split direction">
-                  <ToolButton name="Vertical" variant={splitAxis === "x" ? "accent" : "default"} aria-pressed={splitAxis === "x"} onClick={() => getSplitTool()?.setAxis("x")}><ColumnsIcon /></ToolButton>
-                  <ToolButton name="Horizontal" variant={splitAxis === "y" ? "accent" : "default"} aria-pressed={splitAxis === "y"} onClick={() => getSplitTool()?.setAxis("y")}><RowsIcon /></ToolButton>
+                <Toolbar orientation="vertical" className="pointer-events-auto" aria-label="Split direction">
+                  <ToolButton name="Vertical" variant={splitAxis === "x" ? "accent" : "default"} aria-pressed={splitAxis === "x"} onClick={() => getSplitTool()?.setAxis("x")}><LineVerticalIcon /></ToolButton>
+                  <ToolButton name="Horizontal" variant={splitAxis === "y" ? "accent" : "default"} aria-pressed={splitAxis === "y"} onClick={() => getSplitTool()?.setAxis("y")}><MinusIcon /></ToolButton>
                 </Toolbar>
               )}
               {(splitMode === "vertical" || splitMode === "horizontal") && (
-                <Toolbar className="pointer-events-auto gap-0" aria-label="Number of blocks">
+                <Toolbar orientation="vertical" className="pointer-events-auto gap-0" aria-label="Number of blocks">
                   {[2, 3, 4, 5, 6].map(count => (
                     <Button key={count} size="sm" iconOnly variant={divisions === count ? "accent" : "default"} aria-label={`Split into ${count} blocks`} aria-pressed={divisions === count} onClick={() => getSplitTool()?.setDivisions(count)}>{count}</Button>
                   ))}
@@ -427,7 +432,7 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
             }}
             canvasOptions={<FitToViewButton disabled={!engineReady} />}
             shortcutGroups={[
-              ...(editing ? [{ title: "Blocks", items: [{ shortcut: `${modifier} + Z`, label: "Undo" }, { shortcut: `${modifier} + Y / ${modifier} + Shift + Z`, label: "Redo" }] }] : [{
+              ...(editing ? [{ title: "Blocks", items: [{ shortcut: `${modifier} + Z`, label: "Undo" }, { shortcut: `${modifier} + Y / ${modifier} + Shift + Z`, label: "Redo" }, { shortcut: "Esc", label: "Cancel boundary move" }] }] : [{
                 title: "Blocks",
                 items: [
                   { shortcut: "Double-click", label: "Select connected group" },
@@ -505,4 +510,5 @@ function CupCanvas({ event, editing, onEdit, onTest }: { event: CupEvent; editin
     </div>
   );
 }
+
 
