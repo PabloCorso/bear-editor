@@ -71,9 +71,17 @@ void main() {
     if (u_grassTexture) {
       // Compose the original grass sprite over the world-aligned base using
       // its coverage mask. Both halves of the atlas are reusable per sprite.
-      highp vec2 atlasCoord = vec2(v_maskTexCoord.x, v_maskTexCoord.y * 0.5);
-      vec4 edge = texture(u_maskTexture, atlasCoord);
-      float coverage = texture(u_maskTexture, atlasCoord + vec2(0.0, 0.5)).a;
+      // MSAA can interpolate coordinates outside the quad at partially
+      // covered pixels. Clamp within each half, not the entire atlas, so the
+      // white coverage mask cannot bleed into the bottom of the grass sprite.
+      highp ivec2 atlasSize = textureSize(u_maskTexture, 0);
+      highp ivec2 regionSize = ivec2(atlasSize.x, atlasSize.y / 2);
+      highp ivec2 pixel = ivec2(clamp(
+        floor(v_maskTexCoord * vec2(regionSize)),
+        vec2(0.0), vec2(regionSize - 1)
+      ));
+      vec4 edge = texelFetch(u_maskTexture, pixel, 0);
+      float coverage = texelFetch(u_maskTexture, pixel + ivec2(0, regionSize.y), 0).a;
       float baseAlpha = coverage * (1.0 - edge.a);
       color = vec4(edge.rgb + sprite.rgb * baseAlpha, edge.a + baseAlpha) * u_color;
     } else if (u_useMaskTexture) {
