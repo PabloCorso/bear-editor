@@ -505,7 +505,9 @@ export function createEditorStore({
         setMouseOnCanvas: (onCanvas) => set({ mouseOnCanvas: onCanvas }),
         setCamera: (x, y) => set({ viewPortOffset: { x, y } }),
         setZoom: (zoom) => set({ zoom }),
-        setPlayModeZoom: (playModeZoom) => set({ playModeZoom }),
+        setPlayModeZoom: (playModeZoom) => {
+          if (get().playModeZoom !== playModeZoom) set({ playModeZoom });
+        },
         setTopologyInspection: (topologyInspection) =>
           set({ topologyInspection }),
         setPolygons: (polygons) => set({ polygons }),
@@ -731,13 +733,20 @@ export function createEditorStore({
         toggleUIVisibility: () =>
           set((state) => ({ isUIVisible: !state.isUIVisible })),
 
-        startPlayMode: () => set({ isPlayMode: true }),
+        startPlayMode: () => {
+          if (get().isPlayMode) return;
+          if (import.meta.env.DEV) performance.mark("bear:playtest-enter");
+          set({ isPlayMode: true });
+        },
 
-        stopPlayMode: () =>
+        stopPlayMode: () => {
+          if (import.meta.env.DEV && get().isPlayMode)
+            performance.mark("bear:playtest-exit");
           set((state) => ({
             isPlayMode: false,
             toolState: reconcileLayerSelection(state),
-          })),
+          }));
+        },
 
         togglePlayMode: () =>
           get().isPlayMode

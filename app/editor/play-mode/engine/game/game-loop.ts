@@ -73,6 +73,7 @@ export function createGame(
   level: LevelData,
   input: InputManager,
   keys?: KeyBindings,
+  previous?: GameState,
 ): GameState {
   const motor = createMotorState();
   initMotor(motor);
@@ -101,9 +102,14 @@ export function createGame(
 
   const gameLevel: LevelData = { ...level, objects: gameObjects };
 
-  // Build collision segments
-  const segments = new Segments(gameLevel);
-  segments.setupCollisionGrid(0.4); // max wheel radius
+  // A local restart replaces the previous game, but terrain is unchanged.
+  // The collision iterator is reset by every query; never reuse across
+  // different polygon arrays (e.g. a collaborative edit).
+  const segments =
+    previous?.level.polygons === level.polygons
+      ? previous.segments
+      : new Segments(gameLevel);
+  if (segments !== previous?.segments) segments.setupCollisionGrid(0.4); // max wheel radius
 
   const camera = createStartCamera(motor.leftWheel.r);
 

@@ -34,6 +34,7 @@ import {
 } from "~/editor/helpers/camera-helpers";
 import {
   OBJECT_DIAMETER,
+  OBJECT_FRAME_PX,
   colors,
   uiColors,
   uiSelectionHandle,
@@ -75,6 +76,7 @@ import {
   objectToolGroup,
 } from "~/editor/edit-mode/tools/default-tools";
 import type { EditorDocumentInput } from "~/editor/editor-state";
+import { getObjectSprite } from "~/editor/render/object-assets";
 import { buildEditorWorldScene } from "~/editor/edit-mode/scene/editor-scene-builder";
 import { getSpectatedRider } from "~/editor/collaboration/follow-camera";
 import { RemoteRiders } from "~/editor/collaboration/ride-view";
@@ -208,6 +210,7 @@ export class EditorEngine {
   private readonly rendererBackend: WorldSceneRendererBackend;
   private animationId: number | null = null;
   private needsRender = true;
+  private hasAnimatedObjects = false;
   private debugMode = false;
   private store: EditorStore;
   private lgrAssets: LgrAssets;
@@ -1643,6 +1646,15 @@ export class EditorEngine {
   private requestRender() {
     if (!this.worldRenderer) return;
     this.needsRender = true;
+    // The ride has its own opaque canvas. Keep the editor dirty so that
+    // exiting play mode redraws the latest document, camera and overlays.
+    if (this.store.getState().isPlayMode) {
+      if (this.animationId !== null) {
+        cancelAnimationFrame(this.animationId);
+        this.animationId = null;
+      }
+      return;
+    }
     if (this.animationId !== null) return;
 
     this.animationId = requestAnimationFrame(() => {
@@ -1803,6 +1815,7 @@ export class EditorEngine {
   }
 
   private flushRender() {
+    if (this.store.getState().isPlayMode) return;
     const shouldAnimate = this.shouldAnimate();
     if (!this.needsRender && !shouldAnimate) {
       return;
@@ -1810,6 +1823,13 @@ export class EditorEngine {
 
     this.needsRender = false;
     this.render();
+    if (
+      import.meta.env.DEV &&
+      performance.getEntriesByName("bear:playtest-exit", "mark").length
+    ) {
+      performance.measure("bear:playtest-exit-to-draw", "bear:playtest-exit");
+      performance.clearMarks("bear:playtest-exit");
+    }
 
     if (this.needsRender || this.shouldAnimate()) {
       this.requestRender();
@@ -1822,7 +1842,10 @@ export class EditorEngine {
     if (this.remoteRiders.animating) return true;
     if (!state.animateSprites) return false;
     if (!state.levelVisibility.showObjectAnimations) return false;
-    return state.levelVisibility.showObjects;
+    return (
+      state.levelVisibility.showObjects &&
+      (!this.lgrAssets.isReady() || this.hasAnimatedObjects)
+    );
   }
 
   private setupStoreListeners() {
@@ -1924,6 +1947,21 @@ export class EditorEngine {
     for (const { bike } of riders) scene.drawItems.push(bike);
     this.worldRenderer?.render(scene);
     this.riderNameTags.render(riders, scene.viewport);
+    // Use the actual culled draw queue, including previews and remote drafts.
+    // Static sprites and offscreen/hidden objects do not need animation frames.
+    this.hasAnimatedObjects =
+      scene.animateSprites &&
+      scene.visibility.showObjectAnimations &&
+      scene.visibility.showObjects &&
+      scene.drawItems.some(
+        (item) =>
+          item.type === "object" &&
+          (getObjectSprite(this.lgrAssets, {
+            kind: item.objectKind,
+            animation: item.animation,
+          })?.width ?? 0) >=
+            2 * OBJECT_FRAME_PX,
+      );
   }
 
   private refreshSelectionHoverForModifierKeys(
@@ -2535,5 +2573,6 @@ export class EditorEngine {
 
   public toggleDebugMode() {
     this.debugMode = !this.debugMode;
+    this.requestRender();
   }
 }
