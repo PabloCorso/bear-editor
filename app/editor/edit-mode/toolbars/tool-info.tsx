@@ -110,7 +110,7 @@ import {
 } from "~/editor/helpers/smooth";
 
 const canvasTipToggleClassName =
-  "aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-hover/80";
+  "aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-hover/50";
 
 export function ToolInfo() {
   const polygonStatus = useEditor((state) => {
@@ -355,7 +355,7 @@ export function ToolInfo() {
             <CanvasTipSegment>
               <IconButton
                 size="sm"
-                className="size-6 aria-pressed:bg-primary-hover/80"
+                className="size-6 aria-pressed:bg-primary-hover/50"
                 aria-label="Reverse stacking order"
                 title="Reverse stacking order"
                 aria-pressed={!!placement.reverseStacking}
