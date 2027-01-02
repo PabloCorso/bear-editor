@@ -13,7 +13,10 @@ export const MAX_SMOOTH_VERTEX_OFFSET = 100;
 export const MAX_SMOOTH_VERTICES = 2048;
 
 export type SmoothResult = { polygon: Polygon };
-export type SmoothTarget = { source: Polygon; selected?: ReadonlySet<Position> };
+export type SmoothTarget = {
+  source: Polygon;
+  selected?: ReadonlySet<Position>;
+};
 
 export function getSmoothTargets(
   selection: readonly { polygon: Polygon; vertex: Position }[],
@@ -200,7 +203,10 @@ export function getSmoothPreviewPaths(
     const vertices =
       start <= end
         ? result.vertices.slice(start, end + 1)
-        : [...result.vertices.slice(start), ...result.vertices.slice(0, end + 1)];
+        : [
+            ...result.vertices.slice(start),
+            ...result.vertices.slice(0, end + 1),
+          ];
     return [{ vertices, closed: false }];
   });
 }
@@ -223,7 +229,10 @@ function transformSelectedRuns(
     if (offset === 1) return vertices;
     for (let pass = 0; pass < amount; pass++) {
       const total = runs.reduce((sum, run) => sum + run.points.length, 0);
-      const added = eligible.reduce((sum, run) => sum + run.points.length - 2, 0);
+      const added = eligible.reduce(
+        (sum, run) => sum + run.points.length - 2,
+        0,
+      );
       if (total + added > MAX_SMOOTH_VERTICES) break;
       for (const run of eligible) {
         const points = run.points;
@@ -242,14 +251,18 @@ function transformSelectedRuns(
     }
   } else {
     for (const run of eligible) {
-      run.points = simplifyArc(run.points, simplificationTolerance(run.points, amount));
+      run.points = simplifyArc(
+        run.points,
+        simplificationTolerance(run.points, amount),
+      );
     }
   }
   const result = runs.flatMap((run) => run.points);
   if (
     result.length === ring.length &&
     result.every((point, i) => point === ring[i])
-  ) return vertices;
+  )
+    return vertices;
   // Keep the original starting vertex whenever the transformation preserved it.
   const originalStart = result.indexOf(vertices[0]);
   return originalStart < 0
