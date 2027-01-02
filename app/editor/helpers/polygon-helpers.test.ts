@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
 import type { EditorState } from "../editor-state";
 import { createEditorStore } from "../editor-store";
+import {
+  SelectTool,
+  type SelectToolState,
+} from "../edit-mode/tools/select-tool";
 import { VertexTool } from "../edit-mode/tools/vertex-tool";
 import { ShapeTool } from "../edit-mode/tools/shape-tool";
 import { buildEditorWorldScene } from "../edit-mode/scene/editor-scene-builder";
@@ -590,4 +594,116 @@ describe("Editor grass rendering", () => {
     });
     expect(visible.get(atlas)!.length).toBeLessThan(batches.get(atlas)!.length);
   });
+});
+
+describe("Artwork selection navigation", () => {
+  it.each(["Linux", "MacIntel"])(
+    "selects adjacent artwork without modifying its order on %s",
+    (platform) => {
+      const picture = (
+        x: number,
+        distance: number,
+        clip = Clip.Unclipped,
+      ): Picture => ({
+        name: "tree",
+        texture: "",
+        mask: "",
+        position: { x, y: 0 },
+        distance,
+        clip,
+      });
+      const front = picture(0, 100, Clip.Ground);
+      const sameDistance = picture(1, 100);
+      const sameLayer = picture(2, 100);
+      const locked = picture(3, 200);
+      const hidden = picture(4, 300);
+      const back = {
+        ...picture(5, 400),
+        name: "",
+        texture: "brick",
+        mask: "maskbig",
+      };
+      const pictures = [back, sameDistance, locked, front, hidden, sameLayer];
+      const store = createEditorStore();
+      const { actions } = store.getState();
+      const tool = new SelectTool(store);
+      actions.registerTool(tool);
+      actions.activateTool("select");
+      actions.setPictures(pictures);
+      actions.setLayerRule("selection", layerDistanceScope(200), false);
+      actions.setLayerRule("visibility", layerDistanceScope(300), false);
+      actions.setToolState<SelectToolState>("select", {
+        selectedVertices: [],
+        selectedObjects: [],
+        selectedPictures: [front.position],
+        isDragging: false,
+      });
+      const selection = () =>
+        store.getState().actions.getToolState<SelectToolState>("select")
+          ?.selectedPictures;
+      const history = store.history.state.getState();
+      vi.stubGlobal("window", { navigator: { platform } });
+      vi.stubGlobal("Element", class {});
+      const press = (behind: boolean) => {
+        const event = Object.assign(
+          new Event("keydown", { cancelable: true }),
+          {
+            altKey: true,
+            key:
+              platform === "MacIntel"
+                ? behind
+                  ? "“"
+                  : "‘"
+                : behind
+                  ? "["
+                  : "]",
+            code: behind ? "BracketLeft" : "BracketRight",
+          },
+        ) as KeyboardEvent;
+        expect(
+          tool.onKeyDown(event, {
+            worldPos: { x: 0, y: 0 },
+            screenX: 0,
+            screenY: 0,
+          }),
+        ).toBe(true);
+        expect(event.defaultPrevented).toBe(true);
+      };
+      try {
+        expect(tool.canSelectAdjacentPicture("above")).toBe(false);
+        expect(tool.canSelectAdjacentPicture("behind")).toBe(true);
+        press(false);
+        expect(selection()).toEqual([front.position]);
+        press(true);
+        expect(selection()).toEqual([sameDistance.position]);
+        press(true);
+        expect(selection()).toEqual([sameLayer.position]);
+        press(true);
+        expect(selection()).toEqual([back.position]);
+        press(true);
+        expect(selection()).toEqual([back.position]);
+        press(false);
+        expect(selection()).toEqual([sameLayer.position]);
+        expect(tool.canSelectAdjacentPicture("behind")).toBe(true);
+        tool.selectAdjacentPicture("behind");
+        expect(selection()).toEqual([back.position]);
+        expect(tool.canSelectAdjacentPicture("behind")).toBe(false);
+        expect(tool.canSelectAdjacentPicture("above")).toBe(true);
+        tool.selectAdjacentPicture("above");
+        expect(selection()).toEqual([sameLayer.position]);
+        expect(store.getState().pictures).toBe(pictures);
+        expect(store.history.state.getState()).toBe(history);
+        actions.setToolState<SelectToolState>("select", {
+          selectedPictures: [front.position, back.position],
+        });
+        expect(tool.canSelectAdjacentPicture("above")).toBe(false);
+        expect(tool.canSelectAdjacentPicture("behind")).toBe(false);
+        tool.selectAdjacentPicture("behind");
+        press(false);
+        expect(selection()).toEqual([front.position, back.position]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });

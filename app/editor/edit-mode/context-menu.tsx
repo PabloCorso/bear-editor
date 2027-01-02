@@ -27,6 +27,7 @@ import {
 } from "~/editor/use-editor-store";
 import {
   SelectTool,
+  type AdjacentPictureDirection,
   type ArrangeSelectionDirection,
   type MirrorSelectionDirection,
   type SelectSelectionKind,
@@ -95,7 +96,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { cn, useModifier } from "~/utils/misc";
+import { cn, useAlternateModifier, useModifier } from "~/utils/misc";
 
 const TOOLBAR_COLLISION_PADDING_PX = 8;
 
@@ -520,6 +521,19 @@ function SelectionContextToolbar({
       onTransform={() => selectTool?.toggleTransform()}
       onMirror={(direction) => selectTool?.mirrorSelection(direction)}
       canArrange={canArrange}
+      adjacentSelection={
+        selectedPictures.length === 1 &&
+        selectToolState.selectedObjects.length === 0 &&
+        selectToolState.selectedVertices.length === 0
+          ? {
+              above: selectTool?.canSelectAdjacentPicture("above") ?? false,
+              behind: selectTool?.canSelectAdjacentPicture("behind") ?? false,
+            }
+          : undefined
+      }
+      onSelectAdjacent={(direction) =>
+        selectTool?.selectAdjacentPicture(direction)
+      }
       canDuplicate={canDuplicate}
       canDelete={selectTool?.canDeleteSelection() ?? false}
       onArrange={(direction) => {
@@ -911,6 +925,8 @@ function SelectionActionsMenu({
   onTransform,
   onMirror,
   canArrange,
+  adjacentSelection,
+  onSelectAdjacent,
   canDuplicate,
   canDelete,
   onArrange,
@@ -939,6 +955,8 @@ function SelectionActionsMenu({
   onTransform: () => void;
   onMirror: (direction: MirrorSelectionDirection) => void;
   canArrange: boolean;
+  adjacentSelection?: Record<AdjacentPictureDirection, boolean>;
+  onSelectAdjacent: (direction: AdjacentPictureDirection) => void;
   canDuplicate: boolean;
   canDelete: boolean;
   onArrange: (direction: ArrangeSelectionDirection) => void;
@@ -947,6 +965,7 @@ function SelectionActionsMenu({
   onDelete: () => void;
 }) {
   const modifier = useModifier();
+  const alternateModifier = useAlternateModifier() || "Alt";
   const testStartMenu = useEditor((state) => state.testStartMenu);
   const singleStartTarget = useEditor((state) => {
     const selection = state.actions.getToolState<SelectToolState>("select");
@@ -987,7 +1006,7 @@ function SelectionActionsMenu({
     },
     {
       key: "transform",
-      visible: canTransform || canArrange,
+      visible: canTransform || canArrange || Boolean(adjacentSelection),
       content: (
         <>
           {canTransform && (
@@ -1047,6 +1066,31 @@ function SelectionActionsMenu({
                     onClick={() => onArrange("back")}
                   >
                     Send to back
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
+          {adjacentSelection && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger openOnHover>
+                Select
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    shortcut={`${alternateModifier} + ]`}
+                    disabled={!adjacentSelection.above}
+                    onClick={() => onSelectAdjacent("above")}
+                  >
+                    Above
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    shortcut={`${alternateModifier} + [`}
+                    disabled={!adjacentSelection.behind}
+                    onClick={() => onSelectAdjacent("behind")}
+                  >
+                    Behind
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuSubContent>

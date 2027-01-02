@@ -50,6 +50,7 @@ import {
 import type { WorldRect } from "~/editor/render/world-geometry";
 import type { WorldRenderOverlayItem } from "~/editor/render/world-scene";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
+import { comparePictureLayers } from "~/editor/render/picture-layering";
 import {
   getLevVertexOrder,
   getSelectedPolygonForOrdering,
@@ -110,6 +111,7 @@ import {
 } from "~/editor/helpers/selection-transform";
 
 export type MirrorSelectionDirection = "horizontal" | "vertical";
+export type AdjacentPictureDirection = "behind" | "above";
 
 const KEYBOARD_NUDGE_STEP = 0.1;
 const KEYBOARD_NUDGE_MULTIPLIER = 10;
@@ -907,6 +909,28 @@ export class SelectTool extends Tool<SelectToolState> {
       this.nudgeSelection(nudgeDirection, event.shiftKey, event.altKey);
       event.preventDefault();
       return true;
+    }
+
+    if (
+      event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.isComposing &&
+      !event.defaultPrevented &&
+      !(
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"]')
+      )
+    ) {
+      // Option changes the character produced by bracket keys on macOS.
+      const behind = event.key === "[" || event.code === "BracketLeft";
+      const above = event.key === "]" || event.code === "BracketRight";
+      if (behind || above) {
+        this.selectAdjacentPicture(behind ? "behind" : "above");
+        event.preventDefault();
+        return true;
+      }
     }
 
     if (modifier && (event.key === "]" || event.key === "[")) {
@@ -2004,6 +2028,56 @@ export class SelectTool extends Tool<SelectToolState> {
       });
     });
     return true;
+  }
+
+  private getAdjacentPicture(
+    direction: AdjacentPictureDirection,
+  ): Picture | undefined {
+    const { state, toolState } = this.getState();
+    if (
+      !toolState ||
+      toolState.selectedPictures.length !== 1 ||
+      toolState.selectedObjects.length ||
+      toolState.selectedVertices.length ||
+      toolState.fillDraft ||
+      toolState.replacementDraft ||
+      this.isInteracting() ||
+      this.keyboardMoveEdit
+    ) {
+      return;
+    }
+
+    const visibility = new SelectionVisibility(state);
+    const ordered = state.pictures
+      .filter((picture) => visibility.pictureSelectable(picture))
+      .sort(comparePictureLayers);
+    const index = ordered.findIndex(
+      (picture) => picture.position === toolState.selectedPictures[0],
+    );
+    if (index === -1) return;
+    return ordered[index + (direction === "behind" ? 1 : -1)];
+  }
+
+  public canSelectAdjacentPicture(direction: AdjacentPictureDirection): boolean {
+    return Boolean(this.getAdjacentPicture(direction));
+  }
+
+  public selectAdjacentPicture(direction: AdjacentPictureDirection): void {
+    const adjacent = this.getAdjacentPicture(direction);
+    if (!adjacent) return;
+
+    const { setToolState } = this.getState();
+    this.transformFrame = null;
+    this.transformOrigin = null;
+    setToolState({
+      selectedPictures: [adjacent.position],
+      transformMode: false,
+      skewMode: false,
+      hoveredObject: undefined,
+      hoveredPictureBounds: undefined,
+      contextMenuType: undefined,
+      contextMenuPosition: undefined,
+    });
   }
 
   public canArrangeSelection(): boolean {
