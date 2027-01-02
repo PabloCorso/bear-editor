@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { createPipePolygon } from "./pipe";
+import { findPipeEnd, createConnectedPipe } from "./pipe-connection";
+import { mergePipePolygon, applyPolygonOperation } from "./polygon-boolean";
 import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
 import type { EditorState } from "../editor-state";
 import { createEditorStore } from "../editor-store";
@@ -804,4 +807,293 @@ describe("Artwork selection navigation", () => {
       }
     },
   );
+});
+
+describe("Pipe continuation and automatic union", () => {
+  it("previews and commits a continuation in one undo step and can disable merging", () => {
+    const original = createPipePolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      2,
+    )!;
+    const store = createEditorStore({ initialToolId: "vertex" });
+    const tool = new VertexTool(store);
+    store.setState({
+      polygons: [original],
+      zoom: 50,
+      mouseOnCanvas: true,
+      toolsMap: new Map([["vertex", tool]]),
+    });
+    tool.onActivate("pipe");
+    tool.adjustPipeWidth(6); // Default 90px + 6px = 2 world units.
+    const at = (x: number, y: number) => ({
+      worldPos: { x, y },
+      screenX: x * 50,
+      screenY: y * 50,
+    });
+    const event = { button: 0, altKey: false } as PointerEvent;
+    tool.onPointerDown(event, at(10.05, 0));
+
+    // On touch devices the pointer leaves after the first tap. The source
+    // outline and connection handle must persist until drawing continues.
+    const viewportRect = { minX: -30, minY: -10, maxX: 30, maxY: 10 };
+    store.setState({ mouseOnCanvas: false });
+    expect(tool.getWorldOverlays({ viewportRect })).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "polyline",
+          points: original.vertices,
+          closed: true,
+          layer: "top",
+        }),
+        expect.objectContaining({ type: "rect" }),
+      ]),
+    );
+
+    tool.clear();
+    expect(tool.getWorldOverlays({ viewportRect })).toEqual([]);
+    tool.onPointerDown(event, at(10.05, 0));
+    store.setState({ mouseOnCanvas: true, mousePosition: { x: 20, y: 0 } });
+    const preview = tool.getDrafts().replacementPolygons;
+    expect(preview).toHaveLength(1);
+    expect(store.getState().polygons).toEqual([original]);
+    tool.onPointerDown(event, at(20, 0));
+    tool.onRightClick({} as MouseEvent, at(20, 0));
+    expect(store.getState().polygons).toEqual(preview);
+    store.setState({ mouseOnCanvas: false });
+    expect(tool.getWorldOverlays({ viewportRect })).toEqual([]);
+    store.history.undo();
+    expect(store.getState().polygons).toEqual([original]);
+    tool.setPipeAutoMerge(false);
+    tool.onPointerDown(event, at(9, 0));
+    store.setState({ mousePosition: { x: 20, y: 0 } });
+    expect(tool.getDrafts().replacementPolygons).toBeUndefined();
+    tool.onPointerDown(event, at(20, 0));
+    tool.onRightClick({} as MouseEvent, at(20, 0));
+    expect(store.getState().polygons).toHaveLength(2);
+  });
+
+  it("previews and merges a Brush stroke independently of Pipe settings", () => {
+    const original = createPipePolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      2,
+    )!;
+    const store = createEditorStore({ initialToolId: "vertex" });
+    const tool = new VertexTool(store);
+    store.setState({
+      polygons: [original],
+      zoom: 50,
+      toolsMap: new Map([["vertex", tool]]),
+    });
+    tool.onActivate("pipe");
+    tool.setPipeAutoMerge(false);
+    tool.onActivate("brush");
+    const at = (x: number, y: number) => ({
+      worldPos: { x, y },
+      screenX: x * 50,
+      screenY: y * 50,
+    });
+    const event = { button: 0, altKey: false } as PointerEvent;
+    tool.onPointerDown(event, at(9, 0));
+    tool.onPointerMove(event, at(20, 0));
+    const preview = tool.getDrafts().replacementPolygons;
+    expect(preview).toHaveLength(1);
+    expect(store.getState().polygons).toEqual([original]);
+    tool.onPointerUp(event, at(20, 0));
+    expect(store.getState().polygons).toEqual(preview);
+    store.history.undo();
+    expect(store.getState().polygons).toEqual([original]);
+
+    tool.setPipeAutoMerge(false);
+    tool.onPointerDown(event, at(9, 0));
+    tool.onPointerMove(event, at(20, 0));
+    expect(tool.getDrafts().replacementPolygons).toBeUndefined();
+    tool.onPointerUp(event, at(20, 0));
+    expect(store.getState().polygons).toHaveLength(2);
+    store.history.undo();
+
+    tool.setPipeAutoMerge(true);
+    tool.onActivate("pipe");
+    tool.onPointerDown(event, at(9, 0));
+    store.setState({ mouseOnCanvas: true, mousePosition: { x: 20, y: 0 } });
+    expect(tool.getDrafts().replacementPolygons).toBeUndefined();
+    tool.clear();
+  });
+
+  it("joins an exact end without changing normal Union edge-contact behavior", () => {
+    const original = createPipePolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      2,
+    )!;
+    const end = findPipeEnd([original], { x: 10.1, y: 0 }, 0.5)!;
+    expect(end.center).toEqual({ x: 10, y: 0 });
+    const connection = createConnectedPipe(
+      [end.center, { x: 20, y: 0 }],
+      2,
+      end,
+    )!;
+    const pipe = connection.polygon;
+    expect(pipe.vertices).toContain(end.a);
+    expect(pipe.vertices).toContain(end.b);
+    expect(applyPolygonOperation("union", original, pipe).status).toBe(
+      "no-overlap",
+    );
+    const result = mergePipePolygon(pipe, [original], () => true, connection)!;
+    expect(result.polygons).toHaveLength(1);
+    expect(result.polygons[0].vertices).toHaveLength(4);
+  });
+
+  it("centers narrower and wider pipes without tapering or a width limit", () => {
+    const original = createPipePolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      2,
+    )!;
+    const end = findPipeEnd([original], { x: 10, y: 0 }, 0.5)!;
+    expect(
+      findPipeEnd([original, { ...original }], end.center, 0.5),
+    ).toBeUndefined();
+    expect(
+      createConnectedPipe([end.center, { x: 8, y: 0 }], 2, end),
+    ).toBeNull();
+
+    for (const width of [0.5, 8]) {
+      const connection = createConnectedPipe(
+        [end.center, { x: 20, y: 0 }],
+        width,
+        end,
+      )!;
+      const pipe = connection.polygon;
+      expect(pipe.vertices.every(({ y }) => Math.abs(y) === width / 2)).toBe(
+        true,
+      );
+      const result = mergePipePolygon(
+        pipe,
+        [original],
+        () => true,
+        connection,
+      )!;
+      expect(result.polygons).toHaveLength(1);
+      const step = result.polygons[0].vertices.filter(({ x }) => x === 10);
+      expect(step).toHaveLength(4);
+      expect(step.map(({ y }) => y).sort((a, b) => a - b)).toEqual(
+        [-1, 1, -width / 2, width / 2].sort((a, b) => a - b),
+      );
+    }
+  });
+
+  it("merges centered width steps on a slanted cap", () => {
+    const original = createPipePolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 7 },
+      ],
+      2,
+    )!;
+    const end = findPipeEnd([original], { x: 10, y: 7 }, 0.5)!;
+    for (const width of [0.5, 8]) {
+      const connection = createConnectedPipe(
+        [end.center, { x: 20, y: 14 }],
+        width,
+        end,
+      )!;
+      const result = mergePipePolygon(
+        connection.polygon,
+        [original],
+        () => true,
+        connection,
+      )!;
+      expect(result.polygons).toHaveLength(1);
+      expect(result.polygons[0].vertices).toHaveLength(8);
+    }
+  });
+
+  it("merges multiple crossed polygons without bridging an intentional gap", () => {
+    const first = createPipePolygon(
+      [
+        { x: 0, y: -3 },
+        { x: 0, y: 3 },
+      ],
+      2,
+    )!;
+    const second = createPipePolygon(
+      [
+        { x: 5, y: -3 },
+        { x: 5, y: 3 },
+      ],
+      2,
+    )!;
+    const gap = createPipePolygon(
+      [
+        { x: 12, y: 0 },
+        { x: 14, y: 0 },
+      ],
+      2,
+    )!;
+    const pipe = createPipePolygon(
+      [
+        { x: -3, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      2,
+    )!;
+    const result = mergePipePolygon(pipe, [first, second, gap], () => true)!;
+    expect(result.polygons).toHaveLength(2);
+    expect(result.polygons).toContain(gap);
+    expect(result.polygons).not.toContain(first);
+    expect(result.polygons).not.toContain(second);
+  });
+
+  it("merges crossed contours but preserves enclosing, nested, excluded and grass contours", () => {
+    const enclosure = rectangle(-30, 30);
+    const target = createPipePolygon(
+      [
+        { x: -10, y: 0 },
+        { x: 0, y: 0 },
+      ],
+      4,
+    )!;
+    const island = rectangle(-1, 1);
+    const grass = rectangle(-3, 3, true);
+    const excluded = createPipePolygon(
+      [
+        { x: 3, y: -3 },
+        { x: 3, y: 3 },
+      ],
+      2,
+    )!;
+    const pipe = createPipePolygon(
+      [
+        { x: -5, y: 0 },
+        { x: 8, y: 0 },
+      ],
+      2,
+    )!;
+    // Keep the nested island strictly inside the target.
+    const nested = {
+      ...island,
+      vertices: island.vertices.map(({ x, y }) => ({ x: x - 3, y })),
+    };
+    const result = mergePipePolygon(
+      pipe,
+      [enclosure, target, nested, grass, excluded],
+      (p) => p !== excluded,
+    )!;
+    expect(result.polygons).toHaveLength(5);
+    expect(result.polygons).toContain(enclosure);
+    expect(result.polygons).toContain(nested);
+    expect(result.polygons).toContain(grass);
+    expect(result.polygons).toContain(excluded);
+    expect(result.polygons).not.toContain(target);
+  });
 });

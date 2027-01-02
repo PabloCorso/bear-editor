@@ -109,6 +109,9 @@ import {
   MAX_SMOOTH_VERTEX_OFFSET,
 } from "~/editor/helpers/smooth";
 
+const canvasTipToggleClassName =
+  "aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-hover/50";
+
 export function ToolInfo() {
   const polygonStatus = useEditor((state) => {
     if (!isPolygonBooleanTool(state.activeToolId)) return null;
@@ -352,7 +355,7 @@ export function ToolInfo() {
             <CanvasTipSegment>
               <IconButton
                 size="sm"
-                className="size-6 aria-pressed:bg-primary-hover/80"
+                className="size-6 aria-pressed:bg-primary-hover/50"
                 aria-label="Reverse stacking order"
                 title="Reverse stacking order"
                 aria-pressed={!!placement.reverseStacking}
@@ -444,7 +447,7 @@ export function ToolInfo() {
                 key={side}
                 type="button"
                 size="sm"
-                className="aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-active"
+                className={canvasTipToggleClassName}
                 aria-label={`Allow ${side} overflow`}
                 aria-pressed={allowsFillSpill(fillSpill, side)}
                 title={
@@ -765,6 +768,29 @@ export function ToolInfo() {
             >
               F
             </CanvasTipKeyButton>
+          </CanvasTipSegment>
+        </CanvasTipSection>
+        <CanvasTipSection aria-label={`${pipeName} merging`}>
+          <CanvasTipSegment>
+            <Button
+              type="button"
+              size="sm"
+              className={canvasTipToggleClassName}
+              aria-pressed={getPipeToolSettings(vertex).pipeAutoMerge !== false}
+              title={
+                isBrush
+                  ? "Automatically merge overlapping polygons"
+                  : "Automatically merge connected or overlapping pipes"
+              }
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() =>
+                getActiveTool<VertexTool>()?.setPipeAutoMerge(
+                  getPipeToolSettings(vertex).pipeAutoMerge === false,
+                )
+              }
+            >
+              Auto merge
+            </Button>
           </CanvasTipSegment>
         </CanvasTipSection>
       </CanvasTipSections>

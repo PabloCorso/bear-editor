@@ -634,6 +634,10 @@ function getShortcutGroups(
             },
             ...pipeAppleShortcuts,
             ...pipeEndpointShortcuts,
+            {
+              shortcut: `${alternateModifier} + Click`,
+              label: "Bypass pipe end snapping",
+            },
           ],
         },
         {

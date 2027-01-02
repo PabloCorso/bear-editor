@@ -6,6 +6,7 @@ import {
   CollapsiblePanel,
   CollapsibleTrigger,
 } from "~/components/ui/collapsible";
+import { Switch } from "~/components/ui/switch";
 import { NumberInput } from "~/components/ui/number-input";
 import {
   SegmentedControl,
@@ -108,12 +109,14 @@ function VertexShapeSettings() {
         onReset={() =>
           update({
             pipeWidthPx: DEFAULT_PIPE_WIDTH_PX,
+            pipeAutoMerge: true,
             pipeAppleMode: "none",
             pipeAppleDistance: DEFAULT_PIPE_APPLE_DISTANCE,
             pipeAppleCount: DEFAULT_PIPE_APPLE_COUNT,
           })
         }
         isDefault={
+          vertex?.pipeAutoMerge !== false &&
           (vertex?.pipeWidthPx ?? DEFAULT_PIPE_WIDTH_PX) ===
             DEFAULT_PIPE_WIDTH_PX &&
           (vertex?.pipeAppleMode ?? "none") === "none" &&
@@ -130,6 +133,10 @@ function VertexShapeSettings() {
           min={MIN_PIPE_WIDTH_PX}
           max={MAX_PIPE_WIDTH_PX}
           onChange={(pipeWidthPx) => update({ pipeWidthPx })}
+        />
+        <AutoMergeSetting
+          checked={vertex?.pipeAutoMerge !== false}
+          onCheckedChange={(pipeAutoMerge) => update({ pipeAutoMerge })}
         />
         <ChoiceSetting
           label="Apples"
@@ -188,12 +195,14 @@ function VertexShapeSettings() {
           update({
             brushEdgeLengthPx: DEFAULT_DRAW_EDGE_LENGTH_PX,
             brushWidthPx: DEFAULT_PIPE_WIDTH_PX,
+            brushAutoMerge: true,
             brushAppleMode: "none",
             brushAppleDistance: DEFAULT_PIPE_APPLE_DISTANCE,
             brushAppleCount: DEFAULT_PIPE_APPLE_COUNT,
           })
         }
         isDefault={
+          vertex?.brushAutoMerge !== false &&
           (vertex?.brushEdgeLengthPx ?? DEFAULT_DRAW_EDGE_LENGTH_PX) ===
             DEFAULT_DRAW_EDGE_LENGTH_PX &&
           (vertex?.brushWidthPx ?? DEFAULT_PIPE_WIDTH_PX) ===
@@ -220,6 +229,10 @@ function VertexShapeSettings() {
           min={MIN_PIPE_WIDTH_PX}
           max={MAX_PIPE_WIDTH_PX}
           onChange={(brushWidthPx) => update({ brushWidthPx })}
+        />
+        <AutoMergeSetting
+          checked={vertex?.brushAutoMerge !== false}
+          onCheckedChange={(brushAutoMerge) => update({ brushAutoMerge })}
         />
         <ChoiceSetting
           label="Apples"
@@ -352,6 +365,21 @@ function ToolSettingsSection({
         </div>
       </CollapsiblePanel>
     </Collapsible>
+  );
+}
+
+function AutoMergeSetting({
+  checked,
+  onCheckedChange,
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-2 text-xs text-secondary">
+      Auto merge
+      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+    </label>
   );
 }
 
