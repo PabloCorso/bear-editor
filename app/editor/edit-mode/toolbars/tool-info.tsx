@@ -697,27 +697,6 @@ export function ToolInfo() {
             }
           />
         </CanvasTipGroup>
-        {!isBrush && (
-          <CanvasTipSection aria-label="Pipe merging">
-            <CanvasTipSegment>
-              <Button
-                type="button"
-                size="sm"
-                className={canvasTipToggleClassName}
-                aria-pressed={vertex?.pipeAutoMerge !== false}
-                title="Automatically merge connected or overlapping pipes"
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() =>
-                  getActiveTool<VertexTool>()?.setPipeAutoMerge(
-                    vertex?.pipeAutoMerge === false,
-                  )
-                }
-              >
-                Auto merge
-              </Button>
-            </CanvasTipSegment>
-          </CanvasTipSection>
-        )}
         <CanvasTipSection aria-label={`${pipeName} apples`}>
           {pipeAppleMode === "none" ? (
             <CanvasTipSegment>
@@ -791,6 +770,27 @@ export function ToolInfo() {
             </CanvasTipKeyButton>
           </CanvasTipSegment>
         </CanvasTipSection>
+        {!isBrush && (
+          <CanvasTipSection aria-label="Pipe merging">
+            <CanvasTipSegment>
+              <Button
+                type="button"
+                size="sm"
+                className={canvasTipToggleClassName}
+                aria-pressed={vertex?.pipeAutoMerge !== false}
+                title="Automatically merge connected or overlapping pipes"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  getActiveTool<VertexTool>()?.setPipeAutoMerge(
+                    vertex?.pipeAutoMerge === false,
+                  )
+                }
+              >
+                Auto merge
+              </Button>
+            </CanvasTipSegment>
+          </CanvasTipSection>
+        )}
       </CanvasTipSections>
     );
   }
