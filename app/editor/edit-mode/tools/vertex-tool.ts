@@ -15,6 +15,12 @@ import {
   adjustAutoGrassOptions,
   generateAutoGrassPolygons,
 } from "~/editor/helpers/auto-grass";
+import { mergePipePolygon } from "~/editor/helpers/polygon-boolean";
+import {
+  createConnectedPipe,
+  findPipeEnd,
+  type PipeEnd,
+} from "~/editor/helpers/pipe-connection";
 import { getClosestPointOnLineSegment } from "~/editor/helpers/coordinate-helpers";
 import { isPolygonClockwise } from "~/editor/helpers/polygon-helpers";
 import {
@@ -136,6 +142,7 @@ export type VertexToolState = {
   pipeStart?: boolean;
   pipeFlower?: boolean;
   pipeWidthPx?: number;
+  pipeAutoMerge?: boolean;
   pipeAppleMode?: PipeAppleMode;
   pipeAppleDistance?: number;
   pipeAppleCount?: number;
@@ -244,6 +251,13 @@ export class VertexTool extends Tool<VertexToolState> {
     }[];
   };
 
+  private pipeConnection?: PipeEnd;
+  private pipeMergeCache?: {
+    state: EditorState;
+    connected?: Polygon;
+    vertices: Position[];
+    result: ReturnType<typeof mergePipePolygon>;
+  };
   private pipeCountDigits = "";
   private lastPipeCountDigitAt = 0;
   private cutPointer?: { id: number; x: number; y: number; dragged: boolean };
@@ -265,6 +279,8 @@ export class VertexTool extends Tool<VertexToolState> {
     this.cutPreview = undefined;
     this.frameTarget = undefined;
     this.resetDrawGesture();
+    this.pipeConnection = undefined;
+    this.pipeMergeCache = undefined;
     this.pipeCountDigits = "";
     const { toolState, setToolState } = this.getState();
     const nextVariant = variant ?? toolState?.variant ?? DEFAULT_VARIANT;
@@ -302,6 +318,8 @@ export class VertexTool extends Tool<VertexToolState> {
     this.cutPointer = undefined;
     this.cutPreview = undefined;
     this.resetDrawGesture();
+    this.pipeConnection = undefined;
+    this.pipeMergeCache = undefined;
     this.pipeCountDigits = "";
     const { toolState, setToolState } = this.getState();
     // Preserve the current variant when clearing
@@ -866,6 +884,85 @@ export class VertexTool extends Tool<VertexToolState> {
     );
   }
 
+  setPipeAutoMerge(pipeAutoMerge: boolean) {
+    this.getState().setToolState({ pipeAutoMerge });
+  }
+
+  private getPipeEnd(position: Position) {
+    const { state, toolState } = this.getState();
+    if (
+      toolState?.variant !== "pipe" ||
+      toolState.pipeAutoMerge === false ||
+      toolState.pipeStart
+    )
+      return undefined;
+    const width =
+      (toolState.pipeWidthPx ?? DEFAULT_PIPE_WIDTH_PX) /
+      ELMA_PIXELS_PER_WORLD_UNIT;
+    return findPipeEnd(
+      new SelectionVisibility(state).selectablePolygons(),
+      position,
+      width,
+      selectionThresholds.polygonEdge / state.zoom,
+    );
+  }
+
+  private getPipeConnection() {
+    const { state, toolState } = this.getState();
+    const end = this.pipeConnection;
+    return end &&
+      toolState?.variant === "pipe" &&
+      toolState.pipeAutoMerge !== false &&
+      !toolState.pipeStart &&
+      state.polygons.includes(end.polygon) &&
+      new SelectionVisibility(state).polygonSelectable(end.polygon)
+      ? end
+      : undefined;
+  }
+
+  private getPipeMerge(polygons: Polygon[]) {
+    const { state, toolState } = this.getState();
+    if (
+      toolState?.variant !== "pipe" ||
+      toolState.pipeAutoMerge === false ||
+      polygons.length !== 1
+    )
+      return undefined;
+    const visibility = new SelectionVisibility(state);
+    const end = this.getPipeConnection();
+    const connected =
+      end &&
+      polygons[0].vertices.includes(end.a) &&
+      polygons[0].vertices.includes(end.b)
+        ? end.polygon
+        : undefined;
+    const cached = this.pipeMergeCache;
+    if (
+      cached?.state === state &&
+      cached.connected === connected &&
+      cached.vertices.length === polygons[0].vertices.length &&
+      cached.vertices.every(
+        (vertex, i) =>
+          vertex.x === polygons[0].vertices[i].x &&
+          vertex.y === polygons[0].vertices[i].y,
+      )
+    )
+      return cached.result;
+    const result = mergePipePolygon(
+      polygons[0],
+      state.polygons,
+      (polygon) => visibility.polygonSelectable(polygon),
+      connected,
+    );
+    this.pipeMergeCache = {
+      state,
+      connected,
+      vertices: polygons[0].vertices,
+      result,
+    };
+    return result;
+  }
+
   private getPipePolygons(includeMouse: boolean): Polygon[] {
     const { toolState } = this.getState();
     if (!toolState) return [];
@@ -875,7 +972,10 @@ export class VertexTool extends Tool<VertexToolState> {
       ELMA_PIXELS_PER_WORLD_UNIT;
     if (toolState.variant === "brush")
       return createBrushPolygons(points, width, toolState.pipeStart);
-    const polygon = createPipePolygon(points, width, toolState.pipeStart);
+    const end = this.getPipeConnection();
+    const polygon =
+      (end && createConnectedPipe(points, width, end)) ??
+      createPipePolygon(points, width, toolState.pipeStart);
     return polygon ? [polygon] : [];
   }
 
@@ -964,8 +1064,10 @@ export class VertexTool extends Tool<VertexToolState> {
     if (isPipeVariant(toolState.variant)) {
       const polygons = this.getPipePolygons(true);
       const flower = polygons.length ? this.getPipeFlower(true) : undefined;
+      const merge = this.getPipeMerge(polygons);
       return {
-        polygons,
+        polygons: merge ? [] : polygons,
+        replacementPolygons: merge?.polygons,
         apples: polygons.length ? this.getPipeApples(true) : [],
         flowers: flower ? [flower] : [],
         start: polygons.length ? this.getPipeStart(true) : undefined,
@@ -1095,13 +1197,20 @@ export class VertexTool extends Tool<VertexToolState> {
     if (isPipeVariant(toolState.variant)) {
       const vertices = toolState.drawingPolygon.vertices;
       const previous = vertices[vertices.length - 1];
+      if (!previous)
+        this.pipeConnection = event.altKey
+          ? undefined
+          : this.getPipeEnd(context.worldPos);
+      const point = previous
+        ? worldPos
+        : (this.pipeConnection?.center ?? worldPos);
       if (
         !previous ||
         Math.hypot(worldPos.x - previous.x, worldPos.y - previous.y) > 1e-8
       ) {
         setToolState({
-          drawingPolygon: { vertices: [...vertices, worldPos], grass: false },
-          editPivot: worldPos,
+          drawingPolygon: { vertices: [...vertices, point], grass: false },
+          editPivot: point,
         });
       }
       return true;
@@ -1667,15 +1776,42 @@ export class VertexTool extends Tool<VertexToolState> {
 
     if (isPipeVariant(toolState.variant)) {
       const polygons = this.getPipePolygons(true);
-      const overlays: WorldRenderOverlayItem[] = polygons.map((polygon) => ({
-        type: "polyline",
-        points: [...polygon.vertices, polygon.vertices[0]],
-        color: uiColors.boundsSelected,
-        width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
-        opacity: 0.75,
-      }));
+      const merge = this.getPipeMerge(polygons);
+      const previewPolygons = merge?.merged ?? polygons;
+      const overlays: WorldRenderOverlayItem[] = previewPolygons.map(
+        (polygon) => ({
+          type: "polyline",
+          points: [...polygon.vertices, polygon.vertices[0]],
+          color: uiColors.boundsSelected,
+          width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
+          opacity: 0.75,
+        }),
+      );
+      if (
+        !toolState.drawingPolygon.vertices.length &&
+        state.mouseOnCanvas &&
+        !state.gridSnapBypassed
+      ) {
+        const end = this.getPipeEnd(state.mousePosition);
+        if (end)
+          overlays.push(
+            {
+              type: "line",
+              from: end.a,
+              to: end.b,
+              color: uiColors.boundsSelected,
+              width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
+              opacity: 1,
+            },
+            createDraftHandleOverlay(
+              end.center,
+              uiSelectionHandle.halfWidthPx / state.zoom,
+              uiSelectionHandle.strokeWidthPx / state.zoom,
+            ),
+          );
+      }
       overlays.push(
-        ...polygons
+        ...previewPolygons
           .flatMap((polygon) => polygon.vertices)
           .filter((vertex) => isPointVisible(vertex, viewportRect))
           .map((vertex) =>
@@ -1853,8 +1989,10 @@ export class VertexTool extends Tool<VertexToolState> {
         const apples = this.getPipeApples(false);
         const start = this.getPipeStart(false);
         const flower = this.getPipeFlower(false);
+        const merge = this.getPipeMerge(polygons);
         this.runEdit(() => {
-          polygons.forEach((polygon) => this.addPolygon(polygon));
+          if (merge) state.actions.setPolygons(merge.polygons);
+          else polygons.forEach((polygon) => this.addPolygon(polygon));
           const { state } = this.getState();
           if (start) state.actions.setStart(start);
           if (flower) state.actions.setFlowers([...state.flowers, flower]);

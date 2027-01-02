@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { createPipePolygon } from "./pipe";
+import { findPipeEnd, createConnectedPipe } from "./pipe-connection";
+import { mergePipePolygon, applyPolygonOperation } from "./polygon-boolean";
 import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
 import type { EditorState } from "../editor-state";
 import { createEditorStore } from "../editor-store";
@@ -804,4 +807,127 @@ describe("Artwork selection navigation", () => {
       }
     },
   );
+});
+
+describe("Pipe continuation and automatic union", () => {
+  it("joins an exact end without changing normal Union edge-contact behavior", () => {
+    const original = createPipePolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      2,
+    )!;
+    const end = findPipeEnd([original], { x: 10.1, y: 0 }, 2, 0.5)!;
+    expect(end.center).toEqual({ x: 10, y: 0 });
+    const pipe = createConnectedPipe([end.center, { x: 20, y: 0 }], 2, end)!;
+    expect(pipe.vertices).toContain(end.a);
+    expect(pipe.vertices).toContain(end.b);
+    expect(applyPolygonOperation("union", original, pipe).status).toBe(
+      "no-overlap",
+    );
+    const result = mergePipePolygon(pipe, [original], () => true, original)!;
+    expect(result.polygons).toHaveLength(1);
+    expect(result.polygons[0].vertices).toHaveLength(4);
+  });
+
+  it("centers slightly different widths, and rejects ambiguous or backward starts", () => {
+    const original = createPipePolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      2,
+    )!;
+    const end = findPipeEnd([original], { x: 10, y: 0 }, 2.4, 0.5)!;
+    expect(
+      findPipeEnd([original, { ...original }], end.center, 2.4, 0.5),
+    ).toBeUndefined();
+    expect(
+      createConnectedPipe([end.center, { x: 8, y: 0 }], 2.4, end),
+    ).toBeNull();
+    const pipe = createConnectedPipe([end.center, { x: 20, y: 0 }], 2.4, end)!;
+    expect(
+      mergePipePolygon(pipe, [original], () => true, original)?.polygons,
+    ).toHaveLength(1);
+  });
+
+  it("merges multiple crossed polygons without bridging an intentional gap", () => {
+    const first = createPipePolygon(
+      [
+        { x: 0, y: -3 },
+        { x: 0, y: 3 },
+      ],
+      2,
+    )!;
+    const second = createPipePolygon(
+      [
+        { x: 5, y: -3 },
+        { x: 5, y: 3 },
+      ],
+      2,
+    )!;
+    const gap = createPipePolygon(
+      [
+        { x: 12, y: 0 },
+        { x: 14, y: 0 },
+      ],
+      2,
+    )!;
+    const pipe = createPipePolygon(
+      [
+        { x: -3, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      2,
+    )!;
+    const result = mergePipePolygon(pipe, [first, second, gap], () => true)!;
+    expect(result.polygons).toHaveLength(2);
+    expect(result.polygons).toContain(gap);
+    expect(result.polygons).not.toContain(first);
+    expect(result.polygons).not.toContain(second);
+  });
+
+  it("merges crossed contours but preserves enclosing, nested, excluded and grass contours", () => {
+    const enclosure = rectangle(-30, 30);
+    const target = createPipePolygon(
+      [
+        { x: -10, y: 0 },
+        { x: 0, y: 0 },
+      ],
+      4,
+    )!;
+    const island = rectangle(-1, 1);
+    const grass = rectangle(-3, 3, true);
+    const excluded = createPipePolygon(
+      [
+        { x: 3, y: -3 },
+        { x: 3, y: 3 },
+      ],
+      2,
+    )!;
+    const pipe = createPipePolygon(
+      [
+        { x: -5, y: 0 },
+        { x: 8, y: 0 },
+      ],
+      2,
+    )!;
+    // Keep the nested island strictly inside the target.
+    const nested = {
+      ...island,
+      vertices: island.vertices.map(({ x, y }) => ({ x: x - 3, y })),
+    };
+    const result = mergePipePolygon(
+      pipe,
+      [enclosure, target, nested, grass, excluded],
+      (p) => p !== excluded,
+    )!;
+    expect(result.polygons).toHaveLength(5);
+    expect(result.polygons).toContain(enclosure);
+    expect(result.polygons).toContain(nested);
+    expect(result.polygons).toContain(grass);
+    expect(result.polygons).toContain(excluded);
+    expect(result.polygons).not.toContain(target);
+  });
 });

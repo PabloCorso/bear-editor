@@ -2,6 +2,7 @@ import polygonClipping, {
   type Polygon as ClippingPolygon,
 } from "polygon-clipping";
 import type { Polygon } from "~/editor/elma-types";
+import { isPolygonWithinPolygon } from "./polygon-helpers";
 
 export type PolygonOperation = "union" | "subtract" | "intersect" | "exclude";
 export type PolygonOperationResult =
@@ -78,5 +79,66 @@ export function applyPolygonOperation(
   } catch {
     // Numerical failures must never partially change the level.
     return { status: "invalid" };
+  }
+}
+
+// Keep the enclosing contour and nested islands of merged contours intact.
+// Edge-only unions are allowed exclusively at the explicitly snapped cap.
+export function mergePipePolygon(
+  pipe: Polygon,
+  polygons: Polygon[],
+  eligible: (polygon: Polygon) => boolean,
+  connected?: Polygon,
+): { polygons: Polygon[]; merged: Polygon[] } | undefined {
+  const toRing = (polygon: Polygon): ClippingPolygon => [
+    polygon.vertices.map(({ x, y }) => [x, y]),
+  ];
+  const draft = toRing(pipe);
+  const targets: Polygon[] = [];
+  try {
+    for (const candidate of polygons) {
+      if (
+        candidate.grass ||
+        candidate.vertices.length < 3 ||
+        !eligible(candidate)
+      )
+        continue;
+      const ring = toRing(candidate);
+      if (candidate === connected) {
+        // Shared edge contact produces one region; point contact does not.
+        if (polygonClipping.union(draft, ring).length === 1)
+          targets.push(candidate);
+        continue;
+      }
+      if (!polygonClipping.intersection(draft, ring).length) continue;
+      if (isPolygonWithinPolygon(pipe.vertices, candidate.vertices)) continue;
+      targets.push(candidate);
+    }
+    if (!targets.length) return undefined;
+    const outerTargets = targets.filter(
+      (candidate) =>
+        !targets.some(
+          (other) =>
+            other !== candidate &&
+            isPolygonWithinPolygon(candidate.vertices, other.vertices),
+        ),
+    );
+    if (!outerTargets.length) return undefined;
+    const result = polygonClipping.union(draft, ...outerTargets.map(toRing));
+    if (result.length !== 1) return undefined;
+    const merged = result[0].map((ring) => ({
+      grass: false,
+      vertices: ring.slice(0, -1).map(([x, y]) => ({ x, y })),
+    }));
+    const removed = new Set(outerTargets);
+    const first = outerTargets[0];
+    return {
+      polygons: polygons.flatMap((polygon) =>
+        polygon === first ? merged : removed.has(polygon) ? [] : [polygon],
+      ),
+      merged,
+    };
+  } catch {
+    return undefined;
   }
 }

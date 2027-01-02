@@ -3,6 +3,7 @@ import {
   CheckIcon,
   XIcon,
 } from "@phosphor-icons/react/dist/ssr";
+import { Switch } from "~/components/ui/switch";
 import { Button, IconButton } from "~/components/ui/button";
 import {
   allowsFillSpill,
@@ -694,6 +695,20 @@ export function ToolInfo() {
             }
           />
         </CanvasTipGroup>
+        {!isBrush && (
+          <CanvasTipSection aria-label="Pipe merging">
+            <CanvasTipSegment>
+              Auto merge
+              <Switch
+                aria-label="Auto merge"
+                checked={vertex?.pipeAutoMerge !== false}
+                onCheckedChange={(pipeAutoMerge) =>
+                  getActiveTool<VertexTool>()?.setPipeAutoMerge(pipeAutoMerge)
+                }
+              />
+            </CanvasTipSegment>
+          </CanvasTipSection>
+        )}
         <CanvasTipSection aria-label={`${pipeName} apples`}>
           {pipeAppleMode === "none" ? (
             <CanvasTipSegment>

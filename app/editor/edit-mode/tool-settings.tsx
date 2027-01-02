@@ -6,6 +6,7 @@ import {
   CollapsiblePanel,
   CollapsibleTrigger,
 } from "~/components/ui/collapsible";
+import { Switch } from "~/components/ui/switch";
 import { NumberInput } from "~/components/ui/number-input";
 import {
   SegmentedControl,
@@ -108,12 +109,14 @@ function VertexShapeSettings() {
         onReset={() =>
           update({
             pipeWidthPx: DEFAULT_PIPE_WIDTH_PX,
+            pipeAutoMerge: true,
             pipeAppleMode: "none",
             pipeAppleDistance: DEFAULT_PIPE_APPLE_DISTANCE,
             pipeAppleCount: DEFAULT_PIPE_APPLE_COUNT,
           })
         }
         isDefault={
+          vertex?.pipeAutoMerge !== false &&
           (vertex?.pipeWidthPx ?? DEFAULT_PIPE_WIDTH_PX) ===
             DEFAULT_PIPE_WIDTH_PX &&
           (vertex?.pipeAppleMode ?? "none") === "none" &&
@@ -131,6 +134,13 @@ function VertexShapeSettings() {
           max={MAX_PIPE_WIDTH_PX}
           onChange={(pipeWidthPx) => update({ pipeWidthPx })}
         />
+        <label className="flex items-center justify-between gap-2 text-xs text-secondary">
+          Auto merge
+          <Switch
+            checked={vertex?.pipeAutoMerge !== false}
+            onCheckedChange={(pipeAutoMerge) => update({ pipeAutoMerge })}
+          />
+        </label>
         <ChoiceSetting
           label="Apples"
           name="Pipe apple placement"
