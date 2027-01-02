@@ -1783,7 +1783,26 @@ export class VertexTool extends Tool<VertexToolState> {
           opacity: 0.75,
         }),
       );
-      if (
+      const selectedEnd = this.getPipeConnection();
+      if (selectedEnd && !merge) {
+        // Keep the source outlined between taps, even without a live pointer.
+        // Once a merged preview exists, its outline replaces this one.
+        overlays.push(
+          {
+            type: "polyline",
+            points: selectedEnd.polygon.vertices,
+            closed: true,
+            color: uiColors.boundsSelected,
+            width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
+            layer: "top",
+          },
+          createDraftHandleOverlay(
+            selectedEnd.center,
+            uiSelectionHandle.halfWidthPx / state.zoom,
+            uiSelectionHandle.strokeWidthPx / state.zoom,
+          ),
+        );
+      } else if (
         !toolState.drawingPolygon.vertices.length &&
         state.mouseOnCanvas &&
         !state.gridSnapBypassed

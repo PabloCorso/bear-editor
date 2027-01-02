@@ -835,13 +835,35 @@ describe("Pipe continuation and automatic union", () => {
     });
     const event = { button: 0, altKey: false } as PointerEvent;
     tool.onPointerDown(event, at(10.05, 0));
-    store.setState({ mousePosition: { x: 20, y: 0 } });
+
+    // On touch devices the pointer leaves after the first tap. The source
+    // outline and connection handle must persist until drawing continues.
+    const viewportRect = { minX: -30, minY: -10, maxX: 30, maxY: 10 };
+    store.setState({ mouseOnCanvas: false });
+    expect(tool.getWorldOverlays({ viewportRect })).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "polyline",
+          points: original.vertices,
+          closed: true,
+          layer: "top",
+        }),
+        expect.objectContaining({ type: "rect" }),
+      ]),
+    );
+
+    tool.clear();
+    expect(tool.getWorldOverlays({ viewportRect })).toEqual([]);
+    tool.onPointerDown(event, at(10.05, 0));
+    store.setState({ mouseOnCanvas: true, mousePosition: { x: 20, y: 0 } });
     const preview = tool.getDrafts().replacementPolygons;
     expect(preview).toHaveLength(1);
     expect(store.getState().polygons).toEqual([original]);
     tool.onPointerDown(event, at(20, 0));
     tool.onRightClick({} as MouseEvent, at(20, 0));
     expect(store.getState().polygons).toEqual(preview);
+    store.setState({ mouseOnCanvas: false });
+    expect(tool.getWorldOverlays({ viewportRect })).toEqual([]);
     store.history.undo();
     expect(store.getState().polygons).toEqual([original]);
     tool.setPipeAutoMerge(false);
