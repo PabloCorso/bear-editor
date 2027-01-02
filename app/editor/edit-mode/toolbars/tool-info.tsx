@@ -780,7 +780,7 @@ export function ToolInfo() {
           })}
           {vertex?.variant === "autoGrass" && !vertex.previewAutoGrassAll && (
             <CanvasTipSegment>
-              One surface
+              Single surface
               <CanvasTipKey>{modifier} + Click</CanvasTipKey>
             </CanvasTipSegment>
           )}
