@@ -188,6 +188,18 @@ function VertexToolbar({
       </ToolControlButton>
       <ToolControlButton
         {...defaultTools.vertex}
+        name={defaultTools.vertex.variants.rollerCoaster.name}
+        shortcut={defaultTools.vertex.variants.rollerCoaster.shortcut}
+        tooltipSide="right"
+        size="sm"
+        showLabel
+        isActive={isVertexActive && vertexTool?.variant === "rollerCoaster"}
+        onClick={() => onVariantChange("rollerCoaster")}
+      >
+        <VertexIcon {...getVertexIconProps("rollerCoaster")} />
+      </ToolControlButton>
+      <ToolControlButton
+        {...defaultTools.vertex}
         name="Draw"
         shortcut={defaultTools.vertex.variants.draw.shortcut}
         tooltipSide="right"
@@ -335,6 +347,7 @@ type VertexIconProps = React.ComponentPropsWithoutRef<"svg"> & {
   badge?: string;
   corridor?: boolean | "narrow";
   frame?: boolean;
+  rollerCoaster?: boolean;
   freehand?: boolean;
   smooth?: boolean;
   multiGrass?: boolean;
@@ -351,6 +364,7 @@ export function VertexIcon({
   badge,
   corridor,
   frame,
+  rollerCoaster,
   freehand,
   smooth,
   multiGrass,
@@ -393,6 +407,38 @@ export function VertexIcon({
             fill={ground}
             stroke={boundsColor}
             strokeWidth="1.5"
+          />
+        </g>
+      ) : rollerCoaster ? (
+        <g clipPath={`url(#${frameClipId})`}>
+          <rect width="24" height="24" fill={sky} />
+          <path
+            d="M5 18C10 18 9 6 15 6H19"
+            strokeLinecap="round"
+            stroke={boundsColor}
+            strokeWidth="8"
+            fill="none"
+          />
+          <path
+            d="M5 18C10 18 9 6 15 6H19"
+            strokeLinecap="round"
+            stroke={ground}
+            strokeWidth="6.5"
+            fill="none"
+          />
+          <path
+            d="M5 18C10 18 9 6 15 6H19"
+            strokeLinecap="round"
+            stroke={boundsColor}
+            strokeWidth="4"
+            fill="none"
+          />
+          <path
+            d="M5 18C10 18 9 6 15 6H19"
+            strokeLinecap="round"
+            stroke={sky}
+            strokeWidth="2.5"
+            fill="none"
           />
         </g>
       ) : frame ? (
@@ -524,6 +570,7 @@ export function getVertexIconProps(
     };
   }
   if (variant === "frame") return { frame: true };
+  if (variant === "rollerCoaster") return { rollerCoaster: true };
   if (variant === "smooth") return { smooth: true };
   if (variant === "brush") return { corridor: true, freehand: true };
 
@@ -552,8 +599,7 @@ export function getVertexIconProps(
   }
 
   if (variant === "quickGrass") return { multiGrass: true };
-  if (variant === "clearGrass")
-    return { multiGrass: true, clearGrass: true };
+  if (variant === "clearGrass") return { multiGrass: true, clearGrass: true };
 
   if (variant === "autoGrass") {
     return {

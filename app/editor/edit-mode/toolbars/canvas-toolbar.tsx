@@ -60,6 +60,7 @@ export function CanvasToolbar({
     (activeToolId === "vertex" &&
       (vertex?.variant === "autoGrass" ||
         vertex?.variant === "pipe" ||
+        vertex?.variant === "rollerCoaster" ||
         vertex?.variant === "cutConnect" ||
         vertex?.variant === "draw" ||
         vertex?.variant === "brush" ||
