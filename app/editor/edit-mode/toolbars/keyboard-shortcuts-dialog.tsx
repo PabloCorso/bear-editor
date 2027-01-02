@@ -428,6 +428,14 @@ function getShortcutGroups(
               label: "Add polygon and its contents to selection",
             },
             {
+              shortcut: `${alternateModifier} + [`,
+              label: "Select picture behind",
+            },
+            {
+              shortcut: `${alternateModifier} + ]`,
+              label: "Select picture above",
+            },
+            {
               shortcut: "Right click",
               label: "Open selection context menu",
             },
