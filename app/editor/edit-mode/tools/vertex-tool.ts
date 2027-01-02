@@ -128,6 +128,7 @@ export type VertexToolState = {
   drawEdgeLengthPx?: number;
   brushEdgeLengthPx?: number;
   brushWidthPx?: number;
+  brushAutoMerge?: boolean;
   brushAppleMode?: PipeAppleMode;
   brushAppleDistance?: number;
   brushAppleCount?: number;
@@ -155,6 +156,7 @@ export function getPipeToolSettings(state?: VertexToolState) {
   const brush = state?.variant === "brush";
   return {
     pipeWidthPx: brush ? state.brushWidthPx : state?.pipeWidthPx,
+    pipeAutoMerge: brush ? state.brushAutoMerge : state?.pipeAutoMerge,
     pipeAppleMode: brush ? state.brushAppleMode : state?.pipeAppleMode,
     pipeAppleDistance: brush
       ? state.brushAppleDistance
@@ -886,7 +888,11 @@ export class VertexTool extends Tool<VertexToolState> {
   }
 
   setPipeAutoMerge(pipeAutoMerge: boolean) {
-    this.getState().setToolState({ pipeAutoMerge });
+    const { toolState, setToolState } = this.getState();
+    setToolState({
+      [toolState?.variant === "brush" ? "brushAutoMerge" : "pipeAutoMerge"]:
+        pipeAutoMerge,
+    });
   }
 
   private getPipeEnd(position: Position) {
@@ -920,8 +926,9 @@ export class VertexTool extends Tool<VertexToolState> {
   private getPipeMerge(polygons: Polygon[], connection?: ConnectedPipe) {
     const { state, toolState } = this.getState();
     if (
-      toolState?.variant !== "pipe" ||
-      toolState.pipeAutoMerge === false ||
+      !isPipeVariant(toolState?.variant) ||
+      getPipeToolSettings(toolState).pipeAutoMerge === false ||
+      // A multi-contour brush draft can contain holes. Keep it intact.
       polygons.length !== 1
     )
       return undefined;
