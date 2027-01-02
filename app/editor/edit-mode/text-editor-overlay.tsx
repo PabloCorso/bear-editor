@@ -376,7 +376,8 @@ export function TextEditorOverlay() {
             <ToolbarSeparator />
             <DeferredNumberInput
               ariaLabel="Font size"
-              size="md"
+              size="sm"
+              variant="seamless"
               min={MIN_TEXT_SIZE}
               max={MAX_TEXT_SIZE}
               value={options.size}
@@ -680,6 +681,7 @@ function GeometryValue({ label, value }: { label: string; value: number }) {
 function DeferredNumberInput({
   ariaLabel,
   size,
+  variant,
   value,
   min,
   max,
@@ -688,6 +690,7 @@ function DeferredNumberInput({
 }: {
   ariaLabel: string;
   size: "sm" | "md";
+  variant?: "default" | "seamless";
   value: number;
   min: number;
   max: number;
@@ -707,6 +710,8 @@ function DeferredNumberInput({
     <NumberInput
       aria-label={ariaLabel}
       size={size}
+      variant={variant}
+      className="justify-self-end"
       value={draft.value}
       min={min}
       max={max}

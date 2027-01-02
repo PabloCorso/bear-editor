@@ -119,7 +119,6 @@ function DistanceInput({
     <NumberInput
       aria-label="Picture distance"
       size={selection ? "md" : "sm"}
-      stepperLayout="vertical"
       variant="seamless"
       value={draft.value}
       min={MIN_DISTANCE}

@@ -69,7 +69,7 @@ export function GridMenuGroup() {
           smallStep={MIN_GRID_SIZE}
           snapOnStep={false}
           format={{ maximumFractionDigits: 2, useGrouping: false }}
-          className="text-primary"
+          className="w-24 text-primary"
           onValueChange={(size) => {
             if (size !== null && Number.isFinite(size)) setGrid({ size });
           }}

@@ -1069,8 +1069,6 @@ export function PlaySettingsPanel() {
               max={PLAY_MODE_MAX_ZOOM}
               step={0.05}
               format={{ maximumFractionDigits: 2 }}
-              className="w-32 justify-between"
-              inputProps={{ className: "min-w-0 flex-1" }}
               onValueChange={(value) => {
                 if (value !== null && Number.isFinite(value)) {
                   setPlayModeZoom(value);
@@ -1109,8 +1107,6 @@ export function PlaySettingsPanel() {
                 max={MAX_PLAY_FPS_LIMIT}
                 disabled={!playSettings.limitFps}
                 format={{ maximumFractionDigits: 0 }}
-                className="w-32 justify-between"
-                inputProps={{ className: "min-w-0 flex-1" }}
                 onValueChange={(value) => {
                   if (
                     value !== null &&
