@@ -190,6 +190,20 @@ export function PictureToolControl(props: ToolControlButtonProps) {
     }
   }
 
+  function resetPlacementSettings() {
+    setPictureSettings({});
+    if (!pictureTool) return;
+    setToolState<PictureToolState>(
+      defaultTools.picture.id,
+      artworkPropertiesPatch(pictureTool, ({ name }) => {
+        const defaults = all.find((picture) => picture.name === name);
+        return defaults
+          ? { distance: defaults.distance, clip: defaults.clip }
+          : {};
+      }),
+    );
+  }
+
   const pickerItems = pictureSprites.map(({ picture, ...sprite }) => {
     const selected = selection.find(({ name }) => name === picture.name);
     const isSelected = !!selected;
@@ -240,6 +254,7 @@ export function PictureToolControl(props: ToolControlButtonProps) {
     >
       <PictureTexturePicker
         selectionScope={pictureTool?.mode ?? "stamp"}
+        onReset={resetPlacementSettings}
         header={
           <>
             <ArtworkModeButtons toolId={defaultTools.picture.id} />

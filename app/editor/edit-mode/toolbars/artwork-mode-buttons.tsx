@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -23,13 +24,27 @@ export function ArtworkModeButtons({ toolId }: { toolId: string }) {
       toolId === "color",
   );
   const mode = placement?.mode ?? "stamp";
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const strip = scrollRef.current;
+    const selected = strip?.querySelector("[data-checked]");
+    if (!strip || !selected || strip.scrollWidth <= strip.clientWidth) return;
+    const { left, right } = strip.getBoundingClientRect();
+    const bounds = selected.getBoundingClientRect();
+    if (bounds.left < left) strip.scrollLeft += bounds.left - left - 2;
+    else if (bounds.right > right) strip.scrollLeft += bounds.right - right + 2;
+  }, [mode]);
 
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div
+      ref={scrollRef}
+      className="flex max-w-full min-w-0 overflow-x-auto [scrollbar-width:thin]"
+    >
       <SegmentedControl<ArtworkMode>
         aria-label="Placement mode"
         value={mode}
-        className="shrink-0"
+        className="w-max shrink-0"
         onValueChange={(value) => {
           if (value !== mode) {
             getTool(toolId)?.clear?.();

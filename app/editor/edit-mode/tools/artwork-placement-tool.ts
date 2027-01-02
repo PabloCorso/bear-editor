@@ -115,7 +115,7 @@ export function artworkPropertiesPatch(
   state: ArtworkPlacementState | undefined,
   patch:
     | Partial<ArtworkProperties>
-    | ((choice: ArtworkProperties) => Partial<ArtworkProperties>),
+    | ((choice: ArtworkPropertyChoice) => Partial<ArtworkProperties>),
   matches: (choice: ArtworkPropertyChoice) => boolean = () => true,
 ) {
   const update = (choice: ArtworkPropertyChoice) =>
