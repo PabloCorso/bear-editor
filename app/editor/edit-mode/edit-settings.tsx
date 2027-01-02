@@ -652,10 +652,7 @@ function PreferencesSettingsPanel() {
   return (
     <TabsContent value="default-level" className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
-        <SettingsSectionHeading
-          title="Starter template"
-          description="Choose the title and layout for new levels."
-        >
+        <SettingsSectionHeading title="Starter template">
           <Button
             type="button"
             onClick={() => {
@@ -786,10 +783,7 @@ function PreferencesSettingsPanel() {
         )}
       </section>
       <section className="flex flex-col gap-3">
-        <SettingsSectionHeading
-          title="Vertex tool behavior"
-          description="Choose how clicks edit polygons."
-        />
+        <SettingsSectionHeading title="Vertex tool behavior" />
 
         <div className="grid gap-3 sm:grid-cols-2">
           {vertexEdgeClickBehaviors.map((behavior) => {
@@ -817,12 +811,9 @@ function PreferencesSettingsPanel() {
         </div>
       </section>
       <section className="flex flex-col gap-3">
-        <SettingsSectionHeading
-          title="Artwork selection"
-          description="Choose how pictures, textures and colors respond to clicks."
-        />
+        <SettingsSectionHeading title="Picture and texture selection" />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span id="artwork-selection-label" className="text-sm">
+          <span id="picture-selection-label" className="text-sm">
             Click target
           </span>
           <Select
@@ -833,7 +824,7 @@ function PreferencesSettingsPanel() {
             }}
           >
             <SelectTrigger
-              aria-labelledby="artwork-selection-label"
+              aria-labelledby="picture-selection-label"
               className="h-9 w-44 min-w-0 px-3 font-normal"
             >
               <SelectValue />
@@ -850,11 +841,7 @@ function PreferencesSettingsPanel() {
         </div>
       </section>
       <section className="flex flex-col gap-3" aria-labelledby="saving-heading">
-        <SettingsSectionHeading
-          id="saving-heading"
-          title="Saving"
-          description="Choose when to check for level issues."
-        />
+        <SettingsSectionHeading id="saving-heading" title="Saving" />
         <label className="flex items-center justify-between gap-4 text-sm">
           <span>Check topology on save</span>
           <Switch
