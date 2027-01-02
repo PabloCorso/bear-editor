@@ -221,6 +221,9 @@ function VertexToolbar({
           {...defaultTools.vertex}
           name={defaultTools.vertex.variants[variant].name}
           shortcut={defaultTools.vertex.variants[variant].shortcut}
+          className={
+            variant === "cutConnect" ? "[&>span:last-child]:tracking-[-0.075em]" : undefined
+          }
           tooltipSide="right"
           size="sm"
           showLabel

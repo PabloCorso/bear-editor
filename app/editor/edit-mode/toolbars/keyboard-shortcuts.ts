@@ -56,6 +56,7 @@ export function getAdjustmentShortcutKeys(priority: AdjustmentPriority) {
   return [decrease[0], increase[0]];
 }
 
+export const AXIS_LOCK_SHORTCUT = "X";
 export const FIT_TO_VIEW_SHORTCUT = "Z";
 export const TOGGLE_BOUNDS_SHORTCUT = "B";
 export const AI_GUIDE_SHORTCUT = "Shift + A";

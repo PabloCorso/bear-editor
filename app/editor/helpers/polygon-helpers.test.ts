@@ -1,4 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  chooseAxisLock,
+  constrainToAxis,
+  getAxisLockGuide,
+  preserveLockedCoordinate,
+} from "./axis-lock";
 import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
 import type { EditorState } from "../editor-state";
 import { createEditorStore } from "../editor-store";
@@ -706,4 +712,40 @@ describe("Artwork selection navigation", () => {
       }
     },
   );
+});
+
+
+describe("Axis lock", () => {
+  it("chooses the initial dominant axis and keeps it when the pointer changes direction", () => {
+    const origin = { x: 2, y: 3 };
+    const horizontal = chooseAxisLock(origin, { x: 8, y: 4 });
+    expect(horizontal.axis).toBe("horizontal");
+    expect(constrainToAxis({ x: 5, y: 40 }, horizontal)).toEqual({ x: 5, y: 3 });
+
+    const vertical = chooseAxisLock(origin, { x: 1, y: -8 });
+    expect(vertical.axis).toBe("vertical");
+    expect(constrainToAxis({ x: 30, y: 7 }, vertical)).toEqual({ x: 2, y: 7 });
+  });
+
+  it("snaps only the movable coordinate on an off-grid axis", () => {
+    const unsnapped = { x: 4.2, y: 1.3 };
+    const snapped = { x: 4, y: 1 };
+    expect(preserveLockedCoordinate(snapped, unsnapped, {
+      origin: unsnapped, axis: "horizontal",
+    })).toEqual({ x: 4, y: 1.3 });
+    expect(preserveLockedCoordinate(snapped, unsnapped, {
+      origin: unsnapped, axis: "vertical",
+    })).toEqual({ x: 4.2, y: 1 });
+    expect(preserveLockedCoordinate(snapped, unsnapped)).toEqual(snapped);
+  });
+
+  it("draws a dashed guide on the locked world coordinate", () => {
+    const lock = chooseAxisLock({ x: 2, y: 3 }, { x: 8, y: 4 });
+    const guide = getAxisLockGuide(
+      lock, { minX: 0, minY: 0, maxX: 100, maxY: 100 }, 10, "#fff",
+    );
+    expect(guide).toHaveLength(100);
+    expect(guide.every(({ from, to }) => from.y === 3 && to.y === 3)).toBe(true);
+    expect(guide[0].to.x - guide[0].from.x).toBe(0.5);
+  });
 });

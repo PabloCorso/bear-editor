@@ -1,4 +1,5 @@
 import { snapGridTranslation, snapToGrid } from "~/editor/grid";
+import { preserveLockedCoordinate } from "~/editor/helpers/axis-lock";
 import type { EventContext } from "~/editor/helpers/event-handler";
 import type { EditorStore } from "~/editor/editor-store";
 import type { Apple, Picture, Polygon, Position } from "~/editor/elma-types";
@@ -70,7 +71,11 @@ export abstract class Tool<T extends ToolState = ToolState> {
     const state = this.store.getState();
     return (bypass ?? state.gridSnapBypassed)
       ? position
-      : snapToGrid(position, state.grid);
+      : preserveLockedCoordinate(
+          snapToGrid(position, state.grid),
+          position,
+          state.axisLock,
+        );
   }
 
   // Keep one anchor for the whole operation so relative geometry is preserved.
@@ -82,7 +87,11 @@ export abstract class Tool<T extends ToolState = ToolState> {
     const state = this.store.getState();
     return (bypass ?? state.gridSnapBypassed)
       ? delta
-      : snapGridTranslation(anchor, delta, state.grid);
+      : preserveLockedCoordinate(
+          snapGridTranslation(anchor, delta, state.grid),
+          delta,
+          state.axisLock,
+        );
   }
 
   // Lifecycle

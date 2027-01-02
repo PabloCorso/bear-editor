@@ -2315,7 +2315,7 @@ export class SelectTool extends Tool<SelectToolState> {
     shouldConstrain: boolean,
     bypassGrid?: boolean,
   ): void {
-    const { toolState } = this.getState();
+    const { state, toolState } = this.getState();
     if (!toolState) return;
     const rawDelta = {
       x: worldPos.x - this.dragStartPos.x,
@@ -2328,7 +2328,7 @@ export class SelectTool extends Tool<SelectToolState> {
       start: this.dragStartPos,
       current: worldPos,
       constraintDirections: this.dragConstraintDirections,
-      constrain: shouldConstrain,
+      constrain: shouldConstrain && !state.axisLock,
       snap: (anchor, delta) => this.snapTranslation(anchor, delta, bypassGrid),
     });
     const changed = [

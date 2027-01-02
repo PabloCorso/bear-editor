@@ -44,6 +44,7 @@ import {
   TOPOLOGY_CHECK_SHORTCUT,
   LEVEL_PROPERTIES_SHORTCUT,
   formatShortcutCode,
+  AXIS_LOCK_SHORTCUT,
   FIT_TO_VIEW_SHORTCUT,
   TOGGLE_BOUNDS_SHORTCUT,
   getGoToPlayStartShortcut,
@@ -474,6 +475,10 @@ function getShortcutGroups(
               shortcut: "Shift + Drag",
               label: "Move selected vertices along an edge",
             },
+            {
+              shortcut: AXIS_LOCK_SHORTCUT,
+              label: "Hold to lock movement to an axis",
+            },
             ...polygonOperationToolIds.map((operation) => ({
               shortcut: defaultTools[operation].shortcut,
               label:
@@ -554,6 +559,10 @@ function getShortcutGroups(
             {
               shortcut: "Space",
               label: "Flip direction",
+            },
+            {
+              shortcut: AXIS_LOCK_SHORTCUT,
+              label: "Hold to lock the next vertex to an axis",
             },
           ],
         },
@@ -719,6 +728,7 @@ function getShortcutGroups(
           icon: <SpriteIcon className="h-5 w-5" src={toolIcons.appleSprite} />,
           subItems: [
             { shortcut: "Space", label: "Cycle Apple / Killer / Flower" },
+            { shortcut: AXIS_LOCK_SHORTCUT, label: "Hold to lock placement to an axis" },
             {
               shortcut: defaultTools.apple.shortcut,
               label: defaultTools.apple.name,
