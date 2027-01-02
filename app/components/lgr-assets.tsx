@@ -219,8 +219,7 @@ export class LgrAssets {
   }
 
   getAppleAnimationOptions(): AppleAnimation[] {
-    // Animation IDs index the ordered sprite list, including when custom LGRs
-    // skip a QFood filename. Keep both classic animation choices available.
+    // Keep both classic animation choices available even when only QFood1 exists.
     return Array.from(
       { length: Math.max(2, this.getAppleSpriteEntries().length) },
       (_, index) => (index + 1) as AppleAnimation,
@@ -506,19 +505,14 @@ export class LgrAssets {
   }
 
   private getAppleSpriteEntries() {
-    return Object.entries(this.lgrSprites)
-      .flatMap(([name, sprite]) => {
-        const match = /^qfood([1-9])$/i.exec(name);
-        if (!match) return [];
-
-        return [
-          {
-            animation: Number(match[1]) as AppleAnimation,
-            sprite,
-          },
-        ];
-      })
-      .sort((a, b) => a.animation - b.animation);
+    // Classic counts consecutive QFood sprites starting at QFood1.
+    const sprites: { animation: AppleAnimation; sprite: LoadedSprite }[] = [];
+    for (let animation = 1; animation <= 9; animation++) {
+      const sprite = this.lgrSprites[`qfood${animation}`];
+      if (!sprite) break;
+      sprites.push({ animation: animation as AppleAnimation, sprite });
+    }
+    return sprites;
   }
 }
 

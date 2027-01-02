@@ -53,11 +53,11 @@ export class SelectionHitTester {
 
     if (!visibility.objectsSelectable()) return null;
     const groups = [
+      visibility.kindEnabled("flowers") ? state.flowers : [],
+      visibility.kindEnabled("killers") ? state.killers : [],
       visibility.kindEnabled("apples")
         ? state.apples.map((apple) => apple.position)
         : [],
-      visibility.kindEnabled("killers") ? state.killers : [],
-      visibility.kindEnabled("flowers") ? state.flowers : [],
     ];
     for (const objects of groups) {
       const object = findObjectNearPosition(position, objects, threshold);

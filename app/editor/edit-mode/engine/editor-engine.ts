@@ -2261,10 +2261,10 @@ export class EditorEngine {
 
       const objectGroups = [
         visibility.kindEnabled("flowers") ? state.flowers : [],
+        visibility.kindEnabled("killers") ? state.killers : [],
         visibility.kindEnabled("apples")
           ? state.apples.map((apple) => apple.position)
           : [],
-        visibility.kindEnabled("killers") ? state.killers : [],
       ];
       for (const objects of objectGroups) {
         for (let index = objects.length - 1; index >= 0; index--) {

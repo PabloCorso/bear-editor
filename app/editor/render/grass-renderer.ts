@@ -168,7 +168,7 @@ export function composePlayGrass(
   origin: WorldPoint,
 ): GrassTextureComposition[] {
   const { qgrass, variants } = getGrassVariants(lgrAssets, true);
-  if (!qgrass || variants.length === 0) return [];
+  if (!qgrass || variants.length < 2) return [];
 
   const chunks: GrassTextureComposition[] = [];
   for (const vertices of polygons) {
