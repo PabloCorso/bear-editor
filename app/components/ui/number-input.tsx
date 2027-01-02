@@ -60,7 +60,7 @@ export function NumberInput({
             "h-full rounded-none border-0 bg-transparent p-0 text-center text-base tabular-nums focus-visible:focus-ring md:text-sm",
             seamless
               ? size === "sm"
-                ? "w-10 cursor-text"
+                ? "w-11 cursor-text"
                 : "w-12 cursor-text"
               : "flex-1",
             inputClassName,

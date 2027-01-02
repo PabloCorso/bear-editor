@@ -53,7 +53,8 @@ export class SelectionClipboardController {
     state: EditorState,
     selection: SelectToolState,
   ): PastedSelection | null {
-    return this.copy(state, selection) ? this.pasteWithMargin() : null;
+    const margin = state.grid.snap ? state.grid.size : 1;
+    return this.copy(state, selection) ? this.pasteWithMargin(margin) : null;
   }
 
   async copyToSystemClipboard(sourceSessionId: string): Promise<void> {
@@ -102,10 +103,11 @@ export class SelectionClipboardController {
     }
   }
 
-  private pasteWithMargin(): PastedSelection | null {
+  private pasteWithMargin(margin = 1): PastedSelection | null {
     if (!this.clipboard) return null;
     const step = this.pasteCount + 1;
-    const pasted = translateClipboard(this.clipboard, { x: step, y: step });
+    const offset = step * margin;
+    const pasted = translateClipboard(this.clipboard, { x: offset, y: offset });
     if (pasted) this.pasteCount = step;
     return pasted;
   }
