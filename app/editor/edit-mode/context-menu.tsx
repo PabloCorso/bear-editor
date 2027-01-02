@@ -34,6 +34,8 @@ import {
   type SelectToolState,
 } from "~/editor/edit-mode/tools/select-tool";
 import { defaultTools } from "~/editor/edit-mode/tools/default-tools";
+import type { VertexTool } from "./tools/vertex-tool";
+import { getSmoothTargets } from "~/editor/helpers/smooth";
 import {
   AppleArrowIcon,
   AppleToolbar,
@@ -511,6 +513,8 @@ function SelectionContextToolbar({
       }
       canTransform={selectTool?.canTransformSelection() ?? false}
       canSkewOrMirror={selectTool?.canSkewOrMirrorSelection() ?? false}
+      canSmooth={getSmoothTargets(selectToolState.selectedVertices).length > 0}
+      onSmooth={() => getTool<VertexTool>("vertex")?.startSmoothSelection()}
       transforming={Boolean(
         selectToolState.transformMode && !selectToolState.skewMode,
       )}
@@ -919,6 +923,8 @@ function SelectionActionsMenu({
   onSaveAsShape,
   canTransform,
   canSkewOrMirror,
+  canSmooth,
+  onSmooth,
   transforming,
   skewing,
   onSkew,
@@ -949,6 +955,8 @@ function SelectionActionsMenu({
   onSaveAsShape: () => void;
   canTransform: boolean;
   canSkewOrMirror: boolean;
+  canSmooth: boolean;
+  onSmooth: () => void;
   transforming: boolean;
   skewing: boolean;
   onSkew: () => void;
@@ -1031,6 +1039,11 @@ function SelectionActionsMenu({
                         Mirror vertically
                       </DropdownMenuItem>
                     </>
+                  )}
+                  {canSmooth && (
+                    <DropdownMenuItem shortcut="Shift + S" onClick={onSmooth}>
+                      Smooth
+                    </DropdownMenuItem>
                   )}
                 </DropdownMenuGroup>
               </DropdownMenuSubContent>

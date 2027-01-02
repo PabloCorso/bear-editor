@@ -675,7 +675,7 @@ function getShortcutGroups(
         },
         {
           shortcut: defaultTools.vertex.variants.smooth.shortcut,
-          label: defaultTools.vertex.variants.smooth.name,
+          label: "Smooth polygon or selection",
           icon: (
             <VertexIcon {...getVertexIconProps("smooth")} className="h-6 w-6" />
           ),
@@ -689,6 +689,7 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust offset",
             },
+            { shortcut: "Enter", label: "Apply to selection" },
           ],
         },
         {

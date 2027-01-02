@@ -1,6 +1,6 @@
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
 import { layerKindSubject, layerSubjectEnabled } from "~/editor/layer-controls";
-import type { SelectTool } from "./select-tool";
+import type { SelectTool, SelectToolState } from "./select-tool";
 import { SelectionVisibility } from "./selection-visibility";
 import { preserveRoomId } from "~/editor/collaboration/identity";
 import { Tool } from "./tool-interface";
@@ -79,7 +79,8 @@ import {
   MIN_SMOOTH_VERTEX_OFFSET,
   MAX_SMOOTH_VERTEX_OFFSET,
   transformSmoothPolygon,
-  type SmoothResult,
+  getSmoothTargets,
+  type SmoothTarget,
 } from "~/editor/helpers/smooth";
 export const DEFAULT_DRAW_EDGE_LENGTH_PX = 90;
 export const MIN_DRAW_EDGE_LENGTH_PX = 2;
@@ -121,6 +122,13 @@ export type VertexToolState = {
   brushAppleMode?: PipeAppleMode;
   brushAppleDistance?: number;
   brushAppleCount?: number;
+  smoothSelection?: {
+    targets: SmoothTarget[];
+    selection: Pick<
+      SelectToolState,
+      "selectedVertices" | "selectedObjects" | "selectedPictures"
+    >;
+  };
   smoothAmount?: number;
   smoothVertexOffset?: number;
   pipeStart?: boolean;
@@ -222,10 +230,10 @@ export class VertexTool extends Tool<VertexToolState> {
   private drawDragged = false;
   private drawEndpoint?: Position;
   private smoothCache?: {
-    source: Polygon;
+    targets: SmoothTarget[];
     amount: number;
     vertexOffset: number;
-    result: SmoothResult;
+    previews: { source: Polygon; polygon: Polygon }[];
   };
 
   private pipeCountDigits = "";
@@ -244,6 +252,7 @@ export class VertexTool extends Tool<VertexToolState> {
   }
 
   onActivate(variant?: VertexToolVariant): void {
+    this.smoothCache = undefined;
     this.cutPointer = undefined;
     this.cutPreview = undefined;
     this.frameTarget = undefined;
@@ -257,6 +266,7 @@ export class VertexTool extends Tool<VertexToolState> {
       editingPolygon: undefined,
       variant: nextVariant,
       previewAutoGrassAll: false,
+      smoothSelection: undefined,
       cutConnectError: undefined,
       pipeStart: false,
       pipeFlower: false,
@@ -280,6 +290,7 @@ export class VertexTool extends Tool<VertexToolState> {
   }
 
   clear(): void {
+    this.smoothCache = undefined;
     this.cutPointer = undefined;
     this.cutPreview = undefined;
     this.resetDrawGesture();
@@ -293,6 +304,7 @@ export class VertexTool extends Tool<VertexToolState> {
       editPivot: undefined,
       variant: currentVariant,
       previewAutoGrassAll: false,
+      smoothSelection: undefined,
       cutConnectError: undefined,
       pipeStart: false,
       pipeFlower: false,
@@ -339,32 +351,108 @@ export class VertexTool extends Tool<VertexToolState> {
     });
   }
 
-  getSmoothPreview(position?: Position) {
-    const { state, toolState } = this.getState();
-    if (toolState?.variant !== "smooth" || (!position && !state.mouseOnCanvas))
-      return null;
-    const source = findPolygonEdgeNearPosition(
-      position ?? state.mousePosition,
-      new SelectionVisibility(state).selectablePolygons(),
-      selectionThresholds.polygonEdge / state.zoom,
+  startSmoothSelection(): boolean {
+    const { state } = this.getState();
+    if (state.activeToolId !== "select") return false;
+    const select = state.actions.getToolState<SelectToolState>("select");
+    if (!select) return false;
+    const visibility = new SelectionVisibility(state);
+    const targets = getSmoothTargets(select.selectedVertices).filter(
+      ({ source }) =>
+        state.polygons.includes(source) && visibility.polygonSelectable(source),
     );
-    if (!source) return null;
+    if (!targets.length) return false;
+    const selection = {
+      selectedVertices: select.selectedVertices,
+      selectedObjects: select.selectedObjects,
+      selectedPictures: select.selectedPictures,
+    };
+    state.actions.activateTool(this.meta.id, "smooth");
+    this.getState().setToolState({ smoothSelection: { targets, selection } });
+    return true;
+  }
+
+  getSmoothPreviews(position?: Position) {
+    const { state, toolState } = this.getState();
+    if (toolState?.variant !== "smooth") return [];
+    const visibility = new SelectionVisibility(state);
+    let targets = toolState.smoothSelection?.targets;
+    if (targets) {
+      // Do not apply a stale preview if a polygon changed or became unselectable.
+      if (
+        targets.some(
+          ({ source }) =>
+            !state.polygons.includes(source) || !visibility.polygonSelectable(source),
+        )
+      ) return [];
+    } else {
+      if (!position && !state.mouseOnCanvas) return [];
+      const source = findPolygonEdgeNearPosition(
+        position ?? state.mousePosition,
+        visibility.selectablePolygons(),
+        selectionThresholds.polygonEdge / state.zoom,
+      );
+      if (!source) return [];
+      targets = [{ source }];
+    }
     const amount = toolState.smoothAmount ?? DEFAULT_SMOOTH_AMOUNT;
     const vertexOffset =
       toolState.smoothVertexOffset ?? DEFAULT_SMOOTH_VERTEX_OFFSET;
+    const cache = this.smoothCache;
     if (
-      this.smoothCache?.source !== source ||
-      this.smoothCache.amount !== amount ||
-      this.smoothCache.vertexOffset !== vertexOffset
+      !cache ||
+      cache.amount !== amount ||
+      cache.vertexOffset !== vertexOffset ||
+      cache.targets.length !== targets.length ||
+      targets.some(
+        (target, i) =>
+          cache.targets[i].source !== target.source ||
+          cache.targets[i].selected !== target.selected,
+      )
     ) {
       this.smoothCache = {
-        source,
+        targets,
         amount,
         vertexOffset,
-        result: transformSmoothPolygon(source, amount, vertexOffset),
+        previews: targets.map(({ source, selected }) => ({
+          source,
+          ...transformSmoothPolygon(source, amount, vertexOffset, selected),
+        })),
       };
     }
-    return { source, ...this.smoothCache.result };
+    return this.smoothCache!.previews;
+  }
+
+  applySmoothSelection(): void {
+    const { state, toolState } = this.getState();
+    if (toolState?.variant !== "smooth" || !toolState.smoothSelection) return;
+    const changed = this.getSmoothPreviews().filter(
+      ({ source, polygon }) => source !== polygon,
+    );
+    if (!changed.length) return;
+    const replacements = new Map(
+      changed.map(({ source, polygon }) => [
+        source,
+        preserveRoomId(source, polygon),
+      ] as const),
+    );
+    this.runEdit(() => {
+      state.actions.setPolygons(
+        state.polygons.map((polygon) => replacements.get(polygon) ?? polygon),
+      );
+    });
+    state.actions.activateTool("select");
+  }
+
+  cancelSmoothSelection(): void {
+    const { state, toolState } = this.getState();
+    const selection = toolState?.smoothSelection?.selection;
+    if (!selection) return;
+    state.actions.activateTool("select");
+    const restored =
+      new SelectionVisibility(this.getState().state).reconcile(selection) ??
+      selection;
+    state.actions.setToolState<SelectToolState>("select", restored);
   }
 
   adjustSmoothAmount(delta: number): void {
@@ -896,7 +984,11 @@ export class VertexTool extends Tool<VertexToolState> {
       return true;
 
     if (toolState.variant === "smooth") {
-      const preview = this.getSmoothPreview(context.worldPos);
+      if (toolState.smoothSelection) {
+        this.applySmoothSelection();
+        return true;
+      }
+      const [preview] = this.getSmoothPreviews(context.worldPos);
       if (preview && preview.polygon !== preview.source) {
         this.runEdit(() =>
           this.replacePolygon(preview.source, preview.polygon),
@@ -1025,6 +1117,22 @@ export class VertexTool extends Tool<VertexToolState> {
   onKeyDown(event: KeyboardEvent, _context: EventContext): boolean {
     const { toolState, setToolState } = this.getState();
     if (!toolState) return false;
+
+    if (
+      toolState.variant === "smooth" &&
+      toolState.smoothSelection &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.isComposing
+    ) {
+      if (event.key === "Enter" || event.key === "Escape") {
+        if (event.key === "Enter") this.applySmoothSelection();
+        else this.cancelSmoothSelection();
+        event.preventDefault();
+        return true;
+      }
+    }
 
     const primary = getAdjustmentDelta(event.key, "primary");
     const secondary = getAdjustmentDelta(event.key, "secondary");
@@ -1271,6 +1379,7 @@ export class VertexTool extends Tool<VertexToolState> {
         setToolState({
           drawingPolygon: { ...toolState.drawingPolygon, grass: targetGrass },
           variant: targetVariant,
+          smoothSelection: undefined,
         });
       }
       return true;
@@ -1478,27 +1587,29 @@ export class VertexTool extends Tool<VertexToolState> {
 
     if (toolState.variant === "smooth") {
       if (toolState.previewAutoGrassAll) return [];
-      const preview = this.getSmoothPreview();
-      if (!preview) return [];
-      const vertices = preview.polygon.vertices;
-      return [
-        {
-          type: "polyline",
-          points: [...vertices, vertices[0]],
-          color: preview.polygon.grass ? colors.grass : uiColors.boundsSelected,
-          width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
-          opacity: 0.85,
+      return this.getSmoothPreviews().flatMap(
+        (preview): WorldRenderOverlayItem[] => {
+          const vertices = preview.polygon.vertices;
+          return [
+            {
+              type: "polyline",
+              points: [...vertices, vertices[0]],
+              color: preview.polygon.grass ? colors.grass : uiColors.boundsSelected,
+              width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
+              opacity: 0.85,
+            },
+            ...vertices
+              .filter((vertex) => isPointVisible(vertex, viewportRect))
+              .map((vertex) =>
+                createDraftHandleOverlay(
+                  vertex,
+                  uiSelectionHandle.halfWidthPx / state.zoom,
+                  uiSelectionHandle.strokeWidthPx / state.zoom,
+                ),
+              ),
+          ];
         },
-        ...vertices
-          .filter((vertex) => isPointVisible(vertex, viewportRect))
-          .map((vertex) =>
-            createDraftHandleOverlay(
-              vertex,
-              uiSelectionHandle.halfWidthPx / state.zoom,
-              uiSelectionHandle.strokeWidthPx / state.zoom,
-            ),
-          ),
-      ];
+      );
     }
 
     if (toolState.variant === "draw") {
