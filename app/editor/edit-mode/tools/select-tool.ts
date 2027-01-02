@@ -111,6 +111,7 @@ import {
 } from "~/editor/helpers/selection-transform";
 
 export type MirrorSelectionDirection = "horizontal" | "vertical";
+export type AdjacentPictureDirection = "behind" | "above";
 
 const KEYBOARD_NUDGE_STEP = 0.1;
 const KEYBOARD_NUDGE_MULTIPLIER = 10;
@@ -2029,8 +2030,10 @@ export class SelectTool extends Tool<SelectToolState> {
     return true;
   }
 
-  private selectAdjacentPicture(direction: "behind" | "above"): void {
-    const { state, toolState, setToolState } = this.getState();
+  private getAdjacentPicture(
+    direction: AdjacentPictureDirection,
+  ): Picture | undefined {
+    const { state, toolState } = this.getState();
     if (
       !toolState ||
       toolState.selectedPictures.length !== 1 ||
@@ -2052,9 +2055,18 @@ export class SelectTool extends Tool<SelectToolState> {
       (picture) => picture.position === toolState.selectedPictures[0],
     );
     if (index === -1) return;
-    const adjacent = ordered[index + (direction === "behind" ? 1 : -1)];
+    return ordered[index + (direction === "behind" ? 1 : -1)];
+  }
+
+  public canSelectAdjacentPicture(direction: AdjacentPictureDirection): boolean {
+    return Boolean(this.getAdjacentPicture(direction));
+  }
+
+  public selectAdjacentPicture(direction: AdjacentPictureDirection): void {
+    const adjacent = this.getAdjacentPicture(direction);
     if (!adjacent) return;
 
+    const { setToolState } = this.getState();
     this.transformFrame = null;
     this.transformOrigin = null;
     setToolState({

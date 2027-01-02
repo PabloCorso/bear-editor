@@ -670,6 +670,8 @@ describe("Artwork selection navigation", () => {
         expect(event.defaultPrevented).toBe(true);
       };
       try {
+        expect(tool.canSelectAdjacentPicture("above")).toBe(false);
+        expect(tool.canSelectAdjacentPicture("behind")).toBe(true);
         press(false);
         expect(selection()).toEqual([front.position]);
         press(true);
@@ -682,11 +684,21 @@ describe("Artwork selection navigation", () => {
         expect(selection()).toEqual([back.position]);
         press(false);
         expect(selection()).toEqual([sameLayer.position]);
+        expect(tool.canSelectAdjacentPicture("behind")).toBe(true);
+        tool.selectAdjacentPicture("behind");
+        expect(selection()).toEqual([back.position]);
+        expect(tool.canSelectAdjacentPicture("behind")).toBe(false);
+        expect(tool.canSelectAdjacentPicture("above")).toBe(true);
+        tool.selectAdjacentPicture("above");
+        expect(selection()).toEqual([sameLayer.position]);
         expect(store.getState().pictures).toBe(pictures);
         expect(store.history.state.getState()).toBe(history);
         actions.setToolState<SelectToolState>("select", {
           selectedPictures: [front.position, back.position],
         });
+        expect(tool.canSelectAdjacentPicture("above")).toBe(false);
+        expect(tool.canSelectAdjacentPicture("behind")).toBe(false);
+        tool.selectAdjacentPicture("behind");
         press(false);
         expect(selection()).toEqual([front.position, back.position]);
       } finally {

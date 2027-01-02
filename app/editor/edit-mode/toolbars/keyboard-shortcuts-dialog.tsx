@@ -429,11 +429,11 @@ function getShortcutGroups(
             },
             {
               shortcut: `${alternateModifier} + [`,
-              label: "Select picture behind",
+              label: "Select behind",
             },
             {
               shortcut: `${alternateModifier} + ]`,
-              label: "Select picture above",
+              label: "Select above",
             },
             {
               shortcut: "Right click",
