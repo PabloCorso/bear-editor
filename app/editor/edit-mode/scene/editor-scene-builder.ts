@@ -256,27 +256,6 @@ function getDrawItemQueue(
   }
   return [
     ...pictureItems,
-    ...(showAnyObjects && layerKindVisible(layers, "killers")
-      ? (
-          drafts.replacementContent?.killers ??
-          withDraftItems(state.killers, drafts.killers)
-        )
-          .filter(
-            (killer) => !viewportRect || isPointVisible(killer, viewportRect),
-          )
-          .map((killer) => ({
-            type: "object" as const,
-            objectKind: "killer" as const,
-            ...DEFAULT_DISTANCE_AND_CLIP,
-            position: killer,
-            layerFade: layerKindOpacity(layers, "killers"),
-            showBounds: showObjectBounds,
-            boundsLineWidth: idleBoundsLineWidth,
-            boundsColor: idleBoundsColor,
-            boundsOpacity:
-              idleBoundsOpacity * layerKindOpacity(layers, "killers"),
-          }))
-      : []),
     ...(showAnyObjects && layerKindVisible(layers, "apples")
       ? (
           drafts.replacementContent?.apples ??
@@ -299,6 +278,27 @@ function getDrawItemQueue(
             boundsColor: idleBoundsColor,
             boundsOpacity:
               idleBoundsOpacity * layerKindOpacity(layers, "apples"),
+          }))
+      : []),
+    ...(showAnyObjects && layerKindVisible(layers, "killers")
+      ? (
+          drafts.replacementContent?.killers ??
+          withDraftItems(state.killers, drafts.killers)
+        )
+          .filter(
+            (killer) => !viewportRect || isPointVisible(killer, viewportRect),
+          )
+          .map((killer) => ({
+            type: "object" as const,
+            objectKind: "killer" as const,
+            ...DEFAULT_DISTANCE_AND_CLIP,
+            position: killer,
+            layerFade: layerKindOpacity(layers, "killers"),
+            showBounds: showObjectBounds,
+            boundsLineWidth: idleBoundsLineWidth,
+            boundsColor: idleBoundsColor,
+            boundsOpacity:
+              idleBoundsOpacity * layerKindOpacity(layers, "killers"),
           }))
       : []),
     ...(showAnyObjects && layerKindVisible(layers, "flowers")
