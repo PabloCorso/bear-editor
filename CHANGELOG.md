@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2027-01-02
 
+- Match Classic playtesting behavior for simultaneous flower and killer contacts and finish-time precision ([#105](https://github.com/PabloCorso/bear-editor/issues/105)).
 - Improve level opening and folder permission handling, with clearer errors and a reconnect option in Settings ([#196](https://github.com/PabloCorso/bear-editor/issues/196)) @Sla.
 - Improve editor responsiveness and playtest frame pacing, and speed up in-session restarts ([#191](https://github.com/PabloCorso/bear-editor/issues/191)) @Sla.
 - Add an optional playtesting setting to show collected apples at reduced opacity ([#189](https://github.com/PabloCorso/bear-editor/issues/189)) @Sla.
