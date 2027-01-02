@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2027-01-02
 
+- Match Classic object layering in the editor and improve custom LGR apple animation and grass rendering in play mode ([#107](https://github.com/PabloCorso/bear-editor/issues/107)).
 - Keep the active polygon tool when opening or closing the polygon tools menu ([#209](https://github.com/PabloCorso/bear-editor/pull/209)).
 - Add QuickGrass and Clear grass shortcuts, and apply AutoGrass to a single continuous surface with Ctrl/Cmd + Click ([#192](https://github.com/PabloCorso/bear-editor/issues/192), [#194](https://github.com/PabloCorso/bear-editor/issues/194)) @Sla.
 - Fix flickering lines along textured grass while zooming and panning.
