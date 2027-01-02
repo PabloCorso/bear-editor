@@ -40,13 +40,11 @@ import {
 
 export function VertexToolControl(props: ToolControlButtonProps) {
   const activeToolId = useEditor((state) => state.activeToolId);
-  const vertexTool = useEditorToolState<VertexToolState>(
-    defaultTools.vertex.id,
-  );
   const { activateTool } = useEditorActions();
-  const isNormalVertexActive =
-    activeToolId === defaultTools.vertex.id &&
-    (!vertexTool?.variant || vertexTool.variant === "normal");
+  const isPolygonToolActive =
+    activeToolId === defaultTools.vertex.id ||
+    isPolygonBooleanTool(activeToolId) ||
+    activeToolId === defaultTools.hiddenPassage.id;
 
   return (
     <ToolControlMenu
@@ -54,17 +52,14 @@ export function VertexToolControl(props: ToolControlButtonProps) {
       button={
         <ToolControlButton
           {...props}
+          id={undefined}
           name="Vertex tools"
           onClick={() => {
-            if (!isNormalVertexActive) {
+            if (!isPolygonToolActive) {
               activateTool(defaultTools.vertex.id, "normal");
             }
           }}
-          isActive={
-            activeToolId === defaultTools.vertex.id ||
-            isPolygonBooleanTool(activeToolId) ||
-            activeToolId === defaultTools.hiddenPassage.id
-          }
+          isActive={isPolygonToolActive}
         >
           <VertexIcon {...getVertexIconProps("normal")} />
         </ToolControlButton>
