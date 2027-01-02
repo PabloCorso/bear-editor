@@ -15,6 +15,7 @@ import {
 import { getTopologyOverlays } from "../scene/topology-overlays";
 import {
   getPictureSelectionSegments,
+  hitsPictureSelectionHandle,
   resolvePictureAtPosition,
   usesRectangularPictureBounds,
 } from "~/editor/helpers/picture-selection";
@@ -1854,7 +1855,7 @@ export class EditorEngine {
     let lastFitToViewTrigger = state.fitToViewTrigger;
     let lastCurrentTool = state.activeToolId;
 
-    this.unsubscribeStore = this.store.subscribe((state) => {
+    this.unsubscribeStore = this.store.subscribe((state, previous) => {
       const currentTrigger = state.fitToViewTrigger;
       if (currentTrigger !== lastFitToViewTrigger) {
         lastFitToViewTrigger = currentTrigger;
@@ -1877,6 +1878,13 @@ export class EditorEngine {
         }
       }
 
+      if (
+        state.pictureSelectionMode !== previous.pictureSelectionMode &&
+        state.activeToolId === "select" &&
+        state.mouseOnCanvas
+      ) {
+        this.updateSelectHoverState(state, state.mousePosition);
+      }
       this.requestRender();
     });
   }
@@ -2086,13 +2094,23 @@ export class EditorEngine {
 
       const { width, height } = pictureDimensions;
       const { x, y } = picture.position;
+      const mode = state.pictureSelectionMode;
+      const restricted = mode === "border" || mode === "anchor";
       if (
-        !isPointInRect(worldPos, {
-          minX: x,
-          minY: y,
-          maxX: x + width,
-          maxY: y + height,
-        })
+        restricted
+          ? !hitsPictureSelectionHandle(
+              worldPos,
+              picture.position,
+              pictureDimensions,
+              mode,
+              state.zoom,
+            )
+          : !isPointInRect(worldPos, {
+              minX: x,
+              minY: y,
+              maxX: x + width,
+              maxY: y + height,
+            })
       ) {
         continue;
       }
@@ -2114,6 +2132,7 @@ export class EditorEngine {
         : isSelected &&
           !this.isPicturePixelVisibleInRegion(state, picture, worldPos);
       if (
+        !restricted &&
         !isVisible &&
         !usesRectangularPictureBounds(picture) &&
         !hitsPictureBounds
@@ -2416,6 +2435,8 @@ export class EditorEngine {
             const outlineSegments = getPictureSelectionSegments(
               picture,
               this.lgrAssets,
+              state.pictureSelectionMode,
+              state.zoom,
             );
             if (outlineSegments && outlineSegments.length > 0) {
               overlays.push(
@@ -2456,6 +2477,8 @@ export class EditorEngine {
       const outlineSegments = getPictureSelectionSegments(
         picture,
         this.lgrAssets,
+        state.pictureSelectionMode,
+        state.zoom,
       );
       if (outlineSegments && outlineSegments.length > 0) {
         overlays.push(

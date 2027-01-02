@@ -20,6 +20,7 @@ import type {
 import type { LevelVisibilitySettings } from "./level-visibility";
 import type {
   CameraNavigation,
+  PictureSelectionMode,
   VertexEdgeClickBehavior,
 } from "./editor-preference-types";
 import type { FillSpill } from "./helpers/fill-spill";
@@ -118,6 +119,7 @@ export type EditorState = EditorHistoryContent & {
   layerControls: LayerControls;
   playSettings: PlaySettings;
   vertexEdgeClickBehavior: VertexEdgeClickBehavior;
+  pictureSelectionMode: PictureSelectionMode;
   experimentalPolygonTools: boolean;
   showLegacyScanlines: boolean;
   cameraNavigation: CameraNavigation;
@@ -234,6 +236,7 @@ export type EditorState = EditorHistoryContent & {
     setGridSnapBypassed: (bypassed: boolean) => void;
     setShapeAnchor: (shapeId: string, anchor: PlacementAnchor) => void;
     setArtworkAnchor: (anchor: PlacementAnchor) => void;
+    setPictureSelectionMode: (mode: PictureSelectionMode) => void;
     setFillSpill: (spill: FillSpill) => void;
     setAutoGrassOptions: (options: Partial<AutoGrassOptions>) => void;
     toggleLevelVisibility: (key: keyof LevelVisibilitySettings) => void;

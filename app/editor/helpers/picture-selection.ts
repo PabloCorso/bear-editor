@@ -1,6 +1,8 @@
 import { isColorSpriteName } from "~/components/standard-sprites";
 import type { LgrAssets } from "~/components/lgr-assets";
 import type { Picture, Position } from "~/editor/elma-types";
+import type { PictureSelectionMode } from "~/editor/editor-preference-types";
+import { selectionThresholds, uiSelectionHandle } from "~/editor/constants";
 import {
   getPictureWorldDimensions,
   getPictureWorldOutlineSegments,
@@ -31,20 +33,55 @@ export function usesRectangularPictureBounds(picture: PictureAsset): boolean {
   );
 }
 
+/** Special click targets use a fixed screen-space tolerance on both sides of
+ * the visible handle, independent of clipping or transparent pixels. */
+export function hitsPictureSelectionHandle(
+  point: Position,
+  position: Position,
+  size: { width: number; height: number },
+  mode: "border" | "anchor",
+  zoom: number,
+): boolean {
+  const x = point.x - position.x;
+  const y = point.y - position.y;
+  const tolerance = selectionThresholds.polygonEdge / zoom;
+  if (mode === "anchor") return Math.hypot(x, y) <= tolerance;
+
+  const { width, height } = size;
+  const outsideX = Math.max(0, -x, x - width);
+  const outsideY = Math.max(0, -y, y - height);
+  const distance =
+    outsideX || outsideY
+      ? Math.hypot(outsideX, outsideY)
+      : Math.min(x, y, width - x, height - y);
+  return distance <= tolerance;
+}
+
 export function getPictureSelectionSegments(
   picture: PictureAsset & { position: Position },
   assets: LgrAssets | null,
+  mode: PictureSelectionMode = "default",
+  zoom = 1,
 ): Position[][] | null {
-  if (!usesRectangularPictureBounds(picture))
+  if (mode === "default" && !usesRectangularPictureBounds(picture))
     return getPictureWorldOutlineSegments(picture, assets);
   const size = getPictureWorldDimensions(picture, assets);
   if (!size) return null;
   const { x, y } = picture.position;
-  const corners = [
-    { x, y },
-    { x: x + size.width, y },
-    { x: x + size.width, y: y + size.height },
-    { x, y: y + size.height },
-  ];
+  const half = uiSelectionHandle.halfWidthPx / zoom;
+  const corners =
+    mode === "anchor"
+      ? [
+          { x: x - half, y: y - half },
+          { x: x + half, y: y - half },
+          { x: x + half, y: y + half },
+          { x: x - half, y: y + half },
+        ]
+      : [
+          { x, y },
+          { x: x + size.width, y },
+          { x: x + size.width, y: y + size.height },
+          { x, y: y + size.height },
+        ];
   return corners.map((from, index) => [from, corners[(index + 1) % 4]]);
 }

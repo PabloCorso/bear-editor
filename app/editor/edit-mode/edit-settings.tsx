@@ -67,6 +67,7 @@ import {
   defaultCameraNavigation,
   MAX_WHEEL_ZOOM_SPEED,
   MIN_WHEEL_ZOOM_SPEED,
+  type PictureSelectionMode,
   type VertexEdgeClickBehavior,
 } from "~/editor/editor-preference-types";
 import { cn, useModifier } from "~/utils/misc";
@@ -586,6 +587,15 @@ function PreferencesSettingsPanel() {
   const customDefaultLevelTemplate = useCustomDefaultLevelTemplate();
   const setCustomDefaultLevelTemplate = useSetCustomDefaultLevelTemplate();
   const vertexEdgeClickBehavior = useVertexEdgeClickPreference();
+  const pictureSelectionMode = useEditor((state) => state.pictureSelectionMode);
+  const pictureSelectionOptions: {
+    value: PictureSelectionMode;
+    label: string;
+  }[] = [
+    { value: "default", label: "Default" },
+    { value: "border", label: "Border only" },
+    { value: "anchor", label: "Top-left point only" },
+  ];
   const experimentalPolygonTools = useEditor(
     (state) => state.experimentalPolygonTools,
   );
@@ -804,6 +814,39 @@ function PreferencesSettingsPanel() {
               </button>
             );
           })}
+        </div>
+      </section>
+      <section className="flex flex-col gap-3">
+        <SettingsSectionHeading
+          title="Artwork selection"
+          description="Choose how pictures, textures and colors respond to clicks."
+        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span id="artwork-selection-label" className="text-sm">
+            Click target
+          </span>
+          <Select
+            value={pictureSelectionMode}
+            items={pictureSelectionOptions}
+            onValueChange={(value) => {
+              if (value) store.getState().actions.setPictureSelectionMode(value);
+            }}
+          >
+            <SelectTrigger
+              aria-labelledby="artwork-selection-label"
+              className="h-9 w-44 min-w-0 px-3 font-normal"
+            >
+              <SelectValue />
+              <SelectTriggerIcon />
+            </SelectTrigger>
+            <SelectContent>
+              {pictureSelectionOptions.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </section>
       <section className="flex flex-col gap-3" aria-labelledby="saving-heading">
@@ -1242,6 +1285,7 @@ function LevelPresetPreview({
               playModeZoom: DEFAULT_PLAY_MODE_ZOOM,
               playSettings: defaultPlaySettings,
               vertexEdgeClickBehavior: "default",
+              pictureSelectionMode: "default",
               experimentalPolygonTools: false,
               autoGrassOptions: defaultAutoGrassOptions,
               artworkAnchor: "center",
