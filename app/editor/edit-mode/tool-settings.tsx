@@ -134,13 +134,10 @@ function VertexShapeSettings() {
           max={MAX_PIPE_WIDTH_PX}
           onChange={(pipeWidthPx) => update({ pipeWidthPx })}
         />
-        <label className="flex items-center justify-between gap-2 text-xs text-secondary">
-          Auto merge
-          <Switch
-            checked={vertex?.pipeAutoMerge !== false}
-            onCheckedChange={(pipeAutoMerge) => update({ pipeAutoMerge })}
-          />
-        </label>
+        <AutoMergeSetting
+          checked={vertex?.pipeAutoMerge !== false}
+          onCheckedChange={(pipeAutoMerge) => update({ pipeAutoMerge })}
+        />
         <ChoiceSetting
           label="Apples"
           name="Pipe apple placement"
@@ -198,12 +195,14 @@ function VertexShapeSettings() {
           update({
             brushEdgeLengthPx: DEFAULT_DRAW_EDGE_LENGTH_PX,
             brushWidthPx: DEFAULT_PIPE_WIDTH_PX,
+            brushAutoMerge: true,
             brushAppleMode: "none",
             brushAppleDistance: DEFAULT_PIPE_APPLE_DISTANCE,
             brushAppleCount: DEFAULT_PIPE_APPLE_COUNT,
           })
         }
         isDefault={
+          vertex?.brushAutoMerge !== false &&
           (vertex?.brushEdgeLengthPx ?? DEFAULT_DRAW_EDGE_LENGTH_PX) ===
             DEFAULT_DRAW_EDGE_LENGTH_PX &&
           (vertex?.brushWidthPx ?? DEFAULT_PIPE_WIDTH_PX) ===
@@ -230,6 +229,10 @@ function VertexShapeSettings() {
           min={MIN_PIPE_WIDTH_PX}
           max={MAX_PIPE_WIDTH_PX}
           onChange={(brushWidthPx) => update({ brushWidthPx })}
+        />
+        <AutoMergeSetting
+          checked={vertex?.brushAutoMerge !== false}
+          onCheckedChange={(brushAutoMerge) => update({ brushAutoMerge })}
         />
         <ChoiceSetting
           label="Apples"
@@ -362,6 +365,21 @@ function ToolSettingsSection({
         </div>
       </CollapsiblePanel>
     </Collapsible>
+  );
+}
+
+function AutoMergeSetting({
+  checked,
+  onCheckedChange,
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-2 text-xs text-secondary">
+      Auto merge
+      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+    </label>
   );
 }
 
