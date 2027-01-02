@@ -595,11 +595,24 @@ export function ToolInfo() {
     const amount = vertex.smoothAmount ?? DEFAULT_SMOOTH_AMOUNT;
     const vertexOffset =
       vertex.smoothVertexOffset ?? DEFAULT_SMOOTH_VERTEX_OFFSET;
-    const preview = getActiveTool<VertexTool>()?.getSmoothPreview();
+    const smoothTool = getActiveTool<VertexTool>();
+    const previews = smoothTool?.getSmoothPreviews() ?? [];
+    const selection = Boolean(vertex.smoothSelection);
+    const before = previews.reduce(
+      (sum, preview) => sum + preview.beforeVertexCount,
+      0,
+    );
+    const after = previews.reduce(
+      (sum, preview) => sum + preview.afterVertexCount,
+      0,
+    );
     const amountLabel =
       amount > 0 ? "Round corners" : amount < 0 ? "Simplify" : "No change";
     return (
-      <CanvasTipGroup title="Smooth" aria-label="Active tool info">
+      <CanvasTipGroup
+        title={selection ? "Smooth selection" : "Smooth"}
+        aria-label="Active tool info"
+      >
         <CanvasTipNumberControl
           label={amountLabel}
           accessibleLabel={`${amountLabel.toLowerCase()} level`}
@@ -621,10 +634,36 @@ export function ToolInfo() {
             getActiveTool<VertexTool>()?.adjustSmoothVertexOffset(delta)
           }
         />
-        {preview && (
+        {previews.length > 0 && (
           <CanvasTipSegment>
-            {preview.source.vertices.length} → {preview.polygon.vertices.length}{" "}
-            vertices
+            {before} → {after} vertices
+          </CanvasTipSegment>
+        )}
+        {selection && (
+          <CanvasTipSegment>
+            <IconButton
+              size="sm"
+              className="size-6"
+              aria-label="Apply smoothing"
+              title="Apply smoothing (Enter)"
+              onPointerDown={(event) => event.preventDefault()}
+              disabled={
+                !previews.some(({ source, polygon }) => source !== polygon)
+              }
+              onClick={() => smoothTool?.applySmoothSelection()}
+            >
+              <CheckIcon />
+            </IconButton>
+            <IconButton
+              size="sm"
+              className="size-6"
+              aria-label="Cancel smoothing"
+              title="Cancel smoothing"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => smoothTool?.cancelSmoothSelection()}
+            >
+              <XIcon />
+            </IconButton>
           </CanvasTipSegment>
         )}
       </CanvasTipGroup>

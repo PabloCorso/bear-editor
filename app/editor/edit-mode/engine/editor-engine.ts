@@ -1278,7 +1278,12 @@ export class EditorEngine {
         (state.activeToolId !== defaultTools.vertex.id ||
           vertexState?.variant !== variant)
       ) {
-        state.actions.activateTool(defaultTools.vertex.id, variant);
+        if (
+          variant !== "smooth" ||
+          !state.actions.getTool<VertexTool>("vertex")?.startSmoothSelection()
+        ) {
+          state.actions.activateTool(defaultTools.vertex.id, variant);
+        }
       }
       event.preventDefault();
       return;

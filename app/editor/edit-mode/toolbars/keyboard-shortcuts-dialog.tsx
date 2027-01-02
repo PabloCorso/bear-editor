@@ -514,6 +514,14 @@ function getShortcutGroups(
               label: "Snap rotation to 45°",
             },
             {
+              shortcut: "M",
+              label: "Mirror horizontally",
+            },
+            {
+              shortcut: "Shift + M",
+              label: "Mirror vertically",
+            },
+            {
               shortcut: `${modifier} + ]`,
               label: "Bring picture forward",
             },
@@ -675,7 +683,7 @@ function getShortcutGroups(
         },
         {
           shortcut: defaultTools.vertex.variants.smooth.shortcut,
-          label: defaultTools.vertex.variants.smooth.name,
+          label: "Smooth polygon or selection",
           icon: (
             <VertexIcon {...getVertexIconProps("smooth")} className="h-6 w-6" />
           ),
@@ -689,6 +697,7 @@ function getShortcutGroups(
               shortcut: getAdjustmentShortcutKeys("secondary"),
               label: "Adjust offset",
             },
+            { shortcut: "Enter", label: "Apply to selection" },
           ],
         },
         {
