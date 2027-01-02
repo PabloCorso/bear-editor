@@ -3,6 +3,7 @@ import type { ReferenceImage } from "../reference-images";
 import type { BikeCoords } from "~/editor/kuski-geometry";
 import type { Gravity } from "~/editor/elma-types";
 import type { WorldRect } from "~/editor/render/world-geometry";
+import type { PictureSelectionMode } from "~/editor/editor-preference-types";
 
 export type WorldPoint = {
   x: number;
@@ -56,6 +57,7 @@ export type WorldRenderPictureItem = {
   boundsLineWidth?: number;
   boundsColor?: string;
   boundsOpacity?: number;
+  selectionMode?: PictureSelectionMode;
   cacheKey?: object;
 };
 

@@ -243,6 +243,7 @@ export function createEditorStore({
       vertexEdgeClickBehavior:
         initialPreferences?.vertexEdgeClickBehavior ??
         ("default" as VertexEdgeClickBehavior),
+      pictureSelectionMode: initialPreferences?.pictureSelectionMode ?? "default",
       experimentalPolygonTools:
         initialPreferences?.experimentalPolygonTools ?? false,
       showLegacyScanlines:
@@ -714,6 +715,8 @@ export function createEditorStore({
             shapeAnchors: { ...state.shapeAnchors, [shapeId]: anchor },
           })),
         setArtworkAnchor: (artworkAnchor) => set({ artworkAnchor }),
+        setPictureSelectionMode: (pictureSelectionMode) =>
+          set({ pictureSelectionMode }),
         setFillSpill: (fillSpill) => set({ fillSpill }),
         setAutoGrassOptions: (options) =>
           set((state) => ({

@@ -4,6 +4,7 @@ import {
 } from "~/editor/session-artifacts";
 import type { Picture, Polygon, Position } from "~/editor/elma-types";
 import type { EditorState } from "~/editor/editor-state";
+import type { PictureSelectionMode } from "~/editor/editor-preference-types";
 import {
   circleIntersectsLasso,
   isPointInLasso,
@@ -90,9 +91,13 @@ export function findAreaSelection({
 
   for (const picture of state.pictures.filter(pictureSelectable)) {
     if (
-      lassoPath
-        ? pictureIntersectsLasso(picture, lassoPath, pictureDimensions)
-        : pictureIntersectsRect(picture, bounds, pictureDimensions)
+      pictureIntersectsArea(
+        picture,
+        bounds,
+        lassoPath,
+        pictureDimensions,
+        state.pictureSelectionMode,
+      )
     ) {
       selectedPictures.push(picture.position);
     }
@@ -170,46 +175,45 @@ function getObjectSelectionCircles(state: EditorState, position: Position) {
   );
 }
 
-function pictureIntersectsLasso(
-  picture: Picture,
-  path: Position[],
-  resolveDimensions: PictureDimensionsResolver,
-): boolean {
-  const dimensions = resolveDimensions(picture);
-  return dimensions
-    ? rectIntersectsLasso(
-        {
-          minX: picture.position.x,
-          minY: picture.position.y,
-          maxX: picture.position.x + dimensions.width,
-          maxY: picture.position.y + dimensions.height,
-        },
-        path,
-      )
-    : isPointInLasso(picture.position, path);
-}
-
-function pictureIntersectsRect(
+function pictureIntersectsArea(
   picture: Picture,
   bounds: WorldRect,
+  lassoPath: Position[] | null,
   resolveDimensions: PictureDimensionsResolver,
+  mode: PictureSelectionMode,
 ): boolean {
+  const includesAnchor = () =>
+    lassoPath
+      ? isPointInLasso(picture.position, lassoPath)
+      : isPointInRect(picture.position, bounds);
+  if (mode === "anchor") return includesAnchor();
+
   const dimensions = resolveDimensions({
     name: picture.name || undefined,
     texture: picture.texture || undefined,
     mask: picture.mask || undefined,
   });
-  return dimensions
-    ? rectsIntersect(
-        {
-          minX: picture.position.x,
-          minY: picture.position.y,
-          maxX: picture.position.x + dimensions.width,
-          maxY: picture.position.y + dimensions.height,
-        },
-        bounds,
-      )
-    : isPointInRect(picture.position, bounds);
+  if (!dimensions) return includesAnchor();
+
+  const minX = picture.position.x;
+  const minY = picture.position.y;
+  const maxX = minX + dimensions.width;
+  const maxY = minY + dimensions.height;
+  const intersects = (rect: WorldRect) =>
+    lassoPath
+      ? rectIntersectsLasso(rect, lassoPath)
+      : rectsIntersect(rect, bounds);
+  if (mode === "border") {
+    // Treat each edge as a zero-width or zero-height rectangle so a marquee
+    // or lasso entirely within the picture does not select it.
+    return [
+      { minX, minY, maxX, maxY: minY },
+      { minX, minY: maxY, maxX, maxY },
+      { minX, minY, maxX: minX, maxY },
+      { minX: maxX, minY, maxX, maxY },
+    ].some(intersects);
+  }
+  return intersects({ minX, minY, maxX, maxY });
 }
 
 function circleIntersectsRect(

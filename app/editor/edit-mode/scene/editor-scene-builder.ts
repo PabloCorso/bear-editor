@@ -244,6 +244,10 @@ function getDrawItemQueue(
           (picture.texture && picture.mask
             ? showTextureBounds
             : showPictureBounds),
+        selectionMode:
+          includeDrafts && state.activeToolId === "select"
+            ? state.pictureSelectionMode
+            : undefined,
         boundsLineWidth: idleBoundsLineWidth,
         boundsColor: idleBoundsColor,
         boundsOpacity: idleBoundsOpacity * layerFade,

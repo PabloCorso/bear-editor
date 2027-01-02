@@ -17,6 +17,8 @@ export const defaultCameraNavigation: CameraNavigation = {
   wheelZoomSpeed: 2,
 };
 
+export type PictureSelectionMode = "default" | "border" | "anchor";
+
 export type EditorPreferences = Pick<
   EditorState,
   | "defaultLevelTitle"
@@ -29,6 +31,7 @@ export type EditorPreferences = Pick<
   | "playModeZoom"
   | "playSettings"
   | "vertexEdgeClickBehavior"
+  | "pictureSelectionMode"
   | "experimentalPolygonTools"
   | "autoGrassOptions"
   | "artworkAnchor"

@@ -67,6 +67,7 @@ import {
   defaultCameraNavigation,
   MAX_WHEEL_ZOOM_SPEED,
   MIN_WHEEL_ZOOM_SPEED,
+  type PictureSelectionMode,
   type VertexEdgeClickBehavior,
 } from "~/editor/editor-preference-types";
 import { cn, useModifier } from "~/utils/misc";
@@ -586,6 +587,15 @@ function PreferencesSettingsPanel() {
   const customDefaultLevelTemplate = useCustomDefaultLevelTemplate();
   const setCustomDefaultLevelTemplate = useSetCustomDefaultLevelTemplate();
   const vertexEdgeClickBehavior = useVertexEdgeClickPreference();
+  const pictureSelectionMode = useEditor((state) => state.pictureSelectionMode);
+  const pictureSelectionOptions: {
+    value: PictureSelectionMode;
+    label: string;
+  }[] = [
+    { value: "default", label: "Default" },
+    { value: "border", label: "Border only" },
+    { value: "anchor", label: "Top-left point only" },
+  ];
   const experimentalPolygonTools = useEditor(
     (state) => state.experimentalPolygonTools,
   );
@@ -642,10 +652,7 @@ function PreferencesSettingsPanel() {
   return (
     <TabsContent value="default-level" className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
-        <SettingsSectionHeading
-          title="Starter template"
-          description="Choose the title and layout for new levels."
-        >
+        <SettingsSectionHeading title="Starter template">
           <Button
             type="button"
             onClick={() => {
@@ -776,10 +783,7 @@ function PreferencesSettingsPanel() {
         )}
       </section>
       <section className="flex flex-col gap-3">
-        <SettingsSectionHeading
-          title="Vertex tool behavior"
-          description="Choose how clicks edit polygons."
-        />
+        <SettingsSectionHeading title="Vertex tool behavior" />
 
         <div className="grid gap-3 sm:grid-cols-2">
           {vertexEdgeClickBehaviors.map((behavior) => {
@@ -806,12 +810,38 @@ function PreferencesSettingsPanel() {
           })}
         </div>
       </section>
+      <section className="flex flex-col gap-3">
+        <SettingsSectionHeading title="Picture and texture selection" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span id="picture-selection-label" className="text-sm">
+            Selection target
+          </span>
+          <Select
+            value={pictureSelectionMode}
+            items={pictureSelectionOptions}
+            onValueChange={(value) => {
+              if (value) store.getState().actions.setPictureSelectionMode(value);
+            }}
+          >
+            <SelectTrigger
+              aria-labelledby="picture-selection-label"
+              className="h-9 w-44 min-w-0 px-3 font-normal"
+            >
+              <SelectValue />
+              <SelectTriggerIcon />
+            </SelectTrigger>
+            <SelectContent>
+              {pictureSelectionOptions.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </section>
       <section className="flex flex-col gap-3" aria-labelledby="saving-heading">
-        <SettingsSectionHeading
-          id="saving-heading"
-          title="Saving"
-          description="Choose when to check for level issues."
-        />
+        <SettingsSectionHeading id="saving-heading" title="Saving" />
         <label className="flex items-center justify-between gap-4 text-sm">
           <span>Check topology on save</span>
           <Switch
@@ -1242,6 +1272,7 @@ function LevelPresetPreview({
               playModeZoom: DEFAULT_PLAY_MODE_ZOOM,
               playSettings: defaultPlaySettings,
               vertexEdgeClickBehavior: "default",
+              pictureSelectionMode: "default",
               experimentalPolygonTools: false,
               autoGrassOptions: defaultAutoGrassOptions,
               artworkAnchor: "center",

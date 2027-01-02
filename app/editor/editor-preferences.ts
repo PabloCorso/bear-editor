@@ -86,6 +86,7 @@ const defaultEditorPreferences: EditorPreferences = {
   playModeZoom: DEFAULT_PLAY_MODE_ZOOM,
   playSettings: defaultPlaySettings,
   vertexEdgeClickBehavior: "default",
+  pictureSelectionMode: "default",
   experimentalPolygonTools: false,
   autoGrassOptions: defaultAutoGrassOptions,
   artworkAnchor: "center",
@@ -156,6 +157,11 @@ export function loadEditorPreferences(): EditorPreferences {
     vertexEdgeClickBehavior: loadVertexEdgeClickBehavior(
       preferences?.vertexEdgeClickBehavior,
     ),
+    pictureSelectionMode:
+      preferences?.pictureSelectionMode === "border" ||
+      preferences?.pictureSelectionMode === "anchor"
+        ? preferences.pictureSelectionMode
+        : "default",
     experimentalPolygonTools: preferences?.experimentalPolygonTools === true,
     artworkAnchor: normalizePlacementAnchor(preferences?.artworkAnchor),
     fillSpill: normalizeFillSpill(preferences?.fillSpill),
@@ -226,6 +232,7 @@ function getComparableEditorPreferences(state: EditorState): EditorPreferences {
     playModeZoom: state.playModeZoom,
     playSettings: state.playSettings,
     vertexEdgeClickBehavior: state.vertexEdgeClickBehavior,
+    pictureSelectionMode: state.pictureSelectionMode,
     experimentalPolygonTools: state.experimentalPolygonTools,
     autoGrassOptions: state.autoGrassOptions,
     artworkAnchor: state.artworkAnchor,

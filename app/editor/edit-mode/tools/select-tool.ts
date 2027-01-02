@@ -1,4 +1,7 @@
-import { resolvePictureAtPosition } from "~/editor/helpers/picture-selection";
+import {
+  hitsPictureSelectionHandle,
+  resolvePictureAtPosition,
+} from "~/editor/helpers/picture-selection";
 import {
   getSelectionFillTargets,
   type SelectionFillRegion,
@@ -311,6 +314,7 @@ export class SelectTool extends Tool<SelectToolState> {
     const { state, toolState, setToolState } = this.getState();
     const hoveredPicture = this.resolveHoveredPictureFromState(
       state,
+      context.worldPos,
       toolState?.hoveredPictureBounds,
     );
 
@@ -374,9 +378,23 @@ export class SelectTool extends Tool<SelectToolState> {
 
   private resolveHoveredPictureFromState(
     state: EditorState,
+    worldPos: Position,
     hoverState?: SelectToolState["hoveredPictureBounds"],
   ): Picture | null {
     if (!hoverState) return null;
+    const mode = state.pictureSelectionMode;
+    if (
+      (mode === "border" || mode === "anchor") &&
+      !hitsPictureSelectionHandle(
+        worldPos,
+        hoverState.position,
+        hoverState,
+        mode,
+        state.zoom,
+      )
+    ) {
+      return null;
+    }
 
     const picture = resolvePictureAtPosition(
       state.pictures,
@@ -535,6 +553,7 @@ export class SelectTool extends Tool<SelectToolState> {
       const { state, toolState } = this.getState();
       const picture = this.resolveHoveredPictureFromState(
         state,
+        context.worldPos,
         toolState?.hoveredPictureBounds,
       );
       if (
@@ -551,6 +570,7 @@ export class SelectTool extends Tool<SelectToolState> {
     const hoveredObject = toolState?.hoveredObject;
     const hoveredPicture = this.resolveHoveredPictureFromState(
       state,
+      context.worldPos,
       toolState?.hoveredPictureBounds,
     );
 

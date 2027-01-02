@@ -254,7 +254,11 @@ export class WebGLWorldItemDrawer {
     item: WorldRenderPictureItem,
     scene: WorldRenderScene,
   ) {
-    const outlineSegments = getPictureSelectionSegments(item, this.lgrAssets);
+    const outlineSegments = getPictureSelectionSegments(
+      item,
+      this.lgrAssets,
+      item.selectionMode,
+    );
     if (!outlineSegments || outlineSegments.length === 0) return;
 
     const lineWidth = item.boundsLineWidth ?? 0.02;

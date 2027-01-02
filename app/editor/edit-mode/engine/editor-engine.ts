@@ -1,5 +1,6 @@
 import { layerKindVisible, layerKindOpacity } from "~/editor/layer-controls";
 import { SelectionVisibility } from "../tools/selection-visibility";
+import { createPictureAnchorOverlay } from "../tools/selection-overlays";
 import { ArtworkPlacementTool } from "../tools/artwork-placement-tool";
 import { activeTestStart } from "~/editor/test-starts";
 import { goToTestStart } from "~/editor/helpers/test-start-navigation";
@@ -15,6 +16,7 @@ import {
 import { getTopologyOverlays } from "../scene/topology-overlays";
 import {
   getPictureSelectionSegments,
+  hitsPictureSelectionHandle,
   resolvePictureAtPosition,
   usesRectangularPictureBounds,
 } from "~/editor/helpers/picture-selection";
@@ -443,6 +445,19 @@ export class EditorEngine {
     }
 
     activeTool?.onPointerUp?.(event, context);
+    const nextState = this.store.getState();
+    if (
+      nextState.pictureSelectionMode === "border" ||
+      nextState.pictureSelectionMode === "anchor"
+    ) {
+      nextState.actions.setMousePosition(context.worldPos);
+      this.updateSelectHoverState(
+        nextState,
+        context.worldPos,
+        forceObjectSelection,
+        event.altKey,
+      );
+    }
     this.updateCanvasCursor(context);
   }
 
@@ -1854,7 +1869,7 @@ export class EditorEngine {
     let lastFitToViewTrigger = state.fitToViewTrigger;
     let lastCurrentTool = state.activeToolId;
 
-    this.unsubscribeStore = this.store.subscribe((state) => {
+    this.unsubscribeStore = this.store.subscribe((state, previous) => {
       const currentTrigger = state.fitToViewTrigger;
       if (currentTrigger !== lastFitToViewTrigger) {
         lastFitToViewTrigger = currentTrigger;
@@ -1877,6 +1892,13 @@ export class EditorEngine {
         }
       }
 
+      if (
+        state.pictureSelectionMode !== previous.pictureSelectionMode &&
+        state.activeToolId === "select" &&
+        state.mouseOnCanvas
+      ) {
+        this.updateSelectHoverState(state, state.mousePosition);
+      }
       this.requestRender();
     });
   }
@@ -1909,8 +1931,26 @@ export class EditorEngine {
       scene.visibility.showGrassBounds = false;
       for (const item of scene.drawItems) item.showBounds = false;
     }
+    const pictureAnchorOverlays =
+      includeEditor && !hideBounds && state.pictureSelectionMode === "anchor"
+        ? scene.drawItems.flatMap((item) =>
+            item.type === "picture" &&
+            item.showBounds &&
+            item.selectionMode === "anchor"
+              ? [
+                  createPictureAnchorOverlay(
+                    item.position,
+                    state.zoom,
+                    item.boundsColor ?? uiColors.boundsIdle,
+                    item.boundsOpacity,
+                  ),
+                ]
+              : [],
+          )
+        : [];
     const overlays = includeEditor
       ? [
+          ...pictureAnchorOverlays,
           ...(hideBounds ? [] : this.getEditorOverlays(state, viewportRect)),
           ...getTopologyOverlays(state, this.lgrAssets),
           ...(!hideBounds || state.activeToolId === "select"
@@ -2081,18 +2121,30 @@ export class EditorEngine {
       ) {
         continue;
       }
-      const pictureDimensions = this.getPictureWorldDimensions(picture);
+      const mode = state.pictureSelectionMode;
+      const pictureDimensions =
+        this.getPictureWorldDimensions(picture) ??
+        (mode === "anchor" ? { width: 0, height: 0 } : null);
       if (!pictureDimensions) continue;
 
       const { width, height } = pictureDimensions;
       const { x, y } = picture.position;
+      const restricted = mode === "border" || mode === "anchor";
       if (
-        !isPointInRect(worldPos, {
-          minX: x,
-          minY: y,
-          maxX: x + width,
-          maxY: y + height,
-        })
+        restricted
+          ? !hitsPictureSelectionHandle(
+              worldPos,
+              picture.position,
+              pictureDimensions,
+              mode,
+              state.zoom,
+            )
+          : !isPointInRect(worldPos, {
+              minX: x,
+              minY: y,
+              maxX: x + width,
+              maxY: y + height,
+            })
       ) {
         continue;
       }
@@ -2114,6 +2166,7 @@ export class EditorEngine {
         : isSelected &&
           !this.isPicturePixelVisibleInRegion(state, picture, worldPos);
       if (
+        !restricted &&
         !isVisible &&
         !usesRectangularPictureBounds(picture) &&
         !hitsPictureBounds
@@ -2383,9 +2436,20 @@ export class EditorEngine {
     const selectState = state.actions.getToolState<SelectToolState>("select");
     if (state.activeToolId !== "select") return overlays;
 
-    const hoveredPicture = selectState?.isMarqueeSelecting
-      ? undefined
-      : selectState?.hoveredPictureBounds;
+    const hover = selectState?.hoveredPictureBounds;
+    const mode = state.pictureSelectionMode;
+    const hoverHitsHandle =
+      !hover ||
+      (mode !== "border" && mode !== "anchor") ||
+      hitsPictureSelectionHandle(
+        state.mousePosition,
+        hover.position,
+        hover,
+        mode,
+        state.zoom,
+      );
+    const hoveredPicture =
+      selectState?.isMarqueeSelecting || !hoverHitsHandle ? undefined : hover;
     const hoveredPictureIsSelected =
       hoveredPicture &&
       selectState?.selectedPictures.includes(hoveredPicture.position);
@@ -2396,7 +2460,15 @@ export class EditorEngine {
         hoveredPicture.position,
         hoveredPicture.distance,
       );
-      if (picture) {
+      if (picture && mode === "anchor") {
+        overlays.push(
+          createPictureAnchorOverlay(
+            picture.position,
+            state.zoom,
+            uiColors.boundsHover,
+          ),
+        );
+      } else if (picture) {
         const hoveredDimensions = this.getPictureWorldDimensions(picture);
         if (hoveredDimensions) {
           const rect = {
@@ -2416,6 +2488,7 @@ export class EditorEngine {
             const outlineSegments = getPictureSelectionSegments(
               picture,
               this.lgrAssets,
+              mode,
             );
             if (outlineSegments && outlineSegments.length > 0) {
               overlays.push(
@@ -2435,6 +2508,18 @@ export class EditorEngine {
     for (const position of selectState?.selectedPictures ?? []) {
       const picture = resolvePictureAtPosition(state.pictures, position);
       if (!picture) continue;
+      if (mode === "anchor") {
+        if (isPointVisible(picture.position, viewportRect)) {
+          overlays.push(
+            createPictureAnchorOverlay(
+              picture.position,
+              state.zoom,
+              uiColors.boundsSelected,
+            ),
+          );
+        }
+        continue;
+      }
 
       const dimensions = this.getPictureWorldDimensions(picture);
       if (!dimensions) continue;
@@ -2456,6 +2541,7 @@ export class EditorEngine {
       const outlineSegments = getPictureSelectionSegments(
         picture,
         this.lgrAssets,
+        mode,
       );
       if (outlineSegments && outlineSegments.length > 0) {
         overlays.push(

@@ -383,6 +383,7 @@ export function createSelectionHandleOverlay(
   position: Position,
   size: number,
   lineWidth: number,
+  options: { hollow?: boolean; strokeColor?: string; opacity?: number } = {},
 ): WorldRenderOverlayItem {
   const side = size * 2;
   return {
@@ -392,9 +393,24 @@ export function createSelectionHandleOverlay(
     height: side,
     cornerRadius:
       (uiSelectionHandle.cornerRadiusPx / uiSelectionHandle.halfWidthPx) * size,
-    fillColor: uiColors.selectionHandleFill,
-    strokeColor: uiColors.selectionHandleStroke,
+    fillColor: options.hollow ? undefined : uiColors.selectionHandleFill,
+    strokeColor: options.strokeColor ?? uiColors.selectionHandleStroke,
     lineWidth,
+    opacity: options.opacity,
     layer: "top",
   };
+}
+
+export function createPictureAnchorOverlay(
+  position: Position,
+  zoom: number,
+  strokeColor: string,
+  opacity?: number,
+): WorldRenderOverlayItem {
+  return createSelectionHandleOverlay(
+    position,
+    uiSelectionHandle.halfWidthPx / zoom,
+    uiSelectionHandle.strokeWidthPx / zoom,
+    { hollow: true, strokeColor, opacity },
+  );
 }
