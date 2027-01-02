@@ -5,6 +5,7 @@ import {
 import { writeLegacyScanlineStencil } from "~/editor/render/webgl-legacy-scanlines";
 import type { LgrAssets } from "~/components/lgr-assets";
 import { colors, OBJECT_FRAME_PX } from "~/editor/constants";
+import { inGameLevelVisibility } from "~/editor/level-visibility";
 import type { EditorState } from "~/editor/editor-state";
 import { Clip, type Position } from "~/editor/elma-types";
 import type { GameState } from "~/editor/play-mode/engine/game/game-loop";
@@ -37,21 +38,6 @@ import {
 } from "./play-mode-scene";
 
 const PPM = PLAY_MODE_PIXELS_PER_METER;
-
-// The sprite drawer also serves the editor. Play mode owns its own draw order and
-// never reads the editor's visibility preferences.
-const playVisibility: WorldRenderScene["visibility"] = {
-  useGroundSkyTextures: true,
-  useGrassTextures: true,
-  zoomTextures: true,
-  showObjectAnimations: true,
-  showObjects: true,
-  showPictures: true,
-  showTextures: true,
-  showPolygons: true,
-  showGroundBounds: false,
-  showGrassBounds: false,
-};
 
 export class PlayModeSceneRenderer {
   private context: WebGLRenderContext;
@@ -193,7 +179,7 @@ export class PlayModeSceneRenderer {
         rect,
         zoom: ppm,
       },
-      visibility: playVisibility,
+      visibility: inGameLevelVisibility,
       polygons: [],
       drawItems: [],
     };

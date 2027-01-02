@@ -46,6 +46,7 @@ import {
   formatShortcutCode,
   FIT_TO_VIEW_SHORTCUT,
   TOGGLE_BOUNDS_SHORTCUT,
+  IN_GAME_PREVIEW_SHORTCUT,
   getGoToPlayStartShortcut,
   AI_GUIDE_SHORTCUT,
   OPEN_KEYBOARD_SHORTCUTS_SHORTCUT,
@@ -392,6 +393,10 @@ function getShortcutGroups(
         {
           shortcut: TOGGLE_BOUNDS_SHORTCUT,
           label: "Toggle bounds and outlines",
+        },
+        {
+          shortcut: IN_GAME_PREVIEW_SHORTCUT,
+          label: "Toggle in-game preview",
         },
         {
           shortcut: "Alt",

@@ -32,6 +32,24 @@ export const defaultLevelVisibility: LevelVisibilitySettings = {
   showPolygons: true,
 };
 
+// Shared by play mode and the editor's temporary in-game view.
+export const inGameLevelVisibility: LevelVisibilitySettings = {
+  useGroundSkyTextures: true,
+  useGrassTextures: true,
+  zoomTextures: true,
+  showObjectAnimations: true,
+  showPolygonHandles: false,
+  showObjectBounds: false,
+  showGroundBounds: false,
+  showGrassBounds: false,
+  showPictureBounds: false,
+  showTextureBounds: false,
+  showObjects: true,
+  showPictures: true,
+  showTextures: true,
+  showPolygons: true,
+};
+
 export function isDefaultLevelVisibility(
   levelVisibility: LevelVisibilitySettings,
 ) {

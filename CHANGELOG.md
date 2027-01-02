@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## 2027-01-02
 
+- Preview in-game graphics from Display options or Shift + I without changing editor display or layer preferences ([#156](https://github.com/PabloCorso/bear-editor/issues/156)) @Tarogato.
+
 - Continue existing pipes by snapping to their ends and automatically merge overlapping polygons with Pipe and Brush ([#131](https://github.com/PabloCorso/bear-editor/issues/131)) @iCS.
 - Reset picture, texture and color placement settings to the active LGR defaults without changing placed artwork ([#145](https://github.com/PabloCorso/bear-editor/issues/145)) @Tarogato.
 - Use consistent arrow steppers for numeric inputs in editor toolbars and settings ([#216](https://github.com/PabloCorso/bear-editor/pull/216)).

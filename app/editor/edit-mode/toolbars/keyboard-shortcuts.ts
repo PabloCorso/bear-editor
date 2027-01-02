@@ -58,6 +58,7 @@ export function getAdjustmentShortcutKeys(priority: AdjustmentPriority) {
 
 export const FIT_TO_VIEW_SHORTCUT = "Z";
 export const TOGGLE_BOUNDS_SHORTCUT = "B";
+export const IN_GAME_PREVIEW_SHORTCUT = "Shift + I";
 export const AI_GUIDE_SHORTCUT = "Shift + A";
 export const OPEN_KEYBOARD_SHORTCUTS_SHORTCUT = "?";
 export const PREVIOUS_LEVEL_SHORTCUT = "PageUp";

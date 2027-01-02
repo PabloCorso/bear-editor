@@ -116,6 +116,7 @@ export type EditorState = EditorHistoryContent & {
   animateSprites: boolean;
   showSprites: boolean;
   levelVisibility: LevelVisibilitySettings;
+  inGamePreview: boolean;
   layerControls: LayerControls;
   playSettings: PlaySettings;
   vertexEdgeClickBehavior: VertexEdgeClickBehavior;
@@ -241,6 +242,7 @@ export type EditorState = EditorHistoryContent & {
     setAutoGrassOptions: (options: Partial<AutoGrassOptions>) => void;
     toggleLevelVisibility: (key: keyof LevelVisibilitySettings) => void;
     resetLevelVisibility: () => void;
+    toggleInGamePreview: () => void;
     setUIVisible: (visible: boolean) => void;
     toggleUIVisibility: () => void;
     startPlayMode: () => void;
