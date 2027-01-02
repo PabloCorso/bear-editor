@@ -235,6 +235,7 @@ export class EditorEngine {
     x: number;
     y: number;
     panning: boolean;
+    moveGrid: boolean;
   } | null = null;
   private panGesturePointerId: number | null = null;
   private activePrimaryPointerId: number | null = null;
@@ -686,6 +687,8 @@ export class EditorEngine {
           x: event.clientX,
           y: event.clientY,
           panning: false,
+          moveGrid:
+            this.store.getState().grid.visible && checkModifierKey(event),
         };
         this.panGesturePointerId = event.pointerId;
         this.trySetPointerCapture(event.pointerId);
@@ -824,17 +827,24 @@ export class EditorEngine {
       return;
     }
 
-    // Finish a primary edit before moving the camera, never move geometry and
-    // the camera as part of the same drag.
+    // Finish a primary edit before moving the camera or grid.
     if (!drag.panning) this.endPrimaryInteraction(event);
     drag.panning = true;
     drag.x = event.clientX;
     drag.y = event.clientY;
-    this.panCamera(
-      deltaX,
-      deltaY,
-      this.getCanvasPoint(event.clientX, event.clientY),
-    );
+    const screenPoint = this.getCanvasPoint(event.clientX, event.clientY);
+    if (drag.moveGrid) {
+      const state = this.store.getState();
+      state.actions.setGrid({
+        origin: {
+          x: state.grid.origin.x + deltaX / state.zoom,
+          y: state.grid.origin.y + deltaY / state.zoom,
+        },
+      });
+      this.syncMousePositionFromScreenPoint(screenPoint);
+    } else {
+      this.panCamera(deltaX, deltaY, screenPoint);
+    }
     this.updateCanvasCursor();
   }
 

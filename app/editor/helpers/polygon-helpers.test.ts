@@ -3,6 +3,11 @@ import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
 import type { EditorState } from "../editor-state";
 import { createEditorStore } from "../editor-store";
 import {
+  snapToGrid,
+  snapGridTranslation,
+  normalizeGridSettings,
+} from "../grid";
+import {
   SelectTool,
   type SelectToolState,
 } from "../edit-mode/tools/select-tool";
@@ -140,6 +145,46 @@ describe("Polygon contents selection geometry", () => {
         concave,
       ),
     ).toBe(true);
+  });
+});
+
+describe("Grid-aligned geometry", () => {
+  it("shares the repositioned origin between rendered grid and snapping without moving geometry", () => {
+    const store = createEditorStore({ initialToolId: "select" });
+    const polygons = [rectangle(0, 4)];
+    store.setState({ polygons, zoom: 100 });
+    const { setGrid } = store.getState().actions;
+    const origin = { x: 0.25, y: -0.5 };
+    setGrid({ visible: true, snap: true, size: 1, origin });
+    const grid = store.getState().grid;
+    const target = snapToGrid({ x: -1.6, y: 0.7 }, grid);
+    expect(target).toEqual({ x: -1.75, y: 0.5 });
+    expect(snapGridTranslation(origin, { x: 1.1, y: -0.9 }, grid)).toEqual({
+      x: 1,
+      y: -1,
+    });
+    const viewportRect = { minX: -3, minY: -3, maxX: 3, maxY: 3 };
+    const scene = () =>
+      buildEditorWorldScene({
+        state: store.getState(),
+        viewportRect,
+        viewportSize: { width: 600, height: 600 },
+      });
+    expect(scene().backgroundOverlays).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "line", from: { x: target.x, y: -3 } }),
+        expect.objectContaining({ type: "line", from: { x: -3, y: target.y } }),
+      ]),
+    );
+    setGrid({ size: 2 });
+    expect(store.getState().grid.origin).toEqual(origin);
+    setGrid({ origin: { x: 0, y: 0 } });
+    expect(store.getState().polygons).toBe(polygons);
+    expect(snapToGrid({ x: -1.6, y: 0.7 }, store.getState().grid)).toEqual({
+      x: -2,
+      y: 0,
+    });
+    expect(normalizeGridSettings({ size: 2 }).origin).toEqual({ x: 0, y: 0 });
   });
 });
 

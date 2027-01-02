@@ -2,11 +2,17 @@ import type { Position } from "./elma-types";
 import type { WorldRect } from "./render/world-geometry";
 import type { WorldRenderOverlayItem } from "./render/world-scene";
 
-export type GridSettings = { visible: boolean; snap: boolean; size: number };
+export type GridSettings = {
+  visible: boolean;
+  snap: boolean;
+  size: number;
+  origin: Position;
+};
 export const defaultGridSettings: GridSettings = {
   visible: false,
   snap: false,
   size: 1,
+  origin: { x: 0, y: 0 },
 };
 export const MIN_GRID_SIZE = 0.01;
 export const MAX_GRID_SIZE = 1000;
@@ -15,6 +21,7 @@ const MIN_GRID_LINE_SPACING_PX = 8;
 export function normalizeGridSettings(
   settings?: Partial<GridSettings>,
 ): GridSettings {
+  const { x = 0, y = 0 } = settings?.origin ?? {};
   return {
     visible: typeof settings?.visible === "boolean" ? settings.visible : false,
     snap: typeof settings?.snap === "boolean" ? settings.snap : false,
@@ -22,14 +29,22 @@ export function normalizeGridSettings(
       typeof settings?.size === "number" && Number.isFinite(settings.size)
         ? Math.min(MAX_GRID_SIZE, Math.max(MIN_GRID_SIZE, settings.size))
         : 1,
+    origin: {
+      x: Number.isFinite(x) ? x : 0,
+      y: Number.isFinite(y) ? y : 0,
+    },
   };
 }
 
 export function snapToGrid(position: Position, grid: GridSettings): Position {
   if (!grid.snap) return position;
   return {
-    x: Math.round(position.x / grid.size) * grid.size,
-    y: Math.round(position.y / grid.size) * grid.size,
+    x:
+      grid.origin.x +
+      Math.round((position.x - grid.origin.x) / grid.size) * grid.size,
+    y:
+      grid.origin.y +
+      Math.round((position.y - grid.origin.y) / grid.size) * grid.size,
   };
 }
 
@@ -66,12 +81,14 @@ export function buildGridOverlays(
   for (const axis of ["x", "y"] as const) {
     const min = axis === "x" ? viewport.minX : viewport.minY;
     const max = axis === "x" ? viewport.maxX : viewport.maxY;
+    // The pattern repeats every five lines; keep indices small even for a far-away origin.
+    const origin = grid.origin[axis] % (step * 5);
     for (
-      let index = Math.ceil(min / step);
-      index <= Math.floor(max / step);
+      let index = Math.ceil((min - origin) / step);
+      index <= Math.floor((max - origin) / step);
       index++
     ) {
-      const value = index * step;
+      const value = origin + index * step;
       lines.push({
         type: "line",
         from:
