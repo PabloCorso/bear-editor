@@ -373,7 +373,7 @@ function NumberSetting({
   onChange: (value: number) => void;
 }) {
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_10rem] items-center gap-2 text-xs">
+    <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
       <span className="text-secondary">{label}</span>
       <NumberInput
         aria-label={name}
@@ -382,8 +382,7 @@ function NumberSetting({
         min={min}
         max={max}
         step={step}
-        className="w-full text-primary"
-        inputProps={{ className: "flex-1" }}
+        className="text-primary"
         onValueChange={(next) => {
           if (next !== null && Number.isFinite(next)) onChange(next);
         }}

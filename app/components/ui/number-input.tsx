@@ -58,8 +58,11 @@ export function NumberInput({
           size={size}
           className={cn(
             "h-full rounded-none border-0 bg-transparent p-0 text-center text-base tabular-nums focus-visible:focus-ring md:text-sm",
-            size === "sm" ? "w-10" : "w-12",
-            seamless && "cursor-text",
+            seamless
+              ? size === "sm"
+                ? "w-10 cursor-text"
+                : "w-12 cursor-text"
+              : "flex-1",
             inputClassName,
           )}
         />
@@ -125,8 +128,9 @@ export function NumberInput({
       className={cn(
         "inline-flex shrink-0 items-center rounded-md border border-gray-600 bg-gray-700",
         size === "sm" ? "h-8" : "h-10",
-        seamless &&
-          "border-transparent bg-transparent transition-colors focus-within:border-gray-600 focus-within:bg-gray-700 hover:bg-primary-hover/80 focus-within:hover:bg-gray-700",
+        seamless
+          ? "border-transparent bg-transparent transition-colors focus-within:border-gray-600 focus-within:bg-gray-700 hover:bg-primary-hover/80 focus-within:hover:bg-gray-700"
+          : "w-20 max-w-full",
         className,
       )}
       {...props}
