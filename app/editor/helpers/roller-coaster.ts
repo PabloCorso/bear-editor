@@ -4,7 +4,8 @@ import { WHEEL_RADIUS } from "~/editor/play-mode/engine/core/constants";
 import { createFramePolygons } from "./frame";
 import { createPipePolygon, MAX_PIPE_WIDTH_PX } from "./pipe";
 
-export const DEFAULT_ROLLER_COASTER_WIDTH = 1.1;
+export const DEFAULT_ROLLER_COASTER_WIDTH = 1.15;
+export const DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX = 4;
 export const MIN_ROLLER_COASTER_WIDTH = 0.1;
 export const ROLLER_COASTER_WIDTH_STEP = 0.01;
 export const MAX_ROLLER_COASTER_WIDTH =

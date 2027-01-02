@@ -81,6 +81,7 @@ import {
 import {
   createRollerCoasterPolygons,
   DEFAULT_ROLLER_COASTER_WIDTH,
+  DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
   MIN_ROLLER_COASTER_WIDTH,
   MAX_ROLLER_COASTER_WIDTH,
   ROLLER_COASTER_WIDTH_STEP,
@@ -374,8 +375,8 @@ export class VertexTool extends Tool<VertexToolState> {
         MIN_FRAME_WIDTH_PX,
         Math.min(
           MAX_FRAME_WIDTH_PX,
-          (toolState?.rollerCoasterFrameWidthPx ?? DEFAULT_FRAME_WIDTH_PX) +
-            delta,
+          (toolState?.rollerCoasterFrameWidthPx ??
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX) + delta,
         ),
       ),
     });
@@ -1014,7 +1015,8 @@ export class VertexTool extends Tool<VertexToolState> {
         polygons: createRollerCoasterPolygons(
           points,
           toolState.rollerCoasterWidth ?? DEFAULT_ROLLER_COASTER_WIDTH,
-          toolState.rollerCoasterFrameWidthPx ?? DEFAULT_FRAME_WIDTH_PX,
+          toolState.rollerCoasterFrameWidthPx ??
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
         ),
       };
     const width =

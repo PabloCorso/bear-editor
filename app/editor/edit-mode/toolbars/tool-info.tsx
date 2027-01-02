@@ -79,6 +79,7 @@ import type {
 import { useAlternateModifier, useModifier } from "~/utils/misc";
 import {
   DEFAULT_ROLLER_COASTER_WIDTH,
+  DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
   MIN_ROLLER_COASTER_WIDTH,
   MAX_ROLLER_COASTER_WIDTH,
 } from "~/editor/helpers/roller-coaster";
@@ -536,7 +537,10 @@ export function ToolInfo() {
           <CanvasTipNumberControl
             label="Thickness"
             accessibleLabel="frame thickness"
-            value={vertex.rollerCoasterFrameWidthPx ?? DEFAULT_FRAME_WIDTH_PX}
+            value={
+              vertex.rollerCoasterFrameWidthPx ??
+              DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX
+            }
             min={MIN_FRAME_WIDTH_PX}
             max={MAX_FRAME_WIDTH_PX}
             priority="secondary"

@@ -1111,7 +1111,7 @@ describe("Roller coaster", () => {
       toolsMap: new Map([["vertex", tool]]),
     });
     tool.onActivate("rollerCoaster");
-    tool.adjustRollerCoasterWidth(-15); // 0.95: narrower than a wheel is intentional.
+    tool.adjustRollerCoasterWidth(-20); // 0.95: narrower than a wheel is intentional.
     const at = (x: number, y: number) => ({
       worldPos: { x, y },
       screenX: x * 50,
@@ -1126,7 +1126,7 @@ describe("Roller coaster", () => {
     store.setState({ mousePosition: points[1] });
     const preview = tool.getDrafts().polygons!;
     expect(preview).toHaveLength(2);
-    expect(preview).toEqual(createRollerCoasterPolygons(points, 0.95, 25));
+    expect(preview).toEqual(createRollerCoasterPolygons(points, 0.95, 4));
     const [outer, inner] = preview;
     expect(
       Math.max(...inner.vertices.map((p) => p.y)) -

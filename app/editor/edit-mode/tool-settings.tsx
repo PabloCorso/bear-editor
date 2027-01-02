@@ -44,6 +44,7 @@ import {
 } from "~/editor/helpers/frame";
 import {
   DEFAULT_ROLLER_COASTER_WIDTH,
+  DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
   MIN_ROLLER_COASTER_WIDTH,
   MAX_ROLLER_COASTER_WIDTH,
   ROLLER_COASTER_WIDTH_STEP,
@@ -307,14 +308,15 @@ function VertexShapeSettings() {
         onReset={() =>
           update({
             rollerCoasterWidth: DEFAULT_ROLLER_COASTER_WIDTH,
-            rollerCoasterFrameWidthPx: DEFAULT_FRAME_WIDTH_PX,
+            rollerCoasterFrameWidthPx: DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
           })
         }
         isDefault={
           (vertex?.rollerCoasterWidth ?? DEFAULT_ROLLER_COASTER_WIDTH) ===
             DEFAULT_ROLLER_COASTER_WIDTH &&
-          (vertex?.rollerCoasterFrameWidthPx ?? DEFAULT_FRAME_WIDTH_PX) ===
-            DEFAULT_FRAME_WIDTH_PX
+          (vertex?.rollerCoasterFrameWidthPx ??
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX) ===
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX
         }
       >
         <NumberSetting
@@ -334,7 +336,10 @@ function VertexShapeSettings() {
         <NumberSetting
           label="Thickness"
           name="Roller coaster frame thickness"
-          value={vertex?.rollerCoasterFrameWidthPx ?? DEFAULT_FRAME_WIDTH_PX}
+          value={
+            vertex?.rollerCoasterFrameWidthPx ??
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX
+          }
           min={MIN_FRAME_WIDTH_PX}
           max={MAX_FRAME_WIDTH_PX}
           onChange={(rollerCoasterFrameWidthPx) =>
