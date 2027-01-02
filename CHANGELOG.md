@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-26
 
+- Select the previous or next picture in stacking order using Alt/Option + brackets ([#126](https://github.com/PabloCorso/bear-editor/issues/126)) @Tarogato @Leek.
 - Rename Replace to Convert to and improve artwork selection, live previews and texture mask preservation ([#141](https://github.com/PabloCorso/bear-editor/issues/141)) @Tarogato @insguy.
 - Alternate multiple pictures, textures and colors in Line and Draw modes, with an option to reverse their stacking order ([#158](https://github.com/PabloCorso/bear-editor/issues/158)) @Tarogato.
 - Support legacy ground/sky rendering for hidden passages in play mode, with an experimental Bug line tool and polygon order controls in the editor ([#88](https://github.com/PabloCorso/bear-editor/pull/88)).
