@@ -216,6 +216,20 @@ export function TextureToolControl(props: ToolControlButtonProps) {
     }
   }
 
+  function resetPlacementSettings() {
+    setRowSettings({});
+    if (!textureTool) return;
+    setToolState<TextureToolState>(
+      defaultTools.texture.id,
+      artworkPropertiesPatch(textureTool, ({ texture }) => {
+        const defaults = allTextures.find((item) => item.texture === texture);
+        return defaults
+          ? { distance: defaults.distance, clip: defaults.clip }
+          : {};
+      }),
+    );
+  }
+
   const pickerItems = textureSprites.map(
     ({ texture, mask: textureMask, ...sprite }) => {
       const isSelected = selectedKeys.includes(
@@ -306,6 +320,7 @@ export function TextureToolControl(props: ToolControlButtonProps) {
     >
       <PictureTexturePicker
         selectionScope={textureTool?.mode ?? "stamp"}
+        onReset={resetPlacementSettings}
         header={
           <>
             <ArtworkModeButtons toolId={defaultTools.texture.id} />
@@ -315,23 +330,22 @@ export function TextureToolControl(props: ToolControlButtonProps) {
                 onCheckedChange={setShowMissing}
               />
             )}
+            {isFill && (
+              <PicturePropertiesToolbar
+                className="ml-auto"
+                variant="compact-inline"
+                distance={selectedDistance}
+                onDistanceChange={(distance) =>
+                  setToolState<TextureToolState>(defaultTools.texture.id, {
+                    distance,
+                  })
+                }
+              />
+            )}
           </>
         }
         maxColumns={4}
         compact={isFill}
-        placementSettings={
-          isFill ? (
-            <PicturePropertiesToolbar
-              variant="compact-inline"
-              distance={selectedDistance}
-              onDistanceChange={(distance) =>
-                setToolState<TextureToolState>(defaultTools.texture.id, {
-                  distance,
-                })
-              }
-            />
-          ) : undefined
-        }
         rowHeaders={isFill ? undefined : rowHeaders}
         items={isFill ? fillItems : pickerItems}
         selectedKeys={

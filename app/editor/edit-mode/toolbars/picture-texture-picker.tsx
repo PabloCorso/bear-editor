@@ -1,5 +1,7 @@
 import { PictureIcon } from "~/components/sprite-icon";
 import { Toolbar } from "~/components/ui/toolbar";
+import { IconButton } from "~/components/ui/button";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr";
 import { Clip, Mask } from "~/editor/elma-types";
 import { checkModifierKey, cn } from "~/utils/misc";
 import { useEffect, useRef } from "react";
@@ -70,7 +72,8 @@ type PictureTexturePickerProps = {
   label?: string;
   header?: React.ReactNode;
   compact?: boolean;
-  placementSettings?: React.ReactNode;
+  secondaryHeader?: React.ReactNode;
+  onReset?: () => void;
   rowHeaders?: Record<string, React.ReactNode>;
   maxColumns?: 4 | 6;
   embedded?: boolean;
@@ -85,7 +88,8 @@ export function PictureTexturePicker({
   label,
   header,
   compact = false,
-  placementSettings,
+  secondaryHeader,
+  onReset,
   rowHeaders,
   maxColumns = 6,
   embedded = false,
@@ -423,14 +427,31 @@ export function PictureTexturePicker({
             : "w-[432px]",
       )}
     >
-      {(placementSettings || header) && (
-        <div className="@container w-full shrink-0 px-2 pt-2">
-          <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-2">
-            {header}
-            {placementSettings && (
-              <div className="ml-auto">{placementSettings}</div>
+      {(header || secondaryHeader || onReset) && (
+        <div className="@container flex w-full shrink-0 flex-col gap-1 px-2 pt-2">
+          <div className="flex items-start gap-2">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              {header}
+            </div>
+            {onReset && (
+              <IconButton
+                type="button"
+                size="sm"
+                iconSize="sm"
+                aria-label="Reset to defaults"
+                title="Reset to defaults"
+                className="text-secondary"
+                onClick={onReset}
+              >
+                <ArrowCounterClockwiseIcon />
+              </IconButton>
             )}
           </div>
+          {secondaryHeader && (
+            <div className="flex flex-wrap items-center gap-2">
+              {secondaryHeader}
+            </div>
+          )}
         </div>
       )}
       <div className="@container min-h-0 w-full overflow-x-hidden overflow-y-auto p-2 [scrollbar-width:thin]">

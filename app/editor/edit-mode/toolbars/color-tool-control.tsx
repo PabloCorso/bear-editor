@@ -146,6 +146,12 @@ function ColorListControl({
     updateColor(artworkPropertiesPatch(state, patch));
   }
 
+  function resetPlacementSettings() {
+    if (!selectedColor) return;
+    const { distance, clip } = selectedColor.picture;
+    updateColorProperties({ distance, clip });
+  }
+
   const menuOpen = useEditor(
     (state) => state.openToolMenuId === defaultTools.color.id,
   );
@@ -204,6 +210,7 @@ function ColorListControl({
         {colors.length ? (
           <PictureTexturePicker
             selectionScope={state?.mode ?? "stamp"}
+            onReset={resetPlacementSettings}
             items={items}
             selectedKeys={
               isArtworkStrokeMode(state?.mode) ? selectedKeys : undefined
@@ -214,23 +221,9 @@ function ColorListControl({
             maxSpriteDimension={201}
             compact
             maxColumns={showAll ? 6 : 4}
-            placementSettings={
-              <PicturePropertiesToolbar
-                className="w-auto"
-                variant="compact-inline"
-                distance={distance}
-                clip={isFill ? undefined : clip}
-                onDistanceChange={(distance) =>
-                  updateColorProperties({ distance })
-                }
-                onClipChange={
-                  isFill ? undefined : (clip) => updateColorProperties({ clip })
-                }
-              />
-            }
-            header={
+            header={<ArtworkModeButtons toolId={defaultTools.color.id} />}
+            secondaryHeader={
               <>
-                <ArtworkModeButtons toolId={defaultTools.color.id} />
                 {colors.length > baseNames.size && (
                   <ColorPaletteSwitch
                     count={colors.length}
@@ -238,6 +231,20 @@ function ColorListControl({
                     onCheckedChange={setShowAll}
                   />
                 )}
+                <PicturePropertiesToolbar
+                  className="ml-auto w-auto"
+                  variant="compact-inline"
+                  distance={distance}
+                  clip={isFill ? undefined : clip}
+                  onDistanceChange={(distance) =>
+                    updateColorProperties({ distance })
+                  }
+                  onClipChange={
+                    isFill
+                      ? undefined
+                      : (clip) => updateColorProperties({ clip })
+                  }
+                />
               </>
             }
           />
