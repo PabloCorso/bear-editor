@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
 import type { EditorState } from "../editor-state";
 import { createEditorStore } from "../editor-store";
+import { syncEditorPreferencesToLocalStorage } from "../editor-preferences";
 import {
   snapToGrid,
   snapGridTranslation,
@@ -185,6 +186,58 @@ describe("Grid-aligned geometry", () => {
       y: 0,
     });
     expect(normalizeGridSettings({ size: 2 }).origin).toEqual({ x: 0, y: 0 });
+  });
+
+  it("batches grid preference writes and flushes pending changes when leaving", () => {
+    const store = createEditorStore({ initialToolId: "select" });
+    const setItem = vi.fn();
+    const browserWindow = Object.assign(new EventTarget(), {
+      localStorage: { getItem: () => null, setItem },
+    });
+    const browserDocument = Object.assign(new EventTarget(), {
+      visibilityState: "visible",
+    });
+    vi.stubGlobal("window", browserWindow);
+    vi.stubGlobal("document", browserDocument);
+    vi.useFakeTimers();
+    const stop = syncEditorPreferencesToLocalStorage(store);
+    const { setGrid, setMousePosition } = store.getState().actions;
+    const lastSavedGrid = () =>
+      JSON.parse(setItem.mock.lastCall![1]).preferences.grid;
+
+    try {
+      for (let x = 1; x <= 10; x++) {
+        setGrid({ origin: { x, y: 0 } });
+        vi.advanceTimersByTime(20);
+      }
+      expect(setItem).not.toHaveBeenCalled();
+      // Unrelated pointer updates must not delay preference persistence.
+      for (let x = 1; x <= 10; x++) {
+        setMousePosition({ x, y: 0 });
+        vi.advanceTimersByTime(20);
+      }
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(lastSavedGrid().origin).toEqual({ x: 10, y: 0 });
+
+      setGrid({ origin: { x: 11, y: 0 } });
+      browserWindow.dispatchEvent(new Event("pagehide"));
+      expect(lastSavedGrid().origin).toEqual({ x: 11, y: 0 });
+
+      setGrid({ origin: { x: 12, y: 0 } });
+      browserDocument.visibilityState = "hidden";
+      browserDocument.dispatchEvent(new Event("visibilitychange"));
+      expect(lastSavedGrid().origin).toEqual({ x: 12, y: 0 });
+
+      setGrid({ origin: { x: 0, y: 0 } });
+      stop();
+      expect(lastSavedGrid().origin).toEqual({ x: 0, y: 0 });
+      vi.runAllTimers();
+      expect(setItem).toHaveBeenCalledTimes(4);
+    } finally {
+      stop();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

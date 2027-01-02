@@ -26,7 +26,7 @@ export function GridMenuGroup() {
   const anchor = origins.length === 1 ? origins[0] : undefined;
   return (
     <div role="group" aria-label="Grid" className="flex flex-col">
-      <div className="flex items-center gap-1 px-2 py-0.5">
+      <div className="flex items-center justify-between gap-1 px-2 py-0.5">
         <span className="text-sm font-semibold">Grid</span>
         <Tooltip>
           <TooltipTrigger>
