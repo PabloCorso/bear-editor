@@ -7,7 +7,7 @@ import {
 } from "./helpers/level-title";
 import { loadCustomShapes, loadShapeAnchors } from "./helpers/shapes";
 import fastDeepEqual from "fast-deep-equal";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import type { EditorState } from "./editor-state";
 import { defaultLevelVisibility } from "./level-visibility";
 import {
@@ -31,6 +31,7 @@ import {
 } from "./helpers/auto-grass";
 
 const EDITOR_PREFERENCES_STORAGE_KEY = "elma-web-editor-preferences";
+const PREFERENCES_SAVE_DELAY_MS = 150;
 
 type PersistedEditorPreferences = {
   version: 1;
@@ -210,15 +211,6 @@ function loadLevelVisibilityPreferences(
   };
 }
 
-function getPersistedEditorPreferences(
-  state: EditorState,
-): PersistedEditorPreferences {
-  return {
-    version: 1,
-    preferences: getComparableEditorPreferences(state),
-  };
-}
-
 function getComparableEditorPreferences(state: EditorState): EditorPreferences {
   return {
     defaultLevelTitle: state.defaultLevelTitle,
@@ -242,53 +234,65 @@ function getComparableEditorPreferences(state: EditorState): EditorPreferences {
   };
 }
 
+export function syncEditorPreferencesToLocalStorage(
+  store: EditorStore,
+  key = EDITOR_PREFERENCES_STORAGE_KEY,
+) {
+  if (!isClient()) return () => {};
+
+  let lastSavedValue = getStoredItem(key);
+  let preferences = getComparableEditorPreferences(store.getState());
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function flush() {
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timer = undefined;
+
+    const persisted: PersistedEditorPreferences = { version: 1, preferences };
+    const nextValue = JSON.stringify(persisted);
+    if (lastSavedValue === nextValue) return;
+
+    try {
+      window.localStorage.setItem(key, nextValue);
+      lastSavedValue = nextValue;
+    } catch (error) {
+      console.error(
+        "Failed to save editor preferences to localStorage:",
+        error,
+      );
+    }
+  }
+
+  const unsubscribe = store.subscribe((state) => {
+    const nextPreferences = getComparableEditorPreferences(state);
+    if (fastDeepEqual(preferences, nextPreferences)) return;
+    preferences = nextPreferences;
+    clearTimeout(timer);
+    timer = setTimeout(flush, PREFERENCES_SAVE_DELAY_MS);
+  });
+
+  function flushWhenHidden() {
+    if (document.visibilityState === "hidden") flush();
+  }
+
+  // Keep final changes when navigating away, reloading, or backgrounding.
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", flushWhenHidden);
+  return () => {
+    unsubscribe();
+    window.removeEventListener("pagehide", flush);
+    document.removeEventListener("visibilitychange", flushWhenHidden);
+    flush();
+  };
+}
+
 export function useEditorPreferencesSync(
   store: EditorStore,
   key = EDITOR_PREFERENCES_STORAGE_KEY,
 ) {
-  const lastSavedValueRef = useRef<string | null>(null);
-  const lastSavedPreferencesRef = useRef<EditorPreferences | null>(null);
-
   useEffect(
-    function primeSavedPreferencesSnapshot() {
-      lastSavedValueRef.current = getStoredItem(key);
-      lastSavedPreferencesRef.current = getComparableEditorPreferences(
-        store.getState(),
-      );
-    },
-    [store, key],
-  );
-
-  useEffect(
-    function syncEditorPreferencesToLocalStorage() {
-      const unsubscribe = store.subscribe((state) => {
-        if (!isClient()) return;
-
-        const nextPreferences = getComparableEditorPreferences(state);
-        if (
-          lastSavedPreferencesRef.current &&
-          fastDeepEqual(lastSavedPreferencesRef.current, nextPreferences)
-        ) {
-          return;
-        }
-
-        const nextValue = JSON.stringify(getPersistedEditorPreferences(state));
-        if (lastSavedValueRef.current === nextValue) return;
-
-        try {
-          window.localStorage.setItem(key, nextValue);
-          lastSavedValueRef.current = nextValue;
-          lastSavedPreferencesRef.current = nextPreferences;
-        } catch (error) {
-          console.error(
-            "Failed to save editor preferences to localStorage:",
-            error,
-          );
-        }
-      });
-
-      return unsubscribe;
-    },
+    () => syncEditorPreferencesToLocalStorage(store, key),
     [store, key],
   );
 }

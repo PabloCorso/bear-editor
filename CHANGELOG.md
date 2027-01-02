@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2027-01-02
 
+- Move the grid with Ctrl/Cmd + right- or middle-drag, align it to a selection, or reset its origin ([#115](https://github.com/PabloCorso/bear-editor/issues/115)).
 - Smooth or simplify selected polygon vertices from Transform, and mirror selections with M or Shift + M ([#114](https://github.com/PabloCorso/bear-editor/issues/114)).
 - Select the picture above or behind in stacking order using the Select menu or Alt/Option + brackets ([#126](https://github.com/PabloCorso/bear-editor/issues/126)) @Tarogato @Leek.
 - Match Classic object layering in the editor and improve custom LGR apple animation and grass rendering in play mode ([#107](https://github.com/PabloCorso/bear-editor/issues/107)).

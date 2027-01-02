@@ -366,6 +366,10 @@ function getShortcutGroups(
           label: "Pan canvas",
         },
         {
+          shortcut: `${modifier} + right-drag or middle-drag`,
+          label: "Move visible grid",
+        },
+        {
           shortcut: "Mouse wheel",
           label: "Zoom or pan (depending on Preferences)",
         },
