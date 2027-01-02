@@ -382,8 +382,8 @@ function NumberSetting({
         min={min}
         max={max}
         step={step}
-        className="w-full justify-between text-primary"
-        inputProps={{ className: "min-w-0 flex-1 text-center" }}
+        className="w-full text-primary"
+        inputProps={{ className: "flex-1" }}
         onValueChange={(next) => {
           if (next !== null && Number.isFinite(next)) onChange(next);
         }}
