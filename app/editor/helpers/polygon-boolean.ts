@@ -2,6 +2,7 @@ import polygonClipping, {
   type Polygon as ClippingPolygon,
 } from "polygon-clipping";
 import type { Polygon } from "~/editor/elma-types";
+import type { ConnectedPipe } from "./pipe-connection";
 import { isPolygonWithinPolygon } from "./polygon-helpers";
 
 export type PolygonOperation = "union" | "subtract" | "intersect" | "exclude";
@@ -88,12 +89,16 @@ export function mergePipePolygon(
   pipe: Polygon,
   polygons: Polygon[],
   eligible: (polygon: Polygon) => boolean,
-  connected?: Polygon,
+  connection?: ConnectedPipe,
 ): { polygons: Polygon[]; merged: Polygon[] } | undefined {
   const toRing = (polygon: Polygon): ClippingPolygon => [
     polygon.vertices.map(({ x, y }) => [x, y]),
   ];
-  const draft = toRing(pipe);
+  const draft = toRing(connection?.pipeForUnion ?? pipe);
+  const targetRing = (polygon: Polygon) =>
+    toRing(
+      polygon === connection?.target ? connection.targetForUnion : polygon,
+    );
   const targets: Polygon[] = [];
   try {
     for (const candidate of polygons) {
@@ -103,8 +108,8 @@ export function mergePipePolygon(
         !eligible(candidate)
       )
         continue;
-      const ring = toRing(candidate);
-      if (candidate === connected) {
+      const ring = targetRing(candidate);
+      if (candidate === connection?.target) {
         // Shared edge contact produces one region; point contact does not.
         if (polygonClipping.union(draft, ring).length === 1)
           targets.push(candidate);
@@ -124,7 +129,10 @@ export function mergePipePolygon(
         ),
     );
     if (!outerTargets.length) return undefined;
-    const result = polygonClipping.union(draft, ...outerTargets.map(toRing));
+    const result = polygonClipping.union(
+      draft,
+      ...outerTargets.map(targetRing),
+    );
     if (result.length !== 1) return undefined;
     const merged = result[0].map((ring) => ({
       grass: false,

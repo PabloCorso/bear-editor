@@ -861,20 +861,25 @@ describe("Pipe continuation and automatic union", () => {
       ],
       2,
     )!;
-    const end = findPipeEnd([original], { x: 10.1, y: 0 }, 2, 0.5)!;
+    const end = findPipeEnd([original], { x: 10.1, y: 0 }, 0.5)!;
     expect(end.center).toEqual({ x: 10, y: 0 });
-    const pipe = createConnectedPipe([end.center, { x: 20, y: 0 }], 2, end)!;
+    const connection = createConnectedPipe(
+      [end.center, { x: 20, y: 0 }],
+      2,
+      end,
+    )!;
+    const pipe = connection.polygon;
     expect(pipe.vertices).toContain(end.a);
     expect(pipe.vertices).toContain(end.b);
     expect(applyPolygonOperation("union", original, pipe).status).toBe(
       "no-overlap",
     );
-    const result = mergePipePolygon(pipe, [original], () => true, original)!;
+    const result = mergePipePolygon(pipe, [original], () => true, connection)!;
     expect(result.polygons).toHaveLength(1);
     expect(result.polygons[0].vertices).toHaveLength(4);
   });
 
-  it("centers slightly different widths, and rejects ambiguous or backward starts", () => {
+  it("centers narrower and wider pipes without tapering or a width limit", () => {
     const original = createPipePolygon(
       [
         { x: 0, y: 0 },
@@ -882,17 +887,63 @@ describe("Pipe continuation and automatic union", () => {
       ],
       2,
     )!;
-    const end = findPipeEnd([original], { x: 10, y: 0 }, 2.4, 0.5)!;
+    const end = findPipeEnd([original], { x: 10, y: 0 }, 0.5)!;
     expect(
-      findPipeEnd([original, { ...original }], end.center, 2.4, 0.5),
+      findPipeEnd([original, { ...original }], end.center, 0.5),
     ).toBeUndefined();
     expect(
-      createConnectedPipe([end.center, { x: 8, y: 0 }], 2.4, end),
+      createConnectedPipe([end.center, { x: 8, y: 0 }], 2, end),
     ).toBeNull();
-    const pipe = createConnectedPipe([end.center, { x: 20, y: 0 }], 2.4, end)!;
-    expect(
-      mergePipePolygon(pipe, [original], () => true, original)?.polygons,
-    ).toHaveLength(1);
+
+    for (const width of [0.5, 8]) {
+      const connection = createConnectedPipe(
+        [end.center, { x: 20, y: 0 }],
+        width,
+        end,
+      )!;
+      const pipe = connection.polygon;
+      expect(pipe.vertices.every(({ y }) => Math.abs(y) === width / 2)).toBe(
+        true,
+      );
+      const result = mergePipePolygon(
+        pipe,
+        [original],
+        () => true,
+        connection,
+      )!;
+      expect(result.polygons).toHaveLength(1);
+      const step = result.polygons[0].vertices.filter(({ x }) => x === 10);
+      expect(step).toHaveLength(4);
+      expect(step.map(({ y }) => y).sort((a, b) => a - b)).toEqual(
+        [-1, 1, -width / 2, width / 2].sort((a, b) => a - b),
+      );
+    }
+  });
+
+  it("merges centered width steps on a slanted cap", () => {
+    const original = createPipePolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 7 },
+      ],
+      2,
+    )!;
+    const end = findPipeEnd([original], { x: 10, y: 7 }, 0.5)!;
+    for (const width of [0.5, 8]) {
+      const connection = createConnectedPipe(
+        [end.center, { x: 20, y: 14 }],
+        width,
+        end,
+      )!;
+      const result = mergePipePolygon(
+        connection.polygon,
+        [original],
+        () => true,
+        connection,
+      )!;
+      expect(result.polygons).toHaveLength(1);
+      expect(result.polygons[0].vertices).toHaveLength(8);
+    }
   });
 
   it("merges multiple crossed polygons without bridging an intentional gap", () => {

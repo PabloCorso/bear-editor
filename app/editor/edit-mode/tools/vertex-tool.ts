@@ -20,6 +20,7 @@ import {
   createConnectedPipe,
   findPipeEnd,
   type PipeEnd,
+  type ConnectedPipe,
 } from "~/editor/helpers/pipe-connection";
 import { getClosestPointOnLineSegment } from "~/editor/helpers/coordinate-helpers";
 import { isPolygonClockwise } from "~/editor/helpers/polygon-helpers";
@@ -896,13 +897,9 @@ export class VertexTool extends Tool<VertexToolState> {
       toolState.pipeStart
     )
       return undefined;
-    const width =
-      (toolState.pipeWidthPx ?? DEFAULT_PIPE_WIDTH_PX) /
-      ELMA_PIXELS_PER_WORLD_UNIT;
     return findPipeEnd(
       new SelectionVisibility(state).selectablePolygons(),
       position,
-      width,
       selectionThresholds.polygonEdge / state.zoom,
     );
   }
@@ -920,7 +917,7 @@ export class VertexTool extends Tool<VertexToolState> {
       : undefined;
   }
 
-  private getPipeMerge(polygons: Polygon[]) {
+  private getPipeMerge(polygons: Polygon[], connection?: ConnectedPipe) {
     const { state, toolState } = this.getState();
     if (
       toolState?.variant !== "pipe" ||
@@ -929,13 +926,7 @@ export class VertexTool extends Tool<VertexToolState> {
     )
       return undefined;
     const visibility = new SelectionVisibility(state);
-    const end = this.getPipeConnection();
-    const connected =
-      end &&
-      polygons[0].vertices.includes(end.a) &&
-      polygons[0].vertices.includes(end.b)
-        ? end.polygon
-        : undefined;
+    const connected = connection?.target;
     const cached = this.pipeMergeCache;
     if (
       cached?.state === state &&
@@ -952,7 +943,7 @@ export class VertexTool extends Tool<VertexToolState> {
       polygons[0],
       state.polygons,
       (polygon) => visibility.polygonSelectable(polygon),
-      connected,
+      connection,
     );
     this.pipeMergeCache = {
       state,
@@ -963,20 +954,25 @@ export class VertexTool extends Tool<VertexToolState> {
     return result;
   }
 
-  private getPipePolygons(includeMouse: boolean): Polygon[] {
+  private getPipeGeometry(includeMouse: boolean): {
+    polygons: Polygon[];
+    connection?: ConnectedPipe;
+  } {
     const { toolState } = this.getState();
-    if (!toolState) return [];
+    if (!toolState) return { polygons: [] };
     const points = this.getPipePoints(includeMouse);
     const width =
       (getPipeToolSettings(toolState).pipeWidthPx ?? DEFAULT_PIPE_WIDTH_PX) /
       ELMA_PIXELS_PER_WORLD_UNIT;
     if (toolState.variant === "brush")
-      return createBrushPolygons(points, width, toolState.pipeStart);
+      return {
+        polygons: createBrushPolygons(points, width, toolState.pipeStart),
+      };
     const end = this.getPipeConnection();
-    const polygon =
-      (end && createConnectedPipe(points, width, end)) ??
-      createPipePolygon(points, width, toolState.pipeStart);
-    return polygon ? [polygon] : [];
+    const connection = end && createConnectedPipe(points, width, end);
+    if (connection) return { polygons: [connection.polygon], connection };
+    const polygon = createPipePolygon(points, width, toolState.pipeStart);
+    return { polygons: polygon ? [polygon] : [] };
   }
 
   adjustAutoGrassOption(field: "depth" | "endInset", delta: number): void {
@@ -1062,9 +1058,9 @@ export class VertexTool extends Tool<VertexToolState> {
     }
 
     if (isPipeVariant(toolState.variant)) {
-      const polygons = this.getPipePolygons(true);
+      const { polygons, connection } = this.getPipeGeometry(true);
       const flower = polygons.length ? this.getPipeFlower(true) : undefined;
-      const merge = this.getPipeMerge(polygons);
+      const merge = this.getPipeMerge(polygons, connection);
       return {
         polygons: merge ? [] : polygons,
         replacementPolygons: merge?.polygons,
@@ -1775,8 +1771,8 @@ export class VertexTool extends Tool<VertexToolState> {
     }
 
     if (isPipeVariant(toolState.variant)) {
-      const polygons = this.getPipePolygons(true);
-      const merge = this.getPipeMerge(polygons);
+      const { polygons, connection } = this.getPipeGeometry(true);
+      const merge = this.getPipeMerge(polygons, connection);
       const previewPolygons = merge?.merged ?? polygons;
       const overlays: WorldRenderOverlayItem[] = previewPolygons.map(
         (polygon) => ({
@@ -1984,12 +1980,12 @@ export class VertexTool extends Tool<VertexToolState> {
     }
 
     if (isPipeVariant(toolState.variant)) {
-      const polygons = this.getPipePolygons(false);
+      const { polygons, connection } = this.getPipeGeometry(false);
       if (polygons.length) {
         const apples = this.getPipeApples(false);
         const start = this.getPipeStart(false);
         const flower = this.getPipeFlower(false);
-        const merge = this.getPipeMerge(polygons);
+        const merge = this.getPipeMerge(polygons, connection);
         this.runEdit(() => {
           const { state } = this.getState();
           if (merge) state.actions.setPolygons(merge.polygons);
