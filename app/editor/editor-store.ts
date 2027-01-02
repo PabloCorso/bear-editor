@@ -237,13 +237,15 @@ export function createEditorStore({
       showSprites: true,
       levelVisibility:
         initialPreferences?.levelVisibility ?? defaultLevelVisibility,
+      inGamePreview: false,
       playSettings: initialPreferences?.playSettings ?? defaultPlaySettings,
       cameraNavigation:
         initialPreferences?.cameraNavigation ?? defaultCameraNavigation,
       vertexEdgeClickBehavior:
         initialPreferences?.vertexEdgeClickBehavior ??
         ("default" as VertexEdgeClickBehavior),
-      pictureSelectionMode: initialPreferences?.pictureSelectionMode ?? "default",
+      pictureSelectionMode:
+        initialPreferences?.pictureSelectionMode ?? "default",
       experimentalPolygonTools:
         initialPreferences?.experimentalPolygonTools ?? false,
       showLegacyScanlines:
@@ -552,6 +554,7 @@ export function createEditorStore({
           // Update store with new tool
           set({
             activeToolId: toolId,
+            inGamePreview: false,
             lastObjectToolId: objectToolIds.includes(toolId)
               ? toolId
               : state.lastObjectToolId,
@@ -657,6 +660,7 @@ export function createEditorStore({
             const levelVisibility = { ...state.levelVisibility, ...settings };
             return {
               levelVisibility,
+              inGamePreview: false,
               toolState: reconcileLayerSelection({ ...state, levelVisibility }),
             };
           });
@@ -731,6 +735,20 @@ export function createEditorStore({
         resetLevelVisibility: () =>
           get().actions.setLevelVisibility(defaultLevelVisibility),
 
+        toggleInGamePreview: () => {
+          const state = get();
+          if (!state.inGamePreview) {
+            const tool = state.actions.getActiveTool();
+            if (
+              tool?.isInteracting?.() ||
+              (store as EditorStore).history.state.getState().active
+            ) {
+              tool?.cancelInteraction();
+            }
+          }
+          set({ inGamePreview: !state.inGamePreview });
+        },
+
         setUIVisible: (isUIVisible) => set({ isUIVisible }),
 
         toggleUIVisibility: () =>
@@ -790,6 +808,7 @@ export function createEditorStore({
               defaultLevelTitle,
             ),
             isPlayMode: false,
+            inGamePreview: false,
             mouseOnCanvas: false,
           });
           get().actions.setToolState("select", {

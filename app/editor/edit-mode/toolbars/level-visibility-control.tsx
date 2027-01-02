@@ -3,6 +3,7 @@ import groundTexture from "~/assets/elma/ground.png";
 import skyTexture from "~/assets/elma/sky.png";
 import {
   isDefaultLevelVisibility,
+  inGameLevelVisibility,
   type LevelVisibilitySettings,
 } from "~/editor/level-visibility";
 import { useEditor, useEditorActions } from "~/editor/use-editor-store";
@@ -10,6 +11,7 @@ import {
   ArrowCounterClockwiseIcon,
   CaretDownIcon,
   CheckIcon,
+  EyeIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { SpriteIcon } from "~/components/sprite-icon";
 import { useLgrSprite, useLgrAssets } from "~/components/use-lgr-assets";
@@ -32,12 +34,15 @@ import { cn } from "~/utils/misc";
 import { colors, OBJECT_FRAME_PX } from "~/editor/constants";
 import { GroundSkyTexturesIcon } from "./ground-sky-textures-icon";
 import { VertexIcon } from "./vertex-tool-control";
+import { IN_GAME_PREVIEW_SHORTCUT } from "./keyboard-shortcuts";
 
 const HEADER_DROPDOWN_COLLISION_PADDING = 16;
 
 export function LevelVisibilityControl() {
   const levelVisibility = useEditor((state) => state.levelVisibility);
-  const { toggleLevelVisibility, resetLevelVisibility } = useEditorActions();
+  const inGamePreview = useEditor((state) => state.inGamePreview);
+  const { toggleLevelVisibility, resetLevelVisibility, toggleInGamePreview } =
+    useEditorActions();
   const { isLoaded: areSpritesReady } = useLgrAssets();
 
   return (
@@ -48,6 +53,7 @@ export function LevelVisibilityControl() {
             <ToolbarButton
               aria-label="Display options"
               className="gap-1 p-2"
+              variant={inGamePreview ? "accent" : "default"}
               isLoading={!areSpritesReady}
               disabled={!areSpritesReady}
               iconOnly={false}
@@ -72,6 +78,8 @@ export function LevelVisibilityControl() {
           levelVisibility={levelVisibility}
           onToggle={toggleLevelVisibility}
           onReset={resetLevelVisibility}
+          inGamePreview={inGamePreview}
+          onToggleInGame={toggleInGamePreview}
         />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -82,16 +90,37 @@ export function LevelVisibilityControls({
   levelVisibility,
   onToggle,
   onReset,
+  inGamePreview = false,
+  onToggleInGame,
 }: {
   levelVisibility: LevelVisibilitySettings;
   onToggle: (key: keyof LevelVisibilitySettings) => void;
   onReset?: () => void;
+  inGamePreview?: boolean;
+  onToggleInGame?: () => void;
 }) {
   const canReset = !isDefaultLevelVisibility(levelVisibility);
+  const effectiveVisibility = inGamePreview
+    ? inGameLevelVisibility
+    : levelVisibility;
   const ground = useLgrSprite("ground");
   const sky = useLgrSprite("sky");
   return (
     <>
+      {onToggleInGame && (
+        <>
+          <DropdownMenuGroup>
+            <VisibilityToggleButton
+              label="In-game"
+              icon={<EyeIcon />}
+              active={inGamePreview}
+              shortcut={IN_GAME_PREVIEW_SHORTCUT}
+              onClick={onToggleInGame}
+            />
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+        </>
+      )}
       <DropdownMenuGroup>
         <VisibilityToggleButton
           label="Ground/Sky textures"
@@ -102,31 +131,36 @@ export function LevelVisibilityControls({
               tileGround
             />
           }
-          active={levelVisibility.useGroundSkyTextures}
+          disabled={inGamePreview}
+          active={effectiveVisibility.useGroundSkyTextures}
           onClick={() => onToggle("useGroundSkyTextures")}
         />
         <VisibilityToggleButton
           label="Grass textures"
           icon={<GrassTexturesIcon />}
-          active={levelVisibility.useGrassTextures}
+          disabled={inGamePreview}
+          active={effectiveVisibility.useGrassTextures}
           onClick={() => onToggle("useGrassTextures")}
         />
         <VisibilityToggleButton
           label="Zoom textures"
           icon={<BrickTextureIcon className="h-5 w-5" />}
-          active={levelVisibility.zoomTextures}
+          disabled={inGamePreview}
+          active={effectiveVisibility.zoomTextures}
           onClick={() => onToggle("zoomTextures")}
         />
         <VisibilityToggleButton
           label="Polygon handles"
           icon={<PolygonHandlesIcon />}
-          active={levelVisibility.showPolygonHandles}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showPolygonHandles}
           onClick={() => onToggle("showPolygonHandles")}
         />
         <VisibilityToggleButton
           label="Object animations"
           icon={<ObjectAnimationsIcon />}
-          active={levelVisibility.showObjectAnimations}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showObjectAnimations}
           onClick={() => onToggle("showObjectAnimations")}
         />
       </DropdownMenuGroup>
@@ -135,25 +169,29 @@ export function LevelVisibilityControls({
         <VisibilityToggleButton
           label="Object graphics"
           icon={<ObjectsIcon />}
-          active={levelVisibility.showObjects}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showObjects}
           onClick={() => onToggle("showObjects")}
         />
         <VisibilityToggleButton
           label="Picture graphics"
           icon={<PicturesIcon />}
-          active={levelVisibility.showPictures}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showPictures}
           onClick={() => onToggle("showPictures")}
         />
         <VisibilityToggleButton
           label="Texture graphics"
           icon={<BrickTextureIcon className="h-5 w-5" />}
-          active={levelVisibility.showTextures}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showTextures}
           onClick={() => onToggle("showTextures")}
         />
         <VisibilityToggleButton
           label="Polygon fills"
           icon={<PolygonsIcon />}
-          active={levelVisibility.showPolygons}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showPolygons}
           onClick={() => onToggle("showPolygons")}
         />
       </DropdownMenuGroup>
@@ -162,31 +200,36 @@ export function LevelVisibilityControls({
         <VisibilityToggleButton
           label="Object bounds"
           icon={<ObjectBoundsIcon />}
-          active={levelVisibility.showObjectBounds}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showObjectBounds}
           onClick={() => onToggle("showObjectBounds")}
         />
         <VisibilityToggleButton
           label="Picture bounds"
           icon={<PictureBoundsIcon />}
-          active={levelVisibility.showPictureBounds}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showPictureBounds}
           onClick={() => onToggle("showPictureBounds")}
         />
         <VisibilityToggleButton
           label="Texture bounds"
           icon={<TextureBoundsIcon />}
-          active={levelVisibility.showTextureBounds}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showTextureBounds}
           onClick={() => onToggle("showTextureBounds")}
         />
         <VisibilityToggleButton
           label="Ground bounds"
           icon={<GroundBoundsIcon />}
-          active={levelVisibility.showGroundBounds}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showGroundBounds}
           onClick={() => onToggle("showGroundBounds")}
         />
         <VisibilityToggleButton
           label="Grass bounds"
           icon={<GrassBoundsIcon />}
-          active={levelVisibility.showGrassBounds}
+          disabled={inGamePreview}
+          active={effectiveVisibility.showGrassBounds}
           onClick={() => onToggle("showGrassBounds")}
         />
       </DropdownMenuGroup>

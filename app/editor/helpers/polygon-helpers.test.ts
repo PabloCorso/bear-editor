@@ -152,6 +152,28 @@ describe("Polygon contents selection geometry", () => {
   });
 });
 
+describe("In-game preview preferences", () => {
+  it("leaves display, layer, grid and level state unchanged when toggled", () => {
+    const store = createEditorStore();
+    const { setLevelVisibility, setGrid, setLayerRule, toggleInGamePreview } =
+      store.getState().actions;
+    setLevelVisibility({ showObjects: false, showGroundBounds: true });
+    setGrid({ visible: true, snap: true });
+    setLayerRule("visibility", layerTypeScope("apples"), false);
+    const before = store.getState();
+
+    toggleInGamePreview();
+    expect(store.getState().inGamePreview).toBe(true);
+    toggleInGamePreview();
+    const after = store.getState();
+    expect(after.inGamePreview).toBe(false);
+    expect(after.levelVisibility).toBe(before.levelVisibility);
+    expect(after.layerControls).toBe(before.layerControls);
+    expect(after.grid).toBe(before.grid);
+    expect(after.polygons).toBe(before.polygons);
+  });
+});
+
 describe("Grid-aligned geometry", () => {
   it("shares the repositioned origin between rendered grid and snapping without moving geometry", () => {
     const store = createEditorStore({ initialToolId: "select" });

@@ -24,6 +24,7 @@ import { TextureFillTool } from "../tools/texture-fill-tool";
 import { SceneryFillTool } from "../tools/scenery-fill-tool";
 import { DEFAULT_LEVEL_TITLE } from "~/editor/helpers/level-title";
 import { type EditorState } from "~/editor/editor-state";
+import { inGameLevelVisibility } from "~/editor/level-visibility";
 import {
   getEventContext,
   isUserTyping,
@@ -114,6 +115,7 @@ import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants
 import {
   FIT_TO_VIEW_SHORTCUT,
   TOGGLE_BOUNDS_SHORTCUT,
+  IN_GAME_PREVIEW_SHORTCUT,
   isGoToPlayStartShortcut,
   isLevelGrassShortcut,
   getAdjustmentDelta,
@@ -259,7 +261,7 @@ export class EditorEngine {
     this.updateModifierPressed(false);
     this.cancelTouchContextMenuTimer();
     this.pendingSelectTouch = null;
-    const tool = this.store.getState().actions.getActiveTool();
+    const tool = this.getCanvasTool(this.store.getState());
     tool?.cancelInteraction();
     if (this.store.history.state.getState().active?.toolId === tool?.meta.id)
       this.store.history.cancelActive();
@@ -408,6 +410,13 @@ export class EditorEngine {
     }
   }
 
+  private getCanvasTool(state: EditorState) {
+    // Do not edit through an in-game view with hidden handles and layer rules.
+    return state.inGamePreview
+      ? state.actions.getTool("hand")
+      : state.actions.getActiveTool();
+  }
+
   private dispatchToolPointerEvent(
     phase: "down" | "move" | "up",
     event: PointerEvent,
@@ -422,13 +431,14 @@ export class EditorEngine {
     this.store.getState().actions.setGridSnapBypassed(event.altKey);
     this.updateModifierPressed(checkModifierKey(event));
     const forceObjectSelection = event.shiftKey;
-    const activeTool = state.actions.getActiveTool();
-    this.updateSelectHoverState(
-      state,
-      context.worldPos,
-      forceObjectSelection,
-      event.altKey,
-    );
+    const activeTool = this.getCanvasTool(state);
+    if (!state.inGamePreview)
+      this.updateSelectHoverState(
+        state,
+        context.worldPos,
+        forceObjectSelection,
+        event.altKey,
+      );
 
     if (phase === "down") {
       activeTool?.onPointerDown?.(event, context);
@@ -449,8 +459,9 @@ export class EditorEngine {
     activeTool?.onPointerUp?.(event, context);
     const nextState = this.store.getState();
     if (
-      nextState.pictureSelectionMode === "border" ||
-      nextState.pictureSelectionMode === "anchor"
+      !nextState.inGamePreview &&
+      (nextState.pictureSelectionMode === "border" ||
+        nextState.pictureSelectionMode === "anchor")
     ) {
       nextState.actions.setMousePosition(context.worldPos);
       this.updateSelectHoverState(
@@ -493,7 +504,7 @@ export class EditorEngine {
       return;
     }
 
-    const activeTool = state.actions.getActiveTool();
+    const activeTool = this.getCanvasTool(state);
     if (!activeTool) {
       this.setCanvasCursor("");
       return;
@@ -556,6 +567,7 @@ export class EditorEngine {
 
     const state = this.store.getState();
     if (
+      !state.inGamePreview &&
       state.activeToolId === "vertex" &&
       state.actions.getToolState<VertexToolState>("vertex")?.variant ===
         "cutConnect"
@@ -573,8 +585,8 @@ export class EditorEngine {
         pointerPos.x,
         pointerPos.y,
       );
-      if (this.store.getState().activeToolId === "shape") {
-        this.store.getState().actions.getActiveTool()?.clear?.();
+      if (!state.inGamePreview && state.activeToolId === "shape") {
+        state.actions.getActiveTool()?.clear?.();
       } else {
         this.dispatchToolPointerEvent("up", syntheticEvent);
       }
@@ -658,7 +670,10 @@ export class EditorEngine {
       }
 
       this.resetPinchState();
-      if (this.store.getState().activeToolId === "select") {
+      if (
+        !this.store.getState().inGamePreview &&
+        this.store.getState().activeToolId === "select"
+      ) {
         // Wait until a tap or drag is confirmed. A long press must not change
         // the selection before opening its context menu.
         this.pendingSelectTouch = event;
@@ -666,7 +681,8 @@ export class EditorEngine {
         this.activeTouchToolPointerId = event.pointerId;
         this.dispatchToolPointerEvent("down", event);
       }
-      this.scheduleTouchContextMenu(event);
+      if (!this.store.getState().inGamePreview)
+        this.scheduleTouchContextMenu(event);
       return;
     }
 
@@ -688,7 +704,9 @@ export class EditorEngine {
           y: event.clientY,
           panning: false,
           moveGrid:
-            this.store.getState().grid.visible && checkModifierKey(event),
+            !this.store.getState().inGamePreview &&
+            this.store.getState().grid.visible &&
+            checkModifierKey(event),
         };
         this.panGesturePointerId = event.pointerId;
         this.trySetPointerCapture(event.pointerId);
@@ -914,7 +932,7 @@ export class EditorEngine {
         this.dispatchToolPointerEvent("up", event);
       },
       cancel: () => {
-        this.store.getState().actions.getActiveTool()?.cancelInteraction();
+        this.getCanvasTool(this.store.getState())?.cancelInteraction();
         this.store.history.cancelActive();
       },
     });
@@ -930,7 +948,7 @@ export class EditorEngine {
     if (!hadPrimaryInteraction && this.panGesturePointerId === event.pointerId)
       return;
 
-    const activeTool = this.store.getState().actions.getActiveTool();
+    const activeTool = this.getCanvasTool(this.store.getState());
     if (
       activeTool instanceof VertexTool &&
       this.store.getState().actions.getToolState<VertexToolState>("vertex")
@@ -995,6 +1013,7 @@ export class EditorEngine {
 
   private openActiveToolContextMenu(event: MouseEvent) {
     const state = this.store.getState();
+    if (state.inGamePreview) return;
     const context = getEventContext(
       event,
       this.canvas,
@@ -1078,7 +1097,7 @@ export class EditorEngine {
 
     state.actions.setMousePosition(worldPos);
     state.actions.setMouseOnCanvas(true);
-    this.updateSelectHoverState(state, worldPos);
+    if (!state.inGamePreview) this.updateSelectHoverState(state, worldPos);
     this.updateCanvasCursor({
       worldPos,
       screenX: screenPoint.x,
@@ -1225,6 +1244,47 @@ export class EditorEngine {
     const keyboardContext = this.getKeyboardEventContext(state);
     const key = event.key.toUpperCase();
     const modifier = checkModifierKey(event);
+
+    if (
+      matchesKeyboardShortcut(event, IN_GAME_PREVIEW_SHORTCUT) &&
+      !event.defaultPrevented &&
+      !(
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"]')
+      )
+    ) {
+      if (!event.repeat) state.actions.toggleInGamePreview();
+      event.preventDefault();
+      return;
+    }
+
+    if (state.inGamePreview) {
+      if (
+        event.defaultPrevented ||
+        (event.target instanceof Element &&
+          event.target.closest('[role="dialog"]'))
+      )
+        return;
+      if (key === "ESCAPE" && !event.repeat) {
+        state.actions.toggleInGamePreview();
+        event.preventDefault();
+      } else if (key === "ENTER" && !event.repeat) {
+        state.actions.startPlayMode();
+        event.preventDefault();
+      } else if (matchesKeyboardShortcut(event, FIT_TO_VIEW_SHORTCUT)) {
+        if (!event.repeat) this.fitToView();
+        event.preventDefault();
+      } else if (KEYBOARD_PAN_DIRECTIONS.has(event.key)) {
+        this.startKeyboardPan(event);
+      } else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+        const zoomDelta = getAdjustmentDelta(event.key, "primary");
+        if (zoomDelta) {
+          this.zoomInOut(zoomDelta * this.zoomStep);
+          event.preventDefault();
+        }
+      }
+      return;
+    }
 
     if (
       key === TOGGLE_BOUNDS_SHORTCUT &&
@@ -1461,14 +1521,7 @@ export class EditorEngine {
     }
 
     if (panDirection) {
-      event.preventDefault();
-      if (!event.repeat) {
-        this.keyboardPanKeys.add(event.key);
-        if (this.keyboardPanFrame === null) {
-          this.keyboardPanTime = performance.now();
-          this.keyboardPanFrame = requestAnimationFrame(this.stepKeyboardPan);
-        }
-      }
+      this.startKeyboardPan(event);
       return;
     }
 
@@ -1536,12 +1589,24 @@ export class EditorEngine {
     else shortcuts[event.key]?.();
   };
 
+  private startKeyboardPan(event: KeyboardEvent) {
+    event.preventDefault();
+    if (!event.repeat) {
+      this.keyboardPanKeys.add(event.key);
+      if (this.keyboardPanFrame === null) {
+        this.keyboardPanTime = performance.now();
+        this.keyboardPanFrame = requestAnimationFrame(this.stepKeyboardPan);
+      }
+    }
+  }
+
   private stepKeyboardPan = (time: number) => {
     const state = this.store.getState();
     if (
       state.isPlayMode ||
       getSpectatedRider(state.collaboration) ||
-      (state.activeToolId === "select" &&
+      (!state.inGamePreview &&
+        state.activeToolId === "select" &&
         state.actions.getTool<SelectTool>("select")?.hasSelection()) ||
       isUserTyping() ||
       document.activeElement?.closest('[role="dialog"], [role="menu"]')
@@ -1595,7 +1660,7 @@ export class EditorEngine {
     this.updateModifierPressed(checkModifierKey(event));
     this.pressedKeys.delete(event.code);
     const state = this.store.getState();
-    if (!state.isPlayMode && !isUserTyping())
+    if (!state.isPlayMode && !state.inGamePreview && !isUserTyping())
       state.actions
         .getActiveTool()
         ?.onKeyUp?.(event, this.getKeyboardEventContext(state));
@@ -1791,28 +1856,10 @@ export class EditorEngine {
         cameraState = { ...state, zoom, viewPortOffset: offset };
       }
       for (const appearance of ["shown", "game"] as const) {
-        const game = appearance === "game";
-        const exportState = game
-          ? {
-              ...cameraState,
-              levelVisibility: {
-                ...cameraState.levelVisibility,
-                useGroundSkyTextures: true,
-                useGrassTextures: true,
-                zoomTextures: true,
-                showObjects: true,
-                showPictures: true,
-                showTextures: true,
-                showPolygons: true,
-                showGroundBounds: false,
-                showGrassBounds: false,
-                showObjectBounds: false,
-                showPictureBounds: false,
-                showTextureBounds: false,
-              },
-            }
-          : cameraState;
-        const scene = this.buildScene(exportState, !game, viewportSize);
+        const game = appearance === "game" || cameraState.inGamePreview;
+        const scene = game
+          ? this.buildInGameScene(cameraState, viewportSize)
+          : this.buildScene(cameraState, true, viewportSize);
         if (flat) {
           scene.ground = "ground";
           scene.sky = "sky";
@@ -1892,10 +1939,13 @@ export class EditorEngine {
     const state = this.store.getState();
     if (this.debugMode) return true;
     if (this.remoteRiders.animating) return true;
-    if (!state.animateSprites) return false;
-    if (!state.levelVisibility.showObjectAnimations) return false;
+    const visibility = state.inGamePreview
+      ? inGameLevelVisibility
+      : state.levelVisibility;
+    if (!state.inGamePreview && !state.animateSprites) return false;
+    if (!visibility.showObjectAnimations) return false;
     return (
-      state.levelVisibility.showObjects &&
+      visibility.showObjects &&
       (!this.lgrAssets.isReady() || this.hasAnimatedObjects)
     );
   }
@@ -1927,6 +1977,17 @@ export class EditorEngine {
         } else if (state.mouseOnCanvas) {
           this.updateSelectHoverState(state, state.mousePosition);
         }
+      }
+
+      if (state.inGamePreview !== previous.inGamePreview) {
+        // A pointer release from the previous view must not reach a different tool.
+        this.activePrimaryPointerId = null;
+        this.activeTouchToolPointerId = null;
+        this.pendingSelectTouch = null;
+        this.cancelTouchContextMenuTimer();
+        this.cancelKeyboardPan();
+        state.actions.getTool("hand")?.clear?.();
+        this.updateCanvasCursor();
       }
 
       if (
@@ -2006,21 +2067,43 @@ export class EditorEngine {
     return scene;
   }
 
+  private buildInGameScene(
+    state: EditorState,
+    viewportSize?: { width: number; height: number },
+  ) {
+    const scene = this.buildScene(
+      {
+        ...state,
+        levelVisibility: inGameLevelVisibility,
+        animateSprites: true,
+      },
+      false,
+      viewportSize,
+    );
+    scene.backgroundOverlays = [];
+    return scene;
+  }
+
   private render() {
     const state = this.store.getState();
-    const scene = this.buildScene(
-      withRemoteMoves(state),
-      true,
-      undefined,
-      this.boundsHidden &&
-        !state.isPlayMode &&
-        !getSpectatedRider(state.collaboration),
-    );
-    addRemoteDrafts(scene, state);
-    const riders = this.remoteRiders.sample(
+    const preview = state.inGamePreview;
+    const scene = preview
+      ? this.buildInGameScene(state)
+      : this.buildScene(
+          withRemoteMoves(state),
+          true,
+          undefined,
+          this.boundsHidden &&
+            !state.isPlayMode &&
+            !getSpectatedRider(state.collaboration),
+        );
+    if (!preview) addRemoteDrafts(scene, state);
+    const sampledRiders = this.remoteRiders.sample(
       state.collaboration?.participants,
       performance.now(),
     );
+    const riders =
+      preview && !getSpectatedRider(state.collaboration) ? [] : sampledRiders;
     for (const { bike } of riders) scene.drawItems.push(bike);
     this.worldRenderer?.render(scene);
     this.riderNameTags.render(riders, scene.viewport);
