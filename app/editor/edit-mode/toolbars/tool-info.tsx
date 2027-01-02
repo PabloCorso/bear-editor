@@ -78,6 +78,12 @@ import type {
 } from "~/editor/edit-mode/tools/select-tool";
 import { useAlternateModifier, useModifier } from "~/utils/misc";
 import {
+  DEFAULT_ROLLER_COASTER_WIDTH,
+  DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
+  MIN_ROLLER_COASTER_WIDTH,
+  MAX_ROLLER_COASTER_WIDTH,
+} from "~/editor/helpers/roller-coaster";
+import {
   DEFAULT_CUT_CONNECT_WIDTH_PX,
   MIN_CUT_CONNECT_WIDTH_PX,
   MAX_CUT_CONNECT_WIDTH_PX,
@@ -505,6 +511,46 @@ export function ToolInfo() {
 
   if (activeToolId !== "vertex") {
     return <CanvasTipGroup title={toolName} aria-label="Active tool info" />;
+  }
+
+  if (vertex?.variant === "rollerCoaster" && !vertex.previewAutoGrassAll) {
+    return (
+      <CanvasTipSections aria-label="Active tool info">
+        <CanvasTipGroup
+          title="Roller coaster"
+          aria-label="Roller coaster width"
+        >
+          <CanvasTipNumberControl
+            label="Width"
+            accessibleLabel="roller coaster width"
+            description="1 equals one wheel diameter"
+            value={vertex.rollerCoasterWidth ?? DEFAULT_ROLLER_COASTER_WIDTH}
+            fractionDigits={2}
+            min={MIN_ROLLER_COASTER_WIDTH}
+            max={MAX_ROLLER_COASTER_WIDTH}
+            onAdjust={(delta) =>
+              getActiveTool<VertexTool>()?.adjustRollerCoasterWidth(delta)
+            }
+          />
+        </CanvasTipGroup>
+        <CanvasTipSection aria-label="Roller coaster frame thickness">
+          <CanvasTipNumberControl
+            label="Thickness"
+            accessibleLabel="frame thickness"
+            value={
+              vertex.rollerCoasterFrameWidthPx ??
+              DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX
+            }
+            min={MIN_FRAME_WIDTH_PX}
+            max={MAX_FRAME_WIDTH_PX}
+            priority="secondary"
+            onAdjust={(delta) =>
+              getActiveTool<VertexTool>()?.adjustRollerCoasterFrameWidth(delta)
+            }
+          />
+        </CanvasTipSection>
+      </CanvasTipSections>
+    );
   }
 
   if (vertex?.variant === "frame" && !vertex.previewAutoGrassAll) {

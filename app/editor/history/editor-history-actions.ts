@@ -52,6 +52,7 @@ export const editorHistoryActionLabels = {
   "polygon.draw": "Draw polygon",
   "polygon.smooth": "Smooth polygon",
   "polygon.create-pipe": "Create pipe",
+  "polygon.create-roller-coaster": "Create roller coaster",
   "polygon.cut-connect": "Cut and connect polygons",
   "polygon.create-frame": "Create frame",
   "polygon.generate-grass": "Generate grass",

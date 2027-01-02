@@ -1267,6 +1267,7 @@ export class EditorEngine {
             B: "brush",
             D: "draw",
             P: "pipe",
+            R: "rollerCoaster",
             F: "frame",
             G: "autoGrass",
             S: "smooth",
@@ -1426,9 +1427,14 @@ export class EditorEngine {
       )) {
         // These variants are handled above with explicit modifier checks.
         if (
-          ["cutConnect", "brush", "draw", "autoGrass", "smooth"].includes(
-            variantKey,
-          )
+          [
+            "cutConnect",
+            "brush",
+            "draw",
+            "autoGrass",
+            "smooth",
+            "rollerCoaster",
+          ].includes(variantKey)
         )
           continue;
         if (variantMeta.shortcut.toUpperCase() === key) {

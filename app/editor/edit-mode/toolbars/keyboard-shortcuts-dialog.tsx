@@ -641,6 +641,26 @@ function getShortcutGroups(
           ],
         },
         {
+          shortcut: defaultTools.vertex.variants.rollerCoaster.shortcut,
+          label: defaultTools.vertex.variants.rollerCoaster.name,
+          icon: (
+            <VertexIcon
+              {...getVertexIconProps("rollerCoaster")}
+              className="h-6 w-6"
+            />
+          ),
+          subItems: [
+            {
+              shortcut: getAdjustmentShortcutKeys("primary"),
+              label: "Adjust width",
+            },
+            {
+              shortcut: getAdjustmentShortcutKeys("secondary"),
+              label: "Adjust frame thickness",
+            },
+          ],
+        },
+        {
           shortcut: defaultTools.vertex.variants.draw.shortcut,
           label: defaultTools.vertex.variants.draw.name,
           icon: (

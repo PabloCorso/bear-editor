@@ -87,6 +87,7 @@ export function CanvasTipNumberControl({
   labelStyle = "compact",
   value,
   description,
+  fractionDigits,
   min,
   max,
   priority = "primary",
@@ -98,6 +99,7 @@ export function CanvasTipNumberControl({
   labelStyle?: "default" | "compact" | "hidden";
   value: number;
   description?: string;
+  fractionDigits?: number;
   min: number;
   max: number;
   priority?: AdjustmentPriority;
@@ -119,7 +121,7 @@ export function CanvasTipNumberControl({
             {labelStyle === "compact" ? " " : ": "}
           </>
         )}
-        {value}
+        {fractionDigits === undefined ? value : value.toFixed(fractionDigits)}
       </span>
       <CanvasTipKeyButton
         className="size-5 p-0"

@@ -43,6 +43,13 @@ import {
   FRAME_MODE_LABELS,
 } from "~/editor/helpers/frame";
 import {
+  DEFAULT_ROLLER_COASTER_WIDTH,
+  DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
+  MIN_ROLLER_COASTER_WIDTH,
+  MAX_ROLLER_COASTER_WIDTH,
+  ROLLER_COASTER_WIDTH_STEP,
+} from "~/editor/helpers/roller-coaster";
+import {
   DEFAULT_CUT_CONNECT_WIDTH_PX,
   MIN_CUT_CONNECT_WIDTH_PX,
   MAX_CUT_CONNECT_WIDTH_PX,
@@ -296,6 +303,51 @@ function VertexShapeSettings() {
         />
       </ToolSettingsSection>
       <ToolSettingsSection
+        title="Roller coaster"
+        icon={<VertexIcon {...getVertexIconProps("rollerCoaster")} />}
+        onReset={() =>
+          update({
+            rollerCoasterWidth: DEFAULT_ROLLER_COASTER_WIDTH,
+            rollerCoasterFrameWidthPx: DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
+          })
+        }
+        isDefault={
+          (vertex?.rollerCoasterWidth ?? DEFAULT_ROLLER_COASTER_WIDTH) ===
+            DEFAULT_ROLLER_COASTER_WIDTH &&
+          (vertex?.rollerCoasterFrameWidthPx ??
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX) ===
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX
+        }
+      >
+        <NumberSetting
+          label="Width"
+          name="Roller coaster width (1 equals one wheel diameter)"
+          description="1 equals one wheel diameter"
+          value={vertex?.rollerCoasterWidth ?? DEFAULT_ROLLER_COASTER_WIDTH}
+          step={ROLLER_COASTER_WIDTH_STEP}
+          min={MIN_ROLLER_COASTER_WIDTH}
+          max={MAX_ROLLER_COASTER_WIDTH}
+          onChange={(rollerCoasterWidth) =>
+            update({
+              rollerCoasterWidth: Math.round(rollerCoasterWidth * 100) / 100,
+            })
+          }
+        />
+        <NumberSetting
+          label="Thickness"
+          name="Roller coaster frame thickness"
+          value={
+            vertex?.rollerCoasterFrameWidthPx ??
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX
+          }
+          min={MIN_FRAME_WIDTH_PX}
+          max={MAX_FRAME_WIDTH_PX}
+          onChange={(rollerCoasterFrameWidthPx) =>
+            update({ rollerCoasterFrameWidthPx })
+          }
+        />
+      </ToolSettingsSection>
+      <ToolSettingsSection
         title="Cut & Connect"
         icon={<VertexIcon {...getVertexIconProps("cutConnect")} />}
         onReset={() =>
@@ -386,6 +438,7 @@ function AutoMergeSetting({
 function NumberSetting({
   label,
   name,
+  description,
   value,
   min,
   max,
@@ -394,6 +447,7 @@ function NumberSetting({
 }: {
   label: string;
   name: string;
+  description?: string;
   value: number;
   min: number;
   max: number;
@@ -402,7 +456,9 @@ function NumberSetting({
 }) {
   return (
     <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
-      <span className="text-secondary">{label}</span>
+      <span className="text-secondary" title={description}>
+        {label}
+      </span>
       <NumberInput
         aria-label={name}
         size="sm"

@@ -79,6 +79,14 @@ import {
   MAX_FRAME_WIDTH_PX,
 } from "~/editor/helpers/frame";
 import {
+  createRollerCoasterPolygons,
+  DEFAULT_ROLLER_COASTER_WIDTH,
+  DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
+  MIN_ROLLER_COASTER_WIDTH,
+  MAX_ROLLER_COASTER_WIDTH,
+  ROLLER_COASTER_WIDTH_STEP,
+} from "~/editor/helpers/roller-coaster";
+import {
   DEFAULT_SMOOTH_AMOUNT,
   MIN_SMOOTH_AMOUNT,
   MAX_SMOOTH_AMOUNT,
@@ -103,6 +111,7 @@ export type VertexToolVariant =
   | "both"
   | "autoGrass"
   | "pipe"
+  | "rollerCoaster"
   | "cutConnect"
   | "frame"
   | "draw"
@@ -117,6 +126,10 @@ function isPipeVariant(variant?: VertexToolVariant) {
   return variant === "pipe" || variant === "brush";
 }
 
+function isPathVariant(variant?: VertexToolVariant) {
+  return isPipeVariant(variant) || variant === "rollerCoaster";
+}
+
 export type VertexToolState = {
   drawingPolygon: Polygon;
   editingPolygon?: Polygon;
@@ -125,6 +138,8 @@ export type VertexToolState = {
   previewAutoGrassAll?: boolean;
   frameMode?: FrameMode;
   frameWidthPx?: number;
+  rollerCoasterWidth?: number;
+  rollerCoasterFrameWidthPx?: number;
   drawEdgeLengthPx?: number;
   brushEdgeLengthPx?: number;
   brushWidthPx?: number;
@@ -337,6 +352,33 @@ export class VertexTool extends Tool<VertexToolState> {
       cutConnectError: undefined,
       pipeStart: false,
       pipeFlower: false,
+    });
+  }
+
+  adjustRollerCoasterWidth(delta: number): void {
+    const { toolState, setToolState } = this.getState();
+    const width =
+      (toolState?.rollerCoasterWidth ?? DEFAULT_ROLLER_COASTER_WIDTH) +
+      delta * ROLLER_COASTER_WIDTH_STEP;
+    setToolState({
+      rollerCoasterWidth: Math.max(
+        MIN_ROLLER_COASTER_WIDTH,
+        Math.min(MAX_ROLLER_COASTER_WIDTH, Math.round(width * 100) / 100),
+      ),
+    });
+  }
+
+  adjustRollerCoasterFrameWidth(delta: number): void {
+    const { toolState, setToolState } = this.getState();
+    setToolState({
+      rollerCoasterFrameWidthPx: Math.max(
+        MIN_FRAME_WIDTH_PX,
+        Math.min(
+          MAX_FRAME_WIDTH_PX,
+          (toolState?.rollerCoasterFrameWidthPx ??
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX) + delta,
+        ),
+      ),
     });
   }
 
@@ -968,6 +1010,15 @@ export class VertexTool extends Tool<VertexToolState> {
     const { toolState } = this.getState();
     if (!toolState) return { polygons: [] };
     const points = this.getPipePoints(includeMouse);
+    if (toolState.variant === "rollerCoaster")
+      return {
+        polygons: createRollerCoasterPolygons(
+          points,
+          toolState.rollerCoasterWidth ?? DEFAULT_ROLLER_COASTER_WIDTH,
+          toolState.rollerCoasterFrameWidthPx ??
+            DEFAULT_ROLLER_COASTER_FRAME_WIDTH_PX,
+        ),
+      };
     const width =
       (getPipeToolSettings(toolState).pipeWidthPx ?? DEFAULT_PIPE_WIDTH_PX) /
       ELMA_PIXELS_PER_WORLD_UNIT;
@@ -1063,6 +1114,9 @@ export class VertexTool extends Tool<VertexToolState> {
         polygons: vertices.length >= 3 ? [{ vertices, grass: false }] : [],
       };
     }
+
+    if (toolState.variant === "rollerCoaster")
+      return { polygons: this.getPipeGeometry(true).polygons };
 
     if (isPipeVariant(toolState.variant)) {
       const { polygons, connection } = this.getPipeGeometry(true);
@@ -1197,7 +1251,7 @@ export class VertexTool extends Tool<VertexToolState> {
       return true;
     }
 
-    if (isPipeVariant(toolState.variant)) {
+    if (isPathVariant(toolState.variant)) {
       const vertices = toolState.drawingPolygon.vertices;
       const previous = vertices[vertices.length - 1];
       if (!previous)
@@ -1450,6 +1504,18 @@ export class VertexTool extends Tool<VertexToolState> {
     }
 
     if (
+      toolState.variant === "rollerCoaster" &&
+      (primary || secondary) &&
+      !event.metaKey &&
+      (!event.ctrlKey || event.getModifierState("AltGraph"))
+    ) {
+      if (primary) this.adjustRollerCoasterWidth(primary);
+      else this.adjustRollerCoasterFrameWidth(secondary);
+      event.preventDefault();
+      return true;
+    }
+
+    if (
       isPipeVariant(toolState.variant) &&
       secondary &&
       getPipeToolSettings(toolState).pipeAppleMode &&
@@ -1495,7 +1561,8 @@ export class VertexTool extends Tool<VertexToolState> {
         event.preventDefault();
         return true;
       }
-      if (toolState.variant === "draw") return true;
+      if (toolState.variant === "draw" || toolState.variant === "rollerCoaster")
+        return true;
       // Reverse the drawing, preserving the pivot when editing a polygon.
       const nextToolState = getToggledVertexToolState(toolState);
       if (nextToolState) {
@@ -1505,7 +1572,7 @@ export class VertexTool extends Tool<VertexToolState> {
     }
 
     if (event.key.toUpperCase() === "G" || event.key.toUpperCase() === "V") {
-      if (isPipeVariant(toolState.variant) || toolState.variant === "draw") {
+      if (isPathVariant(toolState.variant) || toolState.variant === "draw") {
         this.finalizeDrawingOrRestore();
         this.onActivate(event.key.toUpperCase() === "G" ? "grass" : "normal");
         return true;
@@ -1542,7 +1609,7 @@ export class VertexTool extends Tool<VertexToolState> {
     }
 
     if (
-      ["pipe", "frame", "draw", "brush", "smooth"].includes(
+      ["pipe", "rollerCoaster", "frame", "draw", "brush", "smooth"].includes(
         toolState?.variant ?? "",
       )
     )
@@ -1777,7 +1844,7 @@ export class VertexTool extends Tool<VertexToolState> {
       ];
     }
 
-    if (isPipeVariant(toolState.variant)) {
+    if (isPathVariant(toolState.variant)) {
       const { polygons, connection } = this.getPipeGeometry(true);
       const merge = this.getPipeMerge(polygons, connection);
       const previewPolygons = merge?.merged ?? polygons;
@@ -1790,6 +1857,26 @@ export class VertexTool extends Tool<VertexToolState> {
           opacity: 0.75,
         }),
       );
+      if (toolState.variant === "rollerCoaster" && !previewPolygons.length) {
+        const points = this.getPipePoints(true);
+        if (points.length > 1)
+          overlays.push({
+            type: "polyline",
+            points,
+            color: uiColors.boundsSelected,
+            width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
+            opacity: 0.75,
+          });
+        overlays.push(
+          ...toolState.drawingPolygon.vertices.map((point) =>
+            createDraftHandleOverlay(
+              point,
+              uiSelectionHandle.halfWidthPx / state.zoom,
+              uiSelectionHandle.strokeWidthPx / state.zoom,
+            ),
+          ),
+        );
+      }
       const selectedEnd = this.getPipeConnection();
       if (selectedEnd && !merge) {
         // Keep the source outlined between taps, even without a live pointer.
@@ -2005,6 +2092,18 @@ export class VertexTool extends Tool<VertexToolState> {
       return true;
     }
 
+    if (toolState.variant === "rollerCoaster") {
+      const { polygons } = this.getPipeGeometry(false);
+      if (!toolState.drawingPolygon.vertices.length) return false;
+      if (polygons.length)
+        this.runEdit(() => {
+          state.actions.setPolygons([...state.polygons, ...polygons]);
+          this.clear();
+        });
+      else this.clear();
+      return true;
+    }
+
     if (isPipeVariant(toolState.variant)) {
       const { polygons, connection } = this.getPipeGeometry(false);
       if (polygons.length) {
@@ -2124,6 +2223,7 @@ export class VertexTool extends Tool<VertexToolState> {
       draw: "polygon.draw",
       smooth: "polygon.smooth",
       pipe: "polygon.create-pipe",
+      rollerCoaster: "polygon.create-roller-coaster",
       cutConnect: "polygon.cut-connect",
       frame: "polygon.create-frame",
       autoGrass: "polygon.generate-grass",

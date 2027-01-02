@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createPipePolygon } from "./pipe";
+import { createRollerCoasterPolygons } from "./roller-coaster";
+import { WHEEL_RADIUS } from "../play-mode/engine/core/constants";
 import { findPipeEnd, createConnectedPipe } from "./pipe-connection";
 import { mergePipePolygon, applyPolygonOperation } from "./polygon-boolean";
 import { Clip, Gravity, type Picture, type Polygon } from "../elma-types";
@@ -1095,5 +1097,49 @@ describe("Pipe continuation and automatic union", () => {
     expect(result.polygons).toContain(grass);
     expect(result.polygons).toContain(excluded);
     expect(result.polygons).not.toContain(target);
+  });
+});
+
+describe("Roller coaster", () => {
+  it("keeps the wheel-relative opening inside a closed frame and commits both contours together", () => {
+    const store = createEditorStore({ initialToolId: "vertex" });
+    const tool = new VertexTool(store);
+    store.setState({
+      polygons: [],
+      zoom: 50,
+      mouseOnCanvas: true,
+      toolsMap: new Map([["vertex", tool]]),
+    });
+    tool.onActivate("rollerCoaster");
+    tool.adjustRollerCoasterWidth(-20); // 0.95: narrower than a wheel is intentional.
+    const at = (x: number, y: number) => ({
+      worldPos: { x, y },
+      screenX: x * 50,
+      screenY: y * 50,
+    });
+    const event = { button: 0, altKey: false } as PointerEvent;
+    const points = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+    ];
+    tool.onPointerDown(event, at(0, 0));
+    store.setState({ mousePosition: points[1] });
+    const preview = tool.getDrafts().polygons!;
+    expect(preview).toHaveLength(2);
+    expect(preview).toEqual(createRollerCoasterPolygons(points, 0.95, 4));
+    const [outer, inner] = preview;
+    expect(
+      Math.max(...inner.vertices.map((p) => p.y)) -
+        Math.min(...inner.vertices.map((p) => p.y)),
+    ).toBeCloseTo(2 * WHEEL_RADIUS * 0.95);
+    expect(isPolygonWithinPolygon(inner.vertices, outer.vertices)).toBeTruthy();
+    expect(Math.min(...outer.vertices.map((p) => p.x))).toBeLessThan(0);
+    expect(Math.max(...outer.vertices.map((p) => p.x))).toBeGreaterThan(10);
+    expect(store.getState().polygons).toEqual([]);
+    tool.onPointerDown(event, at(10, 0));
+    tool.onRightClick({} as MouseEvent, at(10, 0));
+    expect(store.getState().polygons).toEqual(preview);
+    store.history.undo();
+    expect(store.getState().polygons).toEqual([]);
   });
 });
