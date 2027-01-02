@@ -779,18 +779,27 @@ export class VertexTool extends Tool<VertexToolState> {
     const { state } = this.getState();
     const threshold = selectionThresholds.polygonEdge / state.zoom;
     const visibility = new SelectionVisibility(state);
+    const visiblePolygons = state.polygons.filter(
+      (polygon) => !polygon.grass && visibility.polygonVisible(polygon),
+    );
+    if (surfaceOnly) {
+      return generateAutoGrassPolygons({
+        polygons: state.polygons,
+        sourcePolygons: visiblePolygons,
+        options: state.autoGrassOptions,
+        surface: { position, threshold },
+      });
+    }
     const polygon = findPolygonEdgeNearPosition(
       position,
-      state.polygons.filter((polygon) => visibility.polygonVisible(polygon)),
+      visiblePolygons,
       threshold,
-      (candidate) => !candidate.grass,
     );
     if (!polygon) return [];
     return generateAutoGrassPolygons({
       polygons: state.polygons,
       sourcePolygons: [polygon],
       options: state.autoGrassOptions,
-      surface: surfaceOnly ? { position, threshold } : undefined,
     });
   }
 

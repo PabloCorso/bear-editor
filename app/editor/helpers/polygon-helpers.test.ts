@@ -294,6 +294,57 @@ describe("AutoGrass surface and level actions", () => {
     store.history.redo();
     expect(store.getState().polygons).toEqual([sky]);
   });
+
+  it("targets the closest eligible surface across nearby polygons", () => {
+    const left: Polygon = {
+      grass: false,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 4 },
+        { x: 0, y: 4 },
+      ],
+    };
+    const right: Polygon = {
+      grass: false,
+      vertices: left.vertices.map(({ x, y }) => ({ x: x + 10.04, y })),
+    };
+    const below: Polygon = {
+      grass: false,
+      vertices: left.vertices.map(({ x, y }) => ({ x, y: y + 5 })),
+    };
+    const store = createEditorStore({ initialToolId: "vertex" });
+    const tool = new VertexTool(store);
+    store.setState({
+      polygons: [right],
+      zoom: 100,
+      mouseOnCanvas: true,
+      mousePosition: { x: 15, y: 4 },
+      toolsMap: new Map([["vertex", tool]]),
+    });
+    tool.onActivate("autoGrass");
+    tool.setAutoGrassSurfaceOnly(true);
+    const rightSurface = tool.getDrafts().polygons;
+    expect(rightSurface).toHaveLength(1);
+    for (const polygons of [
+      [left, right],
+      [right, left],
+    ]) {
+      store.setState({ polygons, mousePosition: { x: 10.05, y: 4 } });
+      expect(tool.getDrafts().polygons).toEqual(rightSurface);
+    }
+
+    // A nearer non-grassable ceiling must not mask a nearby floor.
+    store.setState({ polygons: [left], mousePosition: { x: 5, y: 4 } });
+    const leftSurface = tool.getDrafts().polygons;
+    expect(leftSurface).toHaveLength(1);
+    store.setState({
+      polygons: [below, left],
+      zoom: 5,
+      mousePosition: { x: 5, y: 4.8 },
+    });
+    expect(tool.getDrafts().polygons).toEqual(leftSurface);
+  });
 });
 
 describe("Complex custom shape placement", () => {

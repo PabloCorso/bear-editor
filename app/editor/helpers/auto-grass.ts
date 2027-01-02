@@ -5,6 +5,7 @@ import {
   QGRASS_TOP_EXTRA_PX,
 } from "~/editor/constants";
 import { getClosestPointOnLineSegment } from "./coordinate-helpers";
+import { findPolygonEdgeNearPosition } from "./selection-helpers";
 import type { Polygon, Position } from "~/editor/elma-types";
 import { isWorldPointInGroundRegion } from "~/editor/helpers/polygon-helpers";
 import { DEFAULT_GRASS_MAX_SLOPE_DEGREES } from "~/editor/render/grass-renderer";
@@ -103,22 +104,40 @@ export function generateAutoGrassPolygons({
   const sourceSet = new Set(sourcePolygons);
   const solidPolygons = polygons.filter((polygon) => !polygon.grass);
   const generated: Polygon[] = [];
+  let closestGrass: Polygon | null = null;
+  let closestDistance = surface?.threshold ?? Infinity;
 
   for (const polygon of solidPolygons) {
     if (!sourceSet.has(polygon)) continue;
     if (polygon.vertices.length < 3) continue;
+    // Avoid computing grass geometry for polygons far from the pointer.
+    if (
+      surface &&
+      !findPolygonEdgeNearPosition(
+        surface.position,
+        [polygon],
+        surface.threshold,
+      )
+    )
+      continue;
 
-    generated.push(
-      ...generateGrassForPolygon({
-        polygon,
-        polygons: solidPolygons,
-        options,
-        surface,
-      }),
-    );
+    const runs = getGrassRuns({ polygon, polygons: solidPolygons, options });
+    for (const run of runs) {
+      if (surface) {
+        const distance = distanceToGrassRun(run, surface.position);
+        if (distance > closestDistance) continue;
+        const grass = generateGrassForEdgeRun(run, polygon, options);
+        if (!grass) continue;
+        closestGrass = grass;
+        closestDistance = distance;
+      } else {
+        const grass = generateGrassForEdgeRun(run, polygon, options);
+        if (grass) generated.push(grass);
+      }
+    }
   }
 
-  return generated;
+  return surface ? (closestGrass ? [closestGrass] : []) : generated;
 }
 
 export function getAutoGrassablePolygonsFromSelection(
@@ -140,17 +159,15 @@ export function getAutoGrassablePolygonsFromSelection(
     .map(([polygon]) => polygon);
 }
 
-function generateGrassForPolygon({
+function getGrassRuns({
   polygon,
   polygons,
   options,
-  surface,
 }: {
   polygon: Polygon;
   polygons: Polygon[];
   options: AutoGrassOptions;
-  surface?: GrassSurfaceTarget;
-}): Polygon[] {
+}): GrassableEdge[][] {
   const grassableEdges = polygon.vertices.flatMap((from, index) =>
     getGrassableEdgeEntries({
       polygon,
@@ -160,36 +177,24 @@ function generateGrassForPolygon({
       options,
     }),
   );
-  const runs = getContiguousRuns(grassableEdges);
-
-  const targetRuns = surface ? closestGrassRun(runs, surface) : runs;
-  return targetRuns
-    .map((run) => generateGrassForEdgeRun(run, polygon, options))
-    .filter((grassPolygon): grassPolygon is Polygon => Boolean(grassPolygon));
+  return getContiguousRuns(grassableEdges);
 }
 
 // Hit-test the original surface spans, not the depth-offset grass geometry.
-function closestGrassRun(
-  runs: GrassableEdge[][],
-  { position, threshold }: GrassSurfaceTarget,
-) {
-  let closest: GrassableEdge[] | undefined;
-  let distance = threshold;
-  for (const run of runs) {
-    for (const edge of run) {
-      const point = getClosestPointOnLineSegment(
-        position,
-        edge.sourceStart,
-        edge.sourceEnd,
-      );
-      const candidate = Math.hypot(point.x - position.x, point.y - position.y);
-      if (candidate <= distance) {
-        closest = run;
-        distance = candidate;
-      }
-    }
+function distanceToGrassRun(run: GrassableEdge[], position: Position) {
+  let distance = Infinity;
+  for (const edge of run) {
+    const point = getClosestPointOnLineSegment(
+      position,
+      edge.sourceStart,
+      edge.sourceEnd,
+    );
+    distance = Math.min(
+      distance,
+      Math.hypot(point.x - position.x, point.y - position.y),
+    );
   }
-  return closest ? [closest] : [];
+  return distance;
 }
 
 function getGrassableEdgeEntries({
