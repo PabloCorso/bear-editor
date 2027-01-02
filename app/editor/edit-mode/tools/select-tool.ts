@@ -871,6 +871,23 @@ export class SelectTool extends Tool<SelectToolState> {
       event.preventDefault();
       return true;
     }
+    if (
+      event.key.toLowerCase() === "m" &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.isComposing &&
+      !event.defaultPrevented &&
+      !this.isInteracting() &&
+      this.canTransformSelection() &&
+      this.canSkewOrMirrorSelection()
+    ) {
+      if (!event.repeat) {
+        this.mirrorSelection(event.shiftKey ? "vertical" : "horizontal");
+      }
+      event.preventDefault();
+      return true;
+    }
     if (event.key === "Escape" && this.getState().toolState?.transformMode) {
       this.getState().setToolState({ transformMode: false });
       event.preventDefault();

@@ -1032,10 +1032,16 @@ function SelectionActionsMenu({
                       <DropdownMenuItem onClick={onSkew}>
                         {skewing ? "Exit skew" : "Skew"}
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onMirror("horizontal")}>
+                      <DropdownMenuItem
+                        shortcut="M"
+                        onClick={() => onMirror("horizontal")}
+                      >
                         Mirror horizontally
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onMirror("vertical")}>
+                      <DropdownMenuItem
+                        shortcut="Shift + M"
+                        onClick={() => onMirror("vertical")}
+                      >
                         Mirror vertically
                       </DropdownMenuItem>
                     </>

@@ -514,6 +514,14 @@ function getShortcutGroups(
               label: "Snap rotation to 45°",
             },
             {
+              shortcut: "M",
+              label: "Mirror horizontally",
+            },
+            {
+              shortcut: "Shift + M",
+              label: "Mirror vertically",
+            },
+            {
               shortcut: `${modifier} + ]`,
               label: "Bring picture forward",
             },
