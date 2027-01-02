@@ -875,6 +875,56 @@ describe("Pipe continuation and automatic union", () => {
     expect(store.getState().polygons).toHaveLength(2);
   });
 
+  it("previews and merges a Brush stroke independently of Pipe settings", () => {
+    const original = createPipePolygon(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      2,
+    )!;
+    const store = createEditorStore({ initialToolId: "vertex" });
+    const tool = new VertexTool(store);
+    store.setState({
+      polygons: [original],
+      zoom: 50,
+      toolsMap: new Map([["vertex", tool]]),
+    });
+    tool.onActivate("pipe");
+    tool.setPipeAutoMerge(false);
+    tool.onActivate("brush");
+    const at = (x: number, y: number) => ({
+      worldPos: { x, y },
+      screenX: x * 50,
+      screenY: y * 50,
+    });
+    const event = { button: 0, altKey: false } as PointerEvent;
+    tool.onPointerDown(event, at(9, 0));
+    tool.onPointerMove(event, at(20, 0));
+    const preview = tool.getDrafts().replacementPolygons;
+    expect(preview).toHaveLength(1);
+    expect(store.getState().polygons).toEqual([original]);
+    tool.onPointerUp(event, at(20, 0));
+    expect(store.getState().polygons).toEqual(preview);
+    store.history.undo();
+    expect(store.getState().polygons).toEqual([original]);
+
+    tool.setPipeAutoMerge(false);
+    tool.onPointerDown(event, at(9, 0));
+    tool.onPointerMove(event, at(20, 0));
+    expect(tool.getDrafts().replacementPolygons).toBeUndefined();
+    tool.onPointerUp(event, at(20, 0));
+    expect(store.getState().polygons).toHaveLength(2);
+    store.history.undo();
+
+    tool.setPipeAutoMerge(true);
+    tool.onActivate("pipe");
+    tool.onPointerDown(event, at(9, 0));
+    store.setState({ mouseOnCanvas: true, mousePosition: { x: 20, y: 0 } });
+    expect(tool.getDrafts().replacementPolygons).toBeUndefined();
+    tool.clear();
+  });
+
   it("joins an exact end without changing normal Union edge-contact behavior", () => {
     const original = createPipePolygon(
       [
