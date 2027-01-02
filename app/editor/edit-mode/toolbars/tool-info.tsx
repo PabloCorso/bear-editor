@@ -110,7 +110,7 @@ import {
 } from "~/editor/helpers/smooth";
 
 const canvasTipToggleClassName =
-  "aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-active";
+  "aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-hover/80";
 
 export function ToolInfo() {
   const polygonStatus = useEditor((state) => {
