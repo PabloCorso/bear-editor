@@ -55,6 +55,7 @@ export const editorHistoryActionLabels = {
   "polygon.cut-connect": "Cut and connect polygons",
   "polygon.create-frame": "Create frame",
   "polygon.generate-grass": "Generate grass",
+  "polygon.clear-grass": "Clear grass",
   "polygon.union": "Union polygons",
   "polygon.subtract": "Subtract polygons",
   "polygon.intersect": "Intersect polygons",

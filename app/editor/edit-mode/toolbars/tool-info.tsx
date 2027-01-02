@@ -778,6 +778,12 @@ export function ToolInfo() {
               />
             );
           })}
+          {vertex?.variant === "autoGrass" && !vertex.previewAutoGrassAll && (
+            <CanvasTipSegment>
+              Single surface
+              <CanvasTipKey>{modifier} + Click</CanvasTipKey>
+            </CanvasTipSegment>
+          )}
         </>
       ) : canChangeDirection ? (
         <CanvasTipSegment>

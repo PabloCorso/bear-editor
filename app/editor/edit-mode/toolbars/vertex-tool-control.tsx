@@ -20,13 +20,15 @@ import {
   useEditorToolState,
 } from "~/editor/use-editor-store";
 import {
+  canClearGrass,
   type VertexTool,
   type VertexToolState,
   type VertexToolVariant,
 } from "~/editor/edit-mode/tools/vertex-tool";
 import { Toolbar, type ToolbarProps } from "~/components/ui/toolbar";
 import { colors, uiColors } from "~/editor/constants";
-import { cn } from "~/utils/misc";
+import { cn, useAlternateModifier } from "~/utils/misc";
+import { getLevelGrassShortcut } from "./keyboard-shortcuts";
 import { useId } from "react";
 import {
   DropdownMenu,
@@ -95,6 +97,8 @@ function VertexToolbar({
   ...props
 }: VertexToolbarProps) {
   const { getTool } = useEditorActions();
+  const alternateModifier = useAlternateModifier() || "Alt";
+  const grassCanBeCleared = useEditor(canClearGrass);
   const experimentalPolygonTools = useEditor(
     (state) => state.experimentalPolygonTools,
   );
@@ -146,7 +150,8 @@ function VertexToolbar({
         <VertexIcon {...getVertexIconProps("autoGrass")} />
       </ToolControlButton>
       <ToolControlButton
-        name="AutoGrass level"
+        name="QuickGrass"
+        shortcut={getLevelGrassShortcut(alternateModifier)}
         size="sm"
         showLabel
         disabled={isLoading}
@@ -154,7 +159,20 @@ function VertexToolbar({
           getTool<VertexTool>(defaultTools.vertex.id)?.autoGrassAll()
         }
       >
-        <VertexIcon {...getVertexIconProps("autoGrass")} />
+        <VertexIcon {...getVertexIconProps("quickGrass")} />
+      </ToolControlButton>
+      <ToolControlButton
+        name="Clear grass"
+        shortcut={getLevelGrassShortcut(alternateModifier, true)}
+        className="[&>span:last-child]:tracking-[-0.075em]"
+        size="sm"
+        showLabel
+        disabled={isLoading || !grassCanBeCleared}
+        onClick={() =>
+          getTool<VertexTool>(defaultTools.vertex.id)?.clearGrass()
+        }
+      >
+        <VertexIcon {...getVertexIconProps("clearGrass")} />
       </ToolControlButton>
       <div
         role="separator"
@@ -324,6 +342,8 @@ type VertexIconProps = React.ComponentPropsWithoutRef<"svg"> & {
   frame?: boolean;
   freehand?: boolean;
   smooth?: boolean;
+  multiGrass?: boolean;
+  clearGrass?: boolean;
 };
 
 export function VertexIcon({
@@ -338,6 +358,8 @@ export function VertexIcon({
   frame,
   freehand,
   smooth,
+  multiGrass,
+  clearGrass,
   ...props
 }: VertexIconProps) {
   const frameClipId = useId();
@@ -356,7 +378,19 @@ export function VertexIcon({
         </clipPath>
       </defs>
 
-      {smooth ? (
+      {multiGrass ? (
+        <g clipPath={`url(#${frameClipId})`}>
+          <rect width="24" height="24" fill={colors.sky} />
+          <path d="M-1 19L5 10L11 17L18 5L25 12V25H-1Z" fill={colors.ground} />
+          <path
+            d="M-1 19L5 10L11 17L18 5L25 12"
+            fill="none"
+            stroke={colors.grass}
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+        </g>
+      ) : smooth ? (
         <g clipPath={`url(#${frameClipId})`}>
           <rect width="24" height="24" fill={sky} />
           <path
@@ -450,6 +484,18 @@ export function VertexIcon({
         </>
       )}
 
+      {clearGrass && (
+        <g>
+          <circle cx="19" cy="19" r="5.5" fill="#263239" stroke="white" />
+          <path
+            d="M16 19H22"
+            stroke="white"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
+
       {badge ? (
         <g aria-hidden="true" pointerEvents="none">
           <text
@@ -473,7 +519,7 @@ export function VertexIcon({
 }
 
 export function getVertexIconProps(
-  variant?: VertexToolVariant,
+  variant?: VertexToolVariant | "quickGrass" | "clearGrass",
 ): VertexIconProps {
   if (variant === "cutConnect") {
     return {
@@ -509,6 +555,10 @@ export function getVertexIconProps(
       handles: false,
     };
   }
+
+  if (variant === "quickGrass") return { multiGrass: true };
+  if (variant === "clearGrass")
+    return { multiGrass: true, clearGrass: true };
 
   if (variant === "autoGrass") {
     return {

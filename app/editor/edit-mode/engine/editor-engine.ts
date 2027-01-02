@@ -115,6 +115,7 @@ import {
   FIT_TO_VIEW_SHORTCUT,
   TOGGLE_BOUNDS_SHORTCUT,
   isGoToPlayStartShortcut,
+  isLevelGrassShortcut,
   getAdjustmentDelta,
   matchesKeyboardShortcut,
 } from "../toolbars/keyboard-shortcuts";
@@ -1152,6 +1153,10 @@ export class EditorEngine {
   private updateModifierPressed(pressed: boolean) {
     if (this.modifierPressed === pressed) return;
     this.modifierPressed = pressed;
+    this.store
+      .getState()
+      .actions.getTool<VertexTool>("vertex")
+      ?.setAutoGrassSurfaceOnly(pressed);
     this.requestRender();
   }
 
@@ -1225,6 +1230,23 @@ export class EditorEngine {
       )
     ) {
       if (!event.repeat) this.setBoundsHidden(!this.boundsHidden);
+      event.preventDefault();
+      return;
+    }
+
+    if (
+      isLevelGrassShortcut(event) &&
+      !event.defaultPrevented &&
+      !(
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"]')
+      )
+    ) {
+      if (!event.repeat) {
+        const vertex = state.actions.getTool<VertexTool>("vertex");
+        if (event.shiftKey) vertex?.clearGrass();
+        else vertex?.autoGrassAll();
+      }
       event.preventDefault();
       return;
     }

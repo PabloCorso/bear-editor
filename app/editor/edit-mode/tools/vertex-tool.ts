@@ -1,4 +1,6 @@
 import { getAdjustmentDelta } from "../toolbars/keyboard-shortcuts";
+import { layerKindSubject, layerSubjectEnabled } from "~/editor/layer-controls";
+import type { SelectTool } from "./select-tool";
 import { SelectionVisibility } from "./selection-visibility";
 import { preserveRoomId } from "~/editor/collaboration/identity";
 import { Tool } from "./tool-interface";
@@ -10,7 +12,6 @@ import {
   findPolygonVertexForEditing,
 } from "~/editor/helpers/selection-helpers";
 import {
-  appendAutoGrassForPolygons,
   adjustAutoGrassOptions,
   generateAutoGrassPolygons,
 } from "~/editor/helpers/auto-grass";
@@ -194,6 +195,16 @@ export function getToggledVertexToolState(
     },
     editPivot: pivot,
   };
+}
+
+export function canClearGrass(state: EditorState): boolean {
+  return (
+    state.polygons.some((polygon) => polygon.grass) &&
+    layerSubjectEnabled(
+      state.layerControls.selection,
+      layerKindSubject("grassVertices"),
+    )
+  );
 }
 
 export class VertexTool extends Tool<VertexToolState> {
@@ -758,6 +769,40 @@ export class VertexTool extends Tool<VertexToolState> {
     );
   }
 
+  private autoGrassSurfaceOnly = false;
+
+  setAutoGrassSurfaceOnly(pressed: boolean) {
+    this.autoGrassSurfaceOnly = pressed;
+  }
+
+  private getAutoGrassAtPosition(position: Position, surfaceOnly: boolean) {
+    const { state } = this.getState();
+    const threshold = selectionThresholds.polygonEdge / state.zoom;
+    const visibility = new SelectionVisibility(state);
+    const visiblePolygons = state.polygons.filter(
+      (polygon) => !polygon.grass && visibility.polygonVisible(polygon),
+    );
+    if (surfaceOnly) {
+      return generateAutoGrassPolygons({
+        polygons: state.polygons,
+        sourcePolygons: visiblePolygons,
+        options: state.autoGrassOptions,
+        surface: { position, threshold },
+      });
+    }
+    const polygon = findPolygonEdgeNearPosition(
+      position,
+      visiblePolygons,
+      threshold,
+    );
+    if (!polygon) return [];
+    return generateAutoGrassPolygons({
+      polygons: state.polygons,
+      sourcePolygons: [polygon],
+      options: state.autoGrassOptions,
+    });
+  }
+
   getDrafts() {
     const { state, toolState } = this.getState();
     if (!toolState) return { polygons: [] };
@@ -815,22 +860,11 @@ export class VertexTool extends Tool<VertexToolState> {
       toolState.variant === "autoGrass" &&
       toolState.drawingPolygon.vertices.length === 0
     ) {
-      const polygon = findPolygonEdgeNearPosition(
-        state.mousePosition,
-        state.polygons.filter((polygon) =>
-          new SelectionVisibility(state).polygonVisible(polygon),
-        ),
-        selectionThresholds.polygonEdge / state.zoom,
-        (candidate) => !candidate.grass,
-      );
-      if (!polygon) return { polygons: [] };
-
       return {
-        polygons: generateAutoGrassPolygons({
-          polygons: state.polygons,
-          sourcePolygons: [polygon],
-          options: state.autoGrassOptions,
-        }),
+        polygons: this.getAutoGrassAtPosition(
+          state.mousePosition,
+          this.autoGrassSurfaceOnly,
+        ),
       };
     }
 
@@ -910,17 +944,9 @@ export class VertexTool extends Tool<VertexToolState> {
       toolState.variant === "autoGrass" &&
       toolState.drawingPolygon.vertices.length === 0
     ) {
-      const polygon = findPolygonEdgeNearPosition(
-        context.worldPos,
-        state.polygons.filter((polygon) =>
-          new SelectionVisibility(state).polygonVisible(polygon),
-        ),
-        selectionThresholds.polygonEdge / state.zoom,
-        (candidate) => !candidate.grass,
+      return this.commitAutoGrass(
+        this.getAutoGrassAtPosition(context.worldPos, checkModifierKey(event)),
       );
-      if (!polygon) return false;
-
-      return this.autoGrassPolygons([polygon]);
     }
 
     if (toolState.variant === "frame") {
@@ -1288,31 +1314,47 @@ export class VertexTool extends Tool<VertexToolState> {
     return false;
   }
 
-  autoGrassAll(): boolean {
+  private canRunLevelGrassAction() {
     const { state } = this.getState();
-    return this.autoGrassPolygons(
-      state.polygons.filter((polygon) => !polygon.grass),
+    return (
+      !state.isPlayMode &&
+      !state.actions.getActiveTool()?.isInteracting?.() &&
+      !this.store.history.state.getState().active
     );
   }
 
-  autoGrassPolygons(polygons: Polygon[]): boolean {
+  autoGrassAll(): boolean {
+    if (!this.canRunLevelGrassAction()) return false;
     const { state } = this.getState();
-    const access = new SelectionVisibility(state);
-    const sourcePolygons = polygons.filter(
-      (polygon) =>
-        state.polygons.includes(polygon) && access.polygonVisible(polygon),
+    const visibility = new SelectionVisibility(state);
+    return this.commitAutoGrass(
+      generateAutoGrassPolygons({
+        polygons: state.polygons,
+        sourcePolygons: state.polygons.filter(
+          (polygon) => !polygon.grass && visibility.polygonVisible(polygon),
+        ),
+        options: state.autoGrassOptions,
+      }),
     );
-    if (sourcePolygons.length === 0) return false;
+  }
 
-    const nextPolygons = appendAutoGrassForPolygons({
-      polygons: state.polygons,
-      sourcePolygons,
-      options: state.autoGrassOptions,
+  clearGrass(): boolean {
+    const { state } = this.getState();
+    if (!this.canRunLevelGrassAction() || !canClearGrass(state)) return false;
+    this.edit("polygon.clear-grass", () => {
+      state.actions.setPolygons(
+        state.polygons.filter((polygon) => !polygon.grass),
+      );
+      state.actions.getTool<SelectTool>("select")?.pruneHiddenSelection();
     });
-    if (nextPolygons === state.polygons) return false;
+    return true;
+  }
 
-    this.runEdit(() => {
-      state.actions.setPolygons(nextPolygons);
+  private commitAutoGrass(generated: Polygon[]): boolean {
+    if (!generated.length) return false;
+    const { state } = this.getState();
+    this.edit("polygon.generate-grass", () => {
+      state.actions.setPolygons([...state.polygons, ...generated]);
     });
     return true;
   }
