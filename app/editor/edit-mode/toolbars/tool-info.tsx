@@ -4,6 +4,7 @@ import {
   XIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import { Button, IconButton } from "~/components/ui/button";
+import { AXIS_LOCK_SHORTCUT } from "./keyboard-shortcuts";
 import {
   allowsFillSpill,
   nextFillSpill,
@@ -154,6 +155,17 @@ export function ToolInfo() {
   );
   const vertex = useEditorToolState<VertexToolState>("vertex");
   const select = useEditorToolState<SelectToolState>("select");
+  const axisLockTip = (
+    <CanvasTipSegment>
+      Lock axis
+      <CanvasTipKey>{AXIS_LOCK_SHORTCUT}</CanvasTipKey>
+    </CanvasTipSegment>
+  );
+  const hasSelection = !!(
+    select?.selectedVertices.length ||
+    select?.selectedObjects.length ||
+    select?.selectedPictures.length
+  );
   useEditor((state) => state.mousePosition);
   useEditor((state) => state.mouseOnCanvas);
   useEditor((state) => state.polygons);
@@ -220,6 +232,7 @@ export function ToolInfo() {
             <CanvasTipKey>Shift + Drag</CanvasTipKey>
           </CanvasTipSegment>
         )}
+        {hasSelection && axisLockTip}
       </CanvasTipGroup>
     );
   }
@@ -228,6 +241,7 @@ export function ToolInfo() {
     return (
       <CanvasTipGroup title={toolName} aria-label="Active tool info">
         {objectTip}
+        {axisLockTip}
         <CanvasTipSegment>
           Animation
           <CanvasTipKey>1</CanvasTipKey>
@@ -246,6 +260,7 @@ export function ToolInfo() {
     return (
       <CanvasTipGroup title={toolName} aria-label="Active tool info">
         {objectTip}
+        {axisLockTip}
       </CanvasTipGroup>
     );
   }
@@ -564,6 +579,7 @@ export function ToolInfo() {
               getActiveTool<VertexTool>()?.adjustCutConnectWidth(delta)
             }
           />
+          {!!vertex.drawingPolygon.vertices.length && axisLockTip}
         </CanvasTipGroup>
         {vertex.cutConnectError && (
           <CanvasTipSection role="status">
@@ -654,6 +670,7 @@ export function ToolInfo() {
               getActiveTool<VertexTool>()?.adjustPipeWidth(delta)
             }
           />
+          {!isBrush && !!vertex?.drawingPolygon.vertices.length && axisLockTip}
         </CanvasTipGroup>
         <CanvasTipSection aria-label={`${pipeName} apples`}>
           {pipeAppleMode === "none" ? (
@@ -742,6 +759,7 @@ export function ToolInfo() {
 
   return (
     <CanvasTipGroup title={vertexToolName} aria-label="Active tool info">
+      {!isAutoGrass && !!vertex?.drawingPolygon.vertices.length && axisLockTip}
       {isAutoGrass ? (
         <>
           {(

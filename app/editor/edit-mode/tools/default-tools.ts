@@ -28,7 +28,7 @@ export const defaultTools = {
       draw: { name: "Draw", shortcut: "Shift + D" },
       smooth: { name: "Smooth", shortcut: "Shift + S" },
       pipe: { name: "Pipe", shortcut: "Shift + P" },
-      cutConnect: { name: "Cut & Connect", shortcut: "X" },
+      cutConnect: { name: "Cut & Connect", shortcut: "Shift + X" },
       frame: { name: "Frame", shortcut: "Shift + F" },
       autoGrass: { name: "AutoGrass", shortcut: "Shift + G" },
     },

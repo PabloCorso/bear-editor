@@ -1,5 +1,6 @@
 import type { TopologyInspection } from "./helpers/level-topology";
 import type { GridSettings } from "./grid";
+import type { AxisLock } from "./helpers/axis-lock";
 import type { CustomShape, ShapeAnchors } from "./helpers/shapes";
 import type { ReferenceImage } from "./reference-images";
 import type { Tool, ToolState } from "./edit-mode/tools/tool-interface";
@@ -97,6 +98,7 @@ export type EditorState = EditorHistoryContent & {
   lastObjectToolId: string;
   openToolMenuId: string | null;
   mousePosition: Position;
+  axisLock?: AxisLock;
   mouseOnCanvas: boolean;
 
   // Camera state

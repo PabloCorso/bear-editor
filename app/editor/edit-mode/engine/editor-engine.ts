@@ -1,4 +1,9 @@
 import { layerKindVisible, layerKindOpacity } from "~/editor/layer-controls";
+import {
+  chooseAxisLock,
+  constrainToAxis,
+  getAxisLockGuide,
+} from "~/editor/helpers/axis-lock";
 import { SelectionVisibility } from "../tools/selection-visibility";
 import { createPictureAnchorOverlay } from "../tools/selection-overlays";
 import { ArtworkPlacementTool } from "../tools/artwork-placement-tool";
@@ -112,6 +117,7 @@ import type { Polygon } from "~/editor/elma-types";
 import { comparePictureLayers } from "~/editor/render/picture-layering";
 import { DEFAULT_OBJECT_RENDER_DISTANCE } from "~/editor/render/render-constants";
 import {
+  AXIS_LOCK_SHORTCUT,
   FIT_TO_VIEW_SHORTCUT,
   TOGGLE_BOUNDS_SHORTCUT,
   isGoToPlayStartShortcut,
@@ -252,9 +258,13 @@ export class EditorEngine {
   private modifierPressed = false;
   private boundsHidden = false;
   private pressedKeys = new Set<string>();
+  private axisLockHeld = false;
+  private axisLockOrigin?: Position;
+  private rawMousePosition?: Position;
   private handleWindowBlur = () => {
     this.store.getState().actions.setGridSnapBypassed(false);
     this.pressedKeys.clear();
+    this.clearAxisLock();
     this.updateModifierPressed(false);
     this.cancelTouchContextMenuTimer();
     this.pendingSelectTouch = null;
@@ -407,6 +417,69 @@ export class EditorEngine {
     }
   }
 
+  private getAxisLockOrigin(state: EditorState): Position | undefined {
+    if (state.activeToolId === "select") {
+      const select = state.actions.getToolState<SelectToolState>("select");
+      if (!select?.isDragging || select.transformMode) return;
+      return this.rawMousePosition ?? state.mousePosition;
+    }
+    if (state.activeToolId === "vertex") {
+      const vertex = state.actions.getToolState<VertexToolState>("vertex");
+      if (
+        !vertex?.drawingPolygon.vertices.length ||
+        vertex.previewAutoGrassAll ||
+        !["normal", "grass", "both", "pipe", "cutConnect"].includes(
+          vertex.variant ?? "normal",
+        )
+      ) {
+        return;
+      }
+      return vertex.editPivot ?? vertex.drawingPolygon.vertices.at(-1);
+    }
+    if (objectToolIds.includes(state.activeToolId)) {
+      return this.rawMousePosition ?? state.mousePosition;
+    }
+  }
+
+  private clearAxisLock(keepHeld = false) {
+    if (!keepHeld) this.axisLockHeld = false;
+    this.axisLockOrigin = undefined;
+    if (this.store.getState().axisLock) {
+      this.store.setState({
+        axisLock: undefined,
+        ...(this.rawMousePosition ? { mousePosition: this.rawMousePosition } : {}),
+      });
+    }
+  }
+
+  private constrainPointerPosition(state: EditorState, position: Position) {
+    const previous = this.rawMousePosition;
+    this.rawMousePosition = position;
+    if (!this.axisLockHeld) return position;
+    const availableOrigin = this.getAxisLockOrigin(state);
+    if (!availableOrigin) {
+      if (state.axisLock) this.clearAxisLock(true);
+      this.axisLockOrigin = undefined;
+      return position;
+    }
+    this.axisLockOrigin ??=
+      state.activeToolId === "select" || objectToolIds.includes(state.activeToolId)
+        ? previous ?? availableOrigin
+        : availableOrigin;
+    const origin = this.axisLockOrigin;
+    let lock = state.axisLock;
+    if (!lock) {
+      if (
+        Math.hypot(position.x - origin.x, position.y - origin.y) * state.zoom < 2
+      ) {
+        return origin;
+      }
+      lock = chooseAxisLock(origin, position);
+      this.store.setState({ axisLock: lock });
+    }
+    return constrainToAxis(position, lock);
+  }
+
   private dispatchToolPointerEvent(
     phase: "down" | "move" | "up",
     event: PointerEvent,
@@ -418,6 +491,11 @@ export class EditorEngine {
       state.viewPortOffset,
       state.zoom,
     );
+    if (event.pointerType !== "touch") {
+      context.worldPos = this.constrainPointerPosition(state, context.worldPos);
+    } else {
+      this.clearAxisLock();
+    }
     this.store.getState().actions.setGridSnapBypassed(event.altKey);
     this.updateModifierPressed(checkModifierKey(event));
     const forceObjectSelection = event.shiftKey;
@@ -431,7 +509,15 @@ export class EditorEngine {
 
     if (phase === "down") {
       activeTool?.onPointerDown?.(event, context);
-      state.actions.setMousePosition(context.worldPos);
+      const next = this.store.getState();
+      if (next.axisLock && !this.getAxisLockOrigin(next)) {
+        this.clearAxisLock(true);
+      }
+      state.actions.setMousePosition(
+        next.axisLock && !this.store.getState().axisLock
+          ? this.rawMousePosition ?? context.worldPos
+          : context.worldPos,
+      );
       state.actions.setMouseOnCanvas(true);
       this.updateCanvasCursor(context);
       return;
@@ -445,16 +531,25 @@ export class EditorEngine {
       return;
     }
 
+    const hadAxisLock = Boolean(this.store.getState().axisLock);
     activeTool?.onPointerUp?.(event, context);
+    if (event.type === "pointercancel") {
+      this.clearAxisLock();
+    } else if (state.activeToolId === "select") {
+      this.clearAxisLock(true);
+    }
     const nextState = this.store.getState();
     if (
       nextState.pictureSelectionMode === "border" ||
       nextState.pictureSelectionMode === "anchor"
     ) {
-      nextState.actions.setMousePosition(context.worldPos);
+      const position = hadAxisLock && state.activeToolId === "select"
+        ? this.rawMousePosition ?? context.worldPos
+        : context.worldPos;
+      nextState.actions.setMousePosition(position);
       this.updateSelectHoverState(
         nextState,
-        context.worldPos,
+        position,
         forceObjectSelection,
         event.altKey,
       );
@@ -826,7 +921,10 @@ export class EditorEngine {
 
     // Finish a primary edit before moving the camera, never move geometry and
     // the camera as part of the same drag.
-    if (!drag.panning) this.endPrimaryInteraction(event);
+    if (!drag.panning) {
+      this.endPrimaryInteraction(event);
+      this.clearAxisLock();
+    }
     drag.panning = true;
     drag.x = event.clientX;
     drag.y = event.clientY;
@@ -904,6 +1002,7 @@ export class EditorEngine {
         this.dispatchToolPointerEvent("up", event);
       },
       cancel: () => {
+        this.clearAxisLock();
         this.store.getState().actions.getActiveTool()?.cancelInteraction();
         this.store.history.cancelActive();
       },
@@ -911,6 +1010,7 @@ export class EditorEngine {
   };
 
   private handlePointerCancel = (event: PointerEvent) => {
+    this.clearAxisLock();
     const hadPrimaryInteraction =
       this.activePrimaryPointerId === event.pointerId;
     if (hadPrimaryInteraction) this.activePrimaryPointerId = null;
@@ -963,6 +1063,7 @@ export class EditorEngine {
 
   private handlePointerLeave = () => {
     this.cancelTouchContextMenuTimer();
+    if (this.activePrimaryPointerId === null) this.clearAxisLock();
     const state = this.store.getState();
     state.actions.setMouseOnCanvas(false);
     this.clearSelectHoverState(state);
@@ -1066,6 +1167,8 @@ export class EditorEngine {
       state.zoom,
     );
 
+    this.clearAxisLock();
+    this.rawMousePosition = worldPos;
     state.actions.setMousePosition(worldPos);
     state.actions.setMouseOnCanvas(true);
     this.updateSelectHoverState(state, worldPos);
@@ -1215,6 +1318,7 @@ export class EditorEngine {
     const keyboardContext = this.getKeyboardEventContext(state);
     const key = event.key.toUpperCase();
     const modifier = checkModifierKey(event);
+    if (key === "ESCAPE") this.clearAxisLock();
 
     if (
       key === TOGGLE_BOUNDS_SHORTCUT &&
@@ -1251,6 +1355,28 @@ export class EditorEngine {
       return;
     }
 
+    if (
+      key === AXIS_LOCK_SHORTCUT &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.isComposing &&
+      !event.defaultPrevented &&
+      !(
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"]')
+      )
+    ) {
+      if (!event.repeat && state.mouseOnCanvas && !state.openToolMenuId) {
+        this.axisLockHeld = true;
+        this.axisLockOrigin = this.getAxisLockOrigin(state);
+        this.requestRender();
+      }
+      event.preventDefault();
+      return;
+    }
+
     const vertexVariantShortcuts: Partial<Record<string, VertexToolVariant>> =
       event.shiftKey
         ? {
@@ -1260,8 +1386,9 @@ export class EditorEngine {
             F: "frame",
             G: "autoGrass",
             S: "smooth",
+            X: "cutConnect",
           }
-        : { X: "cutConnect" };
+        : {};
     const variant = vertexVariantShortcuts[key];
     if (
       variant &&
@@ -1579,6 +1706,8 @@ export class EditorEngine {
     this.store.getState().actions.setGridSnapBypassed(event.altKey);
     this.updateModifierPressed(checkModifierKey(event));
     this.pressedKeys.delete(event.code);
+    if (event.code === "KeyX" || event.key.toUpperCase() === AXIS_LOCK_SHORTCUT)
+      this.clearAxisLock();
     const state = this.store.getState();
     if (!state.isPlayMode && !isUserTyping())
       state.actions
@@ -1902,6 +2031,7 @@ export class EditorEngine {
       const currentTool = state.activeToolId;
       if (currentTool !== lastCurrentTool) {
         lastCurrentTool = currentTool;
+        this.clearAxisLock();
         if (this.pendingSelectTouch) {
           this.pendingSelectTouch = null;
           this.cancelTouchContextMenuTimer();
@@ -1914,6 +2044,14 @@ export class EditorEngine {
         }
       }
 
+      const vertex = state.toolState.vertex as VertexToolState | undefined;
+      const previousVertex = previous.toolState.vertex as VertexToolState | undefined;
+      if (
+        (state.isPlayMode && !previous.isPlayMode) ||
+        (currentTool === "vertex" && vertex?.variant !== previousVertex?.variant)
+      ) {
+        this.clearAxisLock();
+      }
       if (
         state.pictureSelectionMode !== previous.pictureSelectionMode &&
         state.activeToolId === "select" &&
@@ -1975,6 +2113,14 @@ export class EditorEngine {
           ...pictureAnchorOverlays,
           ...(hideBounds ? [] : this.getEditorOverlays(state, viewportRect)),
           ...getTopologyOverlays(state, this.lgrAssets),
+          ...(state.axisLock && state.mouseOnCanvas && this.getAxisLockOrigin(state)
+            ? getAxisLockGuide(
+                state.axisLock,
+                viewportRect,
+                state.zoom,
+                uiColors.boundsSelected,
+              )
+            : []),
           ...(!hideBounds || state.activeToolId === "select"
             ? (activeTool?.getWorldOverlays?.({
                 viewportRect,
