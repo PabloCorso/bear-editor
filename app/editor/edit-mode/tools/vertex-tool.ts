@@ -390,9 +390,11 @@ export class VertexTool extends Tool<VertexToolState> {
       if (
         targets.some(
           ({ source }) =>
-            !state.polygons.includes(source) || !visibility.polygonSelectable(source),
+            !state.polygons.includes(source) ||
+            !visibility.polygonSelectable(source),
         )
-      ) return [];
+      )
+        return [];
     } else {
       if (!position && !state.mouseOnCanvas) return [];
       const source = findPolygonEdgeNearPosition(
@@ -458,10 +460,10 @@ export class VertexTool extends Tool<VertexToolState> {
     );
     if (!changed.length) return;
     const replacements = new Map(
-      changed.map(({ source, polygon }) => [
-        source,
-        preserveRoomId(source, polygon),
-      ] as const),
+      changed.map(
+        ({ source, polygon }) =>
+          [source, preserveRoomId(source, polygon)] as const,
+      ),
     );
     this.runEdit(() => {
       state.actions.setPolygons(
@@ -1615,24 +1617,28 @@ export class VertexTool extends Tool<VertexToolState> {
     if (toolState.variant === "smooth") {
       if (toolState.previewAutoGrassAll) return [];
       return this.getSmoothPreviews().flatMap((preview) =>
-        preview.paths.flatMap(({ vertices, closed }): WorldRenderOverlayItem[] => [
-          {
-            type: "polyline",
-            points: closed ? [...vertices, vertices[0]] : vertices,
-            color: preview.polygon.grass ? colors.grass : uiColors.boundsSelected,
-            width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
-            opacity: 0.85,
-          },
-          ...vertices
-            .filter((vertex) => isPointVisible(vertex, viewportRect))
-            .map((vertex) =>
-              createDraftHandleOverlay(
-                vertex,
-                uiSelectionHandle.halfWidthPx / state.zoom,
-                uiSelectionHandle.strokeWidthPx / state.zoom,
+        preview.paths.flatMap(
+          ({ vertices, closed }): WorldRenderOverlayItem[] => [
+            {
+              type: "polyline",
+              points: closed ? [...vertices, vertices[0]] : vertices,
+              color: preview.polygon.grass
+                ? colors.grass
+                : uiColors.boundsSelected,
+              width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
+              opacity: 0.85,
+            },
+            ...vertices
+              .filter((vertex) => isPointVisible(vertex, viewportRect))
+              .map((vertex) =>
+                createDraftHandleOverlay(
+                  vertex,
+                  uiSelectionHandle.halfWidthPx / state.zoom,
+                  uiSelectionHandle.strokeWidthPx / state.zoom,
+                ),
               ),
-            ),
-        ]),
+          ],
+        ),
       );
     }
 
