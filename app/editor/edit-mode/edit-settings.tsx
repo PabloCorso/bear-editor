@@ -814,7 +814,7 @@ function PreferencesSettingsPanel() {
         <SettingsSectionHeading title="Picture and texture selection" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span id="picture-selection-label" className="text-sm">
-            Click target
+            Selection target
           </span>
           <Select
             value={pictureSelectionMode}

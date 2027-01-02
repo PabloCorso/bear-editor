@@ -44,8 +44,11 @@ export function hitsPictureSelectionHandle(
 ): boolean {
   const x = point.x - position.x;
   const y = point.y - position.y;
+  if (mode === "anchor") {
+    const half = (uiSelectionHandle.halfWidthPx + 1) / zoom;
+    return Math.abs(x) <= half && Math.abs(y) <= half;
+  }
   const tolerance = selectionThresholds.polygonEdge / zoom;
-  if (mode === "anchor") return Math.hypot(x, y) <= tolerance;
 
   const { width, height } = size;
   const outsideX = Math.max(0, -x, x - width);

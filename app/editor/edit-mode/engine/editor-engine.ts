@@ -444,6 +444,19 @@ export class EditorEngine {
     }
 
     activeTool?.onPointerUp?.(event, context);
+    const nextState = this.store.getState();
+    if (
+      nextState.pictureSelectionMode === "border" ||
+      nextState.pictureSelectionMode === "anchor"
+    ) {
+      nextState.actions.setMousePosition(context.worldPos);
+      this.updateSelectHoverState(
+        nextState,
+        context.worldPos,
+        forceObjectSelection,
+        event.altKey,
+      );
+    }
     this.updateCanvasCursor(context);
   }
 
@@ -2402,9 +2415,20 @@ export class EditorEngine {
     const selectState = state.actions.getToolState<SelectToolState>("select");
     if (state.activeToolId !== "select") return overlays;
 
-    const hoveredPicture = selectState?.isMarqueeSelecting
-      ? undefined
-      : selectState?.hoveredPictureBounds;
+    const hover = selectState?.hoveredPictureBounds;
+    const mode = state.pictureSelectionMode;
+    const hoverHitsHandle =
+      !hover ||
+      (mode !== "border" && mode !== "anchor") ||
+      hitsPictureSelectionHandle(
+        state.mousePosition,
+        hover.position,
+        hover,
+        mode,
+        state.zoom,
+      );
+    const hoveredPicture =
+      selectState?.isMarqueeSelecting || !hoverHitsHandle ? undefined : hover;
     const hoveredPictureIsSelected =
       hoveredPicture &&
       selectState?.selectedPictures.includes(hoveredPicture.position);
