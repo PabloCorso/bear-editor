@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 2027-01-02
 
+- Select the picture above or behind in stacking order using the Select menu or Alt/Option + brackets ([#126](https://github.com/PabloCorso/bear-editor/issues/126)) @Tarogato @Leek.
 - Match Classic object layering in the editor and improve custom LGR apple animation and grass rendering in play mode ([#107](https://github.com/PabloCorso/bear-editor/issues/107)).
 - Keep the active polygon tool when opening or closing the polygon tools menu ([#209](https://github.com/PabloCorso/bear-editor/pull/209)).
 - Add QuickGrass and Clear grass shortcuts, and apply AutoGrass to a single continuous surface with Ctrl/Cmd + Click ([#192](https://github.com/PabloCorso/bear-editor/issues/192), [#194](https://github.com/PabloCorso/bear-editor/issues/194)) @Sla.
@@ -21,7 +22,6 @@ All notable changes to this project will be documented in this file.
 
 ## 2026-12-26
 
-- Select the previous or next picture in stacking order using Alt/Option + brackets ([#126](https://github.com/PabloCorso/bear-editor/issues/126)) @Tarogato @Leek.
 - Rename Replace to Convert to and improve artwork selection, live previews and texture mask preservation ([#141](https://github.com/PabloCorso/bear-editor/issues/141)) @Tarogato @insguy.
 - Alternate multiple pictures, textures and colors in Line and Draw modes, with an option to reverse their stacking order ([#158](https://github.com/PabloCorso/bear-editor/issues/158)) @Tarogato.
 - Support legacy ground/sky rendering for hidden passages in play mode, with an experimental Bug line tool and polygon order controls in the editor ([#88](https://github.com/PabloCorso/bear-editor/pull/88)).
