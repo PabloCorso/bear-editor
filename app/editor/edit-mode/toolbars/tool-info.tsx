@@ -599,11 +599,11 @@ export function ToolInfo() {
     const previews = smoothTool?.getSmoothPreviews() ?? [];
     const selection = Boolean(vertex.smoothSelection);
     const before = previews.reduce(
-      (sum, preview) => sum + preview.source.vertices.length,
+      (sum, preview) => sum + preview.beforeVertexCount,
       0,
     );
     const after = previews.reduce(
-      (sum, preview) => sum + preview.polygon.vertices.length,
+      (sum, preview) => sum + preview.afterVertexCount,
       0,
     );
     const amountLabel =

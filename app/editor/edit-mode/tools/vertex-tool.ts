@@ -80,6 +80,8 @@ import {
   MAX_SMOOTH_VERTEX_OFFSET,
   transformSmoothPolygon,
   getSmoothTargets,
+  getSmoothPreviewPaths,
+  type SmoothPreviewPath,
   type SmoothTarget,
 } from "~/editor/helpers/smooth";
 export const DEFAULT_DRAW_EDGE_LENGTH_PX = 90;
@@ -233,7 +235,13 @@ export class VertexTool extends Tool<VertexToolState> {
     targets: SmoothTarget[];
     amount: number;
     vertexOffset: number;
-    previews: { source: Polygon; polygon: Polygon }[];
+    previews: {
+      source: Polygon;
+      polygon: Polygon;
+      paths: SmoothPreviewPath[];
+      beforeVertexCount: number;
+      afterVertexCount: number;
+    }[];
   };
 
   private pipeCountDigits = "";
@@ -414,10 +422,29 @@ export class VertexTool extends Tool<VertexToolState> {
         targets,
         amount,
         vertexOffset,
-        previews: targets.map(({ source, selected }) => ({
-          source,
-          ...transformSmoothPolygon(source, amount, vertexOffset, selected),
-        })),
+        previews: targets.map(({ source, selected }) => {
+          const { polygon } = transformSmoothPolygon(
+            source,
+            amount,
+            vertexOffset,
+            selected,
+          );
+          const paths = getSmoothPreviewPaths(source, polygon, selected);
+          const beforePaths = getSmoothPreviewPaths(source, source, selected);
+          return {
+            source,
+            polygon,
+            paths,
+            beforeVertexCount: beforePaths.reduce(
+              (sum, path) => sum + path.vertices.length,
+              0,
+            ),
+            afterVertexCount: paths.reduce(
+              (sum, path) => sum + path.vertices.length,
+              0,
+            ),
+          };
+        }),
       };
     }
     return this.smoothCache!.previews;
@@ -1587,28 +1614,25 @@ export class VertexTool extends Tool<VertexToolState> {
 
     if (toolState.variant === "smooth") {
       if (toolState.previewAutoGrassAll) return [];
-      return this.getSmoothPreviews().flatMap(
-        (preview): WorldRenderOverlayItem[] => {
-          const vertices = preview.polygon.vertices;
-          return [
-            {
-              type: "polyline",
-              points: [...vertices, vertices[0]],
-              color: preview.polygon.grass ? colors.grass : uiColors.boundsSelected,
-              width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
-              opacity: 0.85,
-            },
-            ...vertices
-              .filter((vertex) => isPointVisible(vertex, viewportRect))
-              .map((vertex) =>
-                createDraftHandleOverlay(
-                  vertex,
-                  uiSelectionHandle.halfWidthPx / state.zoom,
-                  uiSelectionHandle.strokeWidthPx / state.zoom,
-                ),
+      return this.getSmoothPreviews().flatMap((preview) =>
+        preview.paths.flatMap(({ vertices, closed }): WorldRenderOverlayItem[] => [
+          {
+            type: "polyline",
+            points: closed ? [...vertices, vertices[0]] : vertices,
+            color: preview.polygon.grass ? colors.grass : uiColors.boundsSelected,
+            width: uiStrokeWidths.boundsSelectedScreen / state.zoom,
+            opacity: 0.85,
+          },
+          ...vertices
+            .filter((vertex) => isPointVisible(vertex, viewportRect))
+            .map((vertex) =>
+              createDraftHandleOverlay(
+                vertex,
+                uiSelectionHandle.halfWidthPx / state.zoom,
+                uiSelectionHandle.strokeWidthPx / state.zoom,
               ),
-          ];
-        },
+            ),
+        ]),
       );
     }
 

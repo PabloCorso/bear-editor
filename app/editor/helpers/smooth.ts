@@ -159,12 +159,10 @@ function simplificationTolerance(vertices: Position[], amount: number) {
 }
 
 /** Split the ring at an unselected vertex so runs crossing index zero are not split. */
-function transformSelectedRuns(
+function splitSelectedRuns(
   vertices: Position[],
   selected: ReadonlySet<Position>,
-  amount: number,
-  vertexOffset: number,
-): Position[] {
+) {
   const first = vertices.findIndex((vertex) => !selected.has(vertex));
   const ring = [...vertices.slice(first), ...vertices.slice(0, first)];
   const runs: { points: Position[]; selected: boolean }[] = [];
@@ -174,7 +172,47 @@ function transformSelectedRuns(
     if (last && last.selected === isSelected) last.points.push(point);
     else runs.push({ points: [point], selected: isSelected });
   }
-  const eligible = runs.filter((run) => run.selected && run.points.length >= 3);
+  return { ring, runs };
+}
+
+function isSmoothRun(run: { points: Position[]; selected: boolean }) {
+  return run.selected && run.points.length >= 3;
+}
+
+export type SmoothPreviewPath = { vertices: Position[]; closed: boolean };
+
+/** Preview only the eligible runs, using the preserved endpoints to locate
+ * their transformed counterparts. Whole-polygon smoothing remains a closed path.
+ */
+export function getSmoothPreviewPaths(
+  source: Polygon,
+  result: Polygon,
+  selected?: ReadonlySet<Position>,
+): SmoothPreviewPath[] {
+  if (!selected || source.vertices.every((vertex) => selected.has(vertex))) {
+    return [{ vertices: result.vertices, closed: true }];
+  }
+  const { runs } = splitSelectedRuns(source.vertices, selected);
+  return runs.filter(isSmoothRun).flatMap(({ points }) => {
+    const start = result.vertices.indexOf(points[0]);
+    const end = result.vertices.indexOf(points[points.length - 1]);
+    if (start < 0 || end < 0) return [];
+    const vertices =
+      start <= end
+        ? result.vertices.slice(start, end + 1)
+        : [...result.vertices.slice(start), ...result.vertices.slice(0, end + 1)];
+    return [{ vertices, closed: false }];
+  });
+}
+
+function transformSelectedRuns(
+  vertices: Position[],
+  selected: ReadonlySet<Position>,
+  amount: number,
+  vertexOffset: number,
+): Position[] {
+  const { ring, runs } = splitSelectedRuns(vertices, selected);
+  const eligible = runs.filter(isSmoothRun);
   if (!eligible.length) return vertices;
   const offset =
     Math.max(
