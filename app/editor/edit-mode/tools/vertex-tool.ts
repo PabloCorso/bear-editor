@@ -1991,9 +1991,9 @@ export class VertexTool extends Tool<VertexToolState> {
         const flower = this.getPipeFlower(false);
         const merge = this.getPipeMerge(polygons);
         this.runEdit(() => {
+          const { state } = this.getState();
           if (merge) state.actions.setPolygons(merge.polygons);
           else polygons.forEach((polygon) => this.addPolygon(polygon));
-          const { state } = this.getState();
           if (start) state.actions.setStart(start);
           if (flower) state.actions.setFlowers([...state.flowers, flower]);
           if (apples.length > 0) {
