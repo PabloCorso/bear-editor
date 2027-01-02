@@ -258,7 +258,6 @@ export class WebGLWorldItemDrawer {
       item,
       this.lgrAssets,
       item.selectionMode,
-      scene.viewport.zoom,
     );
     if (!outlineSegments || outlineSegments.length === 0) return;
 

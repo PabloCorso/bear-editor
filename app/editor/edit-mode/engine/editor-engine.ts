@@ -1,5 +1,6 @@
 import { layerKindVisible, layerKindOpacity } from "~/editor/layer-controls";
 import { SelectionVisibility } from "../tools/selection-visibility";
+import { createPictureAnchorOverlay } from "../tools/selection-overlays";
 import { ArtworkPlacementTool } from "../tools/artwork-placement-tool";
 import { activeTestStart } from "~/editor/test-starts";
 import { goToTestStart } from "~/editor/helpers/test-start-navigation";
@@ -1930,8 +1931,26 @@ export class EditorEngine {
       scene.visibility.showGrassBounds = false;
       for (const item of scene.drawItems) item.showBounds = false;
     }
+    const pictureAnchorOverlays =
+      includeEditor && !hideBounds && state.pictureSelectionMode === "anchor"
+        ? scene.drawItems.flatMap((item) =>
+            item.type === "picture" &&
+            item.showBounds &&
+            item.selectionMode === "anchor"
+              ? [
+                  createPictureAnchorOverlay(
+                    item.position,
+                    state.zoom,
+                    item.boundsColor ?? uiColors.boundsIdle,
+                    item.boundsOpacity,
+                  ),
+                ]
+              : [],
+          )
+        : [];
     const overlays = includeEditor
       ? [
+          ...pictureAnchorOverlays,
           ...(hideBounds ? [] : this.getEditorOverlays(state, viewportRect)),
           ...getTopologyOverlays(state, this.lgrAssets),
           ...(!hideBounds || state.activeToolId === "select"
@@ -2102,12 +2121,14 @@ export class EditorEngine {
       ) {
         continue;
       }
-      const pictureDimensions = this.getPictureWorldDimensions(picture);
+      const mode = state.pictureSelectionMode;
+      const pictureDimensions =
+        this.getPictureWorldDimensions(picture) ??
+        (mode === "anchor" ? { width: 0, height: 0 } : null);
       if (!pictureDimensions) continue;
 
       const { width, height } = pictureDimensions;
       const { x, y } = picture.position;
-      const mode = state.pictureSelectionMode;
       const restricted = mode === "border" || mode === "anchor";
       if (
         restricted
@@ -2439,7 +2460,15 @@ export class EditorEngine {
         hoveredPicture.position,
         hoveredPicture.distance,
       );
-      if (picture) {
+      if (picture && mode === "anchor") {
+        overlays.push(
+          createPictureAnchorOverlay(
+            picture.position,
+            state.zoom,
+            uiColors.boundsHover,
+          ),
+        );
+      } else if (picture) {
         const hoveredDimensions = this.getPictureWorldDimensions(picture);
         if (hoveredDimensions) {
           const rect = {
@@ -2459,8 +2488,7 @@ export class EditorEngine {
             const outlineSegments = getPictureSelectionSegments(
               picture,
               this.lgrAssets,
-              state.pictureSelectionMode,
-              state.zoom,
+              mode,
             );
             if (outlineSegments && outlineSegments.length > 0) {
               overlays.push(
@@ -2480,6 +2508,18 @@ export class EditorEngine {
     for (const position of selectState?.selectedPictures ?? []) {
       const picture = resolvePictureAtPosition(state.pictures, position);
       if (!picture) continue;
+      if (mode === "anchor") {
+        if (isPointVisible(picture.position, viewportRect)) {
+          overlays.push(
+            createPictureAnchorOverlay(
+              picture.position,
+              state.zoom,
+              uiColors.boundsSelected,
+            ),
+          );
+        }
+        continue;
+      }
 
       const dimensions = this.getPictureWorldDimensions(picture);
       if (!dimensions) continue;
@@ -2501,8 +2541,7 @@ export class EditorEngine {
       const outlineSegments = getPictureSelectionSegments(
         picture,
         this.lgrAssets,
-        state.pictureSelectionMode,
-        state.zoom,
+        mode,
       );
       if (outlineSegments && outlineSegments.length > 0) {
         overlays.push(
