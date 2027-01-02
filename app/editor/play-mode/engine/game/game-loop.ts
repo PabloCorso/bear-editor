@@ -211,14 +211,14 @@ function physicsStep(state: GameState, dt: number): void {
     return;
   }
 
-  // Process events from event buffer
+  // Drain the whole step, even after a terminal contact. As in Classic, a
+  // valid flower contact takes precedence over a killer in the same step.
   let evt;
   while ((evt = eventBuffer.get()) !== null) {
     if (evt.objectId >= 0) {
       const obj = state.level.objects[evt.objectId]!;
       if (obj.type === "killer") {
-        state.result = "dead";
-        return;
+        if (state.result !== "won") state.result = "dead";
       }
       if (obj.type === "food") {
         obj.active = false;
@@ -230,9 +230,8 @@ function physicsStep(state: GameState, dt: number): void {
       }
       if (obj.type === "exit") {
         if (state.appleCount >= state.requiredApples) {
-          state.winTime = Math.round(state.gameTime * TIME_TO_CENTISECONDS);
+          state.winTime = Math.trunc(state.gameTime * TIME_TO_CENTISECONDS);
           state.result = "won";
-          return;
         }
       }
     }
