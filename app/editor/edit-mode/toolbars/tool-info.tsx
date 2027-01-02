@@ -3,7 +3,6 @@ import {
   CheckIcon,
   XIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { Switch } from "~/components/ui/switch";
 import { Button, IconButton } from "~/components/ui/button";
 import {
   allowsFillSpill,
@@ -109,6 +108,9 @@ import {
   MIN_SMOOTH_VERTEX_OFFSET,
   MAX_SMOOTH_VERTEX_OFFSET,
 } from "~/editor/helpers/smooth";
+
+const canvasTipToggleClassName =
+  "aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-active";
 
 export function ToolInfo() {
   const polygonStatus = useEditor((state) => {
@@ -445,7 +447,7 @@ export function ToolInfo() {
                 key={side}
                 type="button"
                 size="sm"
-                className="aria-pressed:border-primary h-5 rounded border border-separator px-1.5 py-0 text-[11px] text-primary aria-pressed:bg-primary-active"
+                className={canvasTipToggleClassName}
                 aria-label={`Allow ${side} overflow`}
                 aria-pressed={allowsFillSpill(fillSpill, side)}
                 title={
@@ -698,14 +700,21 @@ export function ToolInfo() {
         {!isBrush && (
           <CanvasTipSection aria-label="Pipe merging">
             <CanvasTipSegment>
-              Auto merge
-              <Switch
-                aria-label="Auto merge"
-                checked={vertex?.pipeAutoMerge !== false}
-                onCheckedChange={(pipeAutoMerge) =>
-                  getActiveTool<VertexTool>()?.setPipeAutoMerge(pipeAutoMerge)
+              <Button
+                type="button"
+                size="sm"
+                className={canvasTipToggleClassName}
+                aria-pressed={vertex?.pipeAutoMerge !== false}
+                title="Automatically merge connected or overlapping pipes"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  getActiveTool<VertexTool>()?.setPipeAutoMerge(
+                    vertex?.pipeAutoMerge === false,
+                  )
                 }
-              />
+              >
+                Auto merge
+              </Button>
             </CanvasTipSegment>
           </CanvasTipSection>
         )}
