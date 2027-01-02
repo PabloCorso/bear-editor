@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## 2027-01-02
 
+- Add QuickGrass and Clear grass shortcuts, and apply AutoGrass to a single continuous surface with Ctrl/Cmd + Click ([#192](https://github.com/PabloCorso/bear-editor/issues/192), [#194](https://github.com/PabloCorso/bear-editor/issues/194)) @Sla.
+- Fix flickering lines along textured grass while zooming and panning.
 - Choose whether pictures and textures are selected by their default bounds, rectangular border or top-left point ([#207](https://github.com/PabloCorso/bear-editor/pull/207)).
 - Match Classic playtesting behavior for simultaneous flower and killer contacts and finish-time precision ([#105](https://github.com/PabloCorso/bear-editor/issues/105)).
 - Improve level opening and folder permission handling, with clearer errors and a reconnect option in Settings ([#196](https://github.com/PabloCorso/bear-editor/issues/196)) @Sla.
